@@ -1,0 +1,78 @@
+{
+ "date": "2026-11-28T02:06:18+0300",
+ "engine": {
+  "sionna-rt": "2.2.0",
+  "mitsuba": "3.9.1",
+  "drjit": "1.5.0",
+  "numpy": "2.5.5",
+  "shapely": "2.2.0",
+  "pyproj": "3.8.0",
+  "itur": "0.4.0",
+  "python": "3.13.9",
+  "platform": "Windows-11-10.0.26300-SP0",
+  "processor": "Intel64 Family 6 Model 191 Stepping 2, GenuineIntel"
+ },
+ "carrier": "lte_1800",
+ "bearing_deg": 7.0,
+ "missing_before": 3,
+ "api": {
+  "job_id": "20261127T230516469293Z",
+  "run": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261127T230616Z",
+  "attempts": [
+   {
+    "attempt": 1,
+    "exit_code": 3221226505,
+    "seconds": 1.71,
+    "batch": 1,
+    "jobs": 3
+   },
+   {
+    "attempt": 2,
+    "exit_code": 3221226505,
+    "seconds": 1.61,
+    "batch": 1,
+    "jobs": 3
+   },
+   {
+    "attempt": 3,
+    "exit_code": 3221225477,
+    "seconds": 1.61,
+    "batch": 1,
+    "jobs": 3
+   },
+   {
+    "attempt": 4,
+    "exit_code": 3221226356,
+    "seconds": 26.93,
+    "batch": 1,
+    "jobs": 3
+   },
+   {
+    "attempt": 5,
+    "exit_code": 0,
+    "seconds": 26.87,
+    "batch": 1,
+    "jobs": 3
+   }
+  ],
+  "seconds": 60.6
+ },
+ "cli": {
+  "run": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261127T230617Z",
+  "workload": {
+   "jobs": 3,
+   "cached": 3,
+   "to_trace": 0
+  },
+  "seconds": 1.5
+ },
+ "comparison": {
+  "arrays_compared": 20,
+  "arrays_identical": true,
+  "different_arrays": [],
+  "network_summary_identical": true,
+  "coverage_fraction": 1.0,
+  "sinr_db_median": 19.27869385208327,
+  "rate_p5_bps": 34165405.43046527
+ }
+}

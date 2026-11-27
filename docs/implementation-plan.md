@@ -1230,3 +1230,27 @@ The missing experiment files (three verification experiments and "شبكة ال�
 Recycle Bin, deleted from `outputs\experiments` at 18:48 local time on 2026-11-27 (not by the application or
 git); nothing was restored. Their configurations are also recorded in their runs' manifests.
 
+
+## Local Web Studio — Phase 0: audit and scientific baseline (branch `feature/local-web-studio`, 2026-11-28)
+
+Request "Local Web Studio Migration & Implementation" (Vue 3 + FastAPI + SQLite, seven screens, gates; it
+lifts the feature freeze for new code in `backend/` and `frontend/` only, `app/` stays frozen). Record:
+`docs/web-studio/` (baseline, traceability, parity checklist, measured JSON records).
+
+- Base `370af3f` (contains the mixed-generation networks), recovery tag `checkpoint/pre-local-web-studio`.
+  Spec v2.1 found (V2.2 not available); contradictions D1–D10 recorded, none silently resolved (D1: the PDF
+  defines coverage by received power, the approved baseline by SINR ≥ −10 dB).
+- Added dependencies (additions only in `uv.lock`): fastapi 0.165.0, pydantic 2.14.4, sqlalchemy 2.1.9,
+  alembic 1.20.1; dev: httpx, ruff. Engine stack unchanged.
+- Backend skeleton `backend/bns_studio`: loopback-only settings (port 8600; 8501 refused), request guard
+  (Host, Origin, Sec-Fetch-Site, CSRF token, security headers), structured errors, health, jobs over
+  `bns.app.workspace_runs` (start serialised server-side), SPA serving from `frontend/dist` only.
+- Phase 0 gate check: a real 3-trace preview simulation started through `POST /api/v1/jobs` (5 worker attempts,
+  4 first-compile crashes retried, 60.6 s); the same request through `scripts/run_workspace.py` gives
+  bit-identical arrays (20/20) and summary.
+- Tests: `uv run pytest` 574 passed (563 + 11 backend), `-m app` 66 passed, `-m engine` 7 passed; ruff clean.
+- Data inventory (read-only): 5 experiments, 30 runs in four manifest generations, 7 run folders without a
+  manifest. 59 of their files are in the Windows Recycle Bin (deleted 2026-11-27 23:47 local, and 03:57-03:59
+  for one run), beside the 4 experiments deleted at 18:48; the surviving files are exactly the git-ignored ones.
+  Nothing was restored; the acceptance runs of `docs/simulation-workspace.md` §11.1 are among them.
+- Next: Phase 1, the interactive prototype of the seven screens, then the visual approval gate.

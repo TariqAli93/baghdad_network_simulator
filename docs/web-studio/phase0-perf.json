@@ -1,0 +1,59 @@
+{
+ "date": "2026-11-28T02:08:50+0300",
+ "machine": "Intel64 Family 6 Model 191 Stepping 2, GenuineIntel",
+ "python": "3.13.9",
+ "list_runs": {
+  "median_ms": 19.53,
+  "min_ms": 19.29,
+  "max_ms": 20.22,
+  "n": 5,
+  "runs": 29
+ },
+ "load_run_and_layer": {
+  "median_ms": 0.86,
+  "min_ms": 0.75,
+  "max_ms": 0.93,
+  "n": 5,
+  "run": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261127T230617Z",
+  "shape": [
+   40,
+   40
+  ]
+ },
+ "experiment_context_cold_ms": 307.1,
+ "trace_status": {
+  "median_ms": 2.27,
+  "min_ms": 2.25,
+  "max_ms": 2.37,
+  "n": 5,
+  "jobs": 3
+ },
+ "re_evaluation_from_cache": {
+  "median_ms": 49.47,
+  "min_ms": 47.32,
+  "max_ms": 49.55,
+  "n": 5,
+  "experiment": "demo-research-baseline-network",
+  "carrier": "lte_1800",
+  "stations": 1,
+  "cells": null
+ },
+ "inventory": {
+  "median_ms": 400.04,
+  "min_ms": 399.01,
+  "max_ms": 405.24,
+  "n": 3
+ },
+ "api_health": {
+  "median_ms": 3.89,
+  "min_ms": 3.19,
+  "max_ms": 7.74,
+  "n": 20
+ },
+ "api_jobs_list": {
+  "median_ms": 13.85,
+  "min_ms": 12.89,
+  "max_ms": 20.16,
+  "n": 10
+ }
+}
