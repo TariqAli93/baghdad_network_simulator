@@ -57,3 +57,10 @@ dist/
 # local screenshots of the interface (not research outputs)
 outputs/screenshots/
 /outputs/runs/development
+# Local web studio: database, job state and caches (docs/web-studio/)
+/outputs/studio/
+# frontend dependencies and build output
+/frontend/node_modules/
+/frontend/dist/
+/frontend/test-results/
+/frontend/playwright-report/
