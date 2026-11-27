@@ -1,0 +1,56 @@
+"""Health and session: what the browser needs before anything else."""
+
+from __future__ import annotations
+
+from functools import lru_cache
+
+from fastapi import APIRouter, Request
+from pydantic import BaseModel
+
+import bns_studio
+from bns import runtime
+
+router = APIRouter(prefix="/api/v1", tags=["system"])
+
+
+class Health(BaseModel):
+    status: str
+    studio_version: str
+    engine: dict[str, str]
+    llvm_found: bool
+    gpu: str | None
+    data_dir_writable: bool
+
+
+class Session(BaseModel):
+    csrf_token: str
+    port: int
+
+
+@lru_cache(maxsize=1)
+def _engine() -> tuple[dict, bool, str | None]:
+    # package metadata only: importing the engine here would load Dr.Jit into the server process
+    return runtime.versions(), runtime._find_llvm_optional() is not None, runtime.gpu_description()
+
+
+@router.get("/health", response_model=Health)
+def health(request: Request) -> Health:
+    settings = request.app.state.settings
+    versions, llvm, gpu = _engine()
+    try:
+        settings.data_dir.mkdir(parents=True, exist_ok=True)
+        probe = settings.data_dir / ".write-probe"
+        probe.write_text("ok", encoding="utf-8")
+        probe.unlink()
+        writable = True
+    except OSError:
+        writable = False
+    return Health(status="ok" if writable else "degraded", studio_version=bns_studio.__version__,
+                  engine={k: str(v) for k, v in versions.items()}, llvm_found=llvm, gpu=gpu,
+                  data_dir_writable=writable)
+
+
+@router.get("/session", response_model=Session)
+def session(request: Request) -> Session:
+    """The token state-changing requests must carry (readable only from this origin: no CORS)."""
+    return Session(csrf_token=request.app.state.token, port=request.app.state.settings.port)
