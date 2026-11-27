@@ -9,12 +9,14 @@ from __future__ import annotations
 from pathlib import Path
 
 from fastapi import FastAPI
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, JSONResponse
+from fastapi.routing import APIRoute
 from fastapi.staticfiles import StaticFiles
 
 import bns_studio
 from bns_studio import errors
-from bns_studio.api import jobs, system
+from bns_studio.api import analysis, areas, catalog, experiments, geometry, jobs, runs, storage, system
 from bns_studio.security import Guard, new_token
 from bns_studio.settings import Settings
 
@@ -23,14 +25,21 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or Settings.from_env()
     token = settings.session_token or new_token()
     app = FastAPI(title="Baghdad Network Simulator — Local Web Studio", version=bns_studio.__version__,
-                  openapi_url="/api/v1/openapi.json", docs_url="/api/docs", redoc_url=None)
+                  openapi_url="/api/v1/openapi.json", docs_url="/api/docs", redoc_url=None,
+                  generate_unique_id_function=operation_id)
     app.state.settings, app.state.token = settings, token
     errors.install(app)
-    for module in (system, jobs):
+    for module in (system, jobs, catalog, areas, experiments, runs, analysis, geometry, storage):
         app.include_router(module.router)
     _spa(app, Path(settings.static_dir))
-    app.add_middleware(Guard, settings=settings, token=token)
+    app.add_middleware(GZipMiddleware, minimum_size=1000, compresslevel=6)
+    app.add_middleware(Guard, settings=settings, token=token)       # added last: the outermost layer
     return app
+
+
+def operation_id(route: APIRoute) -> str:
+    """The route function's name (list_runs, get_run_grid_meta): what the generated TypeScript client calls."""
+    return route.name
 
 
 def _spa(app: FastAPI, static: Path) -> None:

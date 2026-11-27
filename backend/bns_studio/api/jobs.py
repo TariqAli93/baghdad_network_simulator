@@ -73,7 +73,7 @@ def _job(state: wr.RunState) -> Job:
 
 
 @router.post("", status_code=202, response_model=Job)
-def create(body: JobRequest, request: Request) -> Job:
+def create_job(body: JobRequest, request: Request) -> Job:
     root = request.app.state.settings.root
     if (body.experiment_id is None) == (body.experiment is None):
         raise ApiError(422, "invalid_request", "Give either experiment_id or experiment")
@@ -111,12 +111,12 @@ def list_jobs(request: Request, limit: int = 20) -> list[Job]:
 
 
 @router.get("/{job_id}", response_model=Job)
-def get(job_id: str, request: Request) -> Job:
+def get_job(job_id: str, request: Request) -> Job:
     return _job(wr.state(_folder(request, job_id)))
 
 
 @router.post("/{job_id}/cancel", response_model=Job)
-def cancel(job_id: str, request: Request) -> Job:
+def cancel_job(job_id: str, request: Request) -> Job:
     """Idempotent: asks the run to stop; committed traces stay in the cache."""
     folder = _folder(request, job_id)
     if wr.state(folder).running:

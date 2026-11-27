@@ -34,7 +34,7 @@ def _engine() -> tuple[dict, bool, str | None]:
 
 
 @router.get("/health", response_model=Health)
-def health(request: Request) -> Health:
+def get_health(request: Request) -> Health:
     settings = request.app.state.settings
     versions, llvm, gpu = _engine()
     try:
@@ -51,6 +51,6 @@ def health(request: Request) -> Health:
 
 
 @router.get("/session", response_model=Session)
-def session(request: Request) -> Session:
+def get_session(request: Request) -> Session:
     """The token state-changing requests must carry (readable only from this origin: no CORS)."""
     return Session(csrf_token=request.app.state.token, port=request.app.state.settings.port)
