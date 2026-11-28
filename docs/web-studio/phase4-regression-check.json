@@ -1,0 +1,315 @@
+{
+ "check": "phase 4: scientific regression of workspace runs (evaluation today vs recorded)",
+ "rule": "compared only when today's code rebuilds the recorded job keys exactly and every trace is cached; written to a temporary root, never to outputs/runs",
+ "recorded_utc": "2026-11-28T11:35:29.856469+00:00",
+ "commit": "d692042",
+ "python": "3.13.9",
+ "platform": "Windows-11-10.0.26300-SP0",
+ "totals": {
+  "workspace_runs": 26,
+  "by_status": {
+   "compared": 26
+  },
+  "arrays_compared": 637,
+  "arrays_differing": 0,
+  "summary_values_compared": 1665,
+  "summary_mismatches": 0
+ },
+ "runs": {
+  "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T054056Z": {
+   "status": "compared",
+   "arrays": 20,
+   "arrays_differing": [],
+   "arrays_only_recorded": [],
+   "arrays_only_today": [],
+   "summary_values": 38,
+   "summary_mismatches": []
+  },
+  "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T054042Z": {
+   "status": "compared",
+   "arrays": 20,
+   "arrays_differing": [],
+   "arrays_only_recorded": [],
+   "arrays_only_today": [],
+   "summary_values": 38,
+   "summary_mismatches": []
+  },
+  "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T053744Z": {
+   "status": "compared",
+   "arrays": 20,
+   "arrays_differing": [],
+   "arrays_only_recorded": [],
+   "arrays_only_today": [],
+   "summary_values": 38,
+   "summary_mismatches": []
+  },
+  "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T053533Z": {
+   "status": "compared",
+   "arrays": 20,
+   "arrays_differing": [],
+   "arrays_only_recorded": [],
+   "arrays_only_today": [],
+   "summary_values": 38,
+   "summary_mismatches": []
+  },
+  "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T053525Z": {
+   "status": "compared",
+   "arrays": 20,
+   "arrays_differing": [],
+   "arrays_only_recorded": [],
+   "arrays_only_today": [],
+   "summary_values": 38,
+   "summary_mismatches": []
+  },
+  "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T052814Z": {
+   "status": "compared",
+   "arrays": 20,
+   "arrays_differing": [],
+   "arrays_only_recorded": [],
+   "arrays_only_today": [],
+   "summary_values": 38,
+   "summary_mismatches": []
+  },
+  "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T052610Z": {
+   "status": "compared",
+   "arrays": 20,
+   "arrays_differing": [],
+   "arrays_only_recorded": [],
+   "arrays_only_today": [],
+   "summary_values": 38,
+   "summary_mismatches": []
+  },
+  "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T052539Z": {
+   "status": "compared",
+   "arrays": 20,
+   "arrays_differing": [],
+   "arrays_only_recorded": [],
+   "arrays_only_today": [],
+   "summary_values": 38,
+   "summary_mismatches": []
+  },
+  "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T031824Z": {
+   "status": "compared",
+   "arrays": 20,
+   "arrays_differing": [],
+   "arrays_only_recorded": [],
+   "arrays_only_today": [],
+   "summary_values": 38,
+   "summary_mismatches": []
+  },
+  "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T025131Z": {
+   "status": "compared",
+   "arrays": 20,
+   "arrays_differing": [],
+   "arrays_only_recorded": [],
+   "arrays_only_today": [],
+   "summary_values": 38,
+   "summary_mismatches": []
+  },
+  "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T024928Z": {
+   "status": "compared",
+   "arrays": 20,
+   "arrays_differing": [],
+   "arrays_only_recorded": [],
+   "arrays_only_today": [],
+   "summary_values": 38,
+   "summary_mismatches": []
+  },
+  "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T024818Z": {
+   "status": "compared",
+   "arrays": 37,
+   "arrays_differing": [],
+   "arrays_only_recorded": [],
+   "arrays_only_today": [],
+   "summary_values": 76,
+   "summary_mismatches": []
+  },
+  "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T024708Z": {
+   "status": "compared",
+   "arrays": 20,
+   "arrays_differing": [],
+   "arrays_only_recorded": [],
+   "arrays_only_today": [],
+   "summary_values": 38,
+   "summary_mismatches": []
+  },
+  "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T024429Z": {
+   "status": "compared",
+   "arrays": 20,
+   "arrays_differing": [],
+   "arrays_only_recorded": [],
+   "arrays_only_today": [],
+   "summary_values": 38,
+   "summary_mismatches": []
+  },
+  "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T024031Z": {
+   "status": "compared",
+   "arrays": 20,
+   "arrays_differing": [],
+   "arrays_only_recorded": [],
+   "arrays_only_today": [],
+   "summary_values": 38,
+   "summary_mismatches": []
+  },
+  "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T023905Z": {
+   "status": "compared",
+   "arrays": 20,
+   "arrays_differing": [],
+   "arrays_only_recorded": [],
+   "arrays_only_today": [],
+   "summary_values": 38,
+   "summary_mismatches": []
+  },
+  "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T023757Z": {
+   "status": "compared",
+   "arrays": 37,
+   "arrays_differing": [],
+   "arrays_only_recorded": [],
+   "arrays_only_today": [],
+   "summary_values": 76,
+   "summary_mismatches": []
+  },
+  "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T023610Z": {
+   "status": "compared",
+   "arrays": 20,
+   "arrays_differing": [],
+   "arrays_only_recorded": [],
+   "arrays_only_today": [],
+   "summary_values": 38,
+   "summary_mismatches": []
+  },
+  "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261127T230617Z": {
+   "status": "compared",
+   "arrays": 20,
+   "arrays_differing": [],
+   "arrays_only_recorded": [],
+   "arrays_only_today": [],
+   "summary_values": 38,
+   "summary_mismatches": []
+  },
+  "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261127T230616Z": {
+   "status": "compared",
+   "arrays": 20,
+   "arrays_differing": [],
+   "arrays_only_recorded": [],
+   "arrays_only_today": [],
+   "summary_values": 38,
+   "summary_mismatches": []
+  },
+  "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-4sites-ws-20261127T205522Z": {
+   "status": "compared",
+   "arrays": 84,
+   "arrays_differing": [],
+   "arrays_only_recorded": [],
+   "arrays_only_today": [],
+   "summary_values": 381,
+   "summary_mismatches": []
+  },
+  "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-standard-1sites-ws-20261127T162816Z": {
+   "status": "compared",
+   "arrays": 53,
+   "arrays_differing": [],
+   "arrays_only_recorded": [],
+   "arrays_only_today": [
+    "generation_4g_covered",
+    "generation_4g_rate_3gpp_bps",
+    "generation_4g_rate_bps",
+    "generation_4g_rx_power_dbm",
+    "generation_4g_serving_carrier",
+    "generation_4g_serving_station",
+    "generation_4g_sinr_db",
+    "generation_5g_covered",
+    "generation_5g_rate_3gpp_bps",
+    "generation_5g_rate_bps",
+    "generation_5g_rx_power_dbm",
+    "generation_5g_serving_carrier",
+    "generation_5g_serving_station",
+    "generation_5g_sinr_db",
+    "generation_6g_covered",
+    "generation_6g_rate_3gpp_bps",
+    "generation_6g_rate_bps",
+    "generation_6g_rx_power_dbm",
+    "generation_6g_serving_carrier",
+    "generation_6g_serving_station",
+    "generation_6g_sinr_db"
+   ],
+   "summary_values": 190,
+   "summary_mismatches": []
+  },
+  "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-standard-1sites-ws-20261127T152310Z": {
+   "status": "compared",
+   "arrays": 13,
+   "arrays_differing": [],
+   "arrays_only_recorded": [],
+   "arrays_only_today": [
+    "generation_6g_covered",
+    "generation_6g_rate_3gpp_bps",
+    "generation_6g_rate_bps",
+    "generation_6g_rx_power_dbm",
+    "generation_6g_serving_carrier",
+    "generation_6g_serving_station",
+    "generation_6g_sinr_db"
+   ],
+   "summary_values": 38,
+   "summary_mismatches": []
+  },
+  "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-2sites-ws-20261127T150920Z": {
+   "status": "compared",
+   "arrays": 14,
+   "arrays_differing": [],
+   "arrays_only_recorded": [],
+   "arrays_only_today": [
+    "generation_6g_covered",
+    "generation_6g_rate_3gpp_bps",
+    "generation_6g_rate_bps",
+    "generation_6g_rx_power_dbm",
+    "generation_6g_serving_carrier",
+    "generation_6g_serving_station",
+    "generation_6g_sinr_db"
+   ],
+   "summary_values": 55,
+   "summary_mismatches": []
+  },
+  "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-2sites-ws-20261127T150723Z": {
+   "status": "compared",
+   "arrays": 25,
+   "arrays_differing": [],
+   "arrays_only_recorded": [],
+   "arrays_only_today": [
+    "generation_5g_covered",
+    "generation_5g_rate_3gpp_bps",
+    "generation_5g_rate_bps",
+    "generation_5g_rx_power_dbm",
+    "generation_5g_serving_carrier",
+    "generation_5g_serving_station",
+    "generation_5g_sinr_db",
+    "generation_6g_covered",
+    "generation_6g_rate_3gpp_bps",
+    "generation_6g_rate_bps",
+    "generation_6g_rx_power_dbm",
+    "generation_6g_serving_carrier",
+    "generation_6g_serving_station",
+    "generation_6g_sinr_db"
+   ],
+   "summary_values": 110,
+   "summary_mismatches": []
+  },
+  "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-standard-2sites-ws-20261127T150254Z": {
+   "status": "compared",
+   "arrays": 14,
+   "arrays_differing": [],
+   "arrays_only_recorded": [],
+   "arrays_only_today": [
+    "generation_6g_covered",
+    "generation_6g_rate_3gpp_bps",
+    "generation_6g_rate_bps",
+    "generation_6g_rx_power_dbm",
+    "generation_6g_serving_carrier",
+    "generation_6g_serving_station",
+    "generation_6g_sinr_db"
+   ],
+   "summary_values": 55,
+   "summary_mismatches": []
+  }
+ }
+}
