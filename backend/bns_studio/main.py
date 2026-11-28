@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import mimetypes
 import re
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI
@@ -37,6 +38,7 @@ from bns_studio.api import (
     system,
     tiles,
 )
+from bns_studio.database import Database, upgrade
 from bns_studio.security import Guard, new_token
 from bns_studio.settings import Settings
 
@@ -53,10 +55,27 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or Settings.from_env()
     token = settings.session_token or new_token()
     # no Swagger page: it loads from a CDN (an external dependency the CSP refuses); the contract is the JSON
+    db = Database(settings.database_path)
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        # schema first (a backup is taken before migrating an existing database), then the services
+        app.state.migration = upgrade(db, settings.data_dir / "backups")
+        for start in app.state.on_start:
+            start(app)
+        try:
+            yield
+        finally:
+            for stop in reversed(app.state.on_stop):
+                stop(app)
+            db.dispose()
+
     app = FastAPI(title="Baghdad Network Simulator — Local Web Studio", version=bns_studio.__version__,
                   openapi_url="/api/v1/openapi.json", docs_url=None, redoc_url=None,
-                  generate_unique_id_function=operation_id)
-    app.state.settings, app.state.token = settings, token
+                  generate_unique_id_function=operation_id, lifespan=lifespan)
+    app.state.settings, app.state.token, app.state.db = settings, token, db
+    # services register start/stop hooks (job supervisor, artifact reconciliation) on these lists
+    app.state.on_start, app.state.on_stop = [], []
     errors.install(app)
     for module in ROUTERS:
         app.include_router(module.router)
