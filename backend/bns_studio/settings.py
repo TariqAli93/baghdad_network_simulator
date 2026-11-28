@@ -29,6 +29,7 @@ class Settings:
     port: int = DEFAULT_PORT
     data_dir: Path = PROJECT_ROOT / "outputs" / "studio"          # database and job state (git-ignored)
     static_dir: Path = PROJECT_ROOT / "frontend" / "dist"         # the compiled Vue application
+    tiles_dir: Path = PROJECT_ROOT / "data" / "tiles"             # offline map archives (*.pmtiles)
     extra_hosts: tuple[str, ...] = ()        # tests ("testserver"); never a public name
     dev_origins: tuple[str, ...] = ()        # the Vite development server, when used
     max_upload_bytes: int = 200 * 1024 * 1024
@@ -65,6 +66,8 @@ class Settings:
             values["host"] = env["BNS_STUDIO_HOST"]
         if env.get("BNS_STUDIO_DATA"):
             values["data_dir"] = Path(env["BNS_STUDIO_DATA"])
+        if env.get("BNS_STUDIO_TILES"):
+            values["tiles_dir"] = Path(env["BNS_STUDIO_TILES"])
         if env.get("BNS_STUDIO_STATIC"):
             values["static_dir"] = Path(env["BNS_STUDIO_STATIC"])
         if env.get("BNS_STUDIO_DEV_ORIGIN"):

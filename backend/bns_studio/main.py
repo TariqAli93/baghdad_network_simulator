@@ -21,13 +21,32 @@ from fastapi.routing import APIRoute
 
 import bns_studio
 from bns_studio import errors
-from bns_studio.api import analysis, areas, catalog, experiments, geometry, jobs, runs, storage, system
+from bns_studio.api import (
+    analysis,
+    areas,
+    artifacts,
+    catalog,
+    events,
+    experiments,
+    geometry,
+    jobs,
+    migration,
+    projects,
+    runs,
+    storage,
+    system,
+    tiles,
+)
 from bns_studio.security import Guard, new_token
 from bns_studio.settings import Settings
 
 # module workers (MapLibre's worker is an .mjs file) must be served as JavaScript; the Windows registry often has
 # no type for .mjs, and browsers refuse a module script served as text/plain
 mimetypes.add_type("text/javascript", ".mjs")
+
+
+ROUTERS = (system, jobs, events, projects, migration, catalog, areas, experiments, runs, analysis, geometry, storage,
+           artifacts, tiles)
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -39,7 +58,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                   generate_unique_id_function=operation_id)
     app.state.settings, app.state.token = settings, token
     errors.install(app)
-    for module in (system, jobs, catalog, areas, experiments, runs, analysis, geometry, storage):
+    for module in ROUTERS:
         app.include_router(module.router)
     _spa(app, Path(settings.static_dir))
     app.add_middleware(GZipMiddleware, minimum_size=1000, compresslevel=6)

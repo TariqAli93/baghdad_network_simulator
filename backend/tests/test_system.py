@@ -7,10 +7,7 @@ import sys
 from fastapi.routing import APIRoute
 
 from bns_studio import openapi_dump
-from bns_studio.api import analysis, areas, catalog, experiments, geometry, jobs, runs, storage, system
-from bns_studio.main import create_app
-
-ROUTERS = (system, jobs, catalog, areas, experiments, runs, analysis, geometry, storage)
+from bns_studio.main import ROUTERS, create_app
 
 
 def test_health_reports_the_engine_versions(client):
