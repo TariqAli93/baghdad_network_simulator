@@ -24,7 +24,8 @@ measured.
 - **Integrity**: foreign keys with explicit `ON DELETE`; check constraints (profile, backend, job state,
   carriers_mode, mount, shape kind); optimistic revisions (`version_id_col`) on projects, study areas,
   experiments, stations and jobs; triggers make runs and their results immutable (a run may only be marked
-  invalid), the event stream append-only and the change journal append-only except `synced_at`.
+  invalid and linked to a project or experiment; since revision 0005 every recorded column is protected and runs
+  and results are never deleted), the event stream append-only and the change journal append-only except `synced_at`.
 - **Identifiers**: UUIDv7 (RFC 9562, time-ordered; `ids.py`, Python 3.13 has no `uuid.uuid7`).
 - **Migrations**: the application migrates at start-up; an existing database that is behind is first copied with
   SQLite's online backup API into `<data>/backups/` and the copy passes `PRAGMA integrity_check`
@@ -338,7 +339,10 @@ now waits for `#palette-list` to close (it failed in 2 of 3 repeats before, pass
 - Schema 0003 adds the unique index on `jobs.legacy_folder` that was requested (before it, adoption was idempotent
   only because only the lease holder adopts).
 - `workspace_runs.start` creates the run folder before the job row records it; a server crash in that window
-  (milliseconds) leaves the claimed job `interrupted` and the folder adopted as a separate job.
+  (milliseconds) leaves the claimed job `interrupted` and the folder adopted as a separate job — once its
+  `request.json` exists. That file is written right after the process starts (core, legacy behaviour): a crash
+  between the two leaves a live run that `history()` and `active()` cannot see until it ends, so a second heavy run
+  could start beside it. Not changed (core feature freeze; the window is one file write).
 - `workspace_runs.active` looks at the 5 newest run folders only (legacy behaviour).
 - Evaluation is not interruptible (cancel during evaluation completes the run).
 - A hard kill of a run process leaves its worker folder in `data/cache/work` (legacy behaviour, Phase 0 §9).
@@ -498,3 +502,32 @@ original files moved to `outputs/studio/backups/bns-partial-dev-import-20261128T
 complete import ran on the next start. **Open for Phase 3** (before the database becomes the place where edits
 are made): records must carry the importer version so a newer importer completes what an older one recorded,
 instead of skipping it.
+
+## Independent review of Phase 2 (2026-11-28)
+
+A separate read-only review (security, integrity, concurrency, recovery, scientific integrity) of
+`checkpoint/pre-phase2..1d614fd`. Its verifications (path handling incl. UNC probes, Host/CSRF/Origin, no SQL
+injection, download header encoding, Range edge cases, SSE resource use with 200 streams, job state machine,
+importer conflict rules, carrier modes, classifications copied, licences) found no defect there. Findings and what
+was done (commit `46ae9be` unless noted):
+
+| # | Finding | Severity | Resolution |
+|---|---|---|---|
+| 1 | A failed upgrade was not rolled back (pysqlite commits before each DDL statement) and blocked every later start; backups in the same second collided | major | every revision in one explicit transaction on its own connection; only violations the upgrade adds refuse it; unique backup names (tests: rollback and same-second retry, older violations) |
+| 2 | The command line could migrate and import under a running server; two processes could import at once | major | OS import lock per database (released when a process dies); the CLI refuses a database a live server uses (exit 2); a server refuses to migrate under another live server |
+| 3 | A killed import left a partial database with no trace, and the start-up import never ran again | major | a `running` report is on disk before the import starts; at start, reports left running are marked interrupted and the import continues |
+| 4 | A completed job whose import was lost was never imported | major | sweep at start and after each adoption (once per job and process); real database: 17 of 23 completed jobs linked, the 6 others are the runs whose manifests were deleted on 2026-11-27 (`data-protection.md`) — correctly left unlinked |
+| 5 | Runs mutable beyond invalidation; results deletable | minor | revision 0005 |
+| 6 | Range / Last-Event-ID with > 4,300 digits gave 500 | minor | at most 18 ASCII digits, otherwise ignored |
+| 7 | A run that never stops after a cancel held the queue forever | minor | terminated after 600 s (only the recorded process and its workers), cancelled with the reason |
+| 8 | Crash window in `workspace_runs.start` | minor | documented above (core, not changed) |
+| 9 | The lease could expire during a tick that waited for an import | minor | runs are imported on a linker thread |
+| 10 | `job_links` changes jobs without an event | minor | open (importer, with the Studio's importer changes) |
+| 11 | Absolute paths in the migration API | minor | shown relative to the project root |
+| 12 | The experiment round-trip compares values, not types | minor | open (importer); the real experiments are identical when serialised |
+| 13 | Seven tabs exhaust the browser's six connections per origin | minor | open (frontend event stream) |
+| 14 | A restored database is not detected on reconnection | minor | backend: `hello`/`reset` carry the server instance id (a restore needs a stopped server); frontend part open |
+
+Real database after the fixes: schema 0005 (backup `bns-20261128T034830Z.sqlite`), integrity ok, no foreign-key
+violations. Tests: backend 214 passed (the two contract tests then failed only on Phase 3 endpoints still being
+written, not yet in the generated client).
