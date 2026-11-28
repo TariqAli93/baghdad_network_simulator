@@ -55,6 +55,8 @@ export const useStudioStore = defineStore('studio', () => {
   const view3d = ref(false)
   const fill = ref<'plain' | 'height' | 'category'>('plain')
   const rasterOpacity = ref(0.85)
+  /** colour range of result layers: the layer's fixed range (comparable between runs) or this run's recorded range */
+  const rangeMode = ref<'fixed' | 'run'>('fixed')
   const showSectors = ref(true)
   const showCandidates = ref(false)
   const runId = ref<string | null>(null)
@@ -160,6 +162,7 @@ export const useStudioStore = defineStore('studio', () => {
     view3d,
     fill,
     rasterOpacity,
+    rangeMode,
     showSectors,
     showCandidates,
     runId,

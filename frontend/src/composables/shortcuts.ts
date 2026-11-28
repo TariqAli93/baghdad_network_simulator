@@ -7,7 +7,7 @@
  *   Ctrl+S, Ctrl+Z/Ctrl+Y (also Ctrl+Shift+Z), Ctrl+Enter, Alt+1–7, single letters and digits without modifiers.
  * - Match by `event.key` (layout-aware letters) with `event.code` for digits, so Arabic keyboard layouts work.
  */
-import { onBeforeUnmount, onMounted } from 'vue'
+import { onShown } from '@/composables/screen'
 
 export interface Shortcut {
   /** e.g. "ctrl+k", "alt+3", "a", "delete", "escape", "ctrl+shift+z", "digit1" */
@@ -65,16 +65,19 @@ function onKey(e: KeyboardEvent): void {
 
 let installed = false
 
+/** Register while the component is displayed (a kept-alive screen that is hidden takes no keys). */
 export function useShortcuts(shortcuts: Shortcut[]): void {
-  onMounted(() => {
-    if (!installed) {
-      window.addEventListener('keydown', onKey)
-      installed = true
-    }
-    active.push(shortcuts)
-  })
-  onBeforeUnmount(() => {
-    const i = active.indexOf(shortcuts)
-    if (i >= 0) active.splice(i, 1)
-  })
+  onShown(
+    () => {
+      if (!installed) {
+        window.addEventListener('keydown', onKey)
+        installed = true
+      }
+      active.push(shortcuts)
+    },
+    () => {
+      const i = active.indexOf(shortcuts)
+      if (i >= 0) active.splice(i, 1)
+    },
+  )
 }

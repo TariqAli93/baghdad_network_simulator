@@ -113,6 +113,13 @@ function transmitters(id: string): number {
         </div>
         <v-slider v-model="studio.rasterOpacity" :min="0.1" :max="1" :step="0.05" :aria-label="t('studio.display.opacity')" />
       </div>
+      <div>
+        <div class="tw:mb-1 tw:text-xs tw:text-ink-2">{{ t('studio.display.range') }}</div>
+        <v-btn-toggle v-model="studio.rangeMode" mandatory class="tw:w-full">
+          <v-btn value="fixed" class="tw:flex-1">{{ t('studio.display.rangeFixed') }}</v-btn>
+          <v-btn value="run" class="tw:flex-1">{{ t('studio.display.rangeRun') }}</v-btn>
+        </v-btn-toggle>
+      </div>
       <v-switch v-model="studio.showSectors" :label="t('studio.display.sectors')">
         <template #prepend><component :is="studio.showSectors ? Eye : EyeOff" :size="15" /></template>
       </v-switch>

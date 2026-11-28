@@ -16,10 +16,12 @@ const kind = computed(() => {
   if (r.includes('baseline')) return 'baseline'
   if (r.includes('sensitivity')) return 'sensitivity'
   if (r.includes('custom')) return 'custom'
+  // results on synthetic (estimated) building heights: "Simulation Results", never validated research results
+  if (r.includes('simulation results')) return 'simulation'
   if (r.includes('not recorded')) return 'notRecorded'
   return 'preliminary'
 })
-const tone = computed(() => (kind.value === 'notRecorded' ? 'preliminary' : kind.value))
+const tone = computed(() => (kind.value === 'notRecorded' || kind.value === 'simulation' ? 'preliminary' : kind.value))
 </script>
 
 <template>

@@ -102,7 +102,10 @@
     "opacity": "Result opacity",
     "sectors": "Sector bearings",
     "candidates": "Candidate roofs",
-    "beamwidth": "Wedges show the {deg}° half-power beamwidth of the traced pattern"
+    "beamwidth": "Wedges show the {deg}° half-power beamwidth of the traced pattern",
+    "range": "Colour range",
+    "rangeFixed": "Fixed (comparable)",
+    "rangeRun": "This run's range"
   },
   "inspect": {
     "empty": "Select a station, a building or a grid cell on the map",
@@ -149,7 +152,14 @@
     "legendClamped": "Values outside the range are shown in the end colours",
     "legendNoPath": "No path",
     "legendIndoor": "Indoor (transparent)",
-    "notTraced": "This layer is not in the run"
+    "notTraced": "This layer is not in the run",
+    "legendRunRange": "Range of this run's recorded values (display only; not comparable with other maps)"
   },
-  "cursor": "Cursor"
+  "cursor": "Cursor",
+  "context": {
+    "add": "Add a station here",
+    "inspect": "Inspect this grid cell",
+    "measure": "Measure from here",
+    "copy": "Copy coordinates"
+  }
 }

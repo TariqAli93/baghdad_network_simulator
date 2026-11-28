@@ -24,7 +24,7 @@ export interface Scale {
   categories: { value: number; label: string; color: string }[]
 }
 
-export function scaleFor(layer: LayerSpec | undefined, meta: GridMeta, p: Presentation): Scale {
+export function scaleFor(layer: LayerSpec | undefined, meta: GridMeta, p: Presentation, mode: 'fixed' | 'run' = 'fixed'): Scale {
   const lut = p.colormaps.sequential
   const scale = layer?.display_scale ?? 1
   const unit = layer?.unit ?? meta.unit
@@ -43,7 +43,8 @@ export function scaleFor(layer: LayerSpec | undefined, meta: GridMeta, p: Presen
   if (layer?.kind === 'binary') {
     return { kind: 'binary', vmin: 0, vmax: 1, scale: 1, unit: '', lut: [lut[24]!, lut[lut.length - 1]!], categories: [] }
   }
-  const range = layer?.default_range ?? (meta.value_range ? [Math.min(0, meta.value_range.min), meta.value_range.max] : [0, 1])
+  const recorded = meta.value_range ? [meta.value_range.min, meta.value_range.max] : null
+  const range = (mode === 'run' && recorded) || layer?.default_range || (recorded ? [Math.min(0, recorded[0]!), recorded[1]!] : [0, 1])
   return { kind: 'seq', vmin: range[0]!, vmax: range[1]!, scale, unit, lut, categories: [] }
 }
 

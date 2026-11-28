@@ -68,7 +68,8 @@
     "sensitivity": "Sensitivity analysis",
     "baseline": "Research baseline · validation pending",
     "validated": "Validated research result",
-    "notRecorded": "Configuration not recorded"
+    "notRecorded": "Configuration not recorded",
+    "simulation": "Simulation results"
   },
   "settings": {
     "title": "Settings",

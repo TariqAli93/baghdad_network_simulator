@@ -92,6 +92,7 @@ const emit = defineEmits<{
   inspect: [lon: number, lat: number]
   cursor: [pos: { lon: number; lat: number } | null]
   measure: [metres: number | null]
+  context: [lon: number, lat: number, x: number, y: number]
 }>()
 
 const el = ref<HTMLDivElement | null>(null)
@@ -212,7 +213,7 @@ function setRaster(): void {
   }
 }
 
-function markerElement(s: StationMarker): HTMLElement {
+function markerElement(): HTMLElement {
   const root = document.createElement('div')
   root.className = 'stn'
   root.innerHTML = `<svg class="stn__glyph" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2 L18 17 L2 17 Z" /></svg><span class="stn__label"></span>`
@@ -239,7 +240,7 @@ function syncMarkers(): void {
     seen.add(s.id)
     let marker = markers.get(s.id)
     if (!marker) {
-      marker = new maplibregl.Marker({ element: markerElement(s), anchor: 'center' }).setLngLat([s.lon, s.lat]).addTo(m)
+      marker = new maplibregl.Marker({ element: markerElement(), anchor: 'center' }).setLngLat([s.lon, s.lat]).addTo(m)
       marker.on('dragend', () => {
         const p = marker!.getLngLat()
         emit('stationMoved', s.id, p.lng, p.lat)
@@ -345,6 +346,7 @@ onMounted(() => {
     ui.mapViews[props.viewKey] = { center: [c.lng, c.lat], zoom: m.getZoom(), pitch: m.getPitch(), bearing: m.getBearing() }
   })
   m.on('mousemove', (e) => emit('cursor', { lon: e.lngLat.lng, lat: e.lngLat.lat }))
+  m.on('contextmenu', (e) => emit('context', e.lngLat.lng, e.lngLat.lat, e.originalEvent.clientX, e.originalEvent.clientY))
   m.getCanvas().addEventListener('mouseleave', () => emit('cursor', null))
   m.on('click', (e) => {
     const { lng, lat } = e.lngLat
@@ -407,7 +409,12 @@ watch(() => props.tool, (tool) => {
   if (canvas) canvas.style.cursor = tool === 'add' || tool === 'measure' || tool === 'draw' ? 'crosshair' : ''
 })
 
-defineExpose({ map, fitArea })
+/** start a measurement at a point (context menu) */
+function measureFrom(lon: number, lat: number): void {
+  measurePts.value = [[lon, lat]]
+}
+
+defineExpose({ map, fitArea, measureFrom })
 </script>
 
 <template>

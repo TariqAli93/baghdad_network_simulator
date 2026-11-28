@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {
   Box,
+  Copy,
   Crosshair,
   MousePointer2,
   Move,
@@ -22,6 +23,7 @@ import Qty from '@/components/Qty.vue'
 import ToolbarSelect from '@/components/ToolbarSelect.vue'
 import WorkspaceLayout from '@/components/WorkspaceLayout.vue'
 import { provideCommands } from '@/composables/commands'
+import { useScreenActive } from '@/composables/screen'
 import { useShortcuts } from '@/composables/shortcuts'
 import { scaleFor, useRasterImage } from '@/features/map/raster'
 import StudioMap, { type MapTool, type StationMarker } from '@/features/map/StudioMap.vue'
@@ -39,8 +41,17 @@ const ui = useUiStore()
 const studio = useStudioStore()
 const d = useStudioData()
 const queryClient = useQueryClient()
+const active = useScreenActive()
 
 const cursor = ref<{ lon: number; lat: number } | null>(null)
+const mapRef = ref<InstanceType<typeof StudioMap> | null>(null)
+const ctx = ref<{ lon: number; lat: number; x: number; y: number } | null>(null)
+
+function copyCoordinates(): void {
+  if (!ctx.value) return
+  void navigator.clipboard?.writeText(`${ctx.value.lat.toFixed(6)}, ${ctx.value.lon.toFixed(6)}`)
+  ctx.value = null
+}
 const measured = ref<number | null>(null)
 const runDialog = ref(false)
 const snack = ref<{ text: string; error?: boolean } | null>(null)
@@ -50,7 +61,7 @@ const layers = computed(() => d.runCarrier.value?.layers ?? [])
 const layerName = computed(() => (layers.value.includes(studio.layer) ? studio.layer : null))
 const grid = useGrid(d.runId, computed(() => studio.carrier), layerName)
 const layerSpec = computed(() => d.presentation.data.value?.layers.find((l) => l.name === layerName.value || (layerName.value === 'serving_station' && l.name === 'serving_site')))
-const scale = computed(() => (grid.data.value && d.presentation.data.value ? scaleFor(layerSpec.value, grid.data.value.meta, d.presentation.data.value) : null))
+const scale = computed(() => (grid.data.value && d.presentation.data.value ? scaleFor(layerSpec.value, grid.data.value.meta, d.presentation.data.value, studio.rangeMode) : null))
 const raster = useRasterImage(
   computed(() => grid.data.value ?? null),
   scale,
@@ -167,7 +178,7 @@ const attribution = computed(() => (d.variant.value.includes('3d_globfp') ? '© 
 
 <template>
   <div class="tw:h-full">
-    <Teleport to="#screen-toolbar" defer>
+    <Teleport v-if="active" to="#screen-toolbar" defer>
       <div class="tw:flex tw:min-w-0 tw:flex-1 tw:items-center tw:gap-2">
         <ToolbarSelect
           v-model="studio.experimentId"
@@ -231,7 +242,7 @@ const attribution = computed(() => (d.variant.value.includes('3d_globfp') ? '© 
       </div>
     </Teleport>
 
-    <Teleport to="#status-slot" defer>
+    <Teleport v-if="active" to="#status-slot" defer>
       <span v-if="cursor" class="tw:flex tw:gap-2">
         <span>{{ t('studio.cursor') }}</span>
         <bdi dir="ltr" class="num mono">{{ cursor.lat.toFixed(5) }}°N {{ cursor.lon.toFixed(5) }}°E</bdi>
@@ -246,6 +257,7 @@ const attribution = computed(() => (d.variant.value.includes('3d_globfp') ? '© 
       <template #start><NetworkPanel /></template>
 
       <StudioMap
+        ref="mapRef"
         view-key="studio"
         :buildings="(d.buildings.data.value as never) ?? null"
         :receiver-box="d.area.value?.receiver_box ?? null"
@@ -270,7 +282,17 @@ const attribution = computed(() => (d.variant.value.includes('3d_globfp') ? '© 
         @building="onBuilding"
         @cursor="(p) => (cursor = p)"
         @measure="(m) => (measured = m)"
+        @context="(lon, lat, x, y) => (ctx = { lon, lat, x, y })"
       />
+      <v-menu :model-value="!!ctx" :target="ctx ? [ctx.x, ctx.y] : undefined" location="bottom start" @update:model-value="(v) => !v && (ctx = null)">
+        <v-list density="compact" class="tw:border tw:border-line tw:py-1" min-width="220">
+          <v-list-subheader v-if="ctx"><bdi dir="ltr" class="num mono">{{ ctx.lat.toFixed(5) }}°N {{ ctx.lon.toFixed(5) }}°E</bdi></v-list-subheader>
+          <v-list-item min-height="30" :prepend-icon="TowerControl" :title="t('studio.context.add')" @click="ctx && onAdd(ctx.lon, ctx.lat); ctx = null" />
+          <v-list-item min-height="30" :prepend-icon="Crosshair" :title="t('studio.context.inspect')" @click="ctx && onInspect(ctx.lon, ctx.lat); ctx = null" />
+          <v-list-item min-height="30" :prepend-icon="Ruler" :title="t('studio.context.measure')" @click="ctx && ((studio.tool = 'measure'), mapRef?.measureFrom(ctx.lon, ctx.lat)); ctx = null" />
+          <v-list-item min-height="30" :prepend-icon="Copy" :title="t('studio.context.copy')" @click="copyCoordinates" />
+        </v-list>
+      </v-menu>
 
       <div class="overlay overlay--top tw:pointer-events-none tw:absolute tw:inset-x-3 tw:top-3 tw:flex tw:items-start tw:gap-2">
         <div v-if="d.run.data.value" class="tw:pointer-events-auto tw:flex tw:items-center tw:gap-2 tw:rounded-panel tw:border tw:border-line tw:bg-surface/95 tw:px-2 tw:py-1 tw:text-2xs">
@@ -280,7 +302,7 @@ const attribution = computed(() => (d.variant.value.includes('3d_globfp') ? '© 
         <div v-if="studio.edited" class="tw:pointer-events-auto tw:rounded-panel tw:border tw:border-stale/50 tw:bg-surface/95 tw:px-2 tw:py-1 tw:text-2xs tw:text-stale">{{ t('studio.results.stale') }}</div>
         <div v-if="hint" class="tw:pointer-events-auto tw:ms-auto tw:me-12 tw:rounded-panel tw:bg-ink tw:px-2.5 tw:py-1 tw:text-2xs tw:text-surface">{{ hint }}</div>
       </div>
-      <MapLegend v-if="scale && layerName" class="tw:absolute tw:bottom-3 tw:start-3" :scale="scale" :layer="layerName" :no-path="d.presentation.data.value?.colormaps.sequential_bad ?? '#e9e8e3'" :clamped="raster.clamped.value.low + raster.clamped.value.high > 0" />
+      <MapLegend v-if="scale && layerName" class="tw:absolute tw:bottom-3 tw:start-3" :scale="scale" :layer="layerName" :no-path="d.presentation.data.value?.colormaps.sequential_bad ?? '#e9e8e3'" :clamped="raster.clamped.value.low + raster.clamped.value.high > 0" :run-range="studio.rangeMode === 'run'" />
 
       <template #end><InspectorPanel :cell="cell" :grid="grid.data.value ?? null" /></template>
       <template #bottom><ResultsDrawer /></template>

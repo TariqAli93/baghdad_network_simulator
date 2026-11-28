@@ -4,7 +4,7 @@ import { useI18n } from 'vue-i18n'
 
 import type { Scale } from '@/features/map/raster'
 
-const props = defineProps<{ scale: Scale; layer: string; noPath: string; clamped: boolean }>()
+const props = defineProps<{ scale: Scale; layer: string; noPath: string; clamped: boolean; runRange?: boolean }>()
 const { t } = useI18n()
 
 const gradient = computed(() => {
@@ -48,7 +48,8 @@ const ticks = computed(() => {
       <span class="tw:flex tw:items-center tw:gap-1.5"><span class="legend__sw" :style="{ background: noPath }" />{{ t('studio.results.legendNoPath') }}</span>
       <span class="tw:flex tw:items-center tw:gap-1.5"><span class="legend__sw legend__sw--clear" />{{ t('studio.results.legendIndoor') }}</span>
     </div>
-    <p v-if="clamped && scale.kind === 'seq'" class="tw:mt-1.5 tw:text-ink-3">{{ t('studio.results.legendClamped') }}</p>
+    <p v-if="runRange && scale.kind === 'seq'" class="tw:mt-1.5 tw:text-warn">{{ t('studio.results.legendRunRange') }}</p>
+    <p v-else-if="clamped && scale.kind === 'seq'" class="tw:mt-1.5 tw:text-ink-3">{{ t('studio.results.legendClamped') }}</p>
   </div>
 </template>
 
