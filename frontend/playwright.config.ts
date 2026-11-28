@@ -6,6 +6,9 @@ export default defineConfig({
   testDir: 'tests/e2e',
   timeout: 60_000,
   retries: 0,
+  // one worker: every spec talks to the same server, database and experiments folder (stateful integration
+  // tests); parallel files raced on that shared state (Phase 4: a deleted row checked while another file wrote)
+  workers: 1,
   reporter: [['list']],
   use: {
     baseURL: process.env.BNS_STUDIO_URL ?? 'http://127.0.0.1:8600',

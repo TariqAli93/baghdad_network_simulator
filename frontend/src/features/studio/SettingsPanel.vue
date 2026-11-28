@@ -4,10 +4,11 @@
  * receiver height (both enter the propagation jobs: they need ray tracing). Values are checked by the backend
  * against the core's ranges as they are typed (validation errors appear here and block Save and Simulate).
  */
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import Qty from '@/components/Qty.vue'
+import SourcePanel from '@/features/reports/SourcePanel.vue'
 import { useDesign } from '@/features/studio/design'
 import DesignSection from '@/features/studio/DesignSection.vue'
 import IssueList from '@/features/studio/IssueList.vue'
@@ -61,6 +62,9 @@ const issuesOf = (prefix: string) => ({
   warnings: design.warnings.value.filter((e) => (e.field ?? '').startsWith(prefix)),
 })
 const traces = computed(() => design.traces.value)
+/** radio values with an entry in configs/radio_system.yaml (rain is an atmosphere sensitivity case, not one) */
+const SOURCED = new Set(['interference_activity', 'coverage_threshold', 'noise_figure_db', 'rx_height_m'])
+const sourceOf = ref<string | null>(null)
 </script>
 
 <template>
@@ -77,7 +81,13 @@ const traces = computed(() => design.traces.value)
           <v-slider :id="`radio-${r.key}`" :model-value="c.radio[r.key]" :min="r.min" :max="r.max" :step="r.step" :aria-label="t(`studio.settings.${labels[r.key]}`)" data-testid="radio-load" @update:model-value="(v: number) => setRadio(r.key, v)" />
         </div>
         <v-text-field v-else type="number" :label="t(`studio.settings.${labels[r.key]}`)" :suffix="r.unit" :step="r.step" :model-value="c.radio[r.key]" :data-testid="`radio-${r.key}`" dir="ltr" @update:model-value="(v) => setRadio(r.key, v)" />
+        <button v-if="SOURCED.has(r.key)" type="button" class="tw:justify-self-start tw:text-2xs tw:text-ink-3 tw:underline" :data-testid="`source-${r.key}`" @click="sourceOf = r.key">{{ t('studio.settings.source') }}</button>
       </template>
+      <v-dialog :model-value="!!sourceOf" max-width="560" @update:model-value="(v) => !v && (sourceOf = null)">
+        <v-card class="tw:border tw:border-line tw:p-3" data-testid="source-dialog">
+          <SourcePanel v-if="sourceOf" entity="radio_system" :field="sourceOf" />
+        </v-card>
+      </v-dialog>
       <p class="tw:text-2xs tw:text-ink-3">{{ t('studio.settings.rainNote') }}</p>
       <IssueList v-bind="issuesOf('radio')" />
     </section>

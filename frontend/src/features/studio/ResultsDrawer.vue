@@ -15,6 +15,8 @@ import Chart, { type ChartOption } from '@/components/Chart.vue'
 import ClassificationBadge from '@/components/ClassificationBadge.vue'
 import Qty from '@/components/Qty.vue'
 import ToolbarSelect from '@/components/ToolbarSelect.vue'
+import AutoPlan from '@/features/planning/AutoPlan.vue'
+import type { KeptPlan } from '@/features/planning/reevaluate'
 import { useStudioData } from '@/features/studio/data'
 import { missingFromGeneration, useDesign } from '@/features/studio/design'
 import { useStudioStore } from '@/features/studio/store'
@@ -23,7 +25,13 @@ const { t } = useI18n()
 const studio = useStudioStore()
 const d = useStudioData()
 const design = useDesign()
-const tab = ref<'metrics' | 'cdf' | 'generations' | 'log'>('metrics')
+const tab = ref<'metrics' | 'cdf' | 'generations' | 'autoplan' | 'log'>('metrics')
+/** automatic planning from the cache (bns.app.planning): the kept plan replaces the stations as one undoable edit */
+function keepPlan(plan: KeptPlan): void {
+  studio.edit((draft) => {
+    draft.stations = plan.stations as never
+  })
+}
 
 const colors = computed(() => (d.presentation.data.value?.scenario_colors ?? {}) as Record<string, string>)
 const ghz = (hz: number) => (hz / 1e9).toFixed(hz % 1e8 === 0 ? 1 : 2)
@@ -186,6 +194,7 @@ const logText = computed(() => (jobEvents.data.value?.items ?? []).map(logLine).
         <v-tab value="metrics">{{ t('studio.results.metrics') }}</v-tab>
         <v-tab value="cdf" data-testid="tab-cdf">{{ t('studio.results.cdf') }}</v-tab>
         <v-tab value="generations">{{ t('studio.results.generations') }}</v-tab>
+        <v-tab value="autoplan" data-testid="tab-autoplan">{{ t('studio.results.autoplan') }}</v-tab>
         <v-tab value="log">{{ t('studio.results.log') }}</v-tab>
       </v-tabs>
       <div class="tw:flex-1" />
@@ -314,6 +323,9 @@ const logText = computed(() => (jobEvents.data.value?.items ?? []).map(logLine).
       </table>
     </div>
 
+    <div v-else-if="tab === 'autoplan'" class="tw:min-h-0 tw:flex-1 tw:overflow-auto tw:p-2" data-testid="studio-autoplan">
+      <AutoPlan :config="(studio.config as Record<string, unknown> | null) ?? null" :carrier="studio.carrier" @keep="keepPlan" />
+    </div>
     <div v-else class="tw:min-h-0 tw:flex-1 tw:overflow-auto tw:p-2" data-testid="run-log">
       <p v-if="!job" class="tw:p-2 tw:text-xs tw:text-ink-3">{{ t('job.none') }}</p>
       <template v-else>
