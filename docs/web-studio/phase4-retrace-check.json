@@ -1,0 +1,199 @@
+{
+ "check": "phase 4 closure: independent ray-tracing reproducibility (re-trace vs stored path gain)",
+ "distinction": "phase4-regression-check re-evaluates stored path gain (evaluation code); this check traces again (engine and job definition): different evidence",
+ "recorded_utc": "2026-11-28T21:27:26.423657+00:00",
+ "commit": "586c755",
+ "python": "3.13.9",
+ "platform": "Windows-11-10.0.26300-SP0",
+ "run": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T031824Z",
+ "jobs_traced": 3,
+ "wall_seconds": 31.8,
+ "attempts": [
+  {
+   "attempt": 1,
+   "exit_code": 0,
+   "seconds": 11.44,
+   "batch": 1,
+   "jobs": 1
+  },
+  {
+   "attempt": 1,
+   "exit_code": 0,
+   "seconds": 9.77,
+   "batch": 2,
+   "jobs": 1
+  },
+  {
+   "attempt": 1,
+   "exit_code": 0,
+   "seconds": 10.47,
+   "batch": 3,
+   "jobs": 1
+  }
+ ],
+ "jobs": [
+  {
+   "key": "d603f23eac6c17c45fe38d3a3649a3513b599eae236fccc2400b5f81996d34a5",
+   "shape": [
+    40,
+    40
+   ],
+   "identical": false,
+   "cells_with_path_stored": 1582,
+   "cells_with_path_traced": 1582,
+   "max_abs_diff_db": 22.202706325311212,
+   "median_abs_diff_db": 0.01640923872398048,
+   "p95_abs_diff_db": 0.620958635413178,
+   "p99_abs_diff_db": 1.8766166288634323,
+   "share_cells_over_0_1_db": 0.19469026548672566,
+   "share_cells_over_1_db": 0.0316055625790139,
+   "cells_path_only_in_one": 0,
+   "stored_versions": {
+    "sionna-rt": "2.2.0",
+    "mitsuba": "3.9.1",
+    "drjit": "1.5.0",
+    "numpy": "2.5.5",
+    "shapely": "2.2.0",
+    "pyproj": "3.8.0",
+    "itur": "0.4.0",
+    "python": "3.13.9",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "processor": "Intel64 Family 6 Model 191 Stepping 2, GenuineIntel"
+   },
+   "traced_versions": {
+    "sionna-rt": "2.2.0",
+    "mitsuba": "3.9.1",
+    "drjit": "1.5.0",
+    "numpy": "2.5.5",
+    "shapely": "2.2.0",
+    "pyproj": "3.8.0",
+    "itur": "0.4.0",
+    "python": "3.13.9",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "processor": "Intel64 Family 6 Model 191 Stepping 2, GenuineIntel"
+   },
+   "trace_seconds": 8.783
+  },
+  {
+   "key": "40cad48bc820c3460ff1d4b47cc09539cb4593cf390830cb3b4538cce9e597ce",
+   "shape": [
+    40,
+    40
+   ],
+   "identical": false,
+   "cells_with_path_stored": 1478,
+   "cells_with_path_traced": 1478,
+   "max_abs_diff_db": 0.00011626613186876966,
+   "median_abs_diff_db": 8.93191362649759e-07,
+   "p95_abs_diff_db": 8.287377843885195e-06,
+   "p99_abs_diff_db": 1.878241295116823e-05,
+   "share_cells_over_0_1_db": 0.0,
+   "share_cells_over_1_db": 0.0,
+   "cells_path_only_in_one": 0,
+   "stored_versions": {
+    "sionna-rt": "2.2.0",
+    "mitsuba": "3.9.1",
+    "drjit": "1.5.0",
+    "numpy": "2.5.5",
+    "shapely": "2.2.0",
+    "pyproj": "3.8.0",
+    "itur": "0.4.0",
+    "python": "3.13.9",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "processor": "Intel64 Family 6 Model 191 Stepping 2, GenuineIntel"
+   },
+   "traced_versions": {
+    "sionna-rt": "2.2.0",
+    "mitsuba": "3.9.1",
+    "drjit": "1.5.0",
+    "numpy": "2.5.5",
+    "shapely": "2.2.0",
+    "pyproj": "3.8.0",
+    "itur": "0.4.0",
+    "python": "3.13.9",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "processor": "Intel64 Family 6 Model 191 Stepping 2, GenuineIntel"
+   },
+   "trace_seconds": 8.079
+  },
+  {
+   "key": "e0e01d60d3993fcdf37ce2dc2ed5c98b244ef9855c41676303a2ab2ce2e688aa",
+   "shape": [
+    40,
+    40
+   ],
+   "identical": false,
+   "cells_with_path_stored": 1512,
+   "cells_with_path_traced": 1511,
+   "max_abs_diff_db": 28.315679812559637,
+   "median_abs_diff_db": 0.000293106803994192,
+   "p95_abs_diff_db": 0.19311913002074732,
+   "p99_abs_diff_db": 1.3838987527717714,
+   "share_cells_over_0_1_db": 0.07081403044341496,
+   "share_cells_over_1_db": 0.015221707478491065,
+   "cells_path_only_in_one": 1,
+   "stored_versions": {
+    "sionna-rt": "2.2.0",
+    "mitsuba": "3.9.1",
+    "drjit": "1.5.0",
+    "numpy": "2.5.5",
+    "shapely": "2.2.0",
+    "pyproj": "3.8.0",
+    "itur": "0.4.0",
+    "python": "3.13.9",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "processor": "Intel64 Family 6 Model 191 Stepping 2, GenuineIntel"
+   },
+   "traced_versions": {
+    "sionna-rt": "2.2.0",
+    "mitsuba": "3.9.1",
+    "drjit": "1.5.0",
+    "numpy": "2.5.5",
+    "shapely": "2.2.0",
+    "pyproj": "3.8.0",
+    "itur": "0.4.0",
+    "python": "3.13.9",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "processor": "Intel64 Family 6 Model 191 Stepping 2, GenuineIntel"
+   },
+   "trace_seconds": 8.26
+  }
+ ],
+ "result_impact": {
+  "lte_1800": {
+   "rx_power_dbm_median": {
+    "stored": -35.52860236730556,
+    "retraced": -35.528602641402806
+   },
+   "rx_power_dbm_p5": {
+    "stored": -50.93222158549768,
+    "retraced": -50.932267095864184
+   },
+   "sinr_db_median": {
+    "stored": 26.51230256629195,
+    "retraced": 26.521918201610543
+   },
+   "sinr_db_p5": {
+    "stored": 1.4467975116091996,
+    "retraced": 1.4468981129780716
+   },
+   "rate_median_bps": {
+    "stored": 176208266.83095893,
+    "retraced": 176272009.58801633
+   },
+   "rate_p5_bps": {
+    "stored": 25205087.128590744,
+    "retraced": 25205480.293695386
+   },
+   "interference_over_noise_db_median": {
+    "stored": 30.304525601453708,
+    "retraced": 30.3045263768562
+   },
+   "rate_3gpp_p5_bps": {
+    "stored": 15123052.277154446,
+    "retraced": 15123288.17621723
+   }
+  }
+ },
+ "all_identical": false
+}

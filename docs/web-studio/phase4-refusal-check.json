@@ -1,0 +1,123 @@
+{
+ "check": "phase 4 closure: refused reopenings vs the legacy workspace (read-only)",
+ "rule": "a refusal is a regression only if the legacy page offered the run for opening",
+ "recorded_utc": "2026-11-28T21:23:05.459188+00:00",
+ "commit": "586c755",
+ "python": "3.13.9",
+ "refused": 10,
+ "offered_by_legacy": 0,
+ "by_code": {
+  "monument": 8,
+  "not_a_network": 2
+ },
+ "runs": [
+  {
+   "run_id": "antenna_placement-tahrir_bab_al_sharqi_v2-standard-20261126T131314Z",
+   "kind": "antenna_placement",
+   "studio": "refused",
+   "studio_code": "not_a_network",
+   "invalidated": null,
+   "legacy_offered": false,
+   "legacy_core": "not listed by bns.app.results.list_runs (no summary.json)"
+  },
+  {
+   "run_id": "multi_site-tahrir_bab_al_sharqi_study-osm+fp_3d_globfp-preview-4sites-20261126T150702Z",
+   "kind": "multi_site",
+   "studio": "refused",
+   "studio_code": "monument",
+   "studio_reason": "S2 stands on way/1154123513, a monument, memorial or artwork: never a transmitter site.",
+   "invalidated": true,
+   "invalid_reason": "Sites or candidates on monuments (Freedom Monument way/1154123513, Faeq Hassan mural way/939812415) mapped as buildings; invalid for research interpretation (defect confirmed 2026-11-27).",
+   "legacy_offered": false,
+   "legacy_core": "4 stations, job keys 60/60, exact True"
+  },
+  {
+   "run_id": "multi_site-tahrir_bab_al_sharqi_v2-osm-preview-4sites-20261126T113044Z",
+   "kind": "multi_site",
+   "studio": "refused",
+   "studio_code": "monument",
+   "studio_reason": "S2 stands on way/1154123513, a monument, memorial or artwork: never a transmitter site.",
+   "invalidated": true,
+   "invalid_reason": "Sites or candidates on monuments (Freedom Monument way/1154123513, Faeq Hassan mural way/939812415) mapped as buildings; invalid for research interpretation (defect confirmed 2026-11-27).",
+   "legacy_offered": false,
+   "legacy_core": "4 stations, job keys 60/60, exact True"
+  },
+  {
+   "run_id": "multi_site-tahrir_bab_al_sharqi_v2-osm-preview-4sites-20261126T115405Z",
+   "kind": "multi_site",
+   "studio": "refused",
+   "studio_code": "monument",
+   "studio_reason": "S2 stands on way/1154123513, a monument, memorial or artwork: never a transmitter site.",
+   "invalidated": true,
+   "invalid_reason": "Sites or candidates on monuments (Freedom Monument way/1154123513, Faeq Hassan mural way/939812415) mapped as buildings; invalid for research interpretation (defect confirmed 2026-11-27).",
+   "legacy_offered": false,
+   "legacy_core": "4 stations, job keys 60/60, exact True"
+  },
+  {
+   "run_id": "multi_site-tahrir_bab_al_sharqi_v2-osm-preview-4sites-20261126T121714Z",
+   "kind": "multi_site",
+   "studio": "refused",
+   "studio_code": "monument",
+   "studio_reason": "S2 stands on way/1154123513, a monument, memorial or artwork: never a transmitter site.",
+   "invalidated": true,
+   "invalid_reason": "Sites or candidates on monuments (Freedom Monument way/1154123513, Faeq Hassan mural way/939812415) mapped as buildings; invalid for research interpretation (defect confirmed 2026-11-27).",
+   "legacy_offered": false,
+   "legacy_core": "4 stations, job keys 60/60, exact True"
+  },
+  {
+   "run_id": "single_site-tahrir_bab_al_sharqi_v2-osm-standard-20261126T105044Z",
+   "kind": "single_site",
+   "studio": "refused",
+   "studio_code": "not_a_network",
+   "studio_reason": "Not a network design (kind single_site): only multi-site runs and site plans open as experiments.",
+   "invalidated": false,
+   "invalid_reason": null,
+   "legacy_offered": false,
+   "legacy_core": "raises KeyError: 'sites'"
+  },
+  {
+   "run_id": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120641Z",
+   "kind": "site_plan",
+   "studio": "refused",
+   "studio_code": "monument",
+   "studio_reason": "S2 stands on way/1154123513, a monument, memorial or artwork: never a transmitter site.",
+   "invalidated": true,
+   "invalid_reason": "Sites or candidates on monuments (Freedom Monument way/1154123513, Faeq Hassan mural way/939812415) mapped as buildings; invalid for research interpretation (defect confirmed 2026-11-27).",
+   "legacy_offered": false,
+   "legacy_core": "20 stations, job keys 300/300, exact True"
+  },
+  {
+   "run_id": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120649Z",
+   "kind": "site_plan",
+   "studio": "refused",
+   "studio_code": "monument",
+   "studio_reason": "S2 stands on way/1154123513, a monument, memorial or artwork: never a transmitter site.",
+   "invalidated": true,
+   "invalid_reason": "Sites or candidates on monuments (Freedom Monument way/1154123513, Faeq Hassan mural way/939812415) mapped as buildings; invalid for research interpretation (defect confirmed 2026-11-27).",
+   "legacy_offered": false,
+   "legacy_core": "20 stations, job keys 300/300, exact True"
+  },
+  {
+   "run_id": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120657Z",
+   "kind": "site_plan",
+   "studio": "refused",
+   "studio_code": "monument",
+   "studio_reason": "S2 stands on way/1154123513, a monument, memorial or artwork: never a transmitter site.",
+   "invalidated": true,
+   "invalid_reason": "Sites or candidates on monuments (Freedom Monument way/1154123513, Faeq Hassan mural way/939812415) mapped as buildings; invalid for research interpretation (defect confirmed 2026-11-27).",
+   "legacy_offered": false,
+   "legacy_core": "20 stations, job keys 300/300, exact True"
+  },
+  {
+   "run_id": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120705Z",
+   "kind": "site_plan",
+   "studio": "refused",
+   "studio_code": "monument",
+   "studio_reason": "S2 stands on way/1154123513, a monument, memorial or artwork: never a transmitter site.",
+   "invalidated": true,
+   "invalid_reason": "Sites or candidates on monuments (Freedom Monument way/1154123513, Faeq Hassan mural way/939812415) mapped as buildings; invalid for research interpretation (defect confirmed 2026-11-27).",
+   "legacy_offered": false,
+   "legacy_core": "20 stations, job keys 300/300, exact True"
+  }
+ ]
+}
