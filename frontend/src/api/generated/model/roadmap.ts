@@ -9,7 +9,9 @@ import type { RoadmapStudentNotes } from './roadmapStudentNotes';
 
 export interface Roadmap {
   note: string;
+  /** why the notes file could not be read (it is not overwritten) */
+  notes_problem?: string | null;
   stages: RoadmapStage[];
-  /** outputs/roadmap/student_recommendations.json, read-only (the student's own text) */
+  /** outputs/roadmap/student_recommendations.json (the student's own text; PUT /roadmap/notes/{stage}) */
   student_notes: RoadmapStudentNotes;
 }

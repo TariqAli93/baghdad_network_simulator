@@ -6,6 +6,8 @@
  */
 
 export interface DesignCarrier {
+  /** a candidate 6G preset (bns.app.design_actions.is_candidate_6g) */
+  candidate_6g?: boolean;
   carrier_id: string;
   generation: string;
   transmitting_stations: string[];

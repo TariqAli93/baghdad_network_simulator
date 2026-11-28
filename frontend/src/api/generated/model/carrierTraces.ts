@@ -4,6 +4,7 @@
  * Baghdad Network Simulator — Local Web Studio
  * OpenAPI spec version: 0.1.0
  */
+import type { StationTraces } from './stationTraces';
 
 export interface CarrierTraces {
   cached: number;
@@ -14,6 +15,8 @@ export interface CarrierTraces {
   /** propagation jobs its results need (its own and overlapping carriers') */
   jobs: number;
   missing: number;
+  /** traced k/n of every station: its own sector jobs on this carrier and how many are cached */
+  per_station?: StationTraces[];
   stations: string[];
   transmitting: boolean;
 }

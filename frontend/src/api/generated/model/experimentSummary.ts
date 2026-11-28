@@ -10,6 +10,8 @@ export interface ExperimentSummary {
   area: string;
   backend: string;
   carriers: CarrierBrief[];
+  /** the coverage target a run of it records (bns.app.design_actions.coverage_target): what Simulate and Run again pass to the job */
+  coverage_target?: number | null;
   created_utc: string;
   enabled_stations: number;
   experiment_id: string;

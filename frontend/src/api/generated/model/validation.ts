@@ -6,16 +6,20 @@
  */
 import type { ClassificationOut } from './classificationOut';
 import type { DesignCarrier } from './designCarrier';
+import type { DesignDataset } from './designDataset';
 import type { DesignStation } from './designStation';
 import type { IssueOut } from './issueOut';
 import type { ProfileInUse } from './profileInUse';
 import type { ValidationProfiles } from './validationProfiles';
+import type { ValidationTemplate } from './validationTemplate';
 
 export interface Validation {
   carriers: DesignCarrier[];
   /** what the design would be (ws.classify) */
   classification: ClassificationOut | null;
   classification_note: string | null;
+  /** the dataset's synthetic-height share and rule roofs */
+  dataset?: DesignDataset | null;
   /** departures from the research baseline (recorded in the classification) */
   deviations: string[];
   /** hard technical errors (block Save and Simulate) */
@@ -26,6 +30,8 @@ export interface Validation {
   profiles: ValidationProfiles;
   seconds: number;
   stations: DesignStation[];
+  /** the values a new station takes: the research baseline, then the experiment's template (da.template) */
+  template?: ValidationTemplate;
   /** no error: the design can be saved and simulated */
   valid: boolean;
   /** scientific warnings (never blocking) */

@@ -5,28 +5,194 @@
  * OpenAPI spec version: 0.1.0
  */
 import {
+  useMutation,
   useQuery
 } from '@tanstack/vue-query';
 import type {
   DataTag,
+  MutationFunction,
   QueryClient,
   QueryFunction,
   QueryKey,
+  UseMutationOptions,
+  UseMutationReturnType,
   UseQueryOptions,
   UseQueryReturnType
 } from '@tanstack/vue-query';
 
 import {
+  computed,
+  toValue,
   unref
+} from 'vue';
+import type {
+  MaybeRefOrGetter
 } from 'vue';
 
 import type {
+  HTTPValidationError,
+  ParameterSourceOut,
+  ParameterSources,
   Presentation,
+  RadioOverview,
   Roadmap,
+  SiteReuse,
+  SourceRef,
+  StudentNote,
+  StudentNoteIn,
   Technology
 } from '../model';
 
 import { request } from '../../http';
+
+
+
+
+/**
+ * Every radio-system parameter, rate mapping and scenario: value, unit, status, research-baseline state and
+ * the registry entries it cites.
+ * @summary List Parameter Sources
+ */
+export const listParameterSources = (
+
+ signal?: AbortSignal
+) => {
+
+
+      return request<ParameterSources>(
+      {url: `/api/v1/parameters`, method: 'GET', signal
+    },
+      );
+    }
+
+
+
+
+export const getListParameterSourcesQueryKey = () => {
+    return [
+    'api','v1','parameters'
+    ] as const;
+    }
+
+
+export const getListParameterSourcesQueryOptions = <TData = Awaited<ReturnType<typeof listParameterSources>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listParameterSources>>, TError, TData>>, }
+) => {
+
+const {query: queryOptions} = options ?? {};
+
+  const queryKey =  getListParameterSourcesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listParameterSources>>> = ({ signal }) => listParameterSources(signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listParameterSources>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListParameterSourcesQueryResult = NonNullable<Awaited<ReturnType<typeof listParameterSources>>>
+export type ListParameterSourcesQueryError = unknown
+
+
+/**
+ * Every radio-system parameter, rate mapping and scenario: value, unit, status, research-baseline state and
+ * the registry entries it cites.
+ * @summary List Parameter Sources
+ */
+export function useListParameterSources<TData = Awaited<ReturnType<typeof listParameterSources>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listParameterSources>>, TError, TData>>, }
+ , queryClient?: QueryClient
+ ): UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListParameterSourcesQueryOptions(options)
+
+  const query = useQuery(queryOptions as UseQueryOptions<Awaited<ReturnType<typeof listParameterSources>>, TError, TData>, queryClient) as UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = unref(queryOptions).queryKey as DataTag<QueryKey, TData, TError>;
+
+  return query;
+}
+
+
+
+
+
+
+/**
+ * One parameter with its sources (the link target of a parameter anywhere in the studio).
+ * @summary Get Parameter Source
+ */
+export const getParameterSource = (
+    entity: MaybeRefOrGetter<string>,
+    field: MaybeRefOrGetter<string>,
+ signal?: AbortSignal
+) => {
+      entity = toValue(entity);
+field = toValue(field);
+
+      return request<ParameterSourceOut>(
+      {url: `/api/v1/parameters/${entity}/${field}`, method: 'GET', signal
+    },
+      );
+    }
+
+
+
+
+export const getGetParameterSourceQueryKey = (entity: MaybeRefOrGetter<string>,
+    field: MaybeRefOrGetter<string>,) => {
+    return [
+    'api','v1','parameters',entity,field
+    ] as const;
+    }
+
+
+export const getGetParameterSourceQueryOptions = <TData = Awaited<ReturnType<typeof getParameterSource>>, TError = HTTPValidationError>(entity: MaybeRefOrGetter<string>,
+    field: MaybeRefOrGetter<string>, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getParameterSource>>, TError, TData>>, }
+) => {
+
+const {query: queryOptions} = options ?? {};
+
+  const queryKey =  getGetParameterSourceQueryKey(entity,field);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getParameterSource>>> = ({ signal }) => getParameterSource(entity,field, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: computed(() => toValue(entity) !== null && toValue(entity) !== undefined && toValue(field) !== null && toValue(field) !== undefined), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getParameterSource>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetParameterSourceQueryResult = NonNullable<Awaited<ReturnType<typeof getParameterSource>>>
+export type GetParameterSourceQueryError = HTTPValidationError
+
+
+/**
+ * One parameter with its sources (the link target of a parameter anywhere in the studio).
+ * @summary Get Parameter Source
+ */
+export function useGetParameterSource<TData = Awaited<ReturnType<typeof getParameterSource>>, TError = HTTPValidationError>(
+ entity: MaybeRefOrGetter<string>,
+    field: MaybeRefOrGetter<string>, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getParameterSource>>, TError, TData>>, }
+ , queryClient?: QueryClient
+ ): UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetParameterSourceQueryOptions(entity,field,options)
+
+  const query = useQuery(queryOptions as UseQueryOptions<Awaited<ReturnType<typeof getParameterSource>>, TError, TData>, queryClient) as UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = unref(queryOptions).queryKey as DataTag<QueryKey, TData, TError>;
+
+  return query;
+}
+
+
 
 
 
@@ -87,6 +253,148 @@ export function useGetPresentation<TData = Awaited<ReturnType<typeof getPresenta
   const queryOptions = getGetPresentationQueryOptions(options)
 
   const query = useQuery(queryOptions as UseQueryOptions<Awaited<ReturnType<typeof getPresentation>>, TError, TData>, queryClient) as UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = unref(queryOptions).queryKey as DataTag<QueryKey, TData, TError>;
+
+  return query;
+}
+
+
+
+
+
+
+/**
+ * The legacy Radio page: scenarios with noise power and peak EIRP, and the rate mappings with their sources.
+ * @summary Get Radio Overview
+ */
+export const getRadioOverview = (
+
+ signal?: AbortSignal
+) => {
+
+
+      return request<RadioOverview>(
+      {url: `/api/v1/radio`, method: 'GET', signal
+    },
+      );
+    }
+
+
+
+
+export const getGetRadioOverviewQueryKey = () => {
+    return [
+    'api','v1','radio'
+    ] as const;
+    }
+
+
+export const getGetRadioOverviewQueryOptions = <TData = Awaited<ReturnType<typeof getRadioOverview>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRadioOverview>>, TError, TData>>, }
+) => {
+
+const {query: queryOptions} = options ?? {};
+
+  const queryKey =  getGetRadioOverviewQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getRadioOverview>>> = ({ signal }) => getRadioOverview(signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getRadioOverview>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetRadioOverviewQueryResult = NonNullable<Awaited<ReturnType<typeof getRadioOverview>>>
+export type GetRadioOverviewQueryError = unknown
+
+
+/**
+ * The legacy Radio page: scenarios with noise power and peak EIRP, and the rate mappings with their sources.
+ * @summary Get Radio Overview
+ */
+export function useGetRadioOverview<TData = Awaited<ReturnType<typeof getRadioOverview>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRadioOverview>>, TError, TData>>, }
+ , queryClient?: QueryClient
+ ): UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetRadioOverviewQueryOptions(options)
+
+  const query = useQuery(queryOptions as UseQueryOptions<Awaited<ReturnType<typeof getRadioOverview>>, TError, TData>, queryClient) as UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = unref(queryOptions).queryKey as DataTag<QueryKey, TData, TError>;
+
+  return query;
+}
+
+
+
+
+
+
+/**
+ * The source registry (docs/references.md) as rows.
+ * @summary List References
+ */
+export const listReferences = (
+
+ signal?: AbortSignal
+) => {
+
+
+      return request<SourceRef[]>(
+      {url: `/api/v1/references`, method: 'GET', signal
+    },
+      );
+    }
+
+
+
+
+export const getListReferencesQueryKey = () => {
+    return [
+    'api','v1','references'
+    ] as const;
+    }
+
+
+export const getListReferencesQueryOptions = <TData = Awaited<ReturnType<typeof listReferences>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listReferences>>, TError, TData>>, }
+) => {
+
+const {query: queryOptions} = options ?? {};
+
+  const queryKey =  getListReferencesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listReferences>>> = ({ signal }) => listReferences(signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listReferences>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListReferencesQueryResult = NonNullable<Awaited<ReturnType<typeof listReferences>>>
+export type ListReferencesQueryError = unknown
+
+
+/**
+ * The source registry (docs/references.md) as rows.
+ * @summary List References
+ */
+export function useListReferences<TData = Awaited<ReturnType<typeof listReferences>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listReferences>>, TError, TData>>, }
+ , queryClient?: QueryClient
+ ): UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListReferencesQueryOptions(options)
+
+  const query = useQuery(queryOptions as UseQueryOptions<Awaited<ReturnType<typeof listReferences>>, TError, TData>, queryClient) as UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
   query.queryKey = unref(queryOptions).queryKey as DataTag<QueryKey, TData, TError>;
 
@@ -160,6 +468,156 @@ export function useGetRoadmap<TData = Awaited<ReturnType<typeof getRoadmap>>, TE
   const queryOptions = getGetRoadmapQueryOptions(options)
 
   const query = useQuery(queryOptions as UseQueryOptions<Awaited<ReturnType<typeof getRoadmap>>, TError, TData>, queryClient) as UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = unref(queryOptions).queryKey as DataTag<QueryKey, TData, TError>;
+
+  return query;
+}
+
+
+
+
+
+
+/**
+ * The student's recommendation for one stage, written to outputs/roadmap/student_recommendations.json exactly as
+ * the legacy Roadmap page writes it (the other stages are kept). 409 `note_conflict` with the current note when it
+ * was saved again after the editor opened it.
+ * @summary Save Roadmap Note
+ */
+export const saveRoadmapNote = (
+    stage: MaybeRefOrGetter<string>,
+    studentNoteIn: MaybeRefOrGetter<StudentNoteIn>,
+ signal?: AbortSignal
+) => {
+      stage = toValue(stage);
+studentNoteIn = toValue(studentNoteIn);
+
+      return request<StudentNote>(
+      {url: `/api/v1/roadmap/notes/${stage}`, method: 'PUT',
+      headers: {'Content-Type': 'application/json', },
+      data: studentNoteIn, signal
+    },
+      );
+    }
+
+
+
+
+export const getSaveRoadmapNoteMutationKey = () => ['saveRoadmapNote'] as const;
+
+export const getSaveRoadmapNoteMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveRoadmapNote>>, TError,SaveRoadmapNoteMutationVariables, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof saveRoadmapNote>>, TError,SaveRoadmapNoteMutationVariables, TContext> => {
+
+const mutationKey = getSaveRoadmapNoteMutationKey();
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof saveRoadmapNote>>, SaveRoadmapNoteMutationVariables> = (props) => {
+          const {stage,data} = props ?? {};
+
+          return  saveRoadmapNote(stage,data,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SaveRoadmapNoteMutationResult = NonNullable<Awaited<ReturnType<typeof saveRoadmapNote>>>
+    export type SaveRoadmapNoteMutationBody = StudentNoteIn
+    export type SaveRoadmapNoteMutationError = HTTPValidationError
+    export type SaveRoadmapNoteMutationVariables = {stage: string;data: StudentNoteIn}
+
+    /**
+ * The student's recommendation for one stage, written to outputs/roadmap/student_recommendations.json exactly as
+ * the legacy Roadmap page writes it (the other stages are kept). 409 `note_conflict` with the current note when it
+ * was saved again after the editor opened it.
+ * @summary Save Roadmap Note
+ */
+export const useSaveRoadmapNote = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveRoadmapNote>>, TError,SaveRoadmapNoteMutationVariables, TContext>, }
+ , queryClient?: QueryClient): UseMutationReturnType<
+        Awaited<ReturnType<typeof saveRoadmapNote>>,
+        TError,
+        SaveRoadmapNoteMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSaveRoadmapNoteMutationOptions(options), queryClient);
+    }
+    /**
+ * 5G site reuse at the upper mid-band (bns.app.evidence.site_reuse): for every recorded run in which the same
+ * stations carry the 3.5 GHz carrier and a candidate 6G carrier, the 6G coverage and 5th-percentile rate from the
+ * 5G site set. Recorded values only; none when no such run exists.
+ * @summary Get Site Reuse
+ */
+export const getSiteReuse = (
+
+ signal?: AbortSignal
+) => {
+
+
+      return request<SiteReuse>(
+      {url: `/api/v1/roadmap/site-reuse`, method: 'GET', signal
+    },
+      );
+    }
+
+
+
+
+export const getGetSiteReuseQueryKey = () => {
+    return [
+    'api','v1','roadmap','site-reuse'
+    ] as const;
+    }
+
+
+export const getGetSiteReuseQueryOptions = <TData = Awaited<ReturnType<typeof getSiteReuse>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSiteReuse>>, TError, TData>>, }
+) => {
+
+const {query: queryOptions} = options ?? {};
+
+  const queryKey =  getGetSiteReuseQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getSiteReuse>>> = ({ signal }) => getSiteReuse(signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSiteReuse>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetSiteReuseQueryResult = NonNullable<Awaited<ReturnType<typeof getSiteReuse>>>
+export type GetSiteReuseQueryError = unknown
+
+
+/**
+ * 5G site reuse at the upper mid-band (bns.app.evidence.site_reuse): for every recorded run in which the same
+ * stations carry the 3.5 GHz carrier and a candidate 6G carrier, the 6G coverage and 5th-percentile rate from the
+ * 5G site set. Recorded values only; none when no such run exists.
+ * @summary Get Site Reuse
+ */
+export function useGetSiteReuse<TData = Awaited<ReturnType<typeof getSiteReuse>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSiteReuse>>, TError, TData>>, }
+ , queryClient?: QueryClient
+ ): UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetSiteReuseQueryOptions(options)
+
+  const query = useQuery(queryOptions as UseQueryOptions<Awaited<ReturnType<typeof getSiteReuse>>, TError, TData>, queryClient) as UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
   query.queryKey = unref(queryOptions).queryKey as DataTag<QueryKey, TData, TError>;
 

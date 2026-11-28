@@ -5,24 +5,67 @@
  * OpenAPI spec version: 0.1.0
  */
 import {
+  useMutation,
   useQuery
 } from '@tanstack/vue-query';
 import type {
   DataTag,
+  MutationFunction,
   QueryClient,
   QueryFunction,
   QueryKey,
+  UseMutationOptions,
+  UseMutationReturnType,
   UseQueryOptions,
   UseQueryReturnType
 } from '@tanstack/vue-query';
 
 import {
+  computed,
+  toValue,
   unref
+} from 'vue';
+import type {
+  MaybeRefOrGetter
 } from 'vue';
 
 import type {
+  AutoPlan,
+  AutoPlanIn,
+  AutoPlanStatus,
+  BodyCompareMatlabResults,
+  CompareRunsParams,
+  Comparison,
+  ComparisonCdf,
+  DesignCarrierIn,
+  DifferenceMeta,
+  EngineExperiments,
+  GetDifferenceGridParams,
+  GetDifferenceMetaParams,
+  GetPlanFinalGridMetaParams,
+  GetPlanFinalGridParams,
+  GetReevaluationGridMetaParams,
+  GetReevaluationGridParams,
+  GridMeta,
+  HTTPValidationError,
+  HeightSensitivity,
+  Limitations,
+  MatlabComparison,
+  MatlabExportIn,
+  PlanHistory,
   PlanningOut,
-  ValidationOut
+  ReevaluateIn,
+  Reevaluation,
+  ReevaluationDefaults,
+  RunBands,
+  RunNetwork,
+  RunScope,
+  Scopes,
+  SensitivityAnalyses,
+  SitesVsFrequency,
+  Tr38901Cells,
+  ValidationOut,
+  ValidationRecords
 } from '../model';
 
 import { request } from '../../http';
@@ -31,6 +74,809 @@ import { request } from '../../http';
 
 
 /**
+ * Whether runs are the same experiment (bns.app.results.differences over COMPARABLE), same sites and grid, and
+ * each run's band table for metric vs frequency.
+ * @summary Compare Runs
+ */
+export const compareRuns = (
+    params: MaybeRefOrGetter<CompareRunsParams>,
+ signal?: AbortSignal
+) => {
+      params = toValue(params);
+
+      return request<Comparison>(
+      {url: `/api/v1/analysis/compare`, method: 'GET',
+        params, signal
+    },
+      );
+    }
+
+
+
+
+export const getCompareRunsQueryKey = (params?: MaybeRefOrGetter<CompareRunsParams>,) => {
+    return [
+    'api','v1','analysis','compare', ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getCompareRunsQueryOptions = <TData = Awaited<ReturnType<typeof compareRuns>>, TError = HTTPValidationError>(params: MaybeRefOrGetter<CompareRunsParams>, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof compareRuns>>, TError, TData>>, }
+) => {
+
+const {query: queryOptions} = options ?? {};
+
+  const queryKey =  getCompareRunsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof compareRuns>>> = ({ signal }) => compareRuns(params, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof compareRuns>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type CompareRunsQueryResult = NonNullable<Awaited<ReturnType<typeof compareRuns>>>
+export type CompareRunsQueryError = HTTPValidationError
+
+
+/**
+ * Whether runs are the same experiment (bns.app.results.differences over COMPARABLE), same sites and grid, and
+ * each run's band table for metric vs frequency.
+ * @summary Compare Runs
+ */
+export function useCompareRuns<TData = Awaited<ReturnType<typeof compareRuns>>, TError = HTTPValidationError>(
+ params: MaybeRefOrGetter<CompareRunsParams>, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof compareRuns>>, TError, TData>>, }
+ , queryClient?: QueryClient
+ ): UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getCompareRunsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions as UseQueryOptions<Awaited<ReturnType<typeof compareRuns>>, TError, TData>, queryClient) as UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = unref(queryOptions).queryKey as DataTag<QueryKey, TData, TError>;
+
+  return query;
+}
+
+
+
+
+
+
+/**
+ * @summary Get Difference Grid
+ */
+export const getDifferenceGrid = (
+    params: MaybeRefOrGetter<GetDifferenceGridParams>,
+ signal?: AbortSignal
+) => {
+      params = toValue(params);
+
+      return request<Blob>(
+      {url: `/api/v1/analysis/difference`, method: 'GET',
+        params,
+        responseType: 'blob', signal
+    },
+      );
+    }
+
+
+
+
+export const getGetDifferenceGridQueryKey = (params?: MaybeRefOrGetter<GetDifferenceGridParams>,) => {
+    return [
+    'api','v1','analysis','difference', ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetDifferenceGridQueryOptions = <TData = Awaited<ReturnType<typeof getDifferenceGrid>>, TError = HTTPValidationError>(params: MaybeRefOrGetter<GetDifferenceGridParams>, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDifferenceGrid>>, TError, TData>>, }
+) => {
+
+const {query: queryOptions} = options ?? {};
+
+  const queryKey =  getGetDifferenceGridQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getDifferenceGrid>>> = ({ signal }) => getDifferenceGrid(params, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getDifferenceGrid>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetDifferenceGridQueryResult = NonNullable<Awaited<ReturnType<typeof getDifferenceGrid>>>
+export type GetDifferenceGridQueryError = HTTPValidationError
+
+
+/** @summary Get Difference Grid */
+export function useGetDifferenceGrid<TData = Awaited<ReturnType<typeof getDifferenceGrid>>, TError = HTTPValidationError>(
+ params: MaybeRefOrGetter<GetDifferenceGridParams>, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDifferenceGrid>>, TError, TData>>, }
+ , queryClient?: QueryClient
+ ): UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetDifferenceGridQueryOptions(params,options)
+
+  const query = useQuery(queryOptions as UseQueryOptions<Awaited<ReturnType<typeof getDifferenceGrid>>, TError, TData>, queryClient) as UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = unref(queryOptions).queryKey as DataTag<QueryKey, TData, TError>;
+
+  return query;
+}
+
+
+
+
+
+
+/**
+ * How to read the A/B difference grid B - A (bns.app.results.difference_map) and its symmetric colour limit;
+ * 409 grids_differ when the receiver grids are not recorded identically, 422 for a layer that is not in dB.
+ * @summary Get Difference Meta
+ */
+export const getDifferenceMeta = (
+    params: MaybeRefOrGetter<GetDifferenceMetaParams>,
+ signal?: AbortSignal
+) => {
+      params = toValue(params);
+
+      return request<DifferenceMeta>(
+      {url: `/api/v1/analysis/difference/meta`, method: 'GET',
+        params, signal
+    },
+      );
+    }
+
+
+
+
+export const getGetDifferenceMetaQueryKey = (params?: MaybeRefOrGetter<GetDifferenceMetaParams>,) => {
+    return [
+    'api','v1','analysis','difference','meta', ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetDifferenceMetaQueryOptions = <TData = Awaited<ReturnType<typeof getDifferenceMeta>>, TError = HTTPValidationError>(params: MaybeRefOrGetter<GetDifferenceMetaParams>, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDifferenceMeta>>, TError, TData>>, }
+) => {
+
+const {query: queryOptions} = options ?? {};
+
+  const queryKey =  getGetDifferenceMetaQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getDifferenceMeta>>> = ({ signal }) => getDifferenceMeta(params, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getDifferenceMeta>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetDifferenceMetaQueryResult = NonNullable<Awaited<ReturnType<typeof getDifferenceMeta>>>
+export type GetDifferenceMetaQueryError = HTTPValidationError
+
+
+/**
+ * How to read the A/B difference grid B - A (bns.app.results.difference_map) and its symmetric colour limit;
+ * 409 grids_differ when the receiver grids are not recorded identically, 422 for a layer that is not in dB.
+ * @summary Get Difference Meta
+ */
+export function useGetDifferenceMeta<TData = Awaited<ReturnType<typeof getDifferenceMeta>>, TError = HTTPValidationError>(
+ params: MaybeRefOrGetter<GetDifferenceMetaParams>, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDifferenceMeta>>, TError, TData>>, }
+ , queryClient?: QueryClient
+ ): UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetDifferenceMetaQueryOptions(params,options)
+
+  const query = useQuery(queryOptions as UseQueryOptions<Awaited<ReturnType<typeof getDifferenceMeta>>, TError, TData>, queryClient) as UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = unref(queryOptions).queryKey as DataTag<QueryKey, TData, TError>;
+
+  return query;
+}
+
+
+
+
+
+
+/**
+ * Recorded height-model comparisons (scripts/run_height_sensitivity.py), with their own (path-loss) criterion.
+ * @summary Get Height Sensitivity
+ */
+export const getHeightSensitivity = (
+
+ signal?: AbortSignal
+) => {
+
+
+      return request<HeightSensitivity>(
+      {url: `/api/v1/analysis/height-sensitivity`, method: 'GET', signal
+    },
+      );
+    }
+
+
+
+
+export const getGetHeightSensitivityQueryKey = () => {
+    return [
+    'api','v1','analysis','height-sensitivity'
+    ] as const;
+    }
+
+
+export const getGetHeightSensitivityQueryOptions = <TData = Awaited<ReturnType<typeof getHeightSensitivity>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getHeightSensitivity>>, TError, TData>>, }
+) => {
+
+const {query: queryOptions} = options ?? {};
+
+  const queryKey =  getGetHeightSensitivityQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getHeightSensitivity>>> = ({ signal }) => getHeightSensitivity(signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getHeightSensitivity>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetHeightSensitivityQueryResult = NonNullable<Awaited<ReturnType<typeof getHeightSensitivity>>>
+export type GetHeightSensitivityQueryError = unknown
+
+
+/**
+ * Recorded height-model comparisons (scripts/run_height_sensitivity.py), with their own (path-loss) criterion.
+ * @summary Get Height Sensitivity
+ */
+export function useGetHeightSensitivity<TData = Awaited<ReturnType<typeof getHeightSensitivity>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getHeightSensitivity>>, TError, TData>>, }
+ , queryClient?: QueryClient
+ ): UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetHeightSensitivityQueryOptions(options)
+
+  const query = useQuery(queryOptions as UseQueryOptions<Awaited<ReturnType<typeof getHeightSensitivity>>, TError, TData>, queryClient) as UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = unref(queryOptions).queryKey as DataTag<QueryKey, TData, TError>;
+
+  return query;
+}
+
+
+
+
+
+
+/**
+ * The general limitations every comparison is read with (bns.i18n limitations.general, Arabic and English).
+ * @summary Get Limitations
+ */
+export const getLimitations = (
+
+ signal?: AbortSignal
+) => {
+
+
+      return request<Limitations>(
+      {url: `/api/v1/analysis/limitations`, method: 'GET', signal
+    },
+      );
+    }
+
+
+
+
+export const getGetLimitationsQueryKey = () => {
+    return [
+    'api','v1','analysis','limitations'
+    ] as const;
+    }
+
+
+export const getGetLimitationsQueryOptions = <TData = Awaited<ReturnType<typeof getLimitations>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLimitations>>, TError, TData>>, }
+) => {
+
+const {query: queryOptions} = options ?? {};
+
+  const queryKey =  getGetLimitationsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getLimitations>>> = ({ signal }) => getLimitations(signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getLimitations>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetLimitationsQueryResult = NonNullable<Awaited<ReturnType<typeof getLimitations>>>
+export type GetLimitationsQueryError = unknown
+
+
+/**
+ * The general limitations every comparison is read with (bns.i18n limitations.general, Arabic and English).
+ * @summary Get Limitations
+ */
+export function useGetLimitations<TData = Awaited<ReturnType<typeof getLimitations>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLimitations>>, TError, TData>>, }
+ , queryClient?: QueryClient
+ ): UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetLimitationsQueryOptions(options)
+
+  const query = useQuery(queryOptions as UseQueryOptions<Awaited<ReturnType<typeof getLimitations>>, TError, TData>, queryClient) as UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = unref(queryOptions).queryKey as DataTag<QueryKey, TData, TError>;
+
+  return query;
+}
+
+
+
+
+
+
+/**
+ * The band table of a run (bns.app.evidence.band_table: recorded summaries, never recomputed).
+ * @summary Get Run Bands
+ */
+export const getRunBands = (
+    runId: MaybeRefOrGetter<string>,
+ signal?: AbortSignal
+) => {
+      runId = toValue(runId);
+
+      return request<RunBands>(
+      {url: `/api/v1/analysis/runs/${runId}/bands`, method: 'GET', signal
+    },
+      );
+    }
+
+
+
+
+export const getGetRunBandsQueryKey = (runId: MaybeRefOrGetter<string>,) => {
+    return [
+    'api','v1','analysis','runs',runId,'bands'
+    ] as const;
+    }
+
+
+export const getGetRunBandsQueryOptions = <TData = Awaited<ReturnType<typeof getRunBands>>, TError = HTTPValidationError>(runId: MaybeRefOrGetter<string>, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRunBands>>, TError, TData>>, }
+) => {
+
+const {query: queryOptions} = options ?? {};
+
+  const queryKey =  getGetRunBandsQueryKey(runId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getRunBands>>> = ({ signal }) => getRunBands(runId, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: computed(() => toValue(runId) !== null && toValue(runId) !== undefined), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getRunBands>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetRunBandsQueryResult = NonNullable<Awaited<ReturnType<typeof getRunBands>>>
+export type GetRunBandsQueryError = HTTPValidationError
+
+
+/**
+ * The band table of a run (bns.app.evidence.band_table: recorded summaries, never recomputed).
+ * @summary Get Run Bands
+ */
+export function useGetRunBands<TData = Awaited<ReturnType<typeof getRunBands>>, TError = HTTPValidationError>(
+ runId: MaybeRefOrGetter<string>, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRunBands>>, TError, TData>>, }
+ , queryClient?: QueryClient
+ ): UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetRunBandsQueryOptions(runId,options)
+
+  const query = useQuery(queryOptions as UseQueryOptions<Awaited<ReturnType<typeof getRunBands>>, TError, TData>, queryClient) as UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = unref(queryOptions).queryKey as DataTag<QueryKey, TData, TError>;
+
+  return query;
+}
+
+
+
+
+
+
+/**
+ * The comparison CDF over the outdoor cells (bns.app.results.comparison_cdf): SINR with unreached cells at the
+ * floor, rates positive only for a logarithmic axis; at most 512 points at evenly spaced ranks.
+ * @summary Get Comparison Cdf
+ */
+export const getComparisonCdf = (
+    runId: MaybeRefOrGetter<string>,
+    carrier: MaybeRefOrGetter<string>,
+    metric: MaybeRefOrGetter<string>,
+ signal?: AbortSignal
+) => {
+      runId = toValue(runId);
+carrier = toValue(carrier);
+metric = toValue(metric);
+
+      return request<ComparisonCdf>(
+      {url: `/api/v1/analysis/runs/${runId}/cdf/${carrier}/${metric}`, method: 'GET', signal
+    },
+      );
+    }
+
+
+
+
+export const getGetComparisonCdfQueryKey = (runId: MaybeRefOrGetter<string>,
+    carrier: MaybeRefOrGetter<string>,
+    metric: MaybeRefOrGetter<string>,) => {
+    return [
+    'api','v1','analysis','runs',runId,'cdf',carrier,metric
+    ] as const;
+    }
+
+
+export const getGetComparisonCdfQueryOptions = <TData = Awaited<ReturnType<typeof getComparisonCdf>>, TError = HTTPValidationError>(runId: MaybeRefOrGetter<string>,
+    carrier: MaybeRefOrGetter<string>,
+    metric: MaybeRefOrGetter<string>, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getComparisonCdf>>, TError, TData>>, }
+) => {
+
+const {query: queryOptions} = options ?? {};
+
+  const queryKey =  getGetComparisonCdfQueryKey(runId,carrier,metric);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getComparisonCdf>>> = ({ signal }) => getComparisonCdf(runId,carrier,metric, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: computed(() => toValue(runId) !== null && toValue(runId) !== undefined && toValue(carrier) !== null && toValue(carrier) !== undefined && toValue(metric) !== null && toValue(metric) !== undefined), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getComparisonCdf>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetComparisonCdfQueryResult = NonNullable<Awaited<ReturnType<typeof getComparisonCdf>>>
+export type GetComparisonCdfQueryError = HTTPValidationError
+
+
+/**
+ * The comparison CDF over the outdoor cells (bns.app.results.comparison_cdf): SINR with unreached cells at the
+ * floor, rates positive only for a logarithmic axis; at most 512 points at evenly spaced ranks.
+ * @summary Get Comparison Cdf
+ */
+export function useGetComparisonCdf<TData = Awaited<ReturnType<typeof getComparisonCdf>>, TError = HTTPValidationError>(
+ runId: MaybeRefOrGetter<string>,
+    carrier: MaybeRefOrGetter<string>,
+    metric: MaybeRefOrGetter<string>, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getComparisonCdf>>, TError, TData>>, }
+ , queryClient?: QueryClient
+ ): UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetComparisonCdfQueryOptions(runId,carrier,metric,options)
+
+  const query = useQuery(queryOptions as UseQueryOptions<Awaited<ReturnType<typeof getComparisonCdf>>, TError, TData>, queryClient) as UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = unref(queryOptions).queryKey as DataTag<QueryKey, TData, TError>;
+
+  return query;
+}
+
+
+
+
+
+
+/**
+ * The network against each site alone, the additions that lowered coverage and the coverage growth in the
+ * given order, as the multi-site run recorded them.
+ * @summary Get Run Network
+ */
+export const getRunNetwork = (
+    runId: MaybeRefOrGetter<string>,
+ signal?: AbortSignal
+) => {
+      runId = toValue(runId);
+
+      return request<RunNetwork>(
+      {url: `/api/v1/analysis/runs/${runId}/network`, method: 'GET', signal
+    },
+      );
+    }
+
+
+
+
+export const getGetRunNetworkQueryKey = (runId: MaybeRefOrGetter<string>,) => {
+    return [
+    'api','v1','analysis','runs',runId,'network'
+    ] as const;
+    }
+
+
+export const getGetRunNetworkQueryOptions = <TData = Awaited<ReturnType<typeof getRunNetwork>>, TError = HTTPValidationError>(runId: MaybeRefOrGetter<string>, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRunNetwork>>, TError, TData>>, }
+) => {
+
+const {query: queryOptions} = options ?? {};
+
+  const queryKey =  getGetRunNetworkQueryKey(runId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getRunNetwork>>> = ({ signal }) => getRunNetwork(runId, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: computed(() => toValue(runId) !== null && toValue(runId) !== undefined), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getRunNetwork>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetRunNetworkQueryResult = NonNullable<Awaited<ReturnType<typeof getRunNetwork>>>
+export type GetRunNetworkQueryError = HTTPValidationError
+
+
+/**
+ * The network against each site alone, the additions that lowered coverage and the coverage growth in the
+ * given order, as the multi-site run recorded them.
+ * @summary Get Run Network
+ */
+export function useGetRunNetwork<TData = Awaited<ReturnType<typeof getRunNetwork>>, TError = HTTPValidationError>(
+ runId: MaybeRefOrGetter<string>, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRunNetwork>>, TError, TData>>, }
+ , queryClient?: QueryClient
+ ): UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetRunNetworkQueryOptions(runId,options)
+
+  const query = useQuery(queryOptions as UseQueryOptions<Awaited<ReturnType<typeof getRunNetwork>>, TError, TData>, queryClient) as UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = unref(queryOptions).queryKey as DataTag<QueryKey, TData, TError>;
+
+  return query;
+}
+
+
+
+
+
+
+/**
+ * Recorded threshold x load sweeps (scripts/run_sensitivity.py): coverage vs threshold per load, all sites and
+ * site 1 alone, the reference threshold from the record.
+ * @summary Get Sensitivity
+ */
+export const getSensitivity = (
+
+ signal?: AbortSignal
+) => {
+
+
+      return request<SensitivityAnalyses>(
+      {url: `/api/v1/analysis/sensitivity`, method: 'GET', signal
+    },
+      );
+    }
+
+
+
+
+export const getGetSensitivityQueryKey = () => {
+    return [
+    'api','v1','analysis','sensitivity'
+    ] as const;
+    }
+
+
+export const getGetSensitivityQueryOptions = <TData = Awaited<ReturnType<typeof getSensitivity>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSensitivity>>, TError, TData>>, }
+) => {
+
+const {query: queryOptions} = options ?? {};
+
+  const queryKey =  getGetSensitivityQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getSensitivity>>> = ({ signal }) => getSensitivity(signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSensitivity>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetSensitivityQueryResult = NonNullable<Awaited<ReturnType<typeof getSensitivity>>>
+export type GetSensitivityQueryError = unknown
+
+
+/**
+ * Recorded threshold x load sweeps (scripts/run_sensitivity.py): coverage vs threshold per load, all sites and
+ * site 1 alone, the reference threshold from the record.
+ * @summary Get Sensitivity
+ */
+export function useGetSensitivity<TData = Awaited<ReturnType<typeof getSensitivity>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSensitivity>>, TError, TData>>, }
+ , queryClient?: QueryClient
+ ): UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetSensitivityQueryOptions(options)
+
+  const query = useQuery(queryOptions as UseQueryOptions<Awaited<ReturnType<typeof getSensitivity>>, TError, TData>, queryClient) as UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = unref(queryOptions).queryKey as DataTag<QueryKey, TData, TError>;
+
+  return query;
+}
+
+
+
+
+
+
+/**
+ * The workspace's automatic planning: the interference-aware SINR greedy over every station of the design
+ * (bns.app.planning.plan_design), from the path-gain cache only; 409 traces_missing with the counts otherwise (no
+ * tracing). kept_stations is the design with exactly the plan switched on. Nothing is saved.
+ * @summary Auto Plan Design
+ */
+export const autoPlanDesign = (
+    autoPlanIn: MaybeRefOrGetter<AutoPlanIn>,
+ signal?: AbortSignal
+) => {
+      autoPlanIn = toValue(autoPlanIn);
+
+      return request<AutoPlan>(
+      {url: `/api/v1/planning/auto`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: autoPlanIn, signal
+    },
+      );
+    }
+
+
+
+
+export const getAutoPlanDesignMutationKey = () => ['autoPlanDesign'] as const;
+
+export const getAutoPlanDesignMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof autoPlanDesign>>, TError,AutoPlanDesignMutationVariables, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof autoPlanDesign>>, TError,AutoPlanDesignMutationVariables, TContext> => {
+
+const mutationKey = getAutoPlanDesignMutationKey();
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof autoPlanDesign>>, AutoPlanDesignMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  autoPlanDesign(data,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AutoPlanDesignMutationResult = NonNullable<Awaited<ReturnType<typeof autoPlanDesign>>>
+    export type AutoPlanDesignMutationBody = AutoPlanIn
+    export type AutoPlanDesignMutationError = HTTPValidationError
+    export type AutoPlanDesignMutationVariables = {data: AutoPlanIn}
+
+    /**
+ * The workspace's automatic planning: the interference-aware SINR greedy over every station of the design
+ * (bns.app.planning.plan_design), from the path-gain cache only; 409 traces_missing with the counts otherwise (no
+ * tracing). kept_stations is the design with exactly the plan switched on. Nothing is saved.
+ * @summary Auto Plan Design
+ */
+export const useAutoPlanDesign = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof autoPlanDesign>>, TError,AutoPlanDesignMutationVariables, TContext>, }
+ , queryClient?: QueryClient): UseMutationReturnType<
+        Awaited<ReturnType<typeof autoPlanDesign>>,
+        TError,
+        AutoPlanDesignMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAutoPlanDesignMutationOptions(options), queryClient);
+    }
+    /**
+ * Whether the design can be planned on the carrier from the cache (more than one transmitter; every trace of
+ * every station, overlapping carriers included, cached) and the research-baseline coverage target.
+ * @summary Get Auto Plan Status
+ */
+export const getAutoPlanStatus = (
+    designCarrierIn: MaybeRefOrGetter<DesignCarrierIn>,
+ signal?: AbortSignal
+) => {
+      designCarrierIn = toValue(designCarrierIn);
+
+      return request<AutoPlanStatus>(
+      {url: `/api/v1/planning/auto/status`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: designCarrierIn, signal
+    },
+      );
+    }
+
+
+
+
+export const getGetAutoPlanStatusMutationKey = () => ['getAutoPlanStatus'] as const;
+
+export const getGetAutoPlanStatusMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof getAutoPlanStatus>>, TError,GetAutoPlanStatusMutationVariables, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof getAutoPlanStatus>>, TError,GetAutoPlanStatusMutationVariables, TContext> => {
+
+const mutationKey = getGetAutoPlanStatusMutationKey();
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof getAutoPlanStatus>>, GetAutoPlanStatusMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  getAutoPlanStatus(data,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type GetAutoPlanStatusMutationResult = NonNullable<Awaited<ReturnType<typeof getAutoPlanStatus>>>
+    export type GetAutoPlanStatusMutationBody = DesignCarrierIn
+    export type GetAutoPlanStatusMutationError = HTTPValidationError
+    export type GetAutoPlanStatusMutationVariables = {data: DesignCarrierIn}
+
+    /**
+ * Whether the design can be planned on the carrier from the cache (more than one transmitter; every trace of
+ * every station, overlapping carriers included, cached) and the research-baseline coverage target.
+ * @summary Get Auto Plan Status
+ */
+export const useGetAutoPlanStatus = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof getAutoPlanStatus>>, TError,GetAutoPlanStatusMutationVariables, TContext>, }
+ , queryClient?: QueryClient): UseMutationReturnType<
+        Awaited<ReturnType<typeof getAutoPlanStatus>>,
+        TError,
+        GetAutoPlanStatusMutationVariables,
+        TContext
+      > => {
+      return useMutation(getGetAutoPlanStatusMutationOptions(options), queryClient);
+    }
+    /**
  * @summary List Site Plans
  */
 export const listSitePlans = (
@@ -98,6 +944,697 @@ export function useListSitePlans<TData = Awaited<ReturnType<typeof listSitePlans
 
 
 /**
+ * @summary Get Plan Final Grid
+ */
+export const getPlanFinalGrid = (
+    runId: MaybeRefOrGetter<string>,
+    carrier: MaybeRefOrGetter<string>,
+    layer: MaybeRefOrGetter<string>,
+    params?: MaybeRefOrGetter<GetPlanFinalGridParams>,
+ signal?: AbortSignal
+) => {
+      runId = toValue(runId);
+carrier = toValue(carrier);
+layer = toValue(layer);
+params = toValue(params);
+
+      return request<Blob>(
+      {url: `/api/v1/planning/plans/${runId}/final/${carrier}/${layer}`, method: 'GET',
+        params,
+        responseType: 'blob', signal
+    },
+      );
+    }
+
+
+
+
+export const getGetPlanFinalGridQueryKey = (runId: MaybeRefOrGetter<string>,
+    carrier: MaybeRefOrGetter<string>,
+    layer: MaybeRefOrGetter<string>,
+    params?: MaybeRefOrGetter<GetPlanFinalGridParams>,) => {
+    return [
+    'api','v1','planning','plans',runId,'final',carrier,layer, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetPlanFinalGridQueryOptions = <TData = Awaited<ReturnType<typeof getPlanFinalGrid>>, TError = HTTPValidationError>(runId: MaybeRefOrGetter<string>,
+    carrier: MaybeRefOrGetter<string>,
+    layer: MaybeRefOrGetter<string>,
+    params?: MaybeRefOrGetter<GetPlanFinalGridParams>, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPlanFinalGrid>>, TError, TData>>, }
+) => {
+
+const {query: queryOptions} = options ?? {};
+
+  const queryKey =  getGetPlanFinalGridQueryKey(runId,carrier,layer,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPlanFinalGrid>>> = ({ signal }) => getPlanFinalGrid(runId,carrier,layer,params, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: computed(() => toValue(runId) !== null && toValue(runId) !== undefined && toValue(carrier) !== null && toValue(carrier) !== undefined && toValue(layer) !== null && toValue(layer) !== undefined), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPlanFinalGrid>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetPlanFinalGridQueryResult = NonNullable<Awaited<ReturnType<typeof getPlanFinalGrid>>>
+export type GetPlanFinalGridQueryError = HTTPValidationError
+
+
+/** @summary Get Plan Final Grid */
+export function useGetPlanFinalGrid<TData = Awaited<ReturnType<typeof getPlanFinalGrid>>, TError = HTTPValidationError>(
+ runId: MaybeRefOrGetter<string>,
+    carrier: MaybeRefOrGetter<string>,
+    layer: MaybeRefOrGetter<string>,
+    params?: MaybeRefOrGetter<GetPlanFinalGridParams>, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPlanFinalGrid>>, TError, TData>>, }
+ , queryClient?: QueryClient
+ ): UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetPlanFinalGridQueryOptions(runId,carrier,layer,params,options)
+
+  const query = useQuery(queryOptions as UseQueryOptions<Awaited<ReturnType<typeof getPlanFinalGrid>>, TError, TData>, queryClient) as UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = unref(queryOptions).queryKey as DataTag<QueryKey, TData, TError>;
+
+  return query;
+}
+
+
+
+
+
+
+/**
+ * A final map of a plan or network run: covered, uncovered (bns.app.planning.final_layer), sinr_db,
+ * serving_site (index into the selected sites in selection order).
+ * @summary Get Plan Final Grid Meta
+ */
+export const getPlanFinalGridMeta = (
+    runId: MaybeRefOrGetter<string>,
+    carrier: MaybeRefOrGetter<string>,
+    layer: MaybeRefOrGetter<string>,
+    params?: MaybeRefOrGetter<GetPlanFinalGridMetaParams>,
+ signal?: AbortSignal
+) => {
+      runId = toValue(runId);
+carrier = toValue(carrier);
+layer = toValue(layer);
+params = toValue(params);
+
+      return request<GridMeta>(
+      {url: `/api/v1/planning/plans/${runId}/final/${carrier}/${layer}/meta`, method: 'GET',
+        params, signal
+    },
+      );
+    }
+
+
+
+
+export const getGetPlanFinalGridMetaQueryKey = (runId: MaybeRefOrGetter<string>,
+    carrier: MaybeRefOrGetter<string>,
+    layer: MaybeRefOrGetter<string>,
+    params?: MaybeRefOrGetter<GetPlanFinalGridMetaParams>,) => {
+    return [
+    'api','v1','planning','plans',runId,'final',carrier,layer,'meta', ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetPlanFinalGridMetaQueryOptions = <TData = Awaited<ReturnType<typeof getPlanFinalGridMeta>>, TError = HTTPValidationError>(runId: MaybeRefOrGetter<string>,
+    carrier: MaybeRefOrGetter<string>,
+    layer: MaybeRefOrGetter<string>,
+    params?: MaybeRefOrGetter<GetPlanFinalGridMetaParams>, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPlanFinalGridMeta>>, TError, TData>>, }
+) => {
+
+const {query: queryOptions} = options ?? {};
+
+  const queryKey =  getGetPlanFinalGridMetaQueryKey(runId,carrier,layer,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPlanFinalGridMeta>>> = ({ signal }) => getPlanFinalGridMeta(runId,carrier,layer,params, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: computed(() => toValue(runId) !== null && toValue(runId) !== undefined && toValue(carrier) !== null && toValue(carrier) !== undefined && toValue(layer) !== null && toValue(layer) !== undefined), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPlanFinalGridMeta>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetPlanFinalGridMetaQueryResult = NonNullable<Awaited<ReturnType<typeof getPlanFinalGridMeta>>>
+export type GetPlanFinalGridMetaQueryError = HTTPValidationError
+
+
+/**
+ * A final map of a plan or network run: covered, uncovered (bns.app.planning.final_layer), sinr_db,
+ * serving_site (index into the selected sites in selection order).
+ * @summary Get Plan Final Grid Meta
+ */
+export function useGetPlanFinalGridMeta<TData = Awaited<ReturnType<typeof getPlanFinalGridMeta>>, TError = HTTPValidationError>(
+ runId: MaybeRefOrGetter<string>,
+    carrier: MaybeRefOrGetter<string>,
+    layer: MaybeRefOrGetter<string>,
+    params?: MaybeRefOrGetter<GetPlanFinalGridMetaParams>, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPlanFinalGridMeta>>, TError, TData>>, }
+ , queryClient?: QueryClient
+ ): UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetPlanFinalGridMetaQueryOptions(runId,carrier,layer,params,options)
+
+  const query = useQuery(queryOptions as UseQueryOptions<Awaited<ReturnType<typeof getPlanFinalGridMeta>>, TError, TData>, queryClient) as UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = unref(queryOptions).queryKey as DataTag<QueryKey, TData, TError>;
+
+  return query;
+}
+
+
+
+
+
+
+/**
+ * Every candidate the greedy evaluated at every step (selection_history.csv), as recorded.
+ * @summary Get Plan History
+ */
+export const getPlanHistory = (
+    runId: MaybeRefOrGetter<string>,
+ signal?: AbortSignal
+) => {
+      runId = toValue(runId);
+
+      return request<PlanHistory>(
+      {url: `/api/v1/planning/plans/${runId}/history`, method: 'GET', signal
+    },
+      );
+    }
+
+
+
+
+export const getGetPlanHistoryQueryKey = (runId: MaybeRefOrGetter<string>,) => {
+    return [
+    'api','v1','planning','plans',runId,'history'
+    ] as const;
+    }
+
+
+export const getGetPlanHistoryQueryOptions = <TData = Awaited<ReturnType<typeof getPlanHistory>>, TError = HTTPValidationError>(runId: MaybeRefOrGetter<string>, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPlanHistory>>, TError, TData>>, }
+) => {
+
+const {query: queryOptions} = options ?? {};
+
+  const queryKey =  getGetPlanHistoryQueryKey(runId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPlanHistory>>> = ({ signal }) => getPlanHistory(runId, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: computed(() => toValue(runId) !== null && toValue(runId) !== undefined), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPlanHistory>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetPlanHistoryQueryResult = NonNullable<Awaited<ReturnType<typeof getPlanHistory>>>
+export type GetPlanHistoryQueryError = HTTPValidationError
+
+
+/**
+ * Every candidate the greedy evaluated at every step (selection_history.csv), as recorded.
+ * @summary Get Plan History
+ */
+export function useGetPlanHistory<TData = Awaited<ReturnType<typeof getPlanHistory>>, TError = HTTPValidationError>(
+ runId: MaybeRefOrGetter<string>, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPlanHistory>>, TError, TData>>, }
+ , queryClient?: QueryClient
+ ): UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetPlanHistoryQueryOptions(runId,options)
+
+  const query = useQuery(queryOptions as UseQueryOptions<Awaited<ReturnType<typeof getPlanHistory>>, TError, TData>, queryClient) as UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = unref(queryOptions).queryKey as DataTag<QueryKey, TData, TError>;
+
+  return query;
+}
+
+
+
+
+
+
+/**
+ * @summary Get Plan History File
+ */
+export const getPlanHistoryFile = (
+    runId: MaybeRefOrGetter<string>,
+ signal?: AbortSignal
+) => {
+      runId = toValue(runId);
+
+      return request<Blob>(
+      {url: `/api/v1/planning/plans/${runId}/history.csv`, method: 'GET',
+        responseType: 'blob', signal
+    },
+      );
+    }
+
+
+
+
+export const getGetPlanHistoryFileQueryKey = (runId: MaybeRefOrGetter<string>,) => {
+    return [
+    'api','v1','planning','plans',runId,'history.csv'
+    ] as const;
+    }
+
+
+export const getGetPlanHistoryFileQueryOptions = <TData = Awaited<ReturnType<typeof getPlanHistoryFile>>, TError = HTTPValidationError>(runId: MaybeRefOrGetter<string>, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPlanHistoryFile>>, TError, TData>>, }
+) => {
+
+const {query: queryOptions} = options ?? {};
+
+  const queryKey =  getGetPlanHistoryFileQueryKey(runId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPlanHistoryFile>>> = ({ signal }) => getPlanHistoryFile(runId, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: computed(() => toValue(runId) !== null && toValue(runId) !== undefined), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPlanHistoryFile>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetPlanHistoryFileQueryResult = NonNullable<Awaited<ReturnType<typeof getPlanHistoryFile>>>
+export type GetPlanHistoryFileQueryError = HTTPValidationError
+
+
+/** @summary Get Plan History File */
+export function useGetPlanHistoryFile<TData = Awaited<ReturnType<typeof getPlanHistoryFile>>, TError = HTTPValidationError>(
+ runId: MaybeRefOrGetter<string>, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPlanHistoryFile>>, TError, TData>>, }
+ , queryClient?: QueryClient
+ ): UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetPlanHistoryFileQueryOptions(runId,options)
+
+  const query = useQuery(queryOptions as UseQueryOptions<Awaited<ReturnType<typeof getPlanHistoryFile>>, TError, TData>, queryClient) as UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = unref(queryOptions).queryKey as DataTag<QueryKey, TData, TError>;
+
+  return query;
+}
+
+
+
+
+
+
+/**
+ * The network of the chosen sites and the SINR greedy with these values (bns.app.planning.evaluate, greedy),
+ * from the cached path gain only. Values other than the recorded ones are a labelled sensitivity case.
+ * @summary Reevaluate Plan
+ */
+export const reevaluatePlan = (
+    reevaluateIn: MaybeRefOrGetter<ReevaluateIn>,
+ signal?: AbortSignal
+) => {
+      reevaluateIn = toValue(reevaluateIn);
+
+      return request<Reevaluation>(
+      {url: `/api/v1/planning/reevaluate`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: reevaluateIn, signal
+    },
+      );
+    }
+
+
+
+
+export const getReevaluatePlanMutationKey = () => ['reevaluatePlan'] as const;
+
+export const getReevaluatePlanMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reevaluatePlan>>, TError,ReevaluatePlanMutationVariables, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof reevaluatePlan>>, TError,ReevaluatePlanMutationVariables, TContext> => {
+
+const mutationKey = getReevaluatePlanMutationKey();
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof reevaluatePlan>>, ReevaluatePlanMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  reevaluatePlan(data,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReevaluatePlanMutationResult = NonNullable<Awaited<ReturnType<typeof reevaluatePlan>>>
+    export type ReevaluatePlanMutationBody = ReevaluateIn
+    export type ReevaluatePlanMutationError = HTTPValidationError
+    export type ReevaluatePlanMutationVariables = {data: ReevaluateIn}
+
+    /**
+ * The network of the chosen sites and the SINR greedy with these values (bns.app.planning.evaluate, greedy),
+ * from the cached path gain only. Values other than the recorded ones are a labelled sensitivity case.
+ * @summary Reevaluate Plan
+ */
+export const useReevaluatePlan = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reevaluatePlan>>, TError,ReevaluatePlanMutationVariables, TContext>, }
+ , queryClient?: QueryClient): UseMutationReturnType<
+        Awaited<ReturnType<typeof reevaluatePlan>>,
+        TError,
+        ReevaluatePlanMutationVariables,
+        TContext
+      > => {
+      return useMutation(getReevaluatePlanMutationOptions(options), queryClient);
+    }
+    /**
+ * @summary Get Reevaluation Grid
+ */
+export const getReevaluationGrid = (
+    evaluationId: MaybeRefOrGetter<string>,
+    layer: MaybeRefOrGetter<string>,
+    params?: MaybeRefOrGetter<GetReevaluationGridParams>,
+ signal?: AbortSignal
+) => {
+      evaluationId = toValue(evaluationId);
+layer = toValue(layer);
+params = toValue(params);
+
+      return request<Blob>(
+      {url: `/api/v1/planning/reevaluations/${evaluationId}/grids/${layer}`, method: 'GET',
+        params,
+        responseType: 'blob', signal
+    },
+      );
+    }
+
+
+
+
+export const getGetReevaluationGridQueryKey = (evaluationId: MaybeRefOrGetter<string>,
+    layer: MaybeRefOrGetter<string>,
+    params?: MaybeRefOrGetter<GetReevaluationGridParams>,) => {
+    return [
+    'api','v1','planning','reevaluations',evaluationId,'grids',layer, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetReevaluationGridQueryOptions = <TData = Awaited<ReturnType<typeof getReevaluationGrid>>, TError = HTTPValidationError>(evaluationId: MaybeRefOrGetter<string>,
+    layer: MaybeRefOrGetter<string>,
+    params?: MaybeRefOrGetter<GetReevaluationGridParams>, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReevaluationGrid>>, TError, TData>>, }
+) => {
+
+const {query: queryOptions} = options ?? {};
+
+  const queryKey =  getGetReevaluationGridQueryKey(evaluationId,layer,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getReevaluationGrid>>> = ({ signal }) => getReevaluationGrid(evaluationId,layer,params, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: computed(() => toValue(evaluationId) !== null && toValue(evaluationId) !== undefined && toValue(layer) !== null && toValue(layer) !== undefined), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getReevaluationGrid>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetReevaluationGridQueryResult = NonNullable<Awaited<ReturnType<typeof getReevaluationGrid>>>
+export type GetReevaluationGridQueryError = HTTPValidationError
+
+
+/** @summary Get Reevaluation Grid */
+export function useGetReevaluationGrid<TData = Awaited<ReturnType<typeof getReevaluationGrid>>, TError = HTTPValidationError>(
+ evaluationId: MaybeRefOrGetter<string>,
+    layer: MaybeRefOrGetter<string>,
+    params?: MaybeRefOrGetter<GetReevaluationGridParams>, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReevaluationGrid>>, TError, TData>>, }
+ , queryClient?: QueryClient
+ ): UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetReevaluationGridQueryOptions(evaluationId,layer,params,options)
+
+  const query = useQuery(queryOptions as UseQueryOptions<Awaited<ReturnType<typeof getReevaluationGrid>>, TError, TData>, queryClient) as UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = unref(queryOptions).queryKey as DataTag<QueryKey, TData, TError>;
+
+  return query;
+}
+
+
+
+
+
+
+/**
+ * @summary Get Reevaluation Grid Meta
+ */
+export const getReevaluationGridMeta = (
+    evaluationId: MaybeRefOrGetter<string>,
+    layer: MaybeRefOrGetter<string>,
+    params?: MaybeRefOrGetter<GetReevaluationGridMetaParams>,
+ signal?: AbortSignal
+) => {
+      evaluationId = toValue(evaluationId);
+layer = toValue(layer);
+params = toValue(params);
+
+      return request<GridMeta>(
+      {url: `/api/v1/planning/reevaluations/${evaluationId}/grids/${layer}/meta`, method: 'GET',
+        params, signal
+    },
+      );
+    }
+
+
+
+
+export const getGetReevaluationGridMetaQueryKey = (evaluationId: MaybeRefOrGetter<string>,
+    layer: MaybeRefOrGetter<string>,
+    params?: MaybeRefOrGetter<GetReevaluationGridMetaParams>,) => {
+    return [
+    'api','v1','planning','reevaluations',evaluationId,'grids',layer,'meta', ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetReevaluationGridMetaQueryOptions = <TData = Awaited<ReturnType<typeof getReevaluationGridMeta>>, TError = HTTPValidationError>(evaluationId: MaybeRefOrGetter<string>,
+    layer: MaybeRefOrGetter<string>,
+    params?: MaybeRefOrGetter<GetReevaluationGridMetaParams>, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReevaluationGridMeta>>, TError, TData>>, }
+) => {
+
+const {query: queryOptions} = options ?? {};
+
+  const queryKey =  getGetReevaluationGridMetaQueryKey(evaluationId,layer,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getReevaluationGridMeta>>> = ({ signal }) => getReevaluationGridMeta(evaluationId,layer,params, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: computed(() => toValue(evaluationId) !== null && toValue(evaluationId) !== undefined && toValue(layer) !== null && toValue(layer) !== undefined), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getReevaluationGridMeta>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetReevaluationGridMetaQueryResult = NonNullable<Awaited<ReturnType<typeof getReevaluationGridMeta>>>
+export type GetReevaluationGridMetaQueryError = HTTPValidationError
+
+
+/** @summary Get Reevaluation Grid Meta */
+export function useGetReevaluationGridMeta<TData = Awaited<ReturnType<typeof getReevaluationGridMeta>>, TError = HTTPValidationError>(
+ evaluationId: MaybeRefOrGetter<string>,
+    layer: MaybeRefOrGetter<string>,
+    params?: MaybeRefOrGetter<GetReevaluationGridMetaParams>, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReevaluationGridMeta>>, TError, TData>>, }
+ , queryClient?: QueryClient
+ ): UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetReevaluationGridMetaQueryOptions(evaluationId,layer,params,options)
+
+  const query = useQuery(queryOptions as UseQueryOptions<Awaited<ReturnType<typeof getReevaluationGridMeta>>, TError, TData>, queryClient) as UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = unref(queryOptions).queryKey as DataTag<QueryKey, TData, TError>;
+
+  return query;
+}
+
+
+
+
+
+
+/**
+ * Where a re-evaluation starts (bns.app.planning.defaults: the recorded selection, target, load, threshold;
+ * nothing assumed), the candidates, parameter changes since the run, and whether the recorded selection reproduces
+ * the recorded final network exactly from the cache. 409 not_reevaluable when a trace is missing.
+ * @summary Get Reevaluation Defaults
+ */
+export const getReevaluationDefaults = (
+    runId: MaybeRefOrGetter<string>,
+    carrier: MaybeRefOrGetter<string>,
+ signal?: AbortSignal
+) => {
+      runId = toValue(runId);
+carrier = toValue(carrier);
+
+      return request<ReevaluationDefaults>(
+      {url: `/api/v1/planning/runs/${runId}/reevaluation/${carrier}`, method: 'GET', signal
+    },
+      );
+    }
+
+
+
+
+export const getGetReevaluationDefaultsQueryKey = (runId: MaybeRefOrGetter<string>,
+    carrier: MaybeRefOrGetter<string>,) => {
+    return [
+    'api','v1','planning','runs',runId,'reevaluation',carrier
+    ] as const;
+    }
+
+
+export const getGetReevaluationDefaultsQueryOptions = <TData = Awaited<ReturnType<typeof getReevaluationDefaults>>, TError = HTTPValidationError>(runId: MaybeRefOrGetter<string>,
+    carrier: MaybeRefOrGetter<string>, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReevaluationDefaults>>, TError, TData>>, }
+) => {
+
+const {query: queryOptions} = options ?? {};
+
+  const queryKey =  getGetReevaluationDefaultsQueryKey(runId,carrier);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getReevaluationDefaults>>> = ({ signal }) => getReevaluationDefaults(runId,carrier, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: computed(() => toValue(runId) !== null && toValue(runId) !== undefined && toValue(carrier) !== null && toValue(carrier) !== undefined), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getReevaluationDefaults>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetReevaluationDefaultsQueryResult = NonNullable<Awaited<ReturnType<typeof getReevaluationDefaults>>>
+export type GetReevaluationDefaultsQueryError = HTTPValidationError
+
+
+/**
+ * Where a re-evaluation starts (bns.app.planning.defaults: the recorded selection, target, load, threshold;
+ * nothing assumed), the candidates, parameter changes since the run, and whether the recorded selection reproduces
+ * the recorded final network exactly from the cache. 409 not_reevaluable when a trace is missing.
+ * @summary Get Reevaluation Defaults
+ */
+export function useGetReevaluationDefaults<TData = Awaited<ReturnType<typeof getReevaluationDefaults>>, TError = HTTPValidationError>(
+ runId: MaybeRefOrGetter<string>,
+    carrier: MaybeRefOrGetter<string>, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReevaluationDefaults>>, TError, TData>>, }
+ , queryClient?: QueryClient
+ ): UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetReevaluationDefaultsQueryOptions(runId,carrier,options)
+
+  const query = useQuery(queryOptions as UseQueryOptions<Awaited<ReturnType<typeof getReevaluationDefaults>>, TError, TData>, queryClient) as UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = unref(queryOptions).queryKey as DataTag<QueryKey, TData, TError>;
+
+  return query;
+}
+
+
+
+
+
+
+/**
+ * Sites the SINR greedy selected against frequency, one series per saved plan (threshold, load, variant).
+ * @summary Get Sites Vs Frequency
+ */
+export const getSitesVsFrequency = (
+
+ signal?: AbortSignal
+) => {
+
+
+      return request<SitesVsFrequency>(
+      {url: `/api/v1/planning/sites-vs-frequency`, method: 'GET', signal
+    },
+      );
+    }
+
+
+
+
+export const getGetSitesVsFrequencyQueryKey = () => {
+    return [
+    'api','v1','planning','sites-vs-frequency'
+    ] as const;
+    }
+
+
+export const getGetSitesVsFrequencyQueryOptions = <TData = Awaited<ReturnType<typeof getSitesVsFrequency>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSitesVsFrequency>>, TError, TData>>, }
+) => {
+
+const {query: queryOptions} = options ?? {};
+
+  const queryKey =  getGetSitesVsFrequencyQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getSitesVsFrequency>>> = ({ signal }) => getSitesVsFrequency(signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSitesVsFrequency>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetSitesVsFrequencyQueryResult = NonNullable<Awaited<ReturnType<typeof getSitesVsFrequency>>>
+export type GetSitesVsFrequencyQueryError = unknown
+
+
+/**
+ * Sites the SINR greedy selected against frequency, one series per saved plan (threshold, load, variant).
+ * @summary Get Sites Vs Frequency
+ */
+export function useGetSitesVsFrequency<TData = Awaited<ReturnType<typeof getSitesVsFrequency>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSitesVsFrequency>>, TError, TData>>, }
+ , queryClient?: QueryClient
+ ): UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetSitesVsFrequencyQueryOptions(options)
+
+  const query = useQuery(queryOptions as UseQueryOptions<Awaited<ReturnType<typeof getSitesVsFrequency>>, TError, TData>, queryClient) as UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = unref(queryOptions).queryKey as DataTag<QueryKey, TData, TError>;
+
+  return query;
+}
+
+
+
+
+
+
+/**
  * @summary Get Validation
  */
 export const getValidation = (
@@ -153,6 +1690,509 @@ export function useGetValidation<TData = Awaited<ReturnType<typeof getValidation
   const queryOptions = getGetValidationQueryOptions(options)
 
   const query = useQuery(queryOptions as UseQueryOptions<Awaited<ReturnType<typeof getValidation>>, TError, TData>, queryClient) as UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = unref(queryOptions).queryKey as DataTag<QueryKey, TData, TError>;
+
+  return query;
+}
+
+
+
+
+
+
+/**
+ * The Phase 0 engine experiments E1-E5 as recorded (a missing record says so).
+ * @summary Get Engine Experiments
+ */
+export const getEngineExperiments = (
+
+ signal?: AbortSignal
+) => {
+
+
+      return request<EngineExperiments>(
+      {url: `/api/v1/validation/engine`, method: 'GET', signal
+    },
+      );
+    }
+
+
+
+
+export const getGetEngineExperimentsQueryKey = () => {
+    return [
+    'api','v1','validation','engine'
+    ] as const;
+    }
+
+
+export const getGetEngineExperimentsQueryOptions = <TData = Awaited<ReturnType<typeof getEngineExperiments>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getEngineExperiments>>, TError, TData>>, }
+) => {
+
+const {query: queryOptions} = options ?? {};
+
+  const queryKey =  getGetEngineExperimentsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getEngineExperiments>>> = ({ signal }) => getEngineExperiments(signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getEngineExperiments>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetEngineExperimentsQueryResult = NonNullable<Awaited<ReturnType<typeof getEngineExperiments>>>
+export type GetEngineExperimentsQueryError = unknown
+
+
+/**
+ * The Phase 0 engine experiments E1-E5 as recorded (a missing record says so).
+ * @summary Get Engine Experiments
+ */
+export function useGetEngineExperiments<TData = Awaited<ReturnType<typeof getEngineExperiments>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getEngineExperiments>>, TError, TData>>, }
+ , queryClient?: QueryClient
+ ): UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetEngineExperimentsQueryOptions(options)
+
+  const query = useQuery(queryOptions as UseQueryOptions<Awaited<ReturnType<typeof getEngineExperiments>>, TError, TData>, queryClient) as UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = unref(queryOptions).queryKey as DataTag<QueryKey, TData, TError>;
+
+  return query;
+}
+
+
+
+
+
+
+/**
+ * The MATLAB cross-check package of a TR 38.901 comparison (bns.validation.matlab_case.export_case), as a ZIP
+ * download built in a temporary folder: nothing is written into the repository, MATLAB is not run here.
+ * @summary Export Matlab Case
+ */
+export const exportMatlabCase = (
+    matlabExportIn: MaybeRefOrGetter<MatlabExportIn>,
+ signal?: AbortSignal
+) => {
+      matlabExportIn = toValue(matlabExportIn);
+
+      return request<Blob>(
+      {url: `/api/v1/validation/matlab/export`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: matlabExportIn,
+        responseType: 'blob', signal
+    },
+      );
+    }
+
+
+
+
+export const getExportMatlabCaseMutationKey = () => ['exportMatlabCase'] as const;
+
+export const getExportMatlabCaseMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof exportMatlabCase>>, TError,ExportMatlabCaseMutationVariables, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof exportMatlabCase>>, TError,ExportMatlabCaseMutationVariables, TContext> => {
+
+const mutationKey = getExportMatlabCaseMutationKey();
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof exportMatlabCase>>, ExportMatlabCaseMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  exportMatlabCase(data,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ExportMatlabCaseMutationResult = NonNullable<Awaited<ReturnType<typeof exportMatlabCase>>>
+    export type ExportMatlabCaseMutationBody = MatlabExportIn
+    export type ExportMatlabCaseMutationError = HTTPValidationError
+    export type ExportMatlabCaseMutationVariables = {data: MatlabExportIn}
+
+    /**
+ * The MATLAB cross-check package of a TR 38.901 comparison (bns.validation.matlab_case.export_case), as a ZIP
+ * download built in a temporary folder: nothing is written into the repository, MATLAB is not run here.
+ * @summary Export Matlab Case
+ */
+export const useExportMatlabCase = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof exportMatlabCase>>, TError,ExportMatlabCaseMutationVariables, TContext>, }
+ , queryClient?: QueryClient): UseMutationReturnType<
+        Awaited<ReturnType<typeof exportMatlabCase>>,
+        TError,
+        ExportMatlabCaseMutationVariables,
+        TContext
+      > => {
+      return useMutation(getExportMatlabCaseMutationOptions(options), queryClient);
+    }
+    /**
+ * MATLAB results (matlab_results.csv from run_case.m) compared with the case's Sionna values
+ * (bns.validation.matlab_case.compare), the B1 check and the source run's scope. record=true writes the comparison
+ * into the case folder as scripts/compare_matlab.py does (409 when one exists). Marks nothing validated by itself.
+ * @summary Compare Matlab Results
+ */
+export const compareMatlabResults = (
+    _case: MaybeRefOrGetter<string>,
+    bodyCompareMatlabResults: MaybeRefOrGetter<BodyCompareMatlabResults>,
+ signal?: AbortSignal
+) => {
+      _case = toValue(_case);
+bodyCompareMatlabResults = toValue(bodyCompareMatlabResults);
+      const formData = new FormData();
+formData.append(`file`, bodyCompareMatlabResults.file);
+if(bodyCompareMatlabResults.record !== undefined) {
+ formData.append(`record`, bodyCompareMatlabResults.record.toString())
+ }
+
+      return request<MatlabComparison>(
+      {url: `/api/v1/validation/matlab/${_case}/compare`, method: 'POST',
+      headers: {'Content-Type': 'multipart/form-data', },
+       data: formData, signal
+    },
+      );
+    }
+
+
+
+
+export const getCompareMatlabResultsMutationKey = () => ['compareMatlabResults'] as const;
+
+export const getCompareMatlabResultsMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof compareMatlabResults>>, TError,CompareMatlabResultsMutationVariables, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof compareMatlabResults>>, TError,CompareMatlabResultsMutationVariables, TContext> => {
+
+const mutationKey = getCompareMatlabResultsMutationKey();
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof compareMatlabResults>>, CompareMatlabResultsMutationVariables> = (props) => {
+          const {_case,data} = props ?? {};
+
+          return  compareMatlabResults(_case,data,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CompareMatlabResultsMutationResult = NonNullable<Awaited<ReturnType<typeof compareMatlabResults>>>
+    export type CompareMatlabResultsMutationBody = BodyCompareMatlabResults
+    export type CompareMatlabResultsMutationError = HTTPValidationError
+    export type CompareMatlabResultsMutationVariables = {_case: string;data: BodyCompareMatlabResults}
+
+    /**
+ * MATLAB results (matlab_results.csv from run_case.m) compared with the case's Sionna values
+ * (bns.validation.matlab_case.compare), the B1 check and the source run's scope. record=true writes the comparison
+ * into the case folder as scripts/compare_matlab.py does (409 when one exists). Marks nothing validated by itself.
+ * @summary Compare Matlab Results
+ */
+export const useCompareMatlabResults = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof compareMatlabResults>>, TError,CompareMatlabResultsMutationVariables, TContext>, }
+ , queryClient?: QueryClient): UseMutationReturnType<
+        Awaited<ReturnType<typeof compareMatlabResults>>,
+        TError,
+        CompareMatlabResultsMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCompareMatlabResultsMutationOptions(options), queryClient);
+    }
+    /**
+ * Recorded notes: near-site diagnosis, antenna placement, CPU/GPU agreement and ray-count convergence.
+ * @summary Get Validation Records
+ */
+export const getValidationRecords = (
+
+ signal?: AbortSignal
+) => {
+
+
+      return request<ValidationRecords>(
+      {url: `/api/v1/validation/records`, method: 'GET', signal
+    },
+      );
+    }
+
+
+
+
+export const getGetValidationRecordsQueryKey = () => {
+    return [
+    'api','v1','validation','records'
+    ] as const;
+    }
+
+
+export const getGetValidationRecordsQueryOptions = <TData = Awaited<ReturnType<typeof getValidationRecords>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getValidationRecords>>, TError, TData>>, }
+) => {
+
+const {query: queryOptions} = options ?? {};
+
+  const queryKey =  getGetValidationRecordsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getValidationRecords>>> = ({ signal }) => getValidationRecords(signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getValidationRecords>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetValidationRecordsQueryResult = NonNullable<Awaited<ReturnType<typeof getValidationRecords>>>
+export type GetValidationRecordsQueryError = unknown
+
+
+/**
+ * Recorded notes: near-site diagnosis, antenna placement, CPU/GPU agreement and ray-count convergence.
+ * @summary Get Validation Records
+ */
+export function useGetValidationRecords<TData = Awaited<ReturnType<typeof getValidationRecords>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getValidationRecords>>, TError, TData>>, }
+ , queryClient?: QueryClient
+ ): UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetValidationRecordsQueryOptions(options)
+
+  const query = useQuery(queryOptions as UseQueryOptions<Awaited<ReturnType<typeof getValidationRecords>>, TError, TData>, queryClient) as UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = unref(queryOptions).queryKey as DataTag<QueryKey, TData, TError>;
+
+  return query;
+}
+
+
+
+
+
+
+/**
+ * The propagation scope and validation evidence of every saved run (bns.analysis.validation_scope).
+ * @summary List Validation Scopes
+ */
+export const listValidationScopes = (
+
+ signal?: AbortSignal
+) => {
+
+
+      return request<Scopes>(
+      {url: `/api/v1/validation/scopes`, method: 'GET', signal
+    },
+      );
+    }
+
+
+
+
+export const getListValidationScopesQueryKey = () => {
+    return [
+    'api','v1','validation','scopes'
+    ] as const;
+    }
+
+
+export const getListValidationScopesQueryOptions = <TData = Awaited<ReturnType<typeof listValidationScopes>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listValidationScopes>>, TError, TData>>, }
+) => {
+
+const {query: queryOptions} = options ?? {};
+
+  const queryKey =  getListValidationScopesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listValidationScopes>>> = ({ signal }) => listValidationScopes(signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listValidationScopes>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListValidationScopesQueryResult = NonNullable<Awaited<ReturnType<typeof listValidationScopes>>>
+export type ListValidationScopesQueryError = unknown
+
+
+/**
+ * The propagation scope and validation evidence of every saved run (bns.analysis.validation_scope).
+ * @summary List Validation Scopes
+ */
+export function useListValidationScopes<TData = Awaited<ReturnType<typeof listValidationScopes>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listValidationScopes>>, TError, TData>>, }
+ , queryClient?: QueryClient
+ ): UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListValidationScopesQueryOptions(options)
+
+  const query = useQuery(queryOptions as UseQueryOptions<Awaited<ReturnType<typeof listValidationScopes>>, TError, TData>, queryClient) as UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = unref(queryOptions).queryKey as DataTag<QueryKey, TData, TError>;
+
+  return query;
+}
+
+
+
+
+
+
+/**
+ * @summary Get Validation Scope
+ */
+export const getValidationScope = (
+    runId: MaybeRefOrGetter<string>,
+ signal?: AbortSignal
+) => {
+      runId = toValue(runId);
+
+      return request<RunScope>(
+      {url: `/api/v1/validation/scopes/${runId}`, method: 'GET', signal
+    },
+      );
+    }
+
+
+
+
+export const getGetValidationScopeQueryKey = (runId: MaybeRefOrGetter<string>,) => {
+    return [
+    'api','v1','validation','scopes',runId
+    ] as const;
+    }
+
+
+export const getGetValidationScopeQueryOptions = <TData = Awaited<ReturnType<typeof getValidationScope>>, TError = HTTPValidationError>(runId: MaybeRefOrGetter<string>, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getValidationScope>>, TError, TData>>, }
+) => {
+
+const {query: queryOptions} = options ?? {};
+
+  const queryKey =  getGetValidationScopeQueryKey(runId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getValidationScope>>> = ({ signal }) => getValidationScope(runId, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: computed(() => toValue(runId) !== null && toValue(runId) !== undefined), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getValidationScope>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetValidationScopeQueryResult = NonNullable<Awaited<ReturnType<typeof getValidationScope>>>
+export type GetValidationScopeQueryError = HTTPValidationError
+
+
+/** @summary Get Validation Scope */
+export function useGetValidationScope<TData = Awaited<ReturnType<typeof getValidationScope>>, TError = HTTPValidationError>(
+ runId: MaybeRefOrGetter<string>, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getValidationScope>>, TError, TData>>, }
+ , queryClient?: QueryClient
+ ): UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetValidationScopeQueryOptions(runId,options)
+
+  const query = useQuery(queryOptions as UseQueryOptions<Awaited<ReturnType<typeof getValidationScope>>, TError, TData>, queryClient) as UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = unref(queryOptions).queryKey as DataTag<QueryKey, TData, TError>;
+
+  return query;
+}
+
+
+
+
+
+
+/**
+ * Traced and TR 38.901 path loss against distance (cells.csv of a saved comparison): its figures' data.
+ * @summary Get Tr38901 Cells
+ */
+export const getTr38901Cells = (
+    folder: MaybeRefOrGetter<string>,
+ signal?: AbortSignal
+) => {
+      folder = toValue(folder);
+
+      return request<Tr38901Cells>(
+      {url: `/api/v1/validation/tr38901/${folder}/cells`, method: 'GET', signal
+    },
+      );
+    }
+
+
+
+
+export const getGetTr38901CellsQueryKey = (folder: MaybeRefOrGetter<string>,) => {
+    return [
+    'api','v1','validation','tr38901',folder,'cells'
+    ] as const;
+    }
+
+
+export const getGetTr38901CellsQueryOptions = <TData = Awaited<ReturnType<typeof getTr38901Cells>>, TError = HTTPValidationError>(folder: MaybeRefOrGetter<string>, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTr38901Cells>>, TError, TData>>, }
+) => {
+
+const {query: queryOptions} = options ?? {};
+
+  const queryKey =  getGetTr38901CellsQueryKey(folder);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getTr38901Cells>>> = ({ signal }) => getTr38901Cells(folder, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: computed(() => toValue(folder) !== null && toValue(folder) !== undefined), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getTr38901Cells>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetTr38901CellsQueryResult = NonNullable<Awaited<ReturnType<typeof getTr38901Cells>>>
+export type GetTr38901CellsQueryError = HTTPValidationError
+
+
+/**
+ * Traced and TR 38.901 path loss against distance (cells.csv of a saved comparison): its figures' data.
+ * @summary Get Tr38901 Cells
+ */
+export function useGetTr38901Cells<TData = Awaited<ReturnType<typeof getTr38901Cells>>, TError = HTTPValidationError>(
+ folder: MaybeRefOrGetter<string>, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTr38901Cells>>, TError, TData>>, }
+ , queryClient?: QueryClient
+ ): UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetTr38901CellsQueryOptions(folder,options)
+
+  const query = useQuery(queryOptions as UseQueryOptions<Awaited<ReturnType<typeof getTr38901Cells>>, TError, TData>, queryClient) as UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
   query.queryKey = unref(queryOptions).queryKey as DataTag<QueryKey, TData, TError>;
 

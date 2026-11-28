@@ -3,6 +3,7 @@ export * from './artifacts/artifacts';
 export * from './catalog/catalog';
 export * from './events/events';
 export * from './experiments/experiments';
+export * from './exports/exports';
 export * from './geometry/geometry';
 export * from './jobs/jobs';
 export * from './migration/migration';

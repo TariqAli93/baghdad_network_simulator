@@ -5,6 +5,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { PlanBandAllCandidatesReference } from './planBandAllCandidatesReference';
+import type { PlanBandFinal } from './planBandFinal';
 import type { SelectionStep } from './selectionStep';
 
 export interface PlanBand {
@@ -12,6 +13,8 @@ export interface PlanBand {
   coverage_after: number[];
   degrading_additions: unknown[];
   evaluations: number | null;
+  /** the recorded radio summary of the final selection */
+  final?: PlanBandFinal;
   frequency_hz: number;
   label: string | null;
   scenario_id: string;
@@ -27,4 +30,5 @@ export interface PlanBand {
   stopped_because_ar?: string | null;
   target: number | null;
   target_reached: boolean | null;
+  uncovered_outdoor_cells?: number | null;
 }

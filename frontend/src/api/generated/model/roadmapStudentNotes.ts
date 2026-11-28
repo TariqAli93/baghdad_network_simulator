@@ -7,6 +7,6 @@
 import type { StudentNote } from './studentNote';
 
 /**
- * outputs/roadmap/student_recommendations.json, read-only (the student's own text)
+ * outputs/roadmap/student_recommendations.json (the student's own text; PUT /roadmap/notes/{stage})
  */
 export type RoadmapStudentNotes = {[key: string]: StudentNote};

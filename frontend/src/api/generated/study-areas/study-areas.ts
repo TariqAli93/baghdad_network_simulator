@@ -35,6 +35,7 @@ import type {
   AreaCreatedOut,
   AreaProposalIn,
   AreaProposalOut,
+  AreaStatistics,
   BodyUploadSnapshot,
   BuildIn,
   BuildOptions,
@@ -1369,6 +1370,86 @@ export function useGetQuality<TData = Awaited<ReturnType<typeof getQuality>>, TE
   const queryOptions = getGetQualityQueryOptions(area,variant,options)
 
   const query = useQuery(queryOptions as UseQueryOptions<Awaited<ReturnType<typeof getQuality>>, TError, TData>, queryClient) as UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = unref(queryOptions).queryKey as DataTag<QueryKey, TData, TError>;
+
+  return query;
+}
+
+
+
+
+
+
+/**
+ * The legacy Study area page's statistics, from the core: counts by provenance, the tallest buildings,
+ * observation progress, methodology, the site rule and candidate gate (study district), and the external
+ * height-dataset evaluations as aggregate values only (no per-building GlobalBuildingAtlas value).
+ * @summary Get Area Statistics
+ */
+export const getAreaStatistics = (
+    area: MaybeRefOrGetter<string>,
+    variant: MaybeRefOrGetter<string>,
+ signal?: AbortSignal
+) => {
+      area = toValue(area);
+variant = toValue(variant);
+
+      return request<AreaStatistics>(
+      {url: `/api/v1/study-areas/${area}/variants/${variant}/statistics`, method: 'GET', signal
+    },
+      );
+    }
+
+
+
+
+export const getGetAreaStatisticsQueryKey = (area: MaybeRefOrGetter<string>,
+    variant: MaybeRefOrGetter<string>,) => {
+    return [
+    'api','v1','study-areas',area,'variants',variant,'statistics'
+    ] as const;
+    }
+
+
+export const getGetAreaStatisticsQueryOptions = <TData = Awaited<ReturnType<typeof getAreaStatistics>>, TError = HTTPValidationError>(area: MaybeRefOrGetter<string>,
+    variant: MaybeRefOrGetter<string>, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAreaStatistics>>, TError, TData>>, }
+) => {
+
+const {query: queryOptions} = options ?? {};
+
+  const queryKey =  getGetAreaStatisticsQueryKey(area,variant);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAreaStatistics>>> = ({ signal }) => getAreaStatistics(area,variant, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: computed(() => toValue(area) !== null && toValue(area) !== undefined && toValue(variant) !== null && toValue(variant) !== undefined), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAreaStatistics>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetAreaStatisticsQueryResult = NonNullable<Awaited<ReturnType<typeof getAreaStatistics>>>
+export type GetAreaStatisticsQueryError = HTTPValidationError
+
+
+/**
+ * The legacy Study area page's statistics, from the core: counts by provenance, the tallest buildings,
+ * observation progress, methodology, the site rule and candidate gate (study district), and the external
+ * height-dataset evaluations as aggregate values only (no per-building GlobalBuildingAtlas value).
+ * @summary Get Area Statistics
+ */
+export function useGetAreaStatistics<TData = Awaited<ReturnType<typeof getAreaStatistics>>, TError = HTTPValidationError>(
+ area: MaybeRefOrGetter<string>,
+    variant: MaybeRefOrGetter<string>, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAreaStatistics>>, TError, TData>>, }
+ , queryClient?: QueryClient
+ ): UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetAreaStatisticsQueryOptions(area,variant,options)
+
+  const query = useQuery(queryOptions as UseQueryOptions<Awaited<ReturnType<typeof getAreaStatistics>>, TError, TData>, queryClient) as UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
   query.queryKey = unref(queryOptions).queryKey as DataTag<QueryKey, TData, TError>;
 

@@ -4,8 +4,12 @@
  * Baghdad Network Simulator — Local Web Studio
  * OpenAPI spec version: 0.1.0
  */
+import type { ClassificationOut } from './classificationOut';
 import type { PlanBand } from './planBand';
 import type { SitePlanCandidateRoofs } from './sitePlanCandidateRoofs';
+import type { SitePlanCandidateRule } from './sitePlanCandidateRule';
+import type { SitePlanOverridesForSensitivity } from './sitePlanOverridesForSensitivity';
+import type { SitePlanTiming } from './sitePlanTiming';
 
 export interface SitePlan {
   area: string | null;
@@ -13,12 +17,19 @@ export interface SitePlan {
   bands: PlanBand[];
   /** candidates.geojson (WGS84 points) when present */
   candidate_roofs: SitePlanCandidateRoofs;
+  candidate_rule?: SitePlanCandidateRule;
   candidates: number;
+  classification?: ClassificationOut | null;
   created_utc: string | null;
   /** the label line selection_history.csv recorded */
   history_label: string | null;
   label: string;
+  load?: number | null;
+  objective?: string | null;
+  overrides_for_sensitivity?: SitePlanOverridesForSensitivity;
   profile: string | null;
   run_id: string;
+  threshold_db?: number | null;
+  timing?: SitePlanTiming;
   variant: string | null;
 }

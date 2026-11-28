@@ -16,8 +16,12 @@ export interface TraceStatusOut {
   /** workspace_runs.batch_size: 1 = one worker per trace */
   batch_size: number | null;
   carriers: CarrierTraces[];
+  /** the coverage target a run records (Simulate passes it) */
+  coverage_target?: number | null;
   /** workspace_runs.expected_trace_seconds */
   expected_trace_seconds: number | null;
+  /** the estimate never assumes a higher retry rate (workspace_runs.MAX_RETRY_RATE) */
+  max_retry_rate?: number;
   profile: TraceStatusOutProfile;
   /** share of worker attempts that failed on this computer */
   retry_rate: number | null;

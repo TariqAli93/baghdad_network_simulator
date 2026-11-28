@@ -5,13 +5,17 @@
  * OpenAPI spec version: 0.1.0
  */
 import {
+  useMutation,
   useQuery
 } from '@tanstack/vue-query';
 import type {
   DataTag,
+  MutationFunction,
   QueryClient,
   QueryFunction,
   QueryKey,
+  UseMutationOptions,
+  UseMutationReturnType,
   UseQueryOptions,
   UseQueryReturnType
 } from '@tanstack/vue-query';
@@ -26,9 +30,12 @@ import type {
 } from 'vue';
 
 import type {
+  GetResearchStatusParams,
   HTTPValidationError,
   ProjectDetail,
-  ProjectSummary
+  ProjectSummary,
+  ResearchStatus,
+  ScriptRun
 } from '../model';
 
 import { request } from '../../http';
@@ -108,6 +115,222 @@ export function useListProjects<TData = Awaited<ReturnType<typeof listProjects>>
 
 
 /**
+ * The study district's dataset, configuration and validation state, the readiness indicators
+ * (bns.analysis.readiness) and the general limitations (bns.app.research_status), worded by bns.i18n. Information
+ * only: none of it blocks a simulation; a run's standing is its own classification.
+ * @summary Get Research Status
+ */
+export const getResearchStatus = (
+    params?: MaybeRefOrGetter<GetResearchStatusParams>,
+ signal?: AbortSignal
+) => {
+      params = toValue(params);
+
+      return request<ResearchStatus>(
+      {url: `/api/v1/projects/research-status`, method: 'GET',
+        params, signal
+    },
+      );
+    }
+
+
+
+
+export const getGetResearchStatusQueryKey = (params?: MaybeRefOrGetter<GetResearchStatusParams>,) => {
+    return [
+    'api','v1','projects','research-status', ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetResearchStatusQueryOptions = <TData = Awaited<ReturnType<typeof getResearchStatus>>, TError = HTTPValidationError>(params?: MaybeRefOrGetter<GetResearchStatusParams>, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getResearchStatus>>, TError, TData>>, }
+) => {
+
+const {query: queryOptions} = options ?? {};
+
+  const queryKey =  getGetResearchStatusQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getResearchStatus>>> = ({ signal }) => getResearchStatus(params, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getResearchStatus>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetResearchStatusQueryResult = NonNullable<Awaited<ReturnType<typeof getResearchStatus>>>
+export type GetResearchStatusQueryError = HTTPValidationError
+
+
+/**
+ * The study district's dataset, configuration and validation state, the readiness indicators
+ * (bns.analysis.readiness) and the general limitations (bns.app.research_status), worded by bns.i18n. Information
+ * only: none of it blocks a simulation; a run's standing is its own classification.
+ * @summary Get Research Status
+ */
+export function useGetResearchStatus<TData = Awaited<ReturnType<typeof getResearchStatus>>, TError = HTTPValidationError>(
+ params?: MaybeRefOrGetter<GetResearchStatusParams>, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getResearchStatus>>, TError, TData>>, }
+ , queryClient?: QueryClient
+ ): UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetResearchStatusQueryOptions(params,options)
+
+  const query = useQuery(queryOptions as UseQueryOptions<Awaited<ReturnType<typeof getResearchStatus>>, TError, TData>, queryClient) as UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = unref(queryOptions).queryKey as DataTag<QueryKey, TData, TError>;
+
+  return query;
+}
+
+
+
+
+
+
+/**
+ * Background runs of the former Run Simulation page (scripts/run_multi_site.py, bns.app.control), the newest five
+ * as the legacy History lists them. Workspace runs are jobs (/api/v1/jobs).
+ * @summary List Script Runs
+ */
+export const listScriptRuns = (
+
+ signal?: AbortSignal
+) => {
+
+
+      return request<ScriptRun[]>(
+      {url: `/api/v1/projects/script-runs`, method: 'GET', signal
+    },
+      );
+    }
+
+
+
+
+export const getListScriptRunsQueryKey = () => {
+    return [
+    'api','v1','projects','script-runs'
+    ] as const;
+    }
+
+
+export const getListScriptRunsQueryOptions = <TData = Awaited<ReturnType<typeof listScriptRuns>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listScriptRuns>>, TError, TData>>, }
+) => {
+
+const {query: queryOptions} = options ?? {};
+
+  const queryKey =  getListScriptRunsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listScriptRuns>>> = ({ signal }) => listScriptRuns(signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listScriptRuns>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListScriptRunsQueryResult = NonNullable<Awaited<ReturnType<typeof listScriptRuns>>>
+export type ListScriptRunsQueryError = unknown
+
+
+/**
+ * Background runs of the former Run Simulation page (scripts/run_multi_site.py, bns.app.control), the newest five
+ * as the legacy History lists them. Workspace runs are jobs (/api/v1/jobs).
+ * @summary List Script Runs
+ */
+export function useListScriptRuns<TData = Awaited<ReturnType<typeof listScriptRuns>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listScriptRuns>>, TError, TData>>, }
+ , queryClient?: QueryClient
+ ): UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListScriptRunsQueryOptions(options)
+
+  const query = useQuery(queryOptions as UseQueryOptions<Awaited<ReturnType<typeof listScriptRuns>>, TError, TData>, queryClient) as UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = unref(queryOptions).queryKey as DataTag<QueryKey, TData, TError>;
+
+  return query;
+}
+
+
+
+
+
+
+/**
+ * Stop a running script run (its cancel file, bns.app.control.cancel); 409 when it is not running.
+ * @summary Cancel Script Run
+ */
+export const cancelScriptRun = (
+    runId: MaybeRefOrGetter<string>,
+ signal?: AbortSignal
+) => {
+      runId = toValue(runId);
+
+      return request<ScriptRun>(
+      {url: `/api/v1/projects/script-runs/${runId}/cancel`, method: 'POST', signal
+    },
+      );
+    }
+
+
+
+
+export const getCancelScriptRunMutationKey = () => ['cancelScriptRun'] as const;
+
+export const getCancelScriptRunMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancelScriptRun>>, TError,CancelScriptRunMutationVariables, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof cancelScriptRun>>, TError,CancelScriptRunMutationVariables, TContext> => {
+
+const mutationKey = getCancelScriptRunMutationKey();
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof cancelScriptRun>>, CancelScriptRunMutationVariables> = (props) => {
+          const {runId} = props ?? {};
+
+          return  cancelScriptRun(runId,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CancelScriptRunMutationResult = NonNullable<Awaited<ReturnType<typeof cancelScriptRun>>>
+
+    export type CancelScriptRunMutationError = HTTPValidationError
+    export type CancelScriptRunMutationVariables = {runId: string}
+
+    /**
+ * Stop a running script run (its cancel file, bns.app.control.cancel); 409 when it is not running.
+ * @summary Cancel Script Run
+ */
+export const useCancelScriptRun = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancelScriptRun>>, TError,CancelScriptRunMutationVariables, TContext>, }
+ , queryClient?: QueryClient): UseMutationReturnType<
+        Awaited<ReturnType<typeof cancelScriptRun>>,
+        TError,
+        CancelScriptRunMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCancelScriptRunMutationOptions(options), queryClient);
+    }
+    /**
  * @summary Get Project
  */
 export const getProject = (

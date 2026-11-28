@@ -589,7 +589,8 @@ export function useGetRunGridMeta<TData = Awaited<ReturnType<typeof getRunGridMe
 
 /**
  * The printable report (bns.reporting.report.build_html), with the latest TR 38.901 summary appended as
- * app/views/reports.py does. Self-contained HTML (inline CSS, data: images); may be framed by this origin.
+ * app/views/reports.py does and the cited sources named from the registry. Self-contained HTML (inline CSS,
+ * data: images); may be framed by this origin. POST /exports/runs/{id}/report publishes the same page as a file.
  * @summary Get Run Report
  */
 export const getRunReport = (
@@ -643,7 +644,8 @@ export type GetRunReportQueryError = HTTPValidationError
 
 /**
  * The printable report (bns.reporting.report.build_html), with the latest TR 38.901 summary appended as
- * app/views/reports.py does. Self-contained HTML (inline CSS, data: images); may be framed by this origin.
+ * app/views/reports.py does and the cited sources named from the registry. Self-contained HTML (inline CSS,
+ * data: images); may be framed by this origin. POST /exports/runs/{id}/report publishes the same page as a file.
  * @summary Get Run Report
  */
 export function useGetRunReport<TData = Awaited<ReturnType<typeof getRunReport>>, TError = HTTPValidationError>(

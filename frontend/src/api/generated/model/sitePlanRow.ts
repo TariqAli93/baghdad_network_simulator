@@ -9,6 +9,7 @@
  * bns.app.evidence.site_plans: one row per saved plan and scenario.
  */
 export interface SitePlanRow {
+  area?: string | null;
   backend: string;
   candidates: number;
   coverage: number | null;
@@ -25,4 +26,5 @@ export interface SitePlanRow {
   stopped_because: string | null;
   target: number | null;
   threshold_db: number | null;
+  variant?: string | null;
 }
