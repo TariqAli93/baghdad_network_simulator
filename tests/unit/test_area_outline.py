@@ -54,11 +54,29 @@ def test_a_circle_drawn_as_a_polygon_gives_the_same_rectangle_to_a_millimetre():
     assert rect.center_lat == pytest.approx(LAT, abs=1e-8) and rect.center_lon == pytest.approx(LON, abs=1e-8)
 
 
+def local_box(w, h, per_side=200):
+    """A rectangle of the local frame, its sides traced point by point (straight in metres, not in degrees)."""
+    pts = []
+    for (x0, y0), (x1, y1) in zip(box_points(0, 0, w, h), box_points(0, 0, w, h)[1:] + box_points(0, 0, w, h)[:1],
+                                  strict=True):
+        pts += [(x0 + (x1 - x0) * k / per_side, y0 + (y1 - y0) * k / per_side) for k in range(per_side)]
+    return pts
+
+
 @pytest.mark.parametrize(("w", "h"), [(1000.0, 1000.0), (1200.0, 600.0), (150.0, 2500.0)])
 def test_the_rectangle_of_an_axis_aligned_rectangle_is_the_rectangle_itself(w, h):
-    rect = ao.enclosing_rectangle([ring_from_local(box_points(0.0, 0.0, w, h))])
+    rect = ao.enclosing_rectangle([ring_from_local(local_box(w, h))])
     assert rect.width_m == pytest.approx(w, abs=1e-3) and rect.height_m == pytest.approx(h, abs=1e-3)
     assert rect.center_lat == pytest.approx(LAT, abs=1e-8) and rect.center_lon == pytest.approx(LON, abs=1e-8)
+
+
+@pytest.mark.parametrize(("w", "h"), [(1000.0, 1000.0), (1200.0, 600.0)])
+def test_four_corners_mean_edges_straight_in_degrees_which_bow_slightly_in_metres(w, h):
+    # the same corners joined by straight lines in longitude and latitude (GeoJSON): the edges along parallels bow
+    # by a few millimetres over a kilometre, and the rectangle contains them
+    rect = ao.enclosing_rectangle([ring_from_local(box_points(0.0, 0.0, w, h))])
+    assert w <= rect.width_m + 1e-6 and h <= rect.height_m + 1e-6
+    assert rect.width_m == pytest.approx(w, abs=0.05) and rect.height_m == pytest.approx(h, abs=0.05)
 
 
 def test_an_off_centre_outline_is_recentred_on_its_rectangle():
@@ -162,3 +180,29 @@ def test_unusable_outlines_are_refused(bad):
 def test_a_circle_needs_a_positive_radius():
     with pytest.raises(ValueError):
         ao.circle_rectangle(LON, LAT, 0.0)
+
+
+# --- edges, not only vertices ------------------------------------------------------------
+
+
+def test_the_edges_of_a_4_km_bounds_rectangle_lie_inside_its_rectangle():
+    # a rectangle of parallels and meridians: its edges are straight in degrees and curve in the local frame (the
+    # south edge's midpoint lies about 0.2 m south of the line between its corners)
+    t = local_transformer(LAT, LON)
+    (w, e), (s, n) = t.transform([-2000.0, 2000.0], [-500.0, 500.0], direction="INVERSE")
+    ring = [[w, s], [e, s], [e, n], [w, n], [w, s]]
+    rect = ao.enclosing_rectangle([ring])
+    for (a, b), (c, d) in zip(ring, ring[1:], strict=False):
+        for f in (0.25, 0.5, 0.75):
+            x, y = local_extent([[a + f * (c - a), b + f * (d - b)]], rect)
+            assert x <= rect.width_m / 2 + 1e-4 and y <= rect.height_m / 2 + 1e-4
+
+
+def test_densified_rings_keep_the_vertices_and_have_short_segments():
+    ring = ring_from_local(box_points(0.0, 0.0, 1000.0, 200.0))
+    dense = ao.densify(ring, max_segment_m=ao.DENSIFY_MAX_SEGMENT_M)
+    assert all(p in dense for p in ring)
+    t = local_transformer(LAT, LON)
+    xs, ys = t.transform([p[0] for p in dense], [p[1] for p in dense])
+    steps = [math.hypot(x1 - x0, y1 - y0) for x0, y0, x1, y1 in zip(xs, ys, xs[1:], ys[1:], strict=False)]
+    assert max(steps) <= ao.DENSIFY_MAX_SEGMENT_M * 1.01 and len(dense) >= 2400 / ao.DENSIFY_MAX_SEGMENT_M

@@ -21,7 +21,7 @@ import { useUiStore } from '@/stores/ui'
 
 const props = defineProps<{ outline: ValidationInput | null }>()
 const emit = defineEmits<{ preview: [p: AreaProposal | null]; created: [name: string] }>()
-const { t } = useI18n()
+const { t, te } = useI18n()
 const store = useStudyAreaStore()
 const ui = useUiStore()
 const qc = useQueryClient()
@@ -107,7 +107,9 @@ async function create(): Promise<void> {
 const num = (v: number | null | undefined, d = 0) => (typeof v === 'number' && Number.isFinite(v) ? v.toFixed(d) : '—')
 function failureText(e: unknown): string {
   const i = errorInfo(e)
-  return i.offline ? t('common.offline') : `${i.code ?? ''} ${i.message}`
+  if (i.offline) return t('common.offline')
+  // config_busy, config_changed: translated like the proposal's issues
+  return i.code && te(`studyArea.issues.${i.code}`) ? t(`studyArea.issues.${i.code}`) : `${i.code ?? ''} ${i.message}`
 }
 </script>
 

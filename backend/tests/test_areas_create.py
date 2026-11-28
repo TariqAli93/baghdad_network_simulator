@@ -167,18 +167,18 @@ def test_an_existing_name_is_refused_and_nothing_changes(studio, area_root):
     assert r.status_code == 409 and config(area_root) == before
 
 
-def test_a_failed_verification_restores_the_previous_file(studio, area_root, monkeypatch):
+def test_a_failed_verification_writes_nothing(studio, area_root, monkeypatch):
     before = config(area_root)
 
     def broken(*_args, **_kw):
         raise ValueError("simulated read-back difference")
 
-    monkeypatch.setattr(svc, "_verify", broken)
+    monkeypatch.setattr(svc, "verify_text", broken)
     r = studio.post(P, json=tiny_area_body("never_written"), headers=H)
     assert r.status_code == 500 and r.json()["error"]["code"] == "config_write_failed"
     assert "simulated" in r.json()["error"]["details"]["reason"]
     assert config(area_root) == before
-    assert (area_root / r.json()["error"]["details"]["backup"]).read_bytes() == before
+    assert not (svc.studio_dir(area_root) / "backups").exists()
     assert not (svc.studio_dir(area_root) / "areas" / "never_written.json").exists()
 
 
@@ -189,7 +189,9 @@ def test_a_drawn_polygon_is_saved_as_its_enclosing_rectangle(studio, area_root):
                              "margin_m": 150}, headers=H)
     assert r.status_code == 201, r.json()
     area = load_study_areas(area_root / "configs" / "study_area.yaml")["drawn_polygon"]
-    assert area.receiver_size_m == (700.0, 400.0)
+    # four corners joined by straight lines in degrees: the edges along parallels bow a few mm, rounded up to 0.1 m
+    assert area.receiver_size_m[0] == pytest.approx(700.0, abs=0.11)
+    assert area.receiver_size_m[1] == pytest.approx(400.0, abs=0.11)
     assert area.center_lat == pytest.approx(lat, abs=1e-7) and area.center_lon == pytest.approx(lon, abs=1e-7)
 
 
@@ -210,3 +212,85 @@ def test_the_entry_text_reads_back_for_any_description():
         new = yaml.safe_load(svc.insert_entry(text, block, "\n"))
         assert new["areas"]["new_one"]["description"] == description
         assert list(new) == ["areas", "height_policy"] and new["height_policy"] == {"k": 1}
+
+
+# ------------------------------------------------------------------ review fixes: text, order, names, locking
+@pytest.mark.parametrize("bad", ["DEL \x7f here", "NEL \x85 here", "C1 \x9f", "NUL \x00", "tab\there",
+                                 "line\nbreak", "separator \u2028", "lone \ud800 surrogate", "noncharacter \uffff"])
+def test_non_printable_descriptions_are_refused_before_anything_is_written(studio, area_root, bad):
+    before = config(area_root)
+    body = json.dumps(tiny_area_body("ctrl_text", description=bad))     # a lone surrogate travels as a JSON escape
+    r = studio.post(P, content=body.encode(), headers={**H, "Content-Type": "application/json"})
+    assert r.status_code == 422, r.json()
+    error = r.json()["error"]
+    if error["code"] == "invalid_request":                  # a lone surrogate is not even a string to the contract
+        assert error["details"]["errors"][0]["loc"] == ["body", "description"]
+    else:
+        assert [e["code"] for e in error["details"]["proposal"]["errors"]] == ["text_invalid"]
+    assert svc.unprintable(bad) is not None and svc.unprintable("عربي – “quotes” é") is None
+    assert config(area_root) == before
+    assert not (svc.studio_dir(area_root) / "backups").exists()
+    assert not [p.name for p in (area_root / "configs").iterdir() if p.name.startswith(".")]
+
+
+def test_the_new_file_is_parsed_and_verified_in_memory_before_anything_is_written(studio, area_root, monkeypatch):
+    order = []
+    real_verify, real_write = svc.verify_text, svc.atomic_write
+    monkeypatch.setattr(svc, "verify_text", lambda *a, **k: (order.append("verify"), real_verify(*a, **k))[1])
+    monkeypatch.setattr(svc, "atomic_write", lambda *a, **k: (order.append("write"), real_write(*a, **k))[1])
+    assert studio.post(P, json=tiny_area_body("ordered"), headers=H).status_code == 201
+    assert order == ["verify", "write"]
+
+    order.clear()
+    before = config(area_root)
+
+    def broken(*_a, **_k):
+        order.append("verify")
+        raise ValueError("simulated read-back difference")
+
+    monkeypatch.setattr(svc, "verify_text", broken)
+    r = studio.post(P, json=tiny_area_body("never_written_2"), headers=H)
+    assert r.status_code == 500 and order == ["verify"] and config(area_root) == before
+
+
+def test_a_file_changed_by_someone_else_meanwhile_is_not_replaced(studio, area_root, monkeypatch):
+    path = area_root / "configs" / "study_area.yaml"
+    real_verify = svc.verify_text
+
+    def edit_meanwhile(*a, **k):
+        out = real_verify(*a, **k)
+        path.write_bytes(path.read_bytes() + b"# edited by hand meanwhile\n")
+        return out
+
+    monkeypatch.setattr(svc, "verify_text", edit_meanwhile)
+    r = studio.post(P, json=tiny_area_body("raced"), headers=H)
+    assert r.status_code == 409 and r.json()["error"]["code"] == "config_changed"
+    assert path.read_bytes().endswith(b"# edited by hand meanwhile\n")
+    assert "raced" not in yaml.safe_load(path.read_bytes())["areas"]
+
+
+@pytest.mark.parametrize("name", ["nul", "con", "prn", "aux", "com0", "com9", "lpt1", "lpt9"])
+def test_windows_device_names_are_reserved(studio, name):
+    body = studio.post(f"{P}/proposal", json=tiny_area_body(name), headers=H).json()
+    assert "name_reserved" in [e["code"] for e in body["errors"]]
+    assert svc.windows_reserved(name.upper() + ".txt") and not svc.windows_reserved("console")
+
+
+def test_another_process_holding_the_config_lock_makes_creation_wait_then_refuse(studio, area_root, monkeypatch):
+    import subprocess
+    import sys
+
+    holder = subprocess.Popen(
+        [sys.executable, "-c", "import sys\nfrom pathlib import Path\nfrom bns_studio.services import areas as a\n"
+         "with a.config_lock(Path(sys.argv[1])):\n    print('held', flush=True)\n    sys.stdin.read()\n",
+         str(area_root)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+    try:
+        assert holder.stdout.readline().strip() == "held"
+        assert svc.config_lock_file(area_root).parent == svc.studio_dir(area_root) / "locks"
+        monkeypatch.setattr(svc, "CONFIG_LOCK_WAIT_S", 0.3)
+        r = studio.post(P, json=tiny_area_body("locked_out"), headers=H)
+        assert r.status_code == 409 and r.json()["error"]["code"] == "config_busy"
+    finally:
+        holder.stdin.close()
+        holder.wait(timeout=30)
+    assert studio.post(P, json=tiny_area_body("locked_out"), headers=H).status_code == 201

@@ -11,9 +11,13 @@ is ever built from a request: area names, building ids and observation ids are c
 against the configuration, the database or a listing first.
 
 configs/study_area.yaml stays the core's single source of study areas. A new area is appended to its `areas`
-mapping as text (comments and every other entry are kept byte for byte), after a copy of the file has been put
-into outputs/studio/backups/; the result must load through bns.geospatial.study_area.load_study_areas and leave
-every earlier entry unchanged, otherwise the copy is restored. Existing entries are never changed or deleted.
+mapping as text (comments and every other entry are kept byte for byte). The new text is parsed and verified in
+memory first (it must load through bns.geospatial.study_area.load_study_areas and leave every earlier entry
+unchanged); only then is a copy of the old file put into outputs/studio/backups/ and the new file written
+atomically (temporary file in configs/, os.replace, retried on a Windows sharing violation), and only if the file
+still holds the bytes that were read. Writers are serialised across processes by an OS lock on
+outputs/studio/locks/study_area.yaml.lock (released by the operating system when its process ends). Existing
+entries are never changed or deleted; names and descriptions with non-printable characters are refused.
 """
 
 from __future__ import annotations
@@ -24,8 +28,12 @@ import json
 import math
 import os
 import re
+import tempfile
 import threading
 import time
+import unicodedata
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
@@ -48,6 +56,9 @@ from bns_studio.errors import ApiError
 # ------------------------------------------------------------------ names, limits (docs/assumptions.md section 13)
 NAME = re.compile(r"[a-z][a-z0-9_]{2,47}")
 RESERVED_NAMES = frozenset({"builds", "proposal"})          # path segments of /api/v1/study-areas
+# Windows device names: a folder data/scenes/nul cannot hold files (also with an extension: nul.txt)
+WINDOWS_DEVICES = frozenset({"CON", "PRN", "AUX", "NUL", *(f"COM{i}" for i in "0123456789¹²³"),
+                             *(f"LPT{i}" for i in "0123456789¹²³")})
 OBSERVATION_ID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 ROLE = "provisional study area"
 
@@ -67,7 +78,9 @@ OSM_MAX_BYTES = 50 * 1024 * 1024   # the 1 km² snapshot is 0.8 MB: 4 km² at te
 OSM_FORMATS = ("overpass_json", "osm_xml")
 PARTIAL_GAP_M = 100.0              # a side of the area's box this far from the file's outermost building: a warning
 
-_CONFIG_LOCK = threading.Lock()
+CONFIG_LOCK_WAIT_S = 10.0          # how long a creation waits for another writer of configs/study_area.yaml
+
+_CONFIG_LOCK = threading.Lock()     # this process's threads; the OS lock below serialises processes
 _FETCH_LOCK = threading.Lock()
 
 
@@ -90,6 +103,93 @@ def utc_now() -> str:
 
 def _issue(code: str, message: str, **details: Any) -> dict:
     return {"code": code, "message": message, "details": details}
+
+
+def windows_reserved(name: str) -> bool:
+    """A Windows device name (CON, PRN, AUX, NUL, COM0-9, LPT0-9), with or without an extension."""
+    return str(name).split(".")[0].strip().upper() in WINDOWS_DEVICES
+
+
+def unprintable(text: str) -> tuple[int, str] | None:
+    """(position, "U+XXXX") of the first character that is not printable text: C0 and C1 controls and DEL (tab and
+    line breaks included), unpaired surrogates, line and paragraph separators, the noncharacters U+FFFE/U+FFFF."""
+    for i, ch in enumerate(str(text)):
+        if unicodedata.category(ch) in ("Cc", "Cs", "Zl", "Zp") or ord(ch) in (0xFFFE, 0xFFFF):
+            return i, f"U+{ord(ch):04X}"
+    return None
+
+
+def scrub_paths(text: str | None, root: Path) -> str | None:
+    """Text for a response without absolute paths: paths under the repository become relative, the home folder
+    becomes "~", any other absolute Windows path keeps only its last component."""
+    if not text:
+        return text
+    out = str(text)
+    for base, short in ((Path(root).resolve(), ""), (Path.home(), "~" + os.sep)):
+        for form in {str(base), str(base).replace("\\", "/"), str(base).replace("\\", "\\\\")}:
+            out = re.sub(re.escape(form) + r"[\\/]{0,2}", lambda _m, s=short: s, out, flags=re.IGNORECASE)
+    return re.sub(r"(?:\b[A-Za-z]:|\\\\[^\\/\s]+)[\\/]+(?:[^\\/\s\"'<>|]+[\\/]+)*", "", out)
+
+
+def config_lock_file(root: Path) -> Path:
+    return studio_dir(root) / "locks" / "study_area.yaml.lock"
+
+
+def _try_lock(f) -> bool:
+    f.seek(0)
+    try:
+        if os.name == "nt":
+            import msvcrt
+
+            msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+
+            fcntl.flock(f.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        return True
+    except OSError:
+        return False
+
+
+def _unlock(f) -> None:
+    f.seek(0)
+    try:
+        if os.name == "nt":
+            import msvcrt
+
+            msvcrt.locking(f.fileno(), msvcrt.LK_UNLCK, 1)
+        else:
+            import fcntl
+
+            fcntl.flock(f.fileno(), fcntl.LOCK_UN)
+    except OSError:
+        pass
+
+
+@contextmanager
+def config_lock(root: Path, wait: float | None = None) -> Iterator[None]:
+    """Hold the writers' lock of configs/study_area.yaml: this process's threads, then an exclusive OS lock (msvcrt
+    or flock, as bns_studio.migration.lock) on outputs/studio/locks/study_area.yaml.lock, which the operating system
+    releases when the holding process ends. 409 `config_busy` after `wait` seconds."""
+    wait = CONFIG_LOCK_WAIT_S if wait is None else wait
+    deadline = time.monotonic() + wait
+    busy = ApiError(409, "config_busy", "Another studio or process is writing configs/study_area.yaml; try again")
+    if not _CONFIG_LOCK.acquire(timeout=max(wait, 0.01)):
+        raise busy
+    try:
+        path = config_lock_file(root)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with open(path, "a+b") as f:
+            while not _try_lock(f):
+                if time.monotonic() >= deadline:
+                    raise busy
+                time.sleep(0.05)
+            try:
+                yield
+            finally:
+                _unlock(f)
+    finally:
+        _CONFIG_LOCK.release()
 
 
 def areas_of(root: Path) -> dict[str, StudyArea]:
@@ -152,8 +252,8 @@ def _name_issues(root: Path, name: str | None, required: bool) -> list[dict]:
     if not NAME.fullmatch(name):
         return [_issue("name_invalid", "Names are 3-48 characters: a lower-case letter, then lower-case letters, "
                        "digits or underscores", pattern=NAME.pattern)]
-    if name in RESERVED_NAMES:
-        return [_issue("name_reserved", f"{name!r} is reserved by the studio", name=name)]
+    if name in RESERVED_NAMES or windows_reserved(name):
+        return [_issue("name_reserved", f"{name!r} is reserved (by the studio or by Windows)", name=name)]
     if name in areas_of(root):
         return [_issue("name_taken", f"A study area {name!r} exists; existing areas are never changed (create a "
                        "new one instead)", name=name)]
@@ -174,6 +274,12 @@ def proposal(root: Path, shape: dict, *, margin_m: float, name: str | None = Non
     """What creating this area would write, with every refusal (errors) and every warning. Writes nothing.
     `outline_check` is geometry.py's validation of the drawn outline (valid, reason, area_m2)."""
     errors, warnings = _name_issues(root, name, require_name), []
+    bad = unprintable(description)
+    if bad is not None:
+        errors.append(_issue("text_invalid", f"The description holds a character that is not printable text "
+                             f"({bad[1]} at position {bad[0]})", field="description", position=bad[0],
+                             codepoint=bad[1]))
+    description = _clean_description(description)
     rect = outline = None
     kind = "polygon" if shape.get("type") == "Polygon" else str(shape.get("kind"))
     try:
@@ -310,18 +416,22 @@ def retrying_io(fn, attempts: int = 60, pause: float = 0.025):
     raise AssertionError("unreachable")
 
 
-def atomic_write(path: Path, raw: bytes) -> None:
-    """Write a file atomically (a temporary file in the same folder, then os.replace, retried on Windows)."""
+class ConfigChanged(RuntimeError):
+    """The file no longer holds the bytes it was read with."""
+
+
+def atomic_write(path: Path, raw: bytes, *, unchanged_from: bytes | None = None) -> None:
+    """Write a file atomically: a temporary file in the same folder, then os.replace (retried on a Windows sharing
+    violation). With `unchanged_from`, the file must still hold those bytes just before it is replaced
+    (ConfigChanged otherwise; nothing is replaced)."""
     tmp = path.with_name(f".{path.name}.{os.getpid()}.{threading.get_ident()}.tmp")
     tmp.write_bytes(raw)
     try:
+        if unchanged_from is not None and retrying_io(path.read_bytes) != unchanged_from:
+            raise ConfigChanged(f"{path.name} changed since it was read")
         retrying_io(lambda: os.replace(tmp, path))
-    except BaseException:
+    finally:
         tmp.unlink(missing_ok=True)
-        raise
-
-
-_atomic_write = atomic_write
 
 
 def _exclusive_copy(raw: bytes, folder: Path, stem: str, suffix: str) -> Path:
@@ -341,19 +451,48 @@ def _clean_description(text: str | None) -> str:
     return " ".join(str(text or "").split())
 
 
+def verify_text(before: str, new: str, name: str, expected: dict) -> None:
+    """The new file, in memory, before anything is written: it parses, holds every earlier entry and top-level
+    key unchanged plus exactly the new entry, and the core's loader reads the new area with its role, approval
+    and snapshot (from a temporary copy outside configs/). ValueError otherwise."""
+    old = yaml.safe_load(before) or {}
+    parsed = yaml.safe_load(new) or {}
+    if set(parsed) != set(old):
+        raise ValueError(f"top-level keys changed: {sorted(set(parsed) ^ set(old))}")
+    for key in old:
+        if key != "areas" and parsed[key] != old[key]:
+            raise ValueError(f"top-level entry {key!r} changed")
+    old_areas, new_areas = old.get("areas") or {}, parsed.get("areas") or {}
+    if list(new_areas) != [*old_areas, name]:
+        raise ValueError("the areas mapping does not hold exactly the earlier areas plus the new one")
+    for key, value in old_areas.items():
+        if new_areas[key] != value:
+            raise ValueError(f"the entry of {key!r} changed")
+    if new_areas[name] != expected:
+        raise ValueError(f"the new entry reads back as {new_areas[name]!r}")
+    with tempfile.TemporaryDirectory(prefix="bns-area-check-") as tmp:
+        candidate = Path(tmp) / "study_area.yaml"
+        candidate.write_text(new, encoding="utf-8")
+        area = load_study_areas(candidate)[name]
+    if (area.role, area.approved, area.snapshot) != (ROLE, False, name):
+        raise ValueError("the new area does not load with its role, approval and snapshot")
+
+
 def create_area(root: Path, shape: dict, *, name: str, margin_m: float, description: str = "",
                 outline_check: dict | None = None, db: Database | None = None) -> dict:
-    """Append the area to configs/study_area.yaml (backup first, verified after, restored on failure) and keep
-    the drawn outline in outputs/studio/areas/<name>.json. Answers the creation record."""
+    """Append the area to configs/study_area.yaml and keep the drawn outline in outputs/studio/areas/<name>.json.
+    Order: proposal (refusals: 409/422) -> new text built and verified in memory (500, nothing written) -> backup
+    of the old file -> atomic replace, only if the file still holds the bytes read (409 `config_changed`).
+    Answers the creation record."""
     root = Path(root)
-    user_text = _clean_description(description)
-    with _CONFIG_LOCK:
-        p = proposal(root, shape, margin_m=margin_m, name=name, description=user_text, outline_check=outline_check,
-                     require_name=True)
+    with config_lock(root):
+        p = proposal(root, shape, margin_m=margin_m, name=name, description=description,
+                     outline_check=outline_check, require_name=True)
         if p["errors"]:
             status = 409 if any(e["code"] in ("name_taken", "snapshot_name_taken", "name_has_data",
                                               "name_used_before") for e in p["errors"]) else 422
             raise ApiError(status, "area_refused", "The study area cannot be created", {"proposal": p})
+        user_text = _clean_description(description)
         r = p["rectangle"]
         rect = ao.LocalRectangle(r["center_lat"], r["center_lon"], r["width_m"], r["height_m"])
         created = utc_now()
@@ -361,22 +500,30 @@ def create_area(root: Path, shape: dict, *, name: str, margin_m: float, descript
                      f"enclosing rectangle {rect.width_m:g} m x {rect.height_m:g} m (the outline is shown only)."
                      + (f" {user_text}" if user_text else ""))
         path = config_path(root)
-        before = path.read_bytes()
+        before = retrying_io(path.read_bytes)
         text = before.decode("utf-8")
         newline = "\r\n" if "\r\n" in text else "\n"
+        try:
+            new_text = insert_entry(text, entry_text(name, rect, margin_m, text_desc, created, p["kind"], newline),
+                                    newline)
+            verify_text(text, new_text, name, _expected_entry(name, rect, margin_m, text_desc))
+        except Exception as exc:
+            raise ApiError(500, "config_write_failed", "The extended configs/study_area.yaml did not verify; "
+                           "nothing was written", {"reason": scrub_paths(f"{type(exc).__name__}: {exc}", root)}
+                           ) from exc
         stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ")
         backup = _exclusive_copy(before, studio_dir(root) / "backups", f"study_area-{stamp}", ".yaml")
-        new_text = insert_entry(text, entry_text(name, rect, margin_m, text_desc, created, p["kind"], newline),
-                                newline)
+        after = new_text.encode("utf-8")
         try:
-            _atomic_write(path, new_text.encode("utf-8"))
-            _verify(path, before, name, _expected_entry(name, rect, margin_m, text_desc))
-        except Exception as exc:
-            _atomic_write(path, before)
-            reason = f"{type(exc).__name__}: {exc}"
-            raise ApiError(500, "config_write_failed", "configs/study_area.yaml could not be extended; the "
-                           "previous file was restored", {"reason": reason, "backup": _rel(root, backup)}) from exc
-        after = path.read_bytes()
+            atomic_write(path, after, unchanged_from=before)
+        except ConfigChanged as exc:
+            raise ApiError(409, "config_changed", "configs/study_area.yaml changed while the area was being added "
+                           "(edited elsewhere); nothing was written, try again", {"backup": _rel(root, backup)}
+                           ) from exc
+        except OSError as exc:
+            raise ApiError(500, "config_write_failed", "configs/study_area.yaml could not be replaced; the "
+                           "previous file is unchanged", {"reason": f"{type(exc).__name__}",
+                                                          "backup": _rel(root, backup)}) from exc
         record = {"name": name, "created_utc": created, "kind": p["kind"], "shape": shape,
                   "outline": p["outline"], "outline_area_m2": p["outline_area_m2"], "rectangle": p["rectangle"],
                   "margin_m": margin_m, "description": text_desc, "warnings": p["warnings"],
@@ -393,31 +540,11 @@ def create_area(root: Path, shape: dict, *, name: str, margin_m: float, descript
 
 
 def _rel(root: Path, path: Path) -> str:
+    """A path for a response: relative to the repository, else its name only (never an absolute path)."""
     try:
         return Path(path).resolve().relative_to(Path(root).resolve()).as_posix()
     except ValueError:
-        return str(path)
-
-
-def _verify(path: Path, before: bytes, name: str, expected: dict) -> None:
-    old = yaml.safe_load(before.decode("utf-8")) or {}
-    new = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
-    if set(new) != set(old):
-        raise ValueError(f"top-level keys changed: {sorted(set(new) ^ set(old))}")
-    for key in old:
-        if key != "areas" and new[key] != old[key]:
-            raise ValueError(f"top-level entry {key!r} changed")
-    old_areas, new_areas = old.get("areas") or {}, new.get("areas") or {}
-    if list(new_areas) != [*old_areas, name]:
-        raise ValueError("the areas mapping does not hold exactly the earlier areas plus the new one")
-    for key, value in old_areas.items():
-        if new_areas[key] != value:
-            raise ValueError(f"the entry of {key!r} changed")
-    if new_areas[name] != expected:
-        raise ValueError(f"the new entry reads back as {new_areas[name]!r}")
-    area = load_study_areas(path)[name]
-    if (area.role, area.approved, area.snapshot) != (ROLE, False, name):
-        raise ValueError("the new area does not load with its role, approval and snapshot")
+        return Path(path).name
 
 
 def outline_record(root: Path, name: str) -> dict | None:
@@ -534,7 +661,8 @@ def import_snapshot(root: Path, name: str, raw: bytes, fmt: str, filename: str |
     except FileExistsError as exc:
         if original is not None:
             original.unlink(missing_ok=True)
-        raise ApiError(409, "snapshot_exists", str(exc), {"snapshot": area.snapshot}) from exc
+        raise ApiError(409, "snapshot_exists", f"The snapshot {area.snapshot!r} exists; snapshots are never "
+                       "overwritten", {"snapshot": area.snapshot}) from exc
     except ValueError as exc:
         if original is not None:
             original.unlink(missing_ok=True)
@@ -559,10 +687,11 @@ def fetch_snapshot(root: Path, name: str, db: Database | None = None) -> dict:
         meta = osm_source.fetch_snapshot(folder, area.snapshot, area.bbox_degrees(),
                                          {"name": area.name, "lat": area.center_lat, "lon": area.center_lon})
     except FileExistsError as exc:
-        raise ApiError(409, "snapshot_exists", str(exc), {"snapshot": area.snapshot}) from exc
+        raise ApiError(409, "snapshot_exists", f"The snapshot {area.snapshot!r} exists; snapshots are never "
+                       "overwritten", {"snapshot": area.snapshot}) from exc
     except RuntimeError as exc:
         raise ApiError(502, "overpass_failed", "The Overpass API could not be reached or answered with an error",
-                       {"reason": str(exc)}) from exc
+                       {"reason": scrub_paths(str(exc), root)}) from exc
     finally:
         _FETCH_LOCK.release()
     data, _ = osm_source.load_snapshot(folder, area.snapshot)
@@ -700,6 +829,10 @@ def _clean_fields(values: dict) -> dict:
     out = dict(values)
     for key, limit in TEXT_LIMITS.items():
         if key in out:
+            bad = unprintable(str(out[key] or "").replace("\n", " ").replace("\r", " ").replace("\t", " "))
+            if bad is not None:
+                problem = f"{key} holds a character that is not printable text ({bad[1]})"
+                raise ApiError(422, "invalid_observation", problem, {"problems": [problem]})
             text = " ".join(str(out[key] or "").split())
             if len(text) > limit:
                 raise ApiError(422, "invalid_observation", f"{key} is limited to {limit} characters",
@@ -859,6 +992,16 @@ def mark_exported(db: Database, name: str, ids: list[str], file_rel: str, sha256
                 payload={"area": name, "file": file_rel, "sha256": sha256, "observations": len(ids)},
                 journal="building_observation", audit={"file": file_rel, "sha256": sha256, "ids": ids},
                 action="export")
+
+
+def existing_observations_file(root: Path, name: str, sha256: str) -> Path | None:
+    """A studio observation file of the area with exactly this content (SHA-256), if one was written before (an
+    apply whose build failed): it is used again instead of a duplicate. Files in data/raw are never deleted."""
+    folder = Path(root) / "data" / "raw" / "heights" / name
+    for path in sorted(folder.glob("studio-*.csv")) if folder.is_dir() else []:
+        if hashlib.sha256(path.read_bytes()).hexdigest() == sha256:
+            return path
+    return None
 
 
 def observations_file(root: Path, name: str) -> Path:

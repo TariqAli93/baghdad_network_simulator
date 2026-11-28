@@ -175,7 +175,10 @@
     "overlaps_area": "Overlaps the study area {area} ({share} % of the new area).",
     "partial_coverage": "The file has no building near one side of the area's box: if the file was cut smaller than the area, the missing buildings are missing from the scene.",
     "no_buildings": "The file holds no building with coordinates.",
-    "outside_area": "None of the file's buildings lies in this study area."
+    "outside_area": "None of the file's buildings lies in this study area.",
+    "text_invalid": "The description holds a character that is not printable text ({codepoint}); remove it.",
+    "config_busy": "Another studio or process is writing the study areas; try again in a moment.",
+    "config_changed": "The study areas file was changed elsewhere meanwhile; nothing was written, try again."
   },
   "create": {
     "title": "New study area",
@@ -246,7 +249,8 @@
       "completed": "imported into the studio database",
       "failed": "database import failed",
       "busy": "database import waits for another process",
-      "interrupted": "database import interrupted"
+      "interrupted": "database import interrupted",
+      "resumed": "database import run again after a restart"
     },
     "withObservations": "With {n} observations:"
   },

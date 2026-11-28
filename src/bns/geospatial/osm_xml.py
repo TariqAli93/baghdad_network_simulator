@@ -11,16 +11,38 @@ file is kept without geometry (counted as a missing member), objects an editor m
 The converted JSON is what is stored as the snapshot (with its own SHA-256); the original file is kept next to
 it (scripts and the studio record both checksums).
 
-Only plain OSM XML is read: a document type declaration or entity is refused (no entity expansion).
+Only plain OSM XML is read: a document type declaration or an entity declaration is refused (no entity
+expansion, no external document). The check is made by the XML parser itself on the decoded document (expat
+reads UTF-8, UTF-16 and byte-order marks), so no encoding hides a declaration from it.
 """
 
 from __future__ import annotations
 
 import io
-import re
 import xml.etree.ElementTree as ET
+from xml.parsers import expat
 
-_DECLARATION = re.compile(rb"<!\s*(DOCTYPE|ENTITY)", re.IGNORECASE)
+
+class _Declaration(ValueError):
+    pass
+
+
+def _refuse_declarations(raw: bytes) -> None:
+    """Parse the document once with handlers that stop at a document type or entity declaration."""
+
+    def refuse(*_args):
+        raise _Declaration("The file declares a document type or entities; only plain OSM XML is read.")
+
+    parser = expat.ParserCreate()
+    parser.StartDoctypeDeclHandler = refuse
+    parser.EntityDeclHandler = refuse
+    parser.UnparsedEntityDeclHandler = refuse
+    parser.NotationDeclHandler = refuse
+    parser.ExternalEntityRefHandler = refuse
+    try:
+        parser.Parse(raw, True)
+    except expat.ExpatError as exc:
+        raise ValueError(f"Not readable as XML: {exc}") from None
 
 
 def _deleted(elem) -> bool:
@@ -54,8 +76,7 @@ def _tags(elem) -> dict:
 
 def overpass_from_osm_xml(raw: bytes) -> tuple[dict, dict]:
     """(Overpass JSON with the file's buildings, conversion report). ValueError for anything that is not OSM XML."""
-    if _DECLARATION.search(raw):
-        raise ValueError("The file declares a document type or entities; only plain OSM XML is read.")
+    _refuse_declarations(raw)
     nodes: dict[int, tuple[float, float]] = {}
     ways: dict[int, dict] = {}
     relations: list[dict] = []

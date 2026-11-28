@@ -344,3 +344,113 @@ def test_an_import_by_another_process_is_recorded_on_the_build(studio, monkeypat
     got = studio.get(f"{P}/builds/{done['id']}").json()
     assert got["state"] == "completed" and got["database_import"]["state"] == "busy"
     assert next(a for a in studio.get(P).json() if a["name"] == NAME)["variants"] == ["osm"]
+
+
+
+# ------------------------------------------------------------------ review fixes: recovery, duplicates, paths
+def _record(area_root, build_id, **fields):
+    folder = svc.studio_dir(area_root) / "builds" / build_id
+    folder.mkdir(parents=True)
+    state = {"id": build_id, "area": NAME, "origin": "build", "variant": "osm", "built_variant": None,
+             "options": {"height_model": None, "seed": None, "height_datasets": [], "add_footprints": [],
+                         "observations": None, "observations_sha256": None, "observation_count": 0},
+             "command": [], "state": "running", "created_utc": "2026-11-28T00:00:00Z", "started_utc": None,
+             "finished_utc": None, "exit_code": None, "seconds": None, "pid": None, "process_created": None,
+             "error": None, "import": None, **fields}
+    (folder / "state.json").write_text(json.dumps(state))
+    return folder
+
+
+def _fake_scene(area_root, variant, folder):
+    scene = area_root / "data" / "scenes" / NAME / variant
+    scene.mkdir(parents=True)
+    (scene / "scene.xml").write_text("<scene version='2.1.0'/>")
+    (folder / "build.log").write_text(f"{NAME} [{variant}]: 5 buildings; heights observed 0 %\nscene: x\n")
+
+
+def test_an_import_killed_midway_is_run_again_at_start_up(studio, area_root):
+    create(studio)
+    assert upload(studio, tiny_snapshot()).status_code == 201
+    done = build(studio)
+    builds = studio.app.state.dataset_builds
+    folder = svc.studio_dir(area_root) / "builds" / done["id"]
+    state = json.loads((folder / "state.json").read_text())
+    state["import"] = {"state": "running", "started_utc": "2026-11-28T00:00:00Z"}
+    (folder / "state.json").write_text(json.dumps(state))
+    assert done["id"] in builds.reconcile()
+    again = builds.wait(done["id"])
+    assert again["import"]["state"] == "completed" and again["import"].get("resumed") is True
+
+
+def test_an_orphan_build_that_finishes_is_completed_and_imported(studio, area_root):
+    import subprocess
+    import sys
+
+    import psutil
+
+    create(studio)
+    builds = studio.app.state.dataset_builds
+    proc = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(1.5)"])
+    folder = _record(area_root, "019ac000-0000-7000-8000-0000000000a2", variant="synthetic_urban-seed9",
+                     pid=proc.pid, process_created=psutil.Process(proc.pid).create_time())
+    _fake_scene(area_root, "synthetic_urban-seed9", folder)
+    assert builds.reconcile() == []                       # still running: followed, not interrupted
+    got = builds.wait(folder.name, timeout=60)
+    proc.wait()
+    assert got["state"] == "completed" and got["exit_code"] is None and "exit code is not known" in got["note"]
+    assert got["import"]["state"] == "completed"
+    # a dead orphan whose script had finished is completed too; one that had not is interrupted
+    done = _record(area_root, "019ac000-0000-7000-8000-0000000000a3", variant="synthetic_urban-seed8",
+                   pid=999999, process_created=1.0)
+    _fake_scene(area_root, "synthetic_urban-seed8", done)
+    cut = _record(area_root, "019ac000-0000-7000-8000-0000000000a4", variant="synthetic_urban-seed7",
+                  pid=999999, process_created=1.0)
+    assert sorted(builds.reconcile()) == [done.name, cut.name]
+    assert builds.wait(done.name)["state"] == "completed"
+    assert builds.get(cut.name)["state"] == "interrupted"
+
+
+def test_a_failed_apply_reuses_its_observation_file(studio, area_root):
+    create(studio)
+    assert upload(studio, tiny_snapshot()).status_code == 201
+    build(studio)
+    obs = {"building_id": "way/900003", "variant": "osm", "method_class": "measured", "height_m": 21.0}
+    assert studio.post(f"{P}/{NAME}/observations", json=obs, headers=H).status_code == 201
+    (area_root / "scripts" / "build_dataset.py").write_text("import sys\nsys.exit(4)\n")
+    first = studio.app.state.dataset_builds.wait(
+        studio.post(f"{P}/{NAME}/observations/apply", json={"base_variant": "osm"}, headers=H).json()["id"])
+    second = studio.app.state.dataset_builds.wait(
+        studio.post(f"{P}/{NAME}/observations/apply", json={"base_variant": "osm"}, headers=H).json()["id"])
+    assert first["state"] == second["state"] == "failed"
+    assert first["options"]["observations"] == second["options"]["observations"]
+    assert len(list((area_root / "data" / "raw" / "heights" / NAME).glob("studio-*.csv"))) == 1
+
+
+def test_responses_carry_no_absolute_paths(studio, area_root):
+    import re
+
+    create(studio)
+    raw = tiny_snapshot()
+    assert upload(studio, raw).status_code == 201
+    again = upload(studio, raw).json()["error"]["message"]
+    (area_root / "scripts" / "build_dataset.py").write_text(
+        "import pathlib\nprint('root', pathlib.Path(__file__).resolve().parents[1])\nraise RuntimeError('boom')\n")
+    r = studio.post(f"{P}/{NAME}/builds", json={}, headers=H)
+    studio.app.state.dataset_builds.wait(r.json()["id"])
+    got = studio.get(f"{P}/builds/{r.json()['id']}").json()
+    listed = studio.get(f"{P}/builds", params={"area": NAME}).json()[0]
+    text = json.dumps([again, got, listed])
+    for form in {str(area_root), str(area_root).replace("\\", "/"), str(area_root).replace("\\", "\\\\")}:
+        assert form.lower() not in text.lower()
+    assert not re.search(r"[A-Za-z]:[\\/]{1,2}(Users|Program|Windows)", text), text
+    assert "boom" in got["error"] and "scripts" in got["error"]
+
+
+@pytest.mark.parametrize("text", ["nul \x00 byte", "del \x7f", "c1 \x9b"])
+def test_observation_texts_with_control_characters_are_refused(text):
+    from bns_studio.errors import ApiError
+
+    with pytest.raises(ApiError) as caught:
+        svc._clean_fields({"note": text, "source": "", "observer": ""})
+    assert caught.value.status == 422 and caught.value.code == "invalid_observation"
+    assert svc._clean_fields({"note": "two\nlines\tand tab", "observed_at": None})["note"] == "two lines and tab"

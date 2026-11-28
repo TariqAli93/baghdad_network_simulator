@@ -6,8 +6,10 @@ the studio's job table that is queued or running): they would compete for the CP
     outputs/studio/builds/<id>/state.json   request, command, state, exit code, times, variant, import
     outputs/studio/builds/<id>/build.log    the script's output (stdout and stderr)
 
-with the states queued -> running -> completed | failed; a build whose server stopped while it ran is marked
-interrupted at the next start (its scene, if the script finished, is still found and imported by the next import).
+with the states queued -> running -> completed | failed. A build whose server stopped while it ran is settled at
+the next start: completed (and imported) when the script finished its scene (the summary line in its log and the
+scene's scene.xml), interrupted otherwise; a process still alive is followed until it ends. An import that a
+stopped server left running is run again (it is idempotent). Responses carry no absolute path (scrub_paths).
 Every state change is published on the event stream (topic "dataset"). After a completed build the studio
 database imports the new scene (the legacy import: idempotent, it adds only what is new), so the variant appears
 in the area's variants and its buildings in the database.
@@ -150,14 +152,23 @@ class DatasetBuilds:
                     continue
         return sorted(out, key=lambda b: b.get("created_utc") or "", reverse=True)
 
+    def _shown(self, state: dict) -> dict:
+        """A record as the API shows it: without absolute paths (error, import error, log lines)."""
+        out = dict(state)
+        out["error"] = sa.scrub_paths(out.get("error"), self.root)
+        if isinstance(out.get("import"), dict):
+            out["import"] = {**out["import"], "error": sa.scrub_paths(out["import"].get("error"), self.root)}
+        out["log_tail"] = [sa.scrub_paths(ln, self.root) or "" for ln in out.get("log_tail") or []]
+        return out
+
     def list(self, area: str | None = None, limit: int = 20) -> list[dict]:
-        return [b for b in self.all() if area is None or b.get("area") == area][:limit]
+        return [self._shown(b) for b in self.all() if area is None or b.get("area") == area][:limit]
 
     def get(self, build_id: str, tail: int = 40) -> dict:
         folder = self._folder(build_id)
         state = self._read(folder)
         state["log_tail"] = self.tail(folder, tail)
-        return state
+        return self._shown(state)
 
     @staticmethod
     def tail(folder: Path, lines: int) -> list[str]:
@@ -290,10 +301,13 @@ class DatasetBuilds:
                                {"variant": variant})
             obs_file = None
             if observations:
-                path = sa.observations_file(self.root, name)
-                path.parent.mkdir(parents=True, exist_ok=True)
-                with open(path, "xb") as handle:    # a new raw file, never an existing one
-                    handle.write(observations[0])
+                # the same content as an earlier apply whose build failed: that file, not a duplicate
+                path = sa.existing_observations_file(self.root, name, obs_sha)
+                if path is None:
+                    path = sa.observations_file(self.root, name)
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    with open(path, "xb") as handle:    # a new raw file, never an existing one
+                        handle.write(observations[0])
                 obs_file = path.relative_to(self.root).as_posix()
                 if self.db is not None:
                     sa.mark_exported(self.db, name, observations[1], obs_file, obs_sha)
@@ -320,7 +334,7 @@ class DatasetBuilds:
                                              else c for c in command[1:]]],
                      "state": "queued", "created_utc": sa.utc_now(), "started_utc": None, "finished_utc": None,
                      "exit_code": None, "seconds": None, "pid": None, "process_created": None, "error": None,
-                     "built_variant": None, "import": None}
+                     "note": None, "built_variant": None, "import": None}
             self._write(folder, state)
             self._event(state)
             thread = threading.Thread(target=self._run, args=(folder, command, state), daemon=True,
@@ -381,17 +395,23 @@ class DatasetBuilds:
                 state["error"] = "\n".join(lines[-12:]) or f"exit code {code}"
         self._write(folder, state)
         self._event(state)
-        if state["state"] == "completed" and self.import_scenes is not None:
-            state["import"] = {"state": "running", "started_utc": sa.utc_now()}
-            self._write(folder, state)
-            try:
-                result = self.import_scenes()
-            except Exception as exc:
-                log.exception("build %s: import failed", state["id"])
-                result = {"state": "failed", "error": f"{type(exc).__name__}: {exc}"}
-            state["import"] = {**result, "finished_utc": sa.utc_now()}
-            self._write(folder, state)
-            self._event(state, "dataset.imported")
+        if state["state"] == "completed":
+            self._import(folder, state)
+
+    def _import(self, folder: Path, state: dict, resumed: bool = False) -> None:
+        """The database import after a completed build (idempotent), recorded on the build."""
+        if self.import_scenes is None:
+            return
+        state["import"] = {"state": "running", "started_utc": sa.utc_now(), **({"resumed": True} if resumed else {})}
+        self._write(folder, state)
+        try:
+            result = self.import_scenes()
+        except Exception as exc:
+            log.exception("build %s: import failed", state["id"])
+            result = {"state": "failed", "error": f"{type(exc).__name__}: {exc}"}
+        state["import"] = {**result, "finished_utc": sa.utc_now(), **({"resumed": True} if resumed else {})}
+        self._write(folder, state)
+        self._event(state, "dataset.imported")
 
     def wait(self, build_id: str, timeout: float = 300.0) -> dict:
         thread = self.threads.get(build_id)
@@ -400,30 +420,59 @@ class DatasetBuilds:
         return self.get(build_id)
 
     def reconcile(self) -> list[str]:
-        """At start-up: builds left queued or running by a stopped server become interrupted (their process is
-        gone or no longer ours); a process still alive is followed until it ends."""
+        """At start-up: a build left queued or running by a stopped server is settled (completed and imported when
+        its script finished the scene, interrupted otherwise); one whose process is still alive is followed until it
+        ends; an import left running is run again. Returns the ids settled or resumed now."""
         changed = []
         for b in self.all():
-            if b.get("state") not in ACTIVE or b["id"] in self.threads:
+            if b["id"] in self.threads and self.threads[b["id"]].is_alive():
                 continue
             folder = builds_dir(self.root) / b["id"]
-            if _pid_alive(b.get("pid"), b.get("process_created")):
-                thread = threading.Thread(target=self._follow_orphan, args=(folder, b), daemon=True)
-                self.threads[b["id"]] = thread
-                thread.start()
-                continue
-            self._interrupt(folder, b)
-            changed.append(b["id"])
+            if b.get("state") == "completed" and (b.get("import") or {}).get("state") == "running":
+                self._background(b["id"], self._import, folder, b, True)
+                changed.append(b["id"])
+            elif b.get("state") in ACTIVE:
+                if _pid_alive(b.get("pid"), b.get("process_created")):
+                    self._background(b["id"], self._follow_orphan, folder, b)
+                    continue
+                self._settle(folder, b)
+                changed.append(b["id"])
         return changed
+
+    def _background(self, build_id: str, target, *args) -> None:
+        thread = threading.Thread(target=target, args=args, daemon=True, name=f"scene-build-{build_id[:8]}")
+        self.threads[build_id] = thread
+        thread.start()
 
     def _follow_orphan(self, folder: Path, b: dict) -> None:
         while _pid_alive(b.get("pid"), b.get("process_created")):
-            time.sleep(1.0)
-        self._interrupt(folder, b)
+            time.sleep(0.5)
+        self._settle(folder, b)
+
+    def _finished_scene(self, folder: Path, b: dict) -> str | None:
+        """The variant an orphaned build finished: its log's summary line (printed after every output is written)
+        and that variant's scene.xml; None when the script did not get that far."""
+        pattern = re.compile(rf"^{re.escape(b['area'])} \[(?P<v>[^\]]+)\]: ")
+        built = next((mt.group("v") for ln in self.tail(folder, 400) if (mt := pattern.match(ln))), None)
+        if built and (self.root / "data" / "scenes" / b["area"] / built / "scene.xml").is_file():
+            return built
+        return None
+
+    def _settle(self, folder: Path, b: dict) -> None:
+        built = self._finished_scene(folder, b)
+        if built is None:
+            self._interrupt(folder, b)
+            return
+        b.update(state="completed", finished_utc=sa.utc_now(), built_variant=built, variant=built,
+                 note="the server stopped while this build ran; the script finished its scene (its exit code is "
+                      "not known)")
+        self._write(folder, b)
+        self._event(b)
+        self._import(folder, b)
 
     def _interrupt(self, folder: Path, b: dict) -> None:
         b.update(state="interrupted", finished_utc=sa.utc_now(),
-                 error="the server stopped while this build ran; its exit code is not known (a scene the script "
-                       "finished is imported with the next import)")
+                 error="the server stopped while this build ran and the script did not finish its scene; its exit "
+                       "code is not known")
         self._write(folder, b)
         self._event(b)

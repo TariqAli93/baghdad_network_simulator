@@ -25,12 +25,13 @@ const tone = computed(() => (props.build.state === 'completed' ? 'tw:text-ok' : 
       {{ t('studyArea.build.started', { when: stamp(build.started_utc ?? build.created_utc) }) }}
       <template v-if="build.seconds != null"> · {{ t('studyArea.build.seconds', { s: build.seconds.toFixed(1) }) }}</template>
       <template v-if="build.exit_code != null"> · {{ t('studyArea.build.exit', { code: build.exit_code }) }}</template>
-      <template v-if="build.database_import"> · {{ t(`studyArea.build.import.${build.database_import.state}`, build.database_import.state) }}</template>
+      <template v-if="build.database_import"> · {{ t(`studyArea.build.import.${build.database_import.state}`, build.database_import.state) }}<template v-if="build.database_import.resumed"> ({{ t('studyArea.build.import.resumed') }})</template></template>
     </p>
     <p v-if="build.options.observations" class="tw:mt-0.5 tw:text-2xs tw:text-ink-3">
       {{ t('studyArea.build.withObservations', { n: build.options.observation_count }) }}
       <bdi dir="ltr" class="mono">{{ build.options.observations }} · {{ (build.options.observations_sha256 ?? '').slice(0, 12) }}</bdi>
     </p>
+    <p v-if="build.note" class="rec tw:mt-1 tw:text-2xs tw:text-ink-3 tw:text-start" dir="ltr" lang="en">{{ build.note }}</p>
     <p v-if="build.error" class="rec tw:mt-1 tw:text-2xs tw:text-bad tw:text-start" dir="ltr" lang="en">{{ build.error }}</p>
     <pre v-if="build.log_tail.length" class="log tw:mt-1" dir="ltr" lang="en" data-testid="build-log">{{ build.log_tail.join('\n') }}</pre>
   </div>

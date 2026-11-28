@@ -268,8 +268,7 @@ def propose_study_area(body: AreaProposalIn, request: Request) -> AreaProposalOu
     warnings (live validation, A6). Writes nothing."""
     shape = body.shape.model_dump()
     return AreaProposalOut(**svc.proposal(root(request), shape, margin_m=body.margin_m, name=body.name,
-                                          description=" ".join(body.description.split()),
-                                          outline_check=_outline_check(body.shape)))
+                                          description=body.description, outline_check=_outline_check(body.shape)))
 
 
 @router.post("", status_code=201, response_model=AreaCreatedOut)
@@ -298,6 +297,7 @@ class BuildOptionsOut(BaseModel):
 
 class BuildImportOut(BaseModel):
     state: str
+    resumed: bool = Field(False, description="run again at start-up after a stopped server left it running")
     migration_id: str | None = None
     error: str | None = None
     started_utc: str | None = None
@@ -319,6 +319,7 @@ class BuildOut(BaseModel):
     exit_code: int | None
     seconds: float | None
     error: str | None
+    note: str | None = Field(None, description="how a build that a stopped server left running was settled")
     database_import: BuildImportOut | None = Field(None, description="the database import after a completed build")
     log_tail: list[str] = Field(default_factory=list)
 

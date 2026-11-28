@@ -114,7 +114,9 @@ export interface Build {
   exit_code: number | null
   seconds: number | null
   error: string | null
-  database_import: { state: string; migration_id?: string | null; error?: string | null } | null
+  /** how a build that a stopped server left running was settled */
+  note?: string | null
+  database_import: { state: string; resumed?: boolean; migration_id?: string | null; error?: string | null } | null
   log_tail: string[]
 }
 

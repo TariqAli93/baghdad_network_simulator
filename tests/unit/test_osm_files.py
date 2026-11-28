@@ -162,3 +162,28 @@ def test_the_building_extent_of_a_snapshot():
     assert extent["buildings"] == 1 and extent["elements"] == 3
     assert extent["bounds_west_south_east_north"] == pytest.approx([min(lons), min(lats), max(lons), max(lats)])
     assert osm_source.building_extent({"elements": []})["bounds_west_south_east_north"] is None
+
+
+# --- encodings: the declaration check reads the document, not its bytes ----------------------------
+
+
+def test_utf16_and_bom_files_are_read():
+    text = xml_file({7: SQUARE}, {7: {"building": "yes"}}).decode()
+    for raw in (text.replace('encoding="UTF-8"', 'encoding="UTF-16"').encode("utf-16"),
+                b"\xef\xbb\xbf" + text.encode("utf-8")):
+        data, report = osm_xml.overpass_from_osm_xml(raw)
+        assert report["building_ways"] == 1 and data["elements"][0]["id"] == 7
+
+
+@pytest.mark.parametrize("declaration", ['<!DOCTYPE osm [<!ENTITY a "aaaa">]>', "<!DOCTYPE osm>",
+                                         '<!DOCTYPE osm SYSTEM "http://example.invalid/osm.dtd">'])
+@pytest.mark.parametrize("encoding", ["utf-16", "utf-16-be", "utf-8-sig"])
+def test_declarations_are_refused_in_any_encoding(declaration, encoding):
+    xml_encoding = {"utf-16": "UTF-16", "utf-16-be": "UTF-16BE", "utf-8-sig": "UTF-8"}[encoding]
+    text = (f'<?xml version="1.0" encoding="{xml_encoding}"?>{declaration}<osm version="0.6">'
+            '<node id="1" lat="33.3" lon="44.4"/></osm>')
+    raw = text.encode(encoding)
+    if encoding == "utf-16-be":
+        raw = b"\xfe\xff" + raw
+    with pytest.raises(ValueError, match="declar"):
+        osm_xml.overpass_from_osm_xml(raw)

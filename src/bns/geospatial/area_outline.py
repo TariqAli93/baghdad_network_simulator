@@ -8,9 +8,13 @@ outline. The outline itself is kept for display only and never masks results: th
 simulated (docs/assumptions.md, section 13).
 
 The rectangle is found in the frame of the outline's centroid, then re-centred on the rectangle's own centre
-until the frame of that centre (the frame the core will use) holds the outline symmetrically. Positions are
-WGS84 [longitude, latitude] in degrees; rings are closed or open lists of positions, the first ring the
-outline and the others holes (holes never change the rectangle).
+until the frame of that centre (the frame the core will use) holds the outline symmetrically. An outline's edges
+are straight lines in longitude and latitude (as GeoJSON describes them); they curve in the local frame, so the
+outline is densified (points at most DENSIFY_MAX_SEGMENT_M apart along every edge) before its extent is taken: the
+rectangle then contains the edges, not only the vertices, to 0.1 mm (the chord between two such points departs
+from the edge by about 1e-5 m on a 4 km side). Positions are WGS84 [longitude, latitude] in degrees; rings are
+closed or open lists of positions, the first ring the outline and the others holes (holes never change the
+rectangle).
 """
 
 from __future__ import annotations
@@ -27,6 +31,8 @@ MAX_RECENTRE_STEPS = 12
 CONFIG_DECIMALS = 7             # centre in configs/study_area.yaml: 1e-7 degrees (about 1 cm)
 CONFIG_STEP_M = 0.1             # sizes in configs/study_area.yaml, rounded up
 CONFIG_SLACK_M = 1e-4           # numerical noise below 0.1 mm is not rounded up to the next step
+DENSIFY_MAX_SEGMENT_M = 25.0    # edge points for the extent: a 4 km parallel bows 0.2 m, a 25 m chord 1e-5 m
+_M_PER_DEG_LAT = 111_320.0      # only to choose how many points an edge gets (never a measurement)
 
 
 @dataclass(frozen=True)
@@ -84,6 +90,22 @@ def _to_wgs84(xs, ys, lat0: float, lon0: float) -> list[list[float]]:
     return [[float(a), float(b)] for a, b in zip(lon, lat, strict=True)]
 
 
+def densify(ring, max_segment_m: float = DENSIFY_MAX_SEGMENT_M) -> list[list[float]]:
+    """The ring with points added along every edge (linear in longitude and latitude, the edge itself) so that no
+    two consecutive points are more than about `max_segment_m` apart; the original vertices are kept."""
+    pts = [(float(p[0]), float(p[1])) for p in ring]
+    if len(pts) > 1 and pts[0] != pts[-1]:
+        pts.append(pts[0])
+    out: list[list[float]] = []
+    for (a, b), (c, d) in zip(pts, pts[1:], strict=False):
+        dx = (c - a) * _M_PER_DEG_LAT * math.cos(math.radians((b + d) / 2.0))
+        dy = (d - b) * _M_PER_DEG_LAT
+        n = max(1, math.ceil(math.hypot(dx, dy) / max_segment_m))
+        out += [[a + (c - a) * k / n, b + (d - b) * k / n] for k in range(n)]
+    out.append(list(pts[-1]))
+    return out
+
+
 def outline_centroid(rings) -> tuple[float, float]:
     """(lon, lat) of the outline's planar centroid, measured in the frame of its vertices' mean position."""
     pts = _positions(rings)
@@ -99,8 +121,8 @@ def outline_centroid(rings) -> tuple[float, float]:
 
 
 def enclosing_rectangle(rings) -> LocalRectangle:
-    """The smallest rectangle of the core's frame (centred on itself) that contains the outline."""
-    outer = _positions(rings)[0]
+    """The smallest rectangle of the core's frame (centred on itself) that contains the outline, edges included."""
+    outer = [tuple(p) for p in densify(_positions(rings)[0])]
     lon0, lat0 = outline_centroid(rings)
     for _ in range(MAX_RECENTRE_STEPS):
         xs, ys = _local(outer, lat0, lon0)
@@ -125,8 +147,8 @@ def circle_rectangle(center_lon: float, center_lat: float, radius_m: float) -> L
 
 def config_rectangle(rect: LocalRectangle) -> LocalRectangle:
     """The rectangle as written to configs/study_area.yaml: the centre rounded to 1e-7 degrees and the sizes
-    enlarged by twice the shift that rounding caused, then rounded up to 0.1 m, so it still contains the outline
-    (to 0.1 mm)."""
+    enlarged by twice the shift that rounding caused, then rounded up to 0.1 m, so it still contains the outline,
+    edges included (to 0.1 mm)."""
     lat, lon = round(rect.center_lat, CONFIG_DECIMALS), round(rect.center_lon, CONFIG_DECIMALS)
     (dx,), (dy,) = _local([(lon, lat)], rect.center_lat, rect.center_lon)
 
