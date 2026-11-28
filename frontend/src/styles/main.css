@@ -1,0 +1,125 @@
+/*
+ * Vuetify + Tailwind CSS integration (docs/web-studio/design-system.md):
+ *
+ * 1. One layer order, declared before any other CSS. Vuetify 4 ships every rule inside its own cascade layers;
+ *    Tailwind's theme and utilities come after Vuetify's components and utilities (a Tailwind utility placed
+ *    on a Vuetify element wins), Vuetify's final layer (transitions, trumps) stays last. Unlayered rules of the
+ *    studio (this file's bottom section) beat all layers and are kept to a minimum.
+ * 2. No Tailwind Preflight: Vuetify's reset (vuetify-core.reset) is the only reset.
+ * 3. Tailwind utilities carry the prefix `tw:` (tw:flex, tw:gap-2), so no utility class can collide with a
+ *    Vuetify class of the same name (border, rounded, text-center, ...). Vuetify's own utility classes are
+ *    not used in studio templates.
+ * 4. Tailwind's semantic colours read Vuetify's theme variables (--v-theme-*), defined from src/styles/tokens.ts.
+ * 5. Third-party stylesheets (MapLibre) go into the `vendor` layer, so a Tailwind utility on a map container wins
+ *    over the library's own rules (an unlayered library rule would beat every layered utility).
+ * 6. `studio-base` normalises native elements the studio draws itself (plain <button>s) below Vuetify's
+ *    component layer, so it never touches a Vuetify component.
+ */
+@layer vuetify-core, studio-base, vendor, vuetify-components, vuetify-overrides, vuetify-utilities, theme, utilities, vuetify-final;
+
+@import 'maplibre-gl/dist/maplibre-gl.css' layer(vendor);
+
+@import 'tailwindcss/theme.css' layer(theme) prefix(tw);
+@import 'tailwindcss/utilities.css' layer(utilities) prefix(tw);
+
+@theme inline {
+  --color-bg: rgb(var(--v-theme-background));
+  --color-surface: rgb(var(--v-theme-surface));
+  --color-surface-variant: rgb(var(--v-theme-surface-variant));
+  --color-surface-sunken: rgb(var(--v-theme-surface-sunken));
+  --color-ink: rgb(var(--v-theme-ink));
+  --color-ink-2: rgb(var(--v-theme-ink-2));
+  --color-ink-3: rgb(var(--v-theme-ink-3));
+  --color-line: rgb(var(--v-theme-border));
+  --color-line-strong: rgb(var(--v-theme-border-strong));
+  --color-accent: rgb(var(--v-theme-primary));
+  --color-ok: rgb(var(--v-theme-success));
+  --color-warn: rgb(var(--v-theme-warning));
+  --color-bad: rgb(var(--v-theme-error));
+  --color-note: rgb(var(--v-theme-info));
+  --color-stale: rgb(var(--v-theme-stale));
+  --color-class-preliminary: rgb(var(--v-theme-class-preliminary));
+  --color-class-custom: rgb(var(--v-theme-class-custom));
+  --color-class-sensitivity: rgb(var(--v-theme-class-sensitivity));
+  --color-class-baseline: rgb(var(--v-theme-class-baseline));
+  --color-class-validated: rgb(var(--v-theme-class-validated));
+}
+
+@theme {
+  --font-sans: 'IBM Plex Sans', 'IBM Plex Sans Arabic', system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+  --text-2xs: 0.6875rem;
+  --text-2xs--line-height: 1rem;
+  --radius-control: 4px;
+  --radius-panel: 6px;
+}
+
+@layer studio-base {
+  button {
+    background: transparent;
+    border: 0;
+    padding: 0;
+    margin: 0;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: default;
+  }
+
+  ::selection {
+    background: rgb(var(--v-theme-primary) / 0.28);
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgb(var(--v-theme-border-strong)) transparent;
+  }
+}
+
+/* ---------------------------------------------------------------- unlayered studio base (minimal) */
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+}
+
+html {
+  font-size: 13px;
+}
+
+body {
+  font-family: var(--font-sans);
+  background: rgb(var(--v-theme-background));
+  color: rgb(var(--v-theme-ink));
+  -webkit-font-smoothing: antialiased;
+}
+
+html[lang='ar'] body {
+  font-family: 'IBM Plex Sans Arabic', 'IBM Plex Sans', system-ui, sans-serif;
+}
+
+/* technical quantities: tabular digits, never mirrored (wrapped in <bdi dir="ltr"> by <Qty>) */
+.num {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum';
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-size: 0.95em;
+}
+
+/* visible keyboard focus everywhere, never on mouse clicks */
+:focus-visible {
+  outline: 2px solid rgb(var(--v-theme-focus));
+  outline-offset: 1px;
+}
+
+/* MapLibre keeps its own LTR layout; overlays of the studio follow the page direction */
+.maplibregl-map {
+  direction: ltr;
+  font-family: var(--font-sans);
+}

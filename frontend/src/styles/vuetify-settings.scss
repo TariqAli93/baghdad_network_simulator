@@ -1,0 +1,12 @@
+// Vuetify's documented, centralised customisation (compiled by vite-plugin-vuetify): engineering density for
+// every field, one type family. Component looks otherwise come from the theme (tokens.ts) and the component
+// defaults in plugins/vuetify.ts, never from selectors on Vuetify's internal markup.
+@use 'vuetify/settings' with (
+  $body-font-family: ('IBM Plex Sans', 'IBM Plex Sans Arabic', system-ui, sans-serif),
+  $field-font-size: 13px,
+  $input-control-height: 48px,
+  $field-control-height: 48px,
+  $field-control-padding-start: 10px,
+  $field-control-padding-end: 10px,
+  $field-control-affixed-padding: 8px,
+);
