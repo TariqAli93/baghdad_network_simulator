@@ -77,14 +77,22 @@ export function autoPlanState(status: AutoPlanStatus | null | undefined, plan: A
   return plan && plan.carrier_id === status.carrier ? 'planned' : 'ready'
 }
 
-/** The plan to keep, as the Studio stores it: the carrier, the selected stations and the design's stations with
- * exactly those switched on (bns.app.planning.keep_plan on the server). */
+/** What keeping a plan changes: {station id: {carrier id: on}} for the planned carrier only (bns.app.planning.
+ * plan_patch). Every other station and carrier stays as it is. */
+export type PlanPatch = Record<string, Record<string, boolean>>
+
+/**
+ * The plan to keep. `patch` is what the Studio applies to the design as it is now (POST /planning/auto/apply,
+ * `applyKeptPlan` in features/planning/data.ts), so edits made after the plan are kept. `stations` is that patch applied
+ * to the configuration the plan was made for, for display; replacing the design's stations with it would lose such edits.
+ */
 export interface KeptPlan {
   carrier: string
   selected: string[]
   target: number
   coverage: number | null
   targetReached: boolean
+  patch: PlanPatch
   stations: Record<string, unknown>[]
 }
 
@@ -95,6 +103,12 @@ export function keptPlan(plan: AutoPlan): KeptPlan {
     target: plan.target,
     coverage: plan.coverage_after.at(-1) ?? null,
     targetReached: plan.target_reached,
+    patch: Object.fromEntries(Object.entries(plan.patch as PlanPatch).map(([k, v]) => [k, { ...v }])),
     stations: plan.kept_stations.map((s) => ({ ...s })),
   }
+}
+
+/** A stable signature of a design and carrier: answers computed for another signature are ignored. */
+export function designSignature(config: unknown, carrier: string | null): string | null {
+  return config && carrier ? JSON.stringify([carrier, config]) : null
 }

@@ -4,8 +4,10 @@
  * than one transmitter): target, greedy from the cache, keep plan"). The backend runs the workspace's interference-
  * aware SINR greedy over every station of the design (bns.app.planning.plan_design) on the cached traces only: when a
  * trace is missing it refuses with the count, nothing is traced here. The result is a heuristic over these stations,
- * never a minimum site count. "Keep plan" emits the design's stations with exactly the plan switched on
- * (bns.app.planning.keep_plan); the parent (the Studio) stores them. Nothing is saved by this component.
+ * never a minimum site count. "Keep plan" emits a KeptPlan whose `patch` changes only the planned carrier's on/off on
+ * the stations that transmit it (bns.app.planning.plan_patch); the parent (the Studio) applies it to the design as it
+ * is then (applyKeptPlan, POST /planning/auto/apply), so edits made after the plan are kept. Answers that arrive for
+ * an older design are ignored. Nothing is saved by this component.
  *
  *   <AutoPlan :config="design" :carrier="carrierId" @keep="(plan) => …" />
  */
@@ -17,7 +19,7 @@ import { autoPlanDesign, getAutoPlanStatus } from '@/api/generated/analysis/anal
 import type { AutoPlan } from '@/api/generated/model'
 import { ApiError } from '@/api/http'
 import Qty from '@/components/Qty.vue'
-import { autoPlanState, inRange, keptPlan, type KeptPlan } from '@/features/planning/reevaluate'
+import { autoPlanState, designSignature, inRange, keptPlan, type KeptPlan } from '@/features/planning/reevaluate'
 import { useUiStore } from '@/stores/ui'
 
 const props = withDefaults(defineProps<{ config: Record<string, unknown> | null; carrier: string | null; disabled?: boolean }>(), { disabled: false })
@@ -26,7 +28,7 @@ const { t } = useI18n()
 const ui = useUiStore()
 
 // the status follows the design: what it needs is a pure function of the configuration and the carrier
-const designKey = computed(() => (props.config && props.carrier ? JSON.stringify([props.carrier, props.config]) : null))
+const designKey = computed(() => designSignature(props.config, props.carrier))
 const status = useQuery({
   queryKey: ['autoPlanStatus', designKey],
   enabled: computed(() => !!designKey.value),
@@ -47,26 +49,37 @@ const range = computed(() => status.data.value?.ranges.coverage_target)
 const targetOk = computed(() => target.value !== null && inRange(target.value, range.value))
 
 const plan = ref<AutoPlan | null>(null)
+const planKey = ref<string | null>(null)          // the design signature the plan was computed for
 const planning = ref(false)
 const planError = ref<string | null>(null)
 watch(designKey, () => {
   plan.value = null
+  planKey.value = null
   planError.value = null
 })
 
 async function run(): Promise<void> {
   if (!props.config || !props.carrier || !targetOk.value) return
+  const key = designKey.value
   planning.value = true
   planError.value = null
   try {
-    plan.value = await autoPlanDesign({ config: props.config, carrier: props.carrier, target: target.value! })
+    const answer = await autoPlanDesign({ config: props.config, carrier: props.carrier, target: target.value! })
+    if (designKey.value !== key) return              // the design changed meanwhile: a late answer is ignored
+    plan.value = answer
+    planKey.value = key
   } catch (e) {
+    if (designKey.value !== key) return
     plan.value = null
     planError.value = e instanceof ApiError ? (e.offline ? t('common.offline') : e.message) : String(e)
     void status.refetch()
   } finally {
     planning.value = false
   }
+}
+
+function keep(): void {
+  if (plan.value && planKey.value === designKey.value) emit('keep', keptPlan(plan.value))
 }
 
 const state = computed(() => autoPlanState(status.data.value, plan.value, status.error.value))
@@ -163,7 +176,7 @@ const statusError = computed(() => {
         </table>
       </details>
       <div class="tw:flex tw:items-center tw:gap-2">
-        <v-btn size="small" variant="outlined" :disabled="disabled || !plan.selected.length" data-testid="auto-plan-keep" @click="emit('keep', keptPlan(plan))">{{ t('planning.auto.keep') }}</v-btn>
+        <v-btn size="small" variant="outlined" :disabled="disabled || !plan.selected.length" data-testid="auto-plan-keep" @click="keep">{{ t('planning.auto.keep') }}</v-btn>
         <span class="tw:text-2xs tw:text-ink-3">{{ t('planning.auto.keepNote') }}</span>
       </div>
       <p class="tw:text-2xs tw:text-ink-3">{{ t('planning.auto.label') }}</p>

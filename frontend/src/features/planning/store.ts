@@ -17,5 +17,8 @@ export const usePlanningStore = defineStore('planning', () => {
   const reevaluationId = ref<string | null>(null)
   const showReevaluation = ref(false)
   const reevaluationSites = ref<string[]>([])
-  return { planRunId, band, layer, showCandidates, view3d, selectedSite, drawerTab, reevaluationId, showReevaluation, reevaluationSites }
+  /** the run re-evaluated when it is not the plan shown (a script multi-site run), and its carrier */
+  const reevalRunId = ref<string | null>(null)
+  const reevalCarrier = ref<string | null>(null)
+  return { planRunId, band, layer, showCandidates, view3d, selectedSite, drawerTab, reevaluationId, showReevaluation, reevaluationSites, reevalRunId, reevalCarrier }
 })

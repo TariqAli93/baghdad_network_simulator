@@ -1,11 +1,11 @@
 {
  "check": "phase4-planning-analysis",
- "created_utc": "2026-11-28T11:29:38+00:00",
- "commit": "861c6d4",
+ "created_utc": "2026-11-28T21:50:25+00:00",
+ "commit": "e9819c0",
  "python": "3.13.9",
  "platform": "Windows-11-10.0.26300-SP0",
  "read_only": "the real outputs/runs, data/cache and configs were read, never written; nothing traced",
- "wall_seconds": 23.8,
+ "wall_seconds": 61.0,
  "a_reevaluation": {
   "plans": 7,
   "invalidated_plans": 4,
@@ -41,7 +41,7 @@
      "values": [],
      "states": []
     },
-    "seconds": 0.783
+    "seconds": 1.307
    },
    {
     "run": "site_plan-tahrir_bab_al_sharqi_study-synthetic_urban_high-seed42+fp_3d_globfp-preview-33cand-gpu-20261127T012932Z",
@@ -68,7 +68,7 @@
      "values": [],
      "states": []
     },
-    "seconds": 0.228
+    "seconds": 0.598
    },
    {
     "run": "site_plan-tahrir_bab_al_sharqi_study-synthetic_urban_high-seed42+fp_3d_globfp-preview-33cand-gpu-20261127T012932Z",
@@ -95,7 +95,7 @@
      "values": [],
      "states": []
     },
-    "seconds": 0.221
+    "seconds": 0.769
    },
    {
     "run": "site_plan-tahrir_bab_al_sharqi_study-synthetic_urban_high-seed42+fp_3d_globfp-preview-33cand-gpu-20261127T012932Z",
@@ -122,7 +122,7 @@
      "values": [],
      "states": []
     },
-    "seconds": 0.272
+    "seconds": 0.529
    },
    {
     "run": "site_plan-tahrir_bab_al_sharqi_study-synthetic_urban_high-seed42+fp_3d_globfp-preview-33cand-gpu-20261127T012932Z",
@@ -149,7 +149,7 @@
      "values": [],
      "states": []
     },
-    "seconds": 0.255
+    "seconds": 1.075
    },
    {
     "run": "site_plan-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-30cand-gpu-20261127T012216Z",
@@ -176,7 +176,7 @@
      "values": [],
      "states": []
     },
-    "seconds": 0.21
+    "seconds": 0.735
    },
    {
     "run": "site_plan-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-30cand-gpu-20261127T012216Z",
@@ -203,7 +203,7 @@
      "values": [],
      "states": []
     },
-    "seconds": 0.218
+    "seconds": 0.519
    },
    {
     "run": "site_plan-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-30cand-gpu-20261127T012216Z",
@@ -230,7 +230,7 @@
      "values": [],
      "states": []
     },
-    "seconds": 0.216
+    "seconds": 0.584
    },
    {
     "run": "site_plan-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-30cand-gpu-20261127T012216Z",
@@ -257,7 +257,7 @@
      "values": [],
      "states": []
     },
-    "seconds": 0.276
+    "seconds": 0.459
    },
    {
     "run": "site_plan-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-30cand-gpu-20261127T012216Z",
@@ -284,7 +284,7 @@
      "values": [],
      "states": []
     },
-    "seconds": 0.248
+    "seconds": 0.525
    },
    {
     "run": "site_plan-tahrir_bab_al_sharqi_study-synthetic_urban_low-seed42+fp_3d_globfp-preview-29cand-gpu-20261127T011533Z",
@@ -311,7 +311,7 @@
      "values": [],
      "states": []
     },
-    "seconds": 0.236
+    "seconds": 0.745
    },
    {
     "run": "site_plan-tahrir_bab_al_sharqi_study-synthetic_urban_low-seed42+fp_3d_globfp-preview-29cand-gpu-20261127T011533Z",
@@ -338,7 +338,7 @@
      "values": [],
      "states": []
     },
-    "seconds": 0.217
+    "seconds": 0.694
    },
    {
     "run": "site_plan-tahrir_bab_al_sharqi_study-synthetic_urban_low-seed42+fp_3d_globfp-preview-29cand-gpu-20261127T011533Z",
@@ -365,7 +365,7 @@
      "values": [],
      "states": []
     },
-    "seconds": 0.219
+    "seconds": 0.929
    },
    {
     "run": "site_plan-tahrir_bab_al_sharqi_study-synthetic_urban_low-seed42+fp_3d_globfp-preview-29cand-gpu-20261127T011533Z",
@@ -392,7 +392,7 @@
      "values": [],
      "states": []
     },
-    "seconds": 0.365
+    "seconds": 0.776
    },
    {
     "run": "site_plan-tahrir_bab_al_sharqi_study-synthetic_urban_low-seed42+fp_3d_globfp-preview-29cand-gpu-20261127T011533Z",
@@ -419,7 +419,7 @@
      "values": [],
      "states": []
     },
-    "seconds": 0.238
+    "seconds": 0.512
    },
    {
     "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120705Z",
@@ -460,7 +460,7 @@
       "tx_power_dbm"
      ]
     },
-    "seconds": 0.169
+    "seconds": 0.714
    },
    {
     "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120705Z",
@@ -501,7 +501,7 @@
       "tx_power_dbm"
      ]
     },
-    "seconds": 0.145
+    "seconds": 0.34
    },
    {
     "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120705Z",
@@ -543,7 +543,7 @@
       "tx_power_dbm"
      ]
     },
-    "seconds": 0.184
+    "seconds": 0.451
    },
    {
     "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120705Z",
@@ -585,7 +585,7 @@
       "tx_power_dbm"
      ]
     },
-    "seconds": 0.209
+    "seconds": 0.629
    },
    {
     "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120705Z",
@@ -628,7 +628,7 @@
       "tx_power_dbm"
      ]
     },
-    "seconds": 0.223
+    "seconds": 0.584
    },
    {
     "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120657Z",
@@ -669,7 +669,7 @@
       "tx_power_dbm"
      ]
     },
-    "seconds": 0.163
+    "seconds": 0.304
    },
    {
     "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120657Z",
@@ -710,7 +710,7 @@
       "tx_power_dbm"
      ]
     },
-    "seconds": 0.166
+    "seconds": 0.306
    },
    {
     "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120657Z",
@@ -751,7 +751,7 @@
       "tx_power_dbm"
      ]
     },
-    "seconds": 0.155
+    "seconds": 0.299
    },
    {
     "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120657Z",
@@ -793,7 +793,7 @@
       "tx_power_dbm"
      ]
     },
-    "seconds": 0.196
+    "seconds": 0.473
    },
    {
     "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120657Z",
@@ -835,7 +835,7 @@
       "tx_power_dbm"
      ]
     },
-    "seconds": 0.175
+    "seconds": 0.394
    },
    {
     "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120649Z",
@@ -876,7 +876,7 @@
       "tx_power_dbm"
      ]
     },
-    "seconds": 0.158
+    "seconds": 0.382
    },
    {
     "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120649Z",
@@ -917,7 +917,7 @@
       "tx_power_dbm"
      ]
     },
-    "seconds": 0.153
+    "seconds": 0.531
    },
    {
     "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120649Z",
@@ -958,7 +958,7 @@
       "tx_power_dbm"
      ]
     },
-    "seconds": 0.155
+    "seconds": 0.305
    },
    {
     "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120649Z",
@@ -1000,7 +1000,7 @@
       "tx_power_dbm"
      ]
     },
-    "seconds": 0.172
+    "seconds": 0.333
    },
    {
     "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120649Z",
@@ -1043,7 +1043,7 @@
       "tx_power_dbm"
      ]
     },
-    "seconds": 0.228
+    "seconds": 0.6
    },
    {
     "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120641Z",
@@ -1084,7 +1084,7 @@
       "tx_power_dbm"
      ]
     },
-    "seconds": 0.15
+    "seconds": 0.443
    },
    {
     "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120641Z",
@@ -1125,7 +1125,7 @@
       "tx_power_dbm"
      ]
     },
-    "seconds": 0.147
+    "seconds": 0.297
    },
    {
     "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120641Z",
@@ -1166,7 +1166,7 @@
       "tx_power_dbm"
      ]
     },
-    "seconds": 0.157
+    "seconds": 0.298
    },
    {
     "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120641Z",
@@ -1207,7 +1207,7 @@
       "tx_power_dbm"
      ]
     },
-    "seconds": 0.147
+    "seconds": 0.342
    },
    {
     "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120641Z",
@@ -1249,7 +1249,7 @@
       "tx_power_dbm"
      ]
     },
-    "seconds": 0.173
+    "seconds": 0.551
    }
   ]
  },
@@ -1285,7 +1285,7 @@
     "same_coverage_as_history": true,
     "same_stop_reason": true,
     "stopped_because": "target reached",
-    "seconds": 1.368
+    "seconds": 3.18
    },
    {
     "run": "site_plan-tahrir_bab_al_sharqi_study-synthetic_urban_high-seed42+fp_3d_globfp-preview-33cand-gpu-20261127T012932Z",
@@ -1310,7 +1310,7 @@
     "same_coverage_as_history": true,
     "same_stop_reason": true,
     "stopped_because": "target reached",
-    "seconds": 0.315
+    "seconds": 0.596
    },
    {
     "run": "site_plan-tahrir_bab_al_sharqi_study-synthetic_urban_high-seed42+fp_3d_globfp-preview-33cand-gpu-20261127T012932Z",
@@ -1335,7 +1335,7 @@
     "same_coverage_as_history": true,
     "same_stop_reason": true,
     "stopped_because": "target reached",
-    "seconds": 0.499
+    "seconds": 0.691
    },
    {
     "run": "site_plan-tahrir_bab_al_sharqi_study-synthetic_urban_high-seed42+fp_3d_globfp-preview-33cand-gpu-20261127T012932Z",
@@ -1360,7 +1360,7 @@
     "same_coverage_as_history": true,
     "same_stop_reason": true,
     "stopped_because": "target reached",
-    "seconds": 0.394
+    "seconds": 0.707
    },
    {
     "run": "site_plan-tahrir_bab_al_sharqi_study-synthetic_urban_high-seed42+fp_3d_globfp-preview-33cand-gpu-20261127T012932Z",
@@ -1385,7 +1385,7 @@
     "same_coverage_as_history": true,
     "same_stop_reason": true,
     "stopped_because": "target reached",
-    "seconds": 0.324
+    "seconds": 1.667
    },
    {
     "run": "site_plan-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-30cand-gpu-20261127T012216Z",
@@ -1410,7 +1410,7 @@
     "same_coverage_as_history": true,
     "same_stop_reason": true,
     "stopped_because": "target reached",
-    "seconds": 1.09
+    "seconds": 2.037
    },
    {
     "run": "site_plan-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-30cand-gpu-20261127T012216Z",
@@ -1435,7 +1435,7 @@
     "same_coverage_as_history": true,
     "same_stop_reason": true,
     "stopped_because": "target reached",
-    "seconds": 0.312
+    "seconds": 0.935
    },
    {
     "run": "site_plan-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-30cand-gpu-20261127T012216Z",
@@ -1460,7 +1460,7 @@
     "same_coverage_as_history": true,
     "same_stop_reason": true,
     "stopped_because": "target reached",
-    "seconds": 0.314
+    "seconds": 0.738
    },
    {
     "run": "site_plan-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-30cand-gpu-20261127T012216Z",
@@ -1485,7 +1485,7 @@
     "same_coverage_as_history": true,
     "same_stop_reason": true,
     "stopped_because": "target reached",
-    "seconds": 0.323
+    "seconds": 0.805
    },
    {
     "run": "site_plan-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-30cand-gpu-20261127T012216Z",
@@ -1510,7 +1510,7 @@
     "same_coverage_as_history": true,
     "same_stop_reason": true,
     "stopped_because": "target reached",
-    "seconds": 0.319
+    "seconds": 0.675
    },
    {
     "run": "site_plan-tahrir_bab_al_sharqi_study-synthetic_urban_low-seed42+fp_3d_globfp-preview-29cand-gpu-20261127T011533Z",
@@ -1535,7 +1535,7 @@
     "same_coverage_as_history": true,
     "same_stop_reason": true,
     "stopped_because": "target reached",
-    "seconds": 1.08
+    "seconds": 3.223
    },
    {
     "run": "site_plan-tahrir_bab_al_sharqi_study-synthetic_urban_low-seed42+fp_3d_globfp-preview-29cand-gpu-20261127T011533Z",
@@ -1560,7 +1560,7 @@
     "same_coverage_as_history": true,
     "same_stop_reason": true,
     "stopped_because": "target reached",
-    "seconds": 0.299
+    "seconds": 1.166
    },
    {
     "run": "site_plan-tahrir_bab_al_sharqi_study-synthetic_urban_low-seed42+fp_3d_globfp-preview-29cand-gpu-20261127T011533Z",
@@ -1585,7 +1585,7 @@
     "same_coverage_as_history": true,
     "same_stop_reason": true,
     "stopped_because": "target reached",
-    "seconds": 0.299
+    "seconds": 0.961
    },
    {
     "run": "site_plan-tahrir_bab_al_sharqi_study-synthetic_urban_low-seed42+fp_3d_globfp-preview-29cand-gpu-20261127T011533Z",
@@ -1610,7 +1610,7 @@
     "same_coverage_as_history": true,
     "same_stop_reason": true,
     "stopped_because": "target reached",
-    "seconds": 0.3
+    "seconds": 0.74
    },
    {
     "run": "site_plan-tahrir_bab_al_sharqi_study-synthetic_urban_low-seed42+fp_3d_globfp-preview-29cand-gpu-20261127T011533Z",
@@ -1635,7 +1635,7 @@
     "same_coverage_as_history": true,
     "same_stop_reason": true,
     "stopped_because": "target reached",
-    "seconds": 0.368
+    "seconds": 0.904
    },
    {
     "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120705Z",
@@ -1645,7 +1645,7 @@
     "recorded_jobs": 300,
     "refused": true,
     "reason": "invalid_configuration: station_on_monument",
-    "seconds": 0.83
+    "seconds": 2.538
    },
    {
     "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120705Z",
@@ -1655,7 +1655,7 @@
     "recorded_jobs": 300,
     "refused": true,
     "reason": "invalid_configuration: station_on_monument",
-    "seconds": 0.123
+    "seconds": 0.225
    },
    {
     "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120705Z",
@@ -1665,7 +1665,7 @@
     "recorded_jobs": 300,
     "refused": true,
     "reason": "invalid_configuration: station_on_monument",
-    "seconds": 0.121
+    "seconds": 0.213
    },
    {
     "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120705Z",
@@ -1675,7 +1675,7 @@
     "recorded_jobs": 300,
     "refused": true,
     "reason": "invalid_configuration: station_on_monument",
-    "seconds": 0.119
+    "seconds": 0.242
    },
    {
     "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120705Z",
@@ -1685,7 +1685,7 @@
     "recorded_jobs": 300,
     "refused": true,
     "reason": "invalid_configuration: station_on_monument",
-    "seconds": 0.12
+    "seconds": 0.307
    },
    {
     "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120657Z",
@@ -1695,7 +1695,7 @@
     "recorded_jobs": 300,
     "refused": true,
     "reason": "invalid_configuration: station_on_monument",
-    "seconds": 0.131
+    "seconds": 0.298
    },
    {
     "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120657Z",
@@ -1705,7 +1705,7 @@
     "recorded_jobs": 300,
     "refused": true,
     "reason": "invalid_configuration: station_on_monument",
-    "seconds": 0.128
+    "seconds": 0.221
    },
    {
     "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120657Z",
@@ -1715,7 +1715,7 @@
     "recorded_jobs": 300,
     "refused": true,
     "reason": "invalid_configuration: station_on_monument",
-    "seconds": 0.132
+    "seconds": 0.237
    },
    {
     "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120657Z",
@@ -1725,7 +1725,7 @@
     "recorded_jobs": 300,
     "refused": true,
     "reason": "invalid_configuration: station_on_monument",
-    "seconds": 0.135
+    "seconds": 0.226
    },
    {
     "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120657Z",
@@ -1735,7 +1735,7 @@
     "recorded_jobs": 300,
     "refused": true,
     "reason": "invalid_configuration: station_on_monument",
-    "seconds": 0.133
+    "seconds": 0.254
    },
    {
     "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120649Z",
@@ -1745,7 +1745,7 @@
     "recorded_jobs": 300,
     "refused": true,
     "reason": "invalid_configuration: station_on_monument",
-    "seconds": 0.125
+    "seconds": 0.236
    },
    {
     "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120649Z",
@@ -1755,7 +1755,7 @@
     "recorded_jobs": 300,
     "refused": true,
     "reason": "invalid_configuration: station_on_monument",
-    "seconds": 0.122
+    "seconds": 0.303
    },
    {
     "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120649Z",
@@ -1765,7 +1765,7 @@
     "recorded_jobs": 300,
     "refused": true,
     "reason": "invalid_configuration: station_on_monument",
-    "seconds": 0.122
+    "seconds": 0.215
    },
    {
     "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120649Z",
@@ -1775,7 +1775,7 @@
     "recorded_jobs": 300,
     "refused": true,
     "reason": "invalid_configuration: station_on_monument",
-    "seconds": 0.124
+    "seconds": 0.295
    },
    {
     "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120649Z",
@@ -1785,7 +1785,7 @@
     "recorded_jobs": 300,
     "refused": true,
     "reason": "invalid_configuration: station_on_monument",
-    "seconds": 0.122
+    "seconds": 0.322
    },
    {
     "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120641Z",
@@ -1795,7 +1795,7 @@
     "recorded_jobs": 300,
     "refused": true,
     "reason": "invalid_configuration: station_on_monument",
-    "seconds": 0.129
+    "seconds": 0.298
    },
    {
     "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120641Z",
@@ -1805,7 +1805,7 @@
     "recorded_jobs": 300,
     "refused": true,
     "reason": "invalid_configuration: station_on_monument",
-    "seconds": 0.12
+    "seconds": 0.223
    },
    {
     "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120641Z",
@@ -1815,7 +1815,7 @@
     "recorded_jobs": 300,
     "refused": true,
     "reason": "invalid_configuration: station_on_monument",
-    "seconds": 0.12
+    "seconds": 0.217
    },
    {
     "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120641Z",
@@ -1825,7 +1825,7 @@
     "recorded_jobs": 300,
     "refused": true,
     "reason": "invalid_configuration: station_on_monument",
-    "seconds": 0.119
+    "seconds": 0.425
    },
    {
     "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120641Z",
@@ -1835,7 +1835,7 @@
     "recorded_jobs": 300,
     "refused": true,
     "reason": "invalid_configuration: station_on_monument",
-    "seconds": 0.149
+    "seconds": 0.296
    }
   ]
  },

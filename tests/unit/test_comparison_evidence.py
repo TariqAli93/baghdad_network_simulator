@@ -72,6 +72,15 @@ def test_grids_are_comparable_cell_by_cell_only_when_recorded_identically(tmp_pa
     assert results.grids_comparable(a, b) and not results.grids_comparable(a, c)
 
 
+def test_cells_are_compared_only_in_one_area_on_one_grid(tmp_path):
+    a = run_at(tmp_path, "a", [site(1, 0, 0)], area={"name": "x", "variant": "v1"})
+    b = run_at(tmp_path, "b", [site(1, 0, 0)], area={"name": "x", "variant": "v2"})       # other heights, same cells
+    c = run_at(tmp_path, "c", [site(1, 0, 0)], area={"name": "y", "variant": "v1"})       # same grid text, elsewhere
+    assert results.grids_comparable(a, c)
+    assert results.cells_comparable(a, b) and not results.cells_comparable(a, c)
+    assert not results.cells_comparable(a, run_at(tmp_path, "d", [site(1, 0, 0)]))       # area not recorded
+
+
 # ---------------------------------------------------------------- difference map (workspace.py:1128-1134)
 def test_the_difference_map_is_b_minus_a_on_outdoor_cells_with_values_in_both():
     a = np.array([[1.0, 2.0], [-np.inf, 4.0]])

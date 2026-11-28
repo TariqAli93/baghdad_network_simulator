@@ -135,6 +135,20 @@ def test_parameter_changes_since_the_run_separate_values_from_approval_states():
     assert planning.parameter_changes(recorded, {}) == {"values": sorted(recorded), "states": []}
 
 
+def test_todays_radio_values_that_differ_from_the_run_are_named_and_make_a_custom_case(tmp_path):
+    recorded = {"noise_figure_db": {"value": 7.0}, "tx_power_dbm": {"value": 46.0, "status": "candidate"}}
+    now = {"noise_figure_db": {"value": 9.0}, "tx_power_dbm": {"value": 46.0, "status": "approved"}}
+    today = planning.todays_values(recorded, now)
+    assert today == {"noise_figure_db": {"recorded": 7.0, "today": 9.0}}
+    run = plan_run(tmp_path)
+    d = planning.defaults(run, "nr_3500")
+    c = planning.reevaluation_classification(run, d, {}, d.selected, today)
+    assert c.configuration == cl.CUSTOM and c.result == cl.CUSTOM
+    assert any("noise_figure_db" in x and "today" in x for x in c.deviations)
+    # an approval state alone is no difference in the numbers: the run's own classification
+    assert planning.reevaluation_classification(run, d, {}, d.selected, {}) == run.classification
+
+
 def test_a_reproduction_is_exact_only_when_every_recorded_number_is_identical():
     recorded = {"coverage_fraction": 0.9, "sinr_db_median": 12.5, "rate_note": "text", "sites": 2}
     same = planning.compare_summaries(recorded, {**recorded, "extra": 1.0})
@@ -238,11 +252,70 @@ def test_automatic_planning_needs_more_than_one_transmitter(ctx):
         planning.plan_design(ctx, stations[:1], carrier, ws.RadioSettings.baseline(ctx), cache, target=0.9)
 
 
-def test_keeping_a_plan_switches_on_exactly_its_stations_and_marks_them_planned(ctx):
-    stations, _ = stations_and_cache(ctx)
-    stations = [stations[0], replace(stations[1], origin=ws.SITE_RULE), stations[2]]
-    kept = planning.keep_plan(stations, ["S2", "S3"])
-    assert [s.enabled for s in kept] == [False, True, True]
-    assert [s.origin for s in kept] == [ws.MANUAL, ws.PLAN, ws.MANUAL]      # a hand-placed station stays manual
+# ---------------------------------------------------------------- keeping a plan (review 2026-11-29)
+def mixed_network(ctx):
+    """L1, L2: 4G only (own carriers); N1, N2: 5G only (own carriers); A1: every carrier; A2: every carrier but
+    switched off; M1: own carriers 4G and 5G."""
+    t = ws.StationTemplate.baseline(ctx)
+    lte, nr = ws.preset_carriers(ctx)[0]["id"], ws.preset_carriers(ctx)[1]["id"]
+    base = ws.place(ctx, -40, -40, t, [])
+    st = [ws.with_carriers(replace(base, station_id="L1"), [lte]), ws.with_carriers(replace(base, station_id="L2"), [lte]),
+          ws.with_carriers(replace(base, station_id="N1"), [nr]), ws.with_carriers(replace(base, station_id="N2"), [nr]),
+          replace(base, station_id="A1", origin=ws.SITE_RULE), replace(base, station_id="A2", enabled=False),
+          ws.with_carriers(replace(base, station_id="M1"), [lte, nr])]
+    return st, lte, nr, ws.preset_carriers(ctx)
+
+
+def radio_of(v):
+    """What a station transmits on a carrier: power and antenna."""
+    return (v.tx_power_dbm, v.pattern, v.sectors, v.azimuth_deg, v.downtilt_deg, v.x, v.y, v.antenna_height_m)
+
+
+def test_the_kept_plan_is_a_patch_of_the_planned_carrier_only(ctx):
+    stations, lte, nr, _ = mixed_network(ctx)
+    patch = planning.plan_patch(stations, nr, ["N1", "A2"])
+    # every station that transmits the planned carrier once switched on, nothing else
+    assert patch == {"N1": {nr: True}, "N2": {nr: False}, "A1": {nr: False}, "A2": {nr: True}, "M1": {nr: False}}
     with pytest.raises(planning.PlanningError):
-        planning.keep_plan(stations, ["S9"])
+        planning.plan_patch(stations, nr, ["L1"])                    # not a station of this carrier
+
+
+def test_keeping_a_5g_plan_never_touches_4g_only_stations_or_other_carriers(ctx):
+    stations, lte, nr, carriers = mixed_network(ctx)
+    patch = planning.plan_patch(stations, nr, ["N1", "A2"])
+    kept = {s.station_id: s for s in planning.apply_plan(stations, patch, carriers)}
+    before = {s.station_id: s for s in stations}
+    assert kept["L1"] == before["L1"] and kept["L2"] == before["L2"]          # 4G-only: unchanged
+    assert kept["N1"] == before["N1"]                                          # already on: unchanged
+    assert ws.on_carrier(kept["N2"], nr) is None and kept["N2"].enabled        # own carrier switched off
+    # an all-carrier station switched off on 5G keeps every other carrier, with its own values
+    a1 = kept["A1"]
+    assert ws.on_carrier(a1, nr) is None and a1.enabled and a1.origin == ws.PLAN
+    assert all(ws.on_carrier(a1, c["id"]) is not None for c in carriers if c["id"] != nr)
+    assert radio_of(ws.on_carrier(a1, lte)) == radio_of(ws.on_carrier(before["A1"], lte))
+    # a switched-off station selected on 5G transmits 5G only (its other carriers stay off)
+    a2 = kept["A2"]
+    assert a2.enabled and ws.on_carrier(a2, nr) is not None
+    assert all(ws.on_carrier(a2, c["id"]) is None for c in carriers if c["id"] != nr)
+    # an own-carrier station keeps its 4G carrier on and loses 5G
+    assert radio_of(ws.on_carrier(kept["M1"], lte)) == radio_of(ws.on_carrier(before["M1"], lte))
+    assert ws.on_carrier(kept["M1"], nr) is None
+    # the 4G network is exactly what it was
+    assert [radio_of(v) + (v.station_id,) for _, v in ws.transmitting(list(kept.values()), lte)] == \
+        [radio_of(v) + (v.station_id,) for _, v in ws.transmitting(list(before.values()), lte)]
+
+
+def test_a_patch_applies_to_the_current_design_and_keeps_edits_made_since(ctx):
+    stations, lte, nr, carriers = mixed_network(ctx)
+    patch = planning.plan_patch(stations, nr, ["N1"])
+    edited = [replace(s, tx_power_dbm=40.0) if s.station_id == "L1" else s for s in stations]   # an edit made since
+    kept = {s.station_id: s for s in planning.apply_plan(edited, patch, carriers)}
+    assert kept["L1"].tx_power_dbm == 40.0
+    with pytest.raises(planning.PlanningError):
+        planning.apply_plan(edited, {"S9": {nr: True}}, carriers)            # a station that no longer exists
+
+
+def test_keep_plan_is_the_patch_applied(ctx):
+    stations, _, nr, carriers = mixed_network(ctx)
+    assert planning.keep_plan(stations, nr, ["N2"], carriers) == \
+        planning.apply_plan(stations, planning.plan_patch(stations, nr, ["N2"]), carriers)

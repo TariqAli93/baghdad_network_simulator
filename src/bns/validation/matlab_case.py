@@ -70,6 +70,7 @@ MATLAB = r"""%% Baghdad Network Simulator - MATLAB cross-check, case {case}
 % ray tracing (propagationModel "raytracing", Method "sbr"). Check the name-value arguments
 % against your MATLAB release; the settings below mirror case.json.
 here = fileparts(mfilename("fullpath"));
+pkg = "{package}";   % SHA-256 of receivers.csv and case.json: the import checks the results belong to this package
 tri = stlread(fullfile(here, "scene.stl"));
 rx = readtable(fullfile(here, "receivers.csv"), "CommentStyle", "#");
 txPos = [{tx_x}; {tx_y}; {tx_z}];
@@ -93,15 +94,32 @@ for k = 1:numel(freqs)
         end
     end
     results = [results; table(rx.id, repmat(freqs(k), height(rx), 1), pl_incoherent, nrays, ...
-        'VariableNames', {{'id', 'frequency_hz', 'matlab_pathloss_db', 'matlab_rays'}})]; %#ok<AGROW>
+        repmat(pkg, height(rx), 1), ...
+        'VariableNames', {{'id', 'frequency_hz', 'matlab_pathloss_db', 'matlab_rays', 'package_sha256'}})]; %#ok<AGROW>
 end
 writetable(results, fullfile(here, "matlab_results.csv"));
 fprintf("Wrote %d rows to matlab_results.csv\n", height(results));
 """
 
 
-def case_name(manifest: dict, scenario: str) -> str:
-    return f"{scenario.lower()}-{manifest['area']['name']}-{manifest['area']['variant']}"
+def case_name(manifest: dict, scenario: str, source: str, per_class: int) -> str:
+    """The package's name: scenario, area, variant, the source comparison (its time stamp, else a short hash of its
+    folder name) and the receivers per class, so packages of different comparisons or sizes never share a name."""
+    import hashlib
+    import re
+
+    stamp = re.search(r"(\d{8}T\d{6}Z)$", str(source))
+    tag = stamp.group(1) if stamp else hashlib.sha256(str(source).encode("utf-8")).hexdigest()[:10]
+    return f"{scenario.lower()}-{manifest['area']['name']}-{manifest['area']['variant']}-{tag}-{per_class}pc".lower()
+
+
+def package_checksum(case_dir: Path) -> str:
+    """SHA-256 of a package's receivers.csv followed by its case.json: run_case.m writes it into every result row
+    (column package_sha256), so results are matched only with the package they were computed for."""
+    import hashlib
+
+    case_dir = Path(case_dir)
+    return hashlib.sha256((case_dir / "receivers.csv").read_bytes() + (case_dir / "case.json").read_bytes()).hexdigest()
 
 
 def export_case(root: Path, run_dir: Path, out_parent: Path, scenario: str = "UMa", per_class: int = 100) -> Path:
@@ -145,7 +163,9 @@ def export_case(root: Path, run_dir: Path, out_parent: Path, scenario: str = "UM
     usable = outdoor & (d2d >= 10.0) & np.all([gains[b] > 0 for b in BANDS], axis=0)
     cells = sample_cells(usable, los.astype(int), per_class, seed=0)
 
-    case = case_name(manifest, scenario)
+    if per_class < 1:
+        raise ValueError("per_class must be at least 1.")
+    case = case_name(manifest, scenario, run_dir.name, per_class)
     out = Path(out_parent) / case
     out.mkdir(parents=True, exist_ok=True)
     write_stl(out / "scene.stl", *merge([read_ply(p) for p in sorted((scene_dir / "meshes").glob("*.ply"))]), name=case)
@@ -175,7 +195,8 @@ def export_case(root: Path, run_dir: Path, out_parent: Path, scenario: str = "UM
             "expected_metrics": ["mean, median and RMSE of MATLAB minus Sionna path loss, per band and LOS class",
                                  "share of receivers reached by one engine only"]}
     (out / "case.json").write_text(json.dumps(spec, indent=2), encoding="utf-8")
-    (out / "run_case.m").write_text(MATLAB.format(case=case, tx_x=tx[0], tx_y=tx[1], tx_z=tx[2],
+    (out / "run_case.m").write_text(MATLAB.format(case=case, package=package_checksum(out), tx_x=tx[0], tx_y=tx[1],
+                                                  tx_z=tx[2],
                                                   freqs=", ".join(f"{scenarios[b]['frequency_hz']:.6g}" for b in BANDS),
                                                   reflections=mech["max_depth"], diffractions=1), encoding="utf-8")
     (out / "README.md").write_text(f"""# MATLAB cross-check, case `{case}`
@@ -218,6 +239,10 @@ Agreement criterion (to be agreed with the supervisor, decision B1): for example
 
 # ---------------------------------------------------------------- MATLAB results (scripts/compare_matlab.py)
 RESULT_COLUMNS = ("id", "frequency_hz", "matlab_pathloss_db")
+PACKAGE_COLUMN = "package_sha256"
+# what run_case.m writes for a receiver MATLAB did not reach (compared case-insensitively, surrounding spaces ignored);
+# any other value must be a finite number: "-nan", "inf" or "Infinity" are refused, never read as a path loss
+UNREACHED_TOKENS = ("", "nan")
 
 
 def read_receivers(case_dir: Path) -> dict[int, dict]:
@@ -227,13 +252,22 @@ def read_receivers(case_dir: Path) -> dict[int, dict]:
         return {int(r["id"]): r for r in csv.DictReader(line for line in f if not line.startswith("#"))}
 
 
-def _unreached(text: str) -> bool:
-    return text.strip() in ("", "NaN", "nan")
+def _unreached(text) -> bool:
+    return str(text if text is not None else "").strip().lower() in UNREACHED_TOKENS
 
 
-def read_results(text: str, spec: dict, receivers: dict[int, dict]) -> list[dict]:
-    """The rows of a matlab_results.csv written by run_case.m, checked against the case: the columns, receivers of
-    the case, frequencies of the case (within 1 Hz) and numbers (empty or NaN = not reached by MATLAB)."""
+def _finite(text) -> float:
+    value = float(str(text).strip())
+    if not np.isfinite(value):
+        raise ValueError("not finite")
+    return value
+
+
+def read_results(text: str, spec: dict, receivers: dict[int, dict], *, package: str | None = None) -> list[dict]:
+    """The rows of a matlab_results.csv written by run_case.m, checked against the case: the columns; finite numbers
+    (UNREACHED_TOKENS mark a receiver MATLAB did not reach); exactly one row per receiver of the case and frequency of
+    the case (within 1 Hz), every one present; and, when the rows name their package (PACKAGE_COLUMN), that it is
+    `package` (package_checksum of the case folder). ValueError says what is wrong."""
     import csv
 
     lines = [ln for ln in str(text).splitlines() if ln.strip() and not ln.startswith("#")]
@@ -243,28 +277,56 @@ def read_results(text: str, spec: dict, receivers: dict[int, dict]) -> list[dict
     absent = [c for c in RESULT_COLUMNS if c not in (reader.fieldnames or [])]
     if absent:
         raise ValueError(f"The results file lacks the columns {', '.join(absent)} (run_case.m writes them).")
-    rows, unknown, other, bad = [], set(), set(), []
     freqs = [float(f) for f in spec["frequencies_hz"]]
+    rows, unknown, other, bad, seen, duplicated, packages = [], set(), set(), [], set(), set(), set()
     for n, r in enumerate(reader, start=2):
         try:
-            rid, f = int(float(r["id"])), float(r["frequency_hz"])
+            rid, f = int(_finite(r["id"])), _finite(r["frequency_hz"])
             if not _unreached(r["matlab_pathloss_db"]):
-                float(r["matlab_pathloss_db"])
+                _finite(r["matlab_pathloss_db"])
         except (TypeError, ValueError):
             bad.append(n)
             continue
         if rid not in receivers:
             unknown.add(rid)
-        if not any(abs(f - x) < 1.0 for x in freqs):
+        band = next((k for k, x in enumerate(freqs) if abs(f - x) < 1.0), None)
+        if band is None:
             other.add(f)
+        elif (rid, band) in seen:
+            duplicated.add((rid, freqs[band]))
+        seen.add((rid, band))
+        if PACKAGE_COLUMN in (reader.fieldnames or []):
+            packages.add(str(r.get(PACKAGE_COLUMN) or "").strip())
         rows.append({**r, "id": str(rid)})
     if bad:
-        raise ValueError(f"Lines {', '.join(map(str, bad[:5]))} hold values that are not a number.")
+        raise ValueError(f"Lines {', '.join(map(str, bad[:5]))} hold a value that is not a finite number "
+                         f"(unreached receivers are written as {' or '.join(repr(x) for x in UNREACHED_TOKENS)}).")
+    if not rows:
+        raise ValueError("The results file has no result rows.")
     if unknown:
         raise ValueError(f"Ids {', '.join(map(str, sorted(unknown)[:5]))} are not receivers of the case.")
     if other:
         raise ValueError(f"{', '.join(f'{f:g}' for f in sorted(other))} Hz are not frequencies of the case.")
+    if duplicated:
+        raise ValueError(f"{len(duplicated)} receiver and frequency pairs occur more than once, e.g. "
+                         + ", ".join(f"{i} at {f:g} Hz" for i, f in sorted(duplicated)[:3]) + ".")
+    missing = [(i, f) for i in sorted(receivers) for k, f in enumerate(freqs) if (i, k) not in seen]
+    if missing:
+        raise ValueError(f"{len(missing)} of {len(receivers) * len(freqs)} receiver and frequency pairs are missing, "
+                         "e.g. " + ", ".join(f"{i} at {f:g} Hz" for i, f in missing[:3]) + ".")
+    if len(packages) > 1:
+        raise ValueError("The rows name more than one package.")
+    if packages and package is not None and next(iter(packages)) != package:
+        raise ValueError("These results were computed for another package (package_sha256 differs from this case's "
+                         "receivers.csv and case.json).")
     return rows
+
+
+def results_package(rows: list[dict]) -> str | None:
+    """The package checksum the rows name (None: results of a package written before checksums existed)."""
+    values = {str(r.get(PACKAGE_COLUMN) or "").strip() for r in rows}
+    values.discard("")
+    return next(iter(values)) if len(values) == 1 else None
 
 
 def compare(spec: dict, receivers: dict[int, dict], rows: list[dict]) -> tuple[dict, list[str]]:
@@ -277,7 +339,7 @@ def compare(spec: dict, receivers: dict[int, dict], rows: list[dict]) -> tuple[d
         for cls, name in ((1, "LOS"), (0, "NLOS")):
             sel = [r for r in sel_band if int(receivers[int(r["id"])]["los"]) == cls]
             reached = [r for r in sel if not _unreached(r["matlab_pathloss_db"])]
-            d = np.array([float(r["matlab_pathloss_db"]) - float(receivers[int(r["id"])][f"sionna_pathloss_db_{band}"])
+            d = np.array([_finite(r["matlab_pathloss_db"]) - _finite(receivers[int(r["id"])][f"sionna_pathloss_db_{band}"])
                           for r in reached])
             s = {"n": len(sel), "reached": len(reached)}
             if d.size:

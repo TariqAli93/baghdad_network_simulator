@@ -163,20 +163,23 @@ def check(client) -> dict:
                                 "same_coverage_after": p["coverage_after"] == r["greedy"]["coverage_after"],
                                 "steps": len(chosen), "stopped_because": p["stopped_because"]})
 
-    # (c) comparison metrics = recorded summaries
+    # (c) comparison metrics = recorded summaries, read here from summary.json itself (not through the API's code)
     c_rows = []
     for run in results.list_runs(ROOT):
         if run.invalid:
             continue
+        raw = json.loads((run.path / "summary.json").read_text(encoding="utf-8"))["results"]
+        kind = json.loads((run.path / "manifest.json").read_text(encoding="utf-8")).get("kind", "single_site")
         body = client.get(f"/api/v1/analysis/runs/{run.path.name}/bands").json()
         mismatches = []
         for row in body["rows"]:
-            s = run.scenario_summary(row["scenario_id"])
+            r = raw[row["scenario_id"]]
+            s = r["network"] if kind == "multi_site" else (r.get("final") or {}) if kind == "site_plan" else r
             for shown, recorded, scale in METRICS:
                 want = s.get(recorded) if scale == 1.0 or s.get(recorded) is None else s[recorded] / scale
                 if row[shown] != want:
                     mismatches.append(f"{row['scenario_id']}.{shown}")
-        c_rows.append({"run": run.path.name, "kind": run.kind, "carriers": len(body["rows"]),
+        c_rows.append({"run": run.path.name, "kind": kind, "carriers": len(body["rows"]),
                        "values": len(body["rows"]) * len(METRICS), "mismatches": mismatches})
 
     done_a = [r for r in a_rows if not r["refused"]]

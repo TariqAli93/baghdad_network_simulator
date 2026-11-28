@@ -267,6 +267,13 @@ def grids_comparable(a: Run, b: Run) -> bool:
     return json.dumps(a.manifest.get("grid"), sort_keys=True) == json.dumps(b.manifest.get("grid"), sort_keys=True)
 
 
+def cells_comparable(a: Run, b: Run) -> bool:
+    """The two runs' cells are the same places: the same study area and an identical receiver grid. A different
+    dataset variant of the area is allowed (COMPARABLE reports it as a difference; the cells stay the same places)."""
+    name_a = (a.manifest.get("area") or {}).get("name")
+    return bool(name_a) and name_a == (b.manifest.get("area") or {}).get("name") and grids_comparable(a, b)
+
+
 def difference_map(a: np.ndarray, b: np.ndarray, outdoor: np.ndarray) -> dict:
     """B - A on the outdoor cells where both have a value (NaN elsewhere) and its symmetric colour limit
     (app/views/workspace.py:1128-1134): the DIFF_PERCENTILE of |B - A|, at least DIFF_MIN_LIMIT, 1.0 when empty."""

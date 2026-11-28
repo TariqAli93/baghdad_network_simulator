@@ -61,6 +61,7 @@ const PLAN = {
   method: 'greedy',
   label: 'evaluated from the cache (not a saved run)',
   radio: {},
+  patch: { S1: { nr_3500: false }, S2: { nr_3500: true }, S3: { nr_3500: true } },
   kept_stations: [{ station_id: 'S1', enabled: false }, { station_id: 'S2', enabled: true }, { station_id: 'S3', enabled: true }],
   note: '',
 } as unknown as Plan
@@ -108,7 +109,21 @@ describe('AutoPlan.vue', () => {
     await w.get('[data-testid="auto-plan-keep"]').trigger('click')
     const kept = w.emitted('keep')![0]![0] as KeptPlan
     expect(kept.selected).toEqual(['S2', 'S3'])
-    expect(kept.stations.filter((s) => s.enabled).map((s) => s.station_id)).toEqual(['S2', 'S3'])
+    expect(kept.patch).toEqual({ S1: { nr_3500: false }, S2: { nr_3500: true }, S3: { nr_3500: true } })
+  })
+
+  it('ignores a plan that arrives after the design changed', async () => {
+    mocked.getAutoPlanStatus.mockResolvedValue(STATUS as never)
+    let answer: (v: unknown) => void = () => undefined
+    mocked.autoPlanDesign.mockReturnValue(new Promise((resolve) => (answer = resolve)) as never)
+    const w = render()
+    await flushPromises()
+    await w.get('[data-testid="auto-plan-run"]').trigger('click')
+    await w.setProps({ config: { name: 'x', stations: [{ station_id: 'S9' }] } })      // an edit meanwhile
+    answer(PLAN)
+    await flushPromises()
+    expect(w.find('[data-testid="auto-plan-result"]').exists()).toBe(false)
+    expect(w.emitted('keep')).toBeUndefined()
   })
 
   it('shows nothing to plan without a design', async () => {

@@ -16,6 +16,7 @@ from plan_design import design_of_plan, plan_folder
 from studio_data import TOKEN
 
 from bns.app import evidence, planning
+from bns.app import workspace as ws
 from bns.runtime import PROJECT_ROOT
 from bns_studio.services import planning as pl
 
@@ -189,8 +190,10 @@ def test_automatic_planning_of_a_plans_candidates_selects_what_plan_sites_record
             assert p["coverage_after"] == s["results"][carrier]["coverage_after"]
             assert p["stopped_because"] == s["results"][carrier]["stopped_because"]
             assert [round(v, 5) for v in p["coverage_after"]] == [float(h["coverage_if_added"]) for h in history]
-            kept = {k["station_id"]: k["enabled"] for k in p["kept_stations"]}
-            assert {k for k, on in kept.items() if on} == set(p["selected"]) and set(kept) == set(ids)
+            assert p["patch"] == {sid: {carrier: sid in p["selected"]} for sid in ids}
+            kept = [ws.Station.from_dict(k) for k in p["kept_stations"]]
+            assert [v.station_id for _, v in ws.transmitting(kept, carrier)] == sorted(p["selected"],
+                                                                                        key=list(ids).index)
             compared += 1
     assert compared, "no plan's traces are in this computer's cache"
 
@@ -206,6 +209,45 @@ def test_automatic_planning_refuses_missing_traces_with_the_count(client, plans)
     r = client.post("/api/v1/planning/auto", json={"config": config, "carrier": "nr_3500", "target": 0.95}, headers=H)
     assert r.status_code == 409 and r.json()["error"]["code"] == "traces_missing"
     assert r.json()["error"]["details"]["missing"] == status["missing"]
+
+
+def test_a_kept_plan_is_applied_to_the_design_as_it_is_now(client, plans):
+    config, _ = design_of_plan(PROJECT_ROOT, plans[0]["run_id"], "nr_3500")
+    status = client.post("/api/v1/planning/auto/status", json={"config": config, "carrier": "nr_3500"},
+                         headers=H).json()
+    if not status["complete"]:
+        pytest.skip("traces not cached")
+    p = client.post("/api/v1/planning/auto", json={"config": config, "carrier": "nr_3500", "target": 0.95},
+                    headers=H).json()
+    edited = {**config, "stations": [{**s, "tx_power_dbm": 40.0} if s["station_id"] == "S2" else s
+                                     for s in config["stations"]]}                  # an edit made after the plan
+    r = client.post("/api/v1/planning/auto/apply", json={"config": edited, "patch": p["patch"]}, headers=H)
+    assert r.status_code == 200
+    kept = {s["station_id"]: ws.Station.from_dict(s) for s in r.json()["stations"]}
+    assert kept["S2"].tx_power_dbm == 40.0
+    assert {v.station_id for _, v in ws.transmitting(list(kept.values()), "nr_3500")} == set(p["selected"])
+    # every other carrier of every station transmits exactly as before
+    before = [ws.Station.from_dict(s) for s in edited["stations"]]
+    for c in ("lte_1800", "c6g_8000", "c6g_15000", "nr_28000"):
+        assert [(v.station_id, v.tx_power_dbm) for _, v in ws.transmitting(list(kept.values()), c)] == \
+            [(v.station_id, v.tx_power_dbm) for _, v in ws.transmitting(before, c)]
+    gone = client.post("/api/v1/planning/auto/apply", json={"config": edited, "patch": {"S999": {"nr_3500": True}}},
+                       headers=H)
+    assert gone.status_code == 409 and gone.json()["error"]["code"] == "plan_not_applicable"
+
+
+def test_todays_radio_values_are_named_and_classify_the_reevaluation(client, plans, monkeypatch):
+    plan = plans[0]
+    d = client.get(f"/api/v1/planning/runs/{plan['run_id']}/reevaluation/nr_3500").json()
+    assert d["todays_values"] == {}                     # the saved plans' values are today's (states changed only)
+    monkeypatch.setattr(planning, "todays_values",
+                        lambda recorded, now: {"noise_figure_db": {"recorded": 7.0, "today": 9.0}})
+    body = {"run_id": plan["run_id"], "scenario": "nr_3500", "sites": d["selected"], "target": d["target"],
+            "interference_activity": d["interference_activity"], "coverage_threshold": d["coverage_threshold"]}
+    r = client.post("/api/v1/planning/reevaluate", json=body, headers=H).json()
+    assert "today's values of noise_figure_db" in r["label"] and r["todays_values"]
+    assert r["classification"]["configuration"] in ("Custom Experiment", "Configuration not recorded")
+    assert any("noise_figure_db" in x for x in r["classification"]["deviations"])
 
 
 def test_automatic_planning_needs_more_than_one_transmitter_and_a_target_in_range(client, plans):

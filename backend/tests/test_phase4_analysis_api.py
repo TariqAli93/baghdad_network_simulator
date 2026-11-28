@@ -7,9 +7,14 @@ root.
 
 from __future__ import annotations
 
+import hashlib
 import io
 import json
 import shutil
+import subprocess
+import sys
+import threading
+import time
 import zipfile
 
 import numpy as np
@@ -17,10 +22,14 @@ import pytest
 from fastapi.testclient import TestClient
 from studio_data import TOKEN
 
+from bns.analysis import readiness
 from bns.analysis import validation_scope as vs
 from bns.app import evidence, results
 from bns.runtime import PROJECT_ROOT
+from bns.validation import matlab_case as mc
+from bns_studio.errors import ApiError
 from bns_studio.main import create_app
+from bns_studio.services import analysis as an
 from bns_studio.settings import Settings
 
 H = {"x-csrf-token": TOKEN}
@@ -133,6 +142,24 @@ def test_the_difference_layer_is_the_cores_and_refused_when_the_grids_differ(cli
         pytest.skip("no pair of runs to compare cell by cell or with differing grids")
 
 
+def test_two_areas_with_an_identical_grid_description_are_never_differenced(tmp_path):
+    root = tmp_path / "root"
+    (root / "configs").mkdir(parents=True)
+    grid = {"center_xy": [0, 0], "size_xy": [50, 50], "cell_size_m": 25.0, "height_m": 1.5}
+    for name, area in (("multi_site-a", "x"), ("multi_site-b", "y")):
+        folder = root / "outputs" / "runs" / "development" / name
+        folder.mkdir(parents=True)
+        m = {"run_id": name, "kind": "multi_site", "sites": [], "grid": grid, "area": {"name": area, "variant": "v"},
+             "scenarios": [{"id": "nr_3500", "label": "5G", "frequency_hz": 3.5e9, "bandwidth_hz": 1e8}]}
+        (folder / "manifest.json").write_text(json.dumps(m), encoding="utf-8")
+        (folder / "summary.json").write_text(json.dumps({"results": {}}), encoding="utf-8")
+        np.savez(folder / "network.npz", outdoor=np.ones((2, 2), bool), nr_3500_sinr_db=np.zeros((2, 2)))
+    with tmp_client(tmp_path, root) as c:
+        r = c.get("/api/v1/analysis/difference/meta", params={"a": "multi_site-a", "b": "multi_site-b",
+                                                               "carrier_a": "nr_3500", "carrier_b": "nr_3500"})
+    assert r.status_code == 409 and r.json()["error"]["code"] == "areas_differ"
+
+
 # ---------------------------------------------------------------- recorded analyses
 def test_height_sensitivity_keeps_its_own_path_loss_criterion_and_note(client):
     body = client.get("/api/v1/analysis/height-sensitivity").json()
@@ -215,7 +242,7 @@ def test_every_run_has_its_scope_and_none_is_validated_without_its_own_evidence(
     assert one["key"] == body["runs"][0]["key"]
 
 
-def test_the_matlab_package_is_built_in_a_temporary_folder_and_matches_the_committed_case(client):
+def test_the_matlab_package_is_built_in_a_temporary_folder_and_names_its_checksum(client):
     folder = PROJECT_ROOT / "outputs" / "validation" / TR
     committed = PROJECT_ROOT / "validation" / "matlab" / CASE
     if not folder.exists() or not committed.exists():
@@ -226,60 +253,173 @@ def test_the_matlab_package_is_built_in_a_temporary_folder_and_matches_the_commi
         pytest.skip("the comparison's traces are not in this computer's cache")
     assert r.status_code == 200 and r.headers["content-type"] == "application/zip"
     z = zipfile.ZipFile(io.BytesIO(r.content))
-    assert sorted(z.namelist()) == sorted(f"{CASE}/{n}" for n in ("README.md", "case.json", "receivers.csv",
+    name = f"{CASE}-20261126t130157z-100pc"                       # source comparison and size in the name
+    assert sorted(z.namelist()) == sorted(f"{name}/{n}" for n in ("README.md", "case.json", "receivers.csv",
                                                                    "run_case.m", "scene.stl"))
-    assert z.read(f"{CASE}/scene.stl") == (committed / "scene.stl").read_bytes()
-    new = z.read(f"{CASE}/receivers.csv").decode("utf-8").splitlines()
+    stl = z.read(f"{name}/scene.stl")
+    assert stl[80:] == (committed / "scene.stl").read_bytes()[80:] and stl[:80].rstrip() == name.encode()  # header
+    new = z.read(f"{name}/receivers.csv").decode("utf-8").splitlines()
     old = (committed / "receivers.csv").read_text(encoding="utf-8").splitlines()
     assert new[1:] == old[1:]                                  # only the label line names today's classification
     assert "NOT APPROVED" not in new[0]
+    checksum = hashlib.sha256(z.read(f"{name}/receivers.csv") + z.read(f"{name}/case.json")).hexdigest()
+    script = z.read(f"{name}/run_case.m").decode("utf-8")
+    assert f'pkg = "{checksum}";' in script and "'package_sha256'" in script
     assert sorted((p.name, p.stat().st_mtime_ns) for p in committed.iterdir()) == before
     assert client.post("/api/v1/validation/matlab/export", json={"folder": "tr38901-none"}, headers=H).status_code \
         == 404
 
 
-def matlab_results(case_dir, offset_db=0.5):
+def matlab_results(case_dir, offset_db=0.5, package=None, value=None, repeat=1):
+    """Results as run_case.m writes them: the case's Sionna values + offset (or `value` everywhere)."""
     rx = [ln.split(",") for ln in (case_dir / "receivers.csv").read_text(encoding="utf-8").splitlines()[2:] if ln]
     spec = json.loads((case_dir / "case.json").read_text(encoding="utf-8"))
-    lines = ["id,frequency_hz,matlab_pathloss_db,matlab_rays"]
+    lines = ["id,frequency_hz,matlab_pathloss_db,matlab_rays" + (",package_sha256" if package else "")]
     for k, (_band, f) in enumerate(zip(spec["bands"], spec["frequencies_hz"], strict=True)):
-        lines += [f"{r[0]},{f},{float(r[6 + k]) + offset_db:.2f},4" for r in rx]
+        for r in rx:
+            pl = value if value is not None else f"{float(r[6 + k]) + offset_db:.2f}"
+            lines += [f"{r[0]},{f},{pl},4" + (f",{package}" if package else "")] * repeat
     return "\n".join(lines) + "\n"
 
 
-def test_imported_matlab_results_are_compared_by_the_core_and_mark_nothing_validated(client, tmp_path):
+def post(c, case, text, record):
+    return c.post(f"/api/v1/validation/matlab/{case}/compare", files={"file": ("matlab_results.csv", text)},
+                  data={"record": "true" if record else "false"}, headers=H)
+
+
+def test_results_of_the_old_package_are_compared_but_never_recorded(client, tmp_path):
     committed = PROJECT_ROOT / "validation" / "matlab" / CASE
     if not committed.exists():
         pytest.skip("no MATLAB case on this computer")
     text = matlab_results(committed)
-    r = client.post(f"/api/v1/validation/matlab/{CASE}/compare", files={"file": ("matlab_results.csv", text)},
-                    data={"record": "false"}, headers=H)
+    r = post(client, CASE, text, False)
     assert r.status_code == 200, r.text
     body = r.json()
-    assert body["b1"]["passes"] and not body["recorded"] and "marks nothing validated" in body["statement"]
+    assert body["b1"]["passes"] and not body["recorded"] and not body["package_verified"]
+    assert "marks nothing validated" in body["statement"] and body["source_run"].startswith("outputs/validation/")
     assert body["comparison"]["nr_3500_LOS"]["median_db"] == pytest.approx(0.5, abs=0.006)
     assert not (committed / "comparison.json").exists()        # nothing written without record=true
-    bad = client.post(f"/api/v1/validation/matlab/{CASE}/compare", files={"file": ("x.csv", "id,frequency_hz\n")},
-                      headers=H)
-    assert bad.status_code == 422 and bad.json()["error"]["code"] == "results_invalid"
+    refused = post(client, CASE, text, True)                   # no package checksum: never recorded
+    assert refused.status_code == 422 and refused.json()["error"]["code"] == "package_unverified"
+    assert not (committed / "comparison.json").exists() and not (committed / "matlab_results.csv").exists()
     for name in ("no-such-case", "a..b", "UPPER"):
-        assert client.post(f"/api/v1/validation/matlab/{name}/compare", files={"file": ("x.csv", text)},
-                           headers=H).status_code == 404
+        assert post(client, name, text, False).status_code == 404
 
-    # recording: on a copy of the case in a temporary root, never in the repository
+
+@pytest.mark.parametrize("value, status", [("NAN", 200), ("-nan", 422), ("inf", 422), ("Infinity", 422)])
+def test_non_finite_matlab_values_never_pass_b1(client, value, status):
+    committed = PROJECT_ROOT / "validation" / "matlab" / CASE
+    if not committed.exists():
+        pytest.skip("no MATLAB case on this computer")
+    r = post(client, CASE, matlab_results(committed, value=value), False)
+    assert r.status_code == status, r.text
+    if status == 200:                                          # NaN is "not reached": no data, B1 fails
+        body = r.json()
+        assert not body["b1"]["passes"] and set(body["b1"]["failing"]) == {"nr_3500_LOS", "nr_28000_LOS"}
+        json.dumps(body["comparison"], allow_nan=False)
+    else:
+        assert r.json()["error"]["code"] == "results_invalid"
+
+
+@pytest.mark.parametrize("text_of, reason", [
+    (lambda case: "", "empty"),
+    (lambda case: matlab_results(case, repeat=2), "more than once"),
+    (lambda case: "\n".join(matlab_results(case).splitlines()[:-1]) + "\n", "missing"),
+])
+def test_empty_duplicated_or_partial_results_are_refused(client, text_of, reason):
+    committed = PROJECT_ROOT / "validation" / "matlab" / CASE
+    if not committed.exists():
+        pytest.skip("no MATLAB case on this computer")
+    r = post(client, CASE, text_of(committed), False)
+    assert r.status_code == 422 and reason in r.json()["error"]["message"]
+
+
+@pytest.fixture
+def new_package(tmp_path):
+    """A package exported by the core into a temporary root (5 receivers per class), with the B1 tolerance."""
+    folder = PROJECT_ROOT / "outputs" / "validation" / TR
+    if not folder.exists():
+        pytest.skip("no TR 38.901 comparison on this computer")
     root = tmp_path / "root"
-    shutil.copytree(committed, root / "validation" / "matlab" / CASE)
     (root / "configs").mkdir(parents=True)
     shutil.copy(PROJECT_ROOT / "configs" / "approvals.yaml", root / "configs" / "approvals.yaml")
+    try:
+        case = mc.export_case(PROJECT_ROOT, folder, root / "validation" / "matlab", "UMa", 5)
+    except FileNotFoundError:
+        pytest.skip("the comparison's traces are not in this computer's cache")
+    return root, case
+
+
+def test_verified_results_are_recorded_once_and_never_overwritten(tmp_path, new_package):
+    root, case = new_package
+    text = matlab_results(case, package=mc.package_checksum(case))
     with tmp_client(tmp_path, root) as c:
-        rec = c.post(f"/api/v1/validation/matlab/{CASE}/compare", files={"file": ("matlab_results.csv", text)},
-                     data={"record": "true"}, headers=H)
-        assert rec.status_code == 200 and rec.json()["recorded"]
-        case = root / "validation" / "matlab" / CASE
+        other = post(c, case.name, matlab_results(case, package="0" * 64), True)
+        assert other.status_code == 422 and "another package" in other.json()["error"]["message"]
+        rec = post(c, case.name, text, True)
+        assert rec.status_code == 200 and rec.json()["recorded"] and rec.json()["package_verified"]
         assert json.loads((case / "comparison.json").read_text(encoding="utf-8")) == rec.json()["comparison"]
         assert (case / "matlab_results.csv").read_text(encoding="utf-8") == text
-        again = c.post(f"/api/v1/validation/matlab/{CASE}/compare", files={"file": ("m.csv", text)},
-                       data={"record": "true"}, headers=H)
+        again = post(c, case.name, text, True)
         assert again.status_code == 409 and again.json()["error"]["code"] == "comparison_exists"
-        listed = c.get("/api/v1/validation").json()["matlab"][0]
+        listed = next(m for m in c.get("/api/v1/validation").json()["matlab"] if m["case"] == case.name)
         assert listed["status"] == "compared" and listed["meets_b1"] is True
+
+
+def test_an_existing_results_file_alone_refuses_recording(tmp_path, new_package):
+    root, case = new_package
+    (case / "matlab_results.csv").write_text("kept", encoding="utf-8")
+    text = matlab_results(case, package=mc.package_checksum(case))
+    with tmp_client(tmp_path, root) as c:
+        r = post(c, case.name, text, True)
+    assert r.status_code == 409 and r.json()["error"]["details"]["files"] == ["matlab_results.csv"]
+    assert (case / "matlab_results.csv").read_text(encoding="utf-8") == "kept"
+    assert not (case / "comparison.json").exists()
+
+
+def test_recorded_nan_results_leave_the_matlab_indicator_pending(tmp_path, new_package):
+    root, case = new_package
+    an.matlab_compare(root, case.name, matlab_results(case, package=mc.package_checksum(case), value="NAN"), True)
+    found = [e for e in readiness.matlab_evidence(root) if e["case"] == case.name]
+    assert found and not found[0]["passes"]
+
+
+def test_concurrent_recordings_write_one_comparison(new_package):
+    root, case = new_package
+    text = matlab_results(case, package=mc.package_checksum(case))
+    barrier, outcomes = threading.Barrier(4), []
+
+    def save():
+        barrier.wait()
+        try:
+            outcomes.append(an.matlab_compare(root, case.name, text, True)["recorded"])
+        except ApiError as exc:
+            outcomes.append(exc.code)
+
+    threads = [threading.Thread(target=save) for _ in range(4)]
+    for th in threads:
+        th.start()
+    for th in threads:
+        th.join()
+    assert outcomes.count(True) == 1 and all(o in (True, "comparison_exists", "busy") for o in outcomes)
+    assert not list(case.glob("*.part"))
+
+
+def test_another_process_holding_the_case_lock_refuses_recording(new_package, monkeypatch):
+    root, case = new_package
+    ready = root / "holding"
+    code = ("import sys, time; from pathlib import Path; from bns_studio.migration.lock import import_lock\n"
+            "with import_lock(Path(sys.argv[1])):\n    Path(sys.argv[2]).write_text('x')\n    time.sleep(20)\n")
+    holder = subprocess.Popen([sys.executable, "-c", code, str(an.lock_base(root, case.name)), str(ready)])
+    try:
+        deadline = time.monotonic() + 20
+        while not ready.exists() and time.monotonic() < deadline:
+            time.sleep(0.05)
+        assert ready.exists()
+        monkeypatch.setattr(an, "LOCK_WAIT_SECONDS", 0.3)
+        with pytest.raises(ApiError) as err:
+            an.matlab_compare(root, case.name, matlab_results(case, package=mc.package_checksum(case)), True)
+        assert err.value.code == "busy" and not (case / "comparison.json").exists()
+    finally:
+        holder.kill()
+        holder.wait()

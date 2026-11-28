@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import csv
 import json
+import math
 from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -268,14 +269,42 @@ def _validation(root: Path) -> Indicator:
     return Indicator("validation", title, PENDING, "no TR 38.901 comparison saved (scripts/validate_tr38901.py)")
 
 
-def b1_check(rows: dict, tolerance_db: float) -> tuple[bool, list[str]]:
+def _los_fails(v: dict, tolerance_db: float) -> bool:
+    """A LOS row fails without reached cells or with a median that is missing, not finite or beyond the tolerance."""
+    try:
+        median = float(v.get("median_db"))
+    except (TypeError, ValueError):
+        return True
+    reached = v.get("reached", v.get("n"))
+    return not math.isfinite(median) or not reached or abs(median) > tolerance_db
+
+
+def b1_check(rows: dict, tolerance_db: float | None) -> tuple[bool, list[str]]:
     """The B1 criterion on one MATLAB comparison (comparison.json rows): |median (MATLAB - Sionna)| in the LOS cells
-    of every band within the tolerance. (passes, failing rows); NLOS and RMSE are reported, not judged."""
+    of every band within the tolerance, from reached cells and finite values only. (passes, failing rows); NLOS and
+    RMSE are reported, not judged. Without a configured tolerance nothing passes (there is no default)."""
+    try:
+        tol = float(tolerance_db)
+    except (TypeError, ValueError):
+        return False, ["no B1 tolerance configured"]
+    if not math.isfinite(tol):
+        return False, ["no B1 tolerance configured"]
     los = {k: v for k, v in rows.items() if k.endswith("_LOS")}
-    failing = [k for k, v in los.items() if v.get("median_db") is None or abs(float(v["median_db"])) > tolerance_db]
+    failing = [k for k, v in los.items() if _los_fails(v if isinstance(v, dict) else {}, tol)]
     if not los:
         failing.append("no LOS cells")
     return not failing, failing
+
+
+def b1_tolerance(root: Path) -> float | None:
+    """The approved B1 tolerance (configs/approvals.yaml decisions.B1_validation.los_median_abs_tolerance_db); None
+    when it is not configured: then no comparison meets B1 (one rule for the studio and the core, no default)."""
+    value = ((_yaml(root, "approvals.yaml").get("decisions") or {}).get("B1_validation") or {})         .get("los_median_abs_tolerance_db")
+    try:
+        value = float(value)
+    except (TypeError, ValueError):
+        return None
+    return value if math.isfinite(value) else None
 
 
 def matlab_evidence(root: Path) -> list[dict]:
@@ -284,8 +313,7 @@ def matlab_evidence(root: Path) -> list[dict]:
     the propagation scope of the run it was exported from (bns.analysis.validation_scope)."""
     from bns.analysis import validation_scope as vs
 
-    tol = float(((_yaml(root, "approvals.yaml").get("decisions") or {}).get("B1_validation") or {})
-                .get("los_median_abs_tolerance_db", 2.0))
+    tol = b1_tolerance(root)
     out = []
     for path in sorted(p for base in ("validation", "outputs/validation")
                        for p in (Path(root) / base).glob("**/comparison.json")):
@@ -310,6 +338,9 @@ def _matlab(root: Path) -> Indicator:
                                                    "on the laptop)")
     tol = found[0]["tolerance_db"]
     failing = [f"{e['case']}/{k}" for e in found for k in e["failing"]]
+    if tol is None:
+        return Indicator("matlab", title, PENDING, f"{len(found)} comparison(s); no B1 tolerance configured "
+                                                   "(configs/approvals.yaml): none is judged", {"failing": failing})
     if failing:
         return Indicator("matlab", title, PENDING,
                          f"{len(found)} comparison(s); LOS median beyond ±{tol:.1f} dB or missing in: " + ", ".join(failing),

@@ -55,10 +55,17 @@ test('a design with missing traces is refused with the count; a cached one is pl
   expect(status.missing).toBe(0)
   const r = await request.post('/api/v1/planning/auto', { headers, data: { config, carrier, target: status.baseline_target } })
   expect(r.status()).toBe(200)
-  const plan = (await r.json()) as { selected: string[]; kept_stations: { station_id: string; enabled: boolean }[]; method: string; label: string }
+  const plan = (await r.json()) as { selected: string[]; patch: Record<string, Record<string, boolean>>; method: string; label: string }
   expect(plan.method).toContain('not a minimum')
   expect(plan.label).toContain('not a saved run')
-  expect(new Set(plan.kept_stations.filter((s) => s.enabled).map((s) => s.station_id))).toEqual(new Set(plan.selected))
+  // keeping the plan changes the planned carrier only: on exactly for the selected stations
+  for (const [sid, carriers] of Object.entries(plan.patch)) expect(carriers).toEqual({ [carrier!]: plan.selected.includes(sid) })
+  // applied to the design as it is now (an edit made since is kept)
+  const edited: Config = { ...config!, notes: 'edited after the plan' }
+  const applied = await request.post('/api/v1/planning/auto/apply', { headers, data: { config: edited, patch: plan.patch } })
+  expect(applied.status()).toBe(200)
+  const stations = ((await applied.json()) as { stations: { station_id: string }[] }).stations
+  expect(stations.map((s) => s.station_id)).toEqual(config!.stations.map((s) => s.station_id))
 
   // the same design with one station moved off its cached position: refused with the count, nothing traced
   const moved: Config = {

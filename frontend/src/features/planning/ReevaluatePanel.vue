@@ -5,6 +5,8 @@
  * the backend evaluates the network of the chosen sites and reruns the SINR greedy (bns.app.planning.evaluate,
  * greedy) on the cached traces only, and refuses with the reason when a trace is missing. Values other than the
  * recorded ones are labelled a sensitivity case by the backend. The greedy is a heuristic, never a minimum.
+ * The run re-evaluated is the plan shown or a script multi-site run of the same project (as the legacy page offered);
+ * radio values that differ today from the run's record are named and classify the result (bns.app.planning).
  */
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -24,8 +26,25 @@ const ui = useUiStore()
 const store = usePlanningStore()
 const d = usePlanningData()
 
-const runId = computed(() => d.plan.value?.run_id ?? '')
-const band = computed(() => d.band.value?.scenario_id ?? '')
+// the run re-evaluated: the plan shown, or a script multi-site run of the same project (workspace runs are refused by
+// the core: they are re-evaluated in the Studio)
+const networkRuns = computed(() =>
+  (d.runs.data.value ?? []).filter((r) => r.kind === 'multi_site' && r.source === 'script' && !r.invalid && (!d.plan.value || r.area === d.plan.value.area)),
+)
+const source = computed(() => networkRuns.value.find((r) => r.run_id === store.reevalRunId) ?? null)
+const runId = computed(() => source.value?.run_id ?? d.plan.value?.run_id ?? '')
+const band = computed(() => {
+  if (!source.value) return d.band.value?.scenario_id ?? ''
+  const ids = source.value.carriers.map((c) => c.id)
+  return ids.includes(store.reevalCarrier ?? '') ? store.reevalCarrier! : (ids[0] ?? '')
+})
+const sourceOptions = computed(() => [
+  { value: '', title: t('planning.reeval.sourcePlan') },
+  ...networkRuns.value.map((r) => ({ value: r.run_id, title: `${r.created_utc?.slice(0, 16).replace('T', ' ') ?? '—'} · ${r.profile ?? '—'} · ${t('planning.reeval.sitesN', { n: r.sites })}` })),
+])
+const sourceValue = computed({ get: () => store.reevalRunId ?? '', set: (v: string) => (store.reevalRunId = v || null) })
+const carrierOptions = computed(() => (source.value?.carriers ?? []).map((c) => ({ value: c.id, title: `${(c.frequency_hz / 1e9).toFixed(c.frequency_hz % 1e8 === 0 ? 1 : 2)} GHz · ${c.id}` })))
+const todays = computed(() => Object.entries((defaults.data.value?.todays_values ?? {}) as Record<string, { recorded: unknown; today: unknown }>))
 const defaults = useGetReevaluationDefaults(runId, band, { query: { enabled: computed(() => !!runId.value && !!band.value), staleTime: Infinity, retry: false } })
 
 const form = ref<ReevaluationForm | null>(null)
@@ -92,6 +111,10 @@ const reason = (r: Reevaluation) => (ui.lang === 'ar' ? (r.greedy.stopped_becaus
 <template>
   <div class="tw:grid tw:h-full tw:min-h-0 tw:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] tw:text-xs" data-testid="reevaluate">
     <section class="tw:min-h-0 tw:overflow-auto tw:border-e tw:border-line tw:p-3" :aria-label="t('planning.reeval.title')">
+      <div v-if="networkRuns.length" class="tw:mb-2 tw:grid tw:grid-cols-[minmax(0,1fr)_auto] tw:gap-2">
+        <v-select v-model="sourceValue" :items="sourceOptions" item-title="title" item-value="value" density="compact" hide-details :label="t('planning.reeval.source')" data-testid="reeval-source" />
+        <v-select v-if="source" v-model="store.reevalCarrier" :items="carrierOptions" item-title="title" item-value="value" density="compact" hide-details :label="t('planning.band')" class="tw:min-w-[10rem]" data-testid="reeval-carrier" />
+      </div>
       <p v-if="!runId" class="tw:text-ink-3">{{ t('planning.noPlanSelected') }}</p>
       <p v-else-if="defaults.isPending.value" class="tw:text-ink-3" role="status">{{ t('common.loading') }}</p>
       <p v-else-if="loadError" class="tw:text-bad" role="alert" data-testid="reeval-refused">{{ t('planning.reeval.refused', { message: loadError }) }}</p>
@@ -101,7 +124,10 @@ const reason = (r: Reevaluation) => (ui.lang === 'ar' ? (r.greedy.stopped_becaus
             {{ defaults.data.value.reproduction.exact ? t('planning.reeval.reproduced', { n: defaults.data.value.reproduction.compared.length }) : t('planning.reeval.notReproduced', { items: defaults.data.value.reproduction.differing.join(', ') || defaults.data.value.reproduction.error || '—' }) }}
           </span>
         </p>
-        <p v-if="defaults.data.value.parameter_changes.values?.length" class="tw:mb-2 tw:text-warn">{{ t('planning.reeval.valuesChanged', { items: defaults.data.value.parameter_changes.values.join(', ') }) }}</p>
+        <p v-if="todays.length" class="tw:mb-2 tw:text-warn" data-testid="reeval-todays-values">
+          {{ t('planning.reeval.todaysValues') }}
+          <span v-for="[k, v] in todays" :key="k" class="tw:me-2 tw:inline-flex tw:gap-1"><bdi dir="ltr" class="mono">{{ k }}</bdi> <bdi dir="ltr" class="num">{{ v.recorded }} → {{ v.today }}</bdi></span>
+        </p>
         <p v-else-if="defaults.data.value.parameter_changes.states?.length" class="tw:mb-2 tw:text-2xs tw:text-ink-3">{{ t('planning.reeval.statesChanged', { n: defaults.data.value.parameter_changes.states.length }) }}</p>
 
         <fieldset class="tw:mb-2">

@@ -50,6 +50,7 @@ test('MATLAB: the case package downloads; imported results are compared, not rec
   await expect(page.getByTestId('matlab-b1')).toContainText('B1 met', { timeout: 30_000 })
   await expect(page.getByTestId('matlab-statement')).toContainText('marks nothing validated by itself')
   await expect(page.getByTestId('matlab-comparison')).toContainText('Not recorded')
+  await expect(page.getByTestId('matlab-package')).toContainText('do not name this package')
   expect(existsSync(resolve(CASE, 'comparison.json'))).toBe(false)
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/validation-matlab.png`, fullPage: true })
 
@@ -57,4 +58,15 @@ test('MATLAB: the case package downloads; imported results are compared, not rec
   await page.getByTestId('matlab-file').setInputFiles({ name: 'bad.csv', mimeType: 'text/csv', buffer: Buffer.from('id,frequency_hz\n1,3.5e9\n') })
   await page.getByTestId('matlab-compare').click()
   await expect(page.getByTestId('matlab-compare-error')).toContainText('matlab_pathloss_db')
+
+  // non-finite values are refused; NaN everywhere ("not reached") never passes B1
+  const inf = [lines[0], ...lines.slice(1).map((l) => l.replace(/,[^,]+,4$/, ',inf,4'))].join('\n') + '\n'
+  await page.getByTestId('matlab-file').setInputFiles({ name: 'inf.csv', mimeType: 'text/csv', buffer: Buffer.from(inf) })
+  await page.getByTestId('matlab-compare').click()
+  await expect(page.getByTestId('matlab-compare-error')).toContainText('not a finite number')
+  const nan = [lines[0], ...lines.slice(1).map((l) => l.replace(/,[^,]+,4$/, ',NAN,4'))].join('\n') + '\n'
+  await page.getByTestId('matlab-file').setInputFiles({ name: 'nan.csv', mimeType: 'text/csv', buffer: Buffer.from(nan) })
+  await page.getByTestId('matlab-compare').click()
+  await expect(page.getByTestId('matlab-b1')).toContainText('B1 not met')
+  expect(existsSync(resolve(CASE, 'comparison.json'))).toBe(false)
 })

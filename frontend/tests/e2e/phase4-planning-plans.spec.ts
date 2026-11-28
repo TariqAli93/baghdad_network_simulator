@@ -72,3 +72,20 @@ test('re-evaluation from the cache reproduces the recorded plan; a changed load 
   await page.getByTestId('reeval-load').locator('input').fill('1.5')
   await expect(page.getByTestId('reeval-run')).toBeDisabled()
 })
+
+test('a script multi-site run of the project can be re-evaluated from the Planning screen', async ({ page, request }) => {
+  const plans = await firstPlan(request)
+  const runs = (await (await request.get('/api/v1/runs')).json()) as { run_id: string; kind: string; source: string; invalid: boolean; area: string | null }[]
+  const network = runs.find((r) => r.kind === 'multi_site' && r.source === 'script' && !r.invalid && r.area === plans[0]?.area)
+  test.skip(!plans.length || !network, 'no script multi-site run in the project of a saved plan')
+  await page.goto('/planning')
+  await page.getByTestId('plan-tab-reevaluate').click()
+  await page.getByTestId('reeval-source').click()
+  const defaults = page.waitForResponse((r) => r.url().includes('/api/v1/planning/runs/multi_site') && r.url().includes('/reevaluation/'))
+  await page.locator('.v-overlay__content').getByRole('option').nth(1).click()
+  const answer = await defaults
+  expect(answer.status()).toBe(200)
+  await expect(page.getByTestId('reeval-reproduction')).toBeVisible({ timeout: 30_000 })
+  await page.getByTestId('reeval-run').click()
+  await expect(page.getByTestId('reeval-result')).toBeVisible({ timeout: 30_000 })
+})

@@ -122,7 +122,11 @@
     "interference": "Interference-limited",
     "onMap": "Show this re-evaluation on the map",
     "greedy": "SINR greedy with these values",
-    "mapNote": "Re-evaluation from the cache (not a saved run)"
+    "mapNote": "Re-evaluation from the cache (not a saved run)",
+    "source": "Run to re-evaluate",
+    "sourcePlan": "The plan shown",
+    "todaysValues": "Computed with today's radio values (configs/), which differ from the run's record; the result is classified accordingly:",
+    "sitesN": "{n} sites"
   },
   "auto": {
     "title": "Automatic planning",

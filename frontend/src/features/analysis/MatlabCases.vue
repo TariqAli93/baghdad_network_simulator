@@ -158,6 +158,9 @@ const failing = computed(() => ((comparison.value?.b1.failing ?? []) as string[]
           {{ t('analysis.validation.matlab.scope') }} <bdi dir="ltr" class="mono">{{ comparison.scope_key || '—' }}</bdi>
           ({{ comparison.has_scope ? t('analysis.validation.matlab.scopeOf', { run: comparison.source_run ?? '—' }) : t('analysis.validation.matlab.noScope') }})
         </p>
+        <p class="tw:text-2xs" :class="comparison.package_verified ? 'tw:text-ok' : 'tw:text-warn'" data-testid="matlab-package">
+          {{ comparison.package_verified ? t('analysis.validation.matlab.packageVerified') : t('analysis.validation.matlab.packageUnverified') }}
+        </p>
         <p class="tw:text-2xs" :class="comparison.recorded ? 'tw:text-ok' : 'tw:text-ink-3'">{{ comparison.recorded ? t('analysis.validation.matlab.wasRecorded') : t('analysis.validation.matlab.notRecorded') }}</p>
         <p class="tw:rounded-control tw:border tw:border-line tw:bg-surface-variant tw:px-2 tw:py-1.5 tw:text-2xs tw:text-ink-2" data-testid="matlab-statement">{{ t('analysis.validation.matlab.statement') }}</p>
       </div>

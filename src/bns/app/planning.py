@@ -173,16 +173,31 @@ def overrides_of(d: Defaults, *, interference_activity: float, coverage_threshol
     return {k: v for k, v in chosen.items() if v != recorded[k]}
 
 
-def reevaluation_classification(run, d: Defaults, overrides: dict, selection) -> cl.Classification:
+def todays_values(recorded: dict, now: dict) -> dict:
+    """Radio parameters whose value today (configs/) differs from the run's record: {name: {recorded, today}}.
+    A re-evaluation computes with today's values (bns.simulation.experiment.radio_inputs), so these are named."""
+    out = {}
+    for k in parameter_changes(recorded, now)["values"]:
+        out[k] = {"recorded": (recorded.get(k) or {}).get("value"), "today": (now.get(k) or {}).get("value")}
+    return out
+
+
+def reevaluation_classification(run, d: Defaults, overrides: dict, selection, today: dict | None = None
+                                ) -> cl.Classification:
     """The classification of a re-evaluation: the run's own when nothing changed; a changed threshold, target or load
     makes it a sensitivity analysis (never better than the run: a custom or unrecorded configuration stays so); a
-    selection other than the recorded one is manual placement among the run's candidates."""
+    selection other than the recorded one is manual placement among the run's candidates. Radio values that differ
+    today from the run's record (`today`, todays_values) make it a custom experiment and are named as deviations."""
     rec = run.classification
     placement = rec.placement if sorted(selection) == sorted(d.selected) else cl.MANUAL_PLACEMENT
-    if not overrides:
+    if not overrides and not today:
         return replace(rec, placement=placement) if placement != rec.placement else rec
-    config = rec.configuration if rec.configuration in (cl.CUSTOM, cl.NOT_RECORDED) else cl.SENSITIVITY
-    devs = tuple(rec.deviations) + tuple(f"{k} = {v:g}" for k, v in overrides.items())
+    if today:
+        config = cl.NOT_RECORDED if rec.configuration == cl.NOT_RECORDED else cl.CUSTOM
+    else:
+        config = rec.configuration if rec.configuration in (cl.CUSTOM, cl.NOT_RECORDED) else cl.SENSITIVITY
+    devs = tuple(rec.deviations) + tuple(f"{k} = {v:g}" for k, v in overrides.items()) + tuple(
+        f"{k}: today's value {v['today']} (the run recorded {v['recorded']})" for k, v in (today or {}).items())
     return cl.Classification(config, rec.dataset, rec.validation, devs, rec.validation_scope, placement)
 
 
@@ -297,13 +312,53 @@ def plan_design(ctx, stations, carrier: dict, radio, cache, *, target: float, ca
                       [{**d, "candidate": ids[d["candidate"]]} for d in g.degrading_additions], status.jobs)
 
 
-def keep_plan(stations, selected_ids) -> list:
-    """The stations with exactly the plan's on (app/views/workspace.py:1350-1351): selected ones enabled, others
-    switched off; stations placed by the rule or a plan are marked as planned, hand-placed ones stay manual."""
+def plan_patch(stations, carrier_id: str, selected_ids) -> dict[str, dict[str, bool]]:
+    """What keeping a plan changes: {station id: {carrier id: on}} for every station that transmits the planned
+    carrier once switched on (the plan's candidates), on exactly when selected. Nothing else is part of a plan."""
+    candidates = [v.station_id for _, v in ws.transmitting(_every(stations), carrier_id)]
+    unknown = [i for i in selected_ids if i not in candidates]
+    if unknown:
+        raise PlanningError(f"Not stations of the design on {carrier_id}: {', '.join(map(str, unknown))}.")
+    keep = set(selected_ids)
+    return {sid: {carrier_id: sid in keep} for sid in candidates}
+
+
+def _switch(station, carrier_id: str, on: bool, carrier_ids: list[str]):
+    """The station with only this carrier switched on or off (other carriers as they are)."""
+    if (ws.on_carrier(station, carrier_id) is not None) == on:
+        return station
+    if station.carriers is None:
+        # every selected carrier with the station's values: made explicit with exactly those values first
+        station = ws.with_carriers(station, list(dict.fromkeys([*carrier_ids, carrier_id])))
+        if not station.enabled:                       # it transmitted nothing: its other carriers stay off
+            station = replace(station, carriers=tuple(replace(e, enabled=False) for e in station.carriers))
+    elif not any(e.carrier_id == carrier_id for e in station.carriers):
+        raise PlanningError(f"{station.station_id} has no carrier {carrier_id}.")
+    elif not station.enabled:                         # a switched-off station: only the planned carrier comes on
+        station = replace(station, carriers=tuple(replace(e, enabled=False) for e in station.carriers))
+    carriers = tuple(replace(e, enabled=on) if e.carrier_id == carrier_id else e for e in station.carriers)
+    return replace(station, enabled=station.enabled or on, carriers=carriers,
+                   origin=ws.PLAN if station.origin != ws.MANUAL else station.origin)
+
+
+def apply_plan(stations, patch: dict[str, dict[str, bool]], carriers) -> list:
+    """The design's stations with a kept plan applied (app/views/workspace.py:1350-1351, per carrier): only the
+    patched carriers' on/off change, on the patched stations; every other station and carrier is unchanged.
+    `carriers` are the experiment's carriers (what an all-carrier station transmits when made explicit). Applied to
+    the current design, so edits made after the plan are kept."""
     known = {s.station_id for s in stations}
-    unknown = [i for i in selected_ids if i not in known]
+    unknown = [sid for sid in patch if sid not in known]
     if unknown:
         raise PlanningError(f"Not stations of the design: {', '.join(map(str, unknown))}.")
-    keep = set(selected_ids)
-    return [replace(s, enabled=s.station_id in keep, origin=ws.PLAN if s.origin != ws.MANUAL else s.origin)
-            for s in stations]
+    ids = [c["id"] for c in carriers or []]
+    out = []
+    for s in stations:
+        for cid, on in (patch.get(s.station_id) or {}).items():
+            s = _switch(s, cid, bool(on), ids)
+        out.append(s)
+    return out
+
+
+def keep_plan(stations, carrier_id: str, selected_ids, carriers) -> list:
+    """The stations with the plan kept: plan_patch applied by apply_plan."""
+    return apply_plan(stations, plan_patch(stations, carrier_id, selected_ids), carriers)

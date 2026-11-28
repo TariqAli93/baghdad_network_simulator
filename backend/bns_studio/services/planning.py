@@ -143,7 +143,8 @@ def reevaluation_defaults(base: Path, run_id: str, scenario: str) -> dict:
     d = _defaults(run, scenario)
     s = stacks(base, run, scenario)
     recorded = run.manifest.get("radio_parameters") or {}
-    changes = planning.parameter_changes(recorded, s.experiment.system.status_report(list(recorded)))
+    now = s.experiment.system.status_report(list(recorded))
+    changes = planning.parameter_changes(recorded, now)
     try:
         repro = planning.reproduce(base, run, scenario, s)
     except planning.PlanningError as exc:
@@ -153,6 +154,7 @@ def reevaluation_defaults(base: Path, run_id: str, scenario: str) -> dict:
             "coverage_threshold": d.coverage_threshold, "coverage_after": d.coverage_after,
             "stopped_because": d.stopped_because, "stopped_because_ar": ar(d.stopped_because),
             "recorded_overrides": d.recorded_overrides, "parameter_changes": changes, "ranges": ranges(),
+            "todays_values": dz.plain(planning.todays_values(recorded, now)),
             "reproduction": {"exact": bool(repro.get("exact")), "differing": list(repro.get("differing") or []),
                              "compared": sorted(repro.get("compared") or {}), "error": repro.get("error")},
             "classification": classification_out(run.classification).model_dump(),
@@ -225,7 +227,9 @@ def reevaluate(base: Path, run_id: str, scenario: str, sites: list[str], *, inte
     g = planning.greedy(s, target, interference_activity=interference_activity, coverage_threshold=coverage_threshold)
     overrides = planning.overrides_of(d, interference_activity=interference_activity,
                                       coverage_threshold=coverage_threshold, target=target)
-    c = planning.reevaluation_classification(run, d, overrides, selection)
+    recorded = run.manifest.get("radio_parameters") or {}
+    today = planning.todays_values(recorded, s.experiment.system.status_report(list(recorded)))
+    c = planning.reevaluation_classification(run, d, overrides, selection, today)
     exp = s.experiment
     order = [d.candidate_ids[i] for i in selection]          # serving_site indexes the selection in candidate order
     layers = {"sinr_db": net.radio.sinr_db, "covered": net.radio.covered,
@@ -238,7 +242,9 @@ def reevaluate(base: Path, run_id: str, scenario: str, sites: list[str], *, inte
                      exp.grid.x_centers, exp.grid.y_centers, float(exp.grid.cell_size_m), exp.outdoor))
     ids = d.candidate_ids
     summary = dz.plain(net.summary)
-    return {"evaluation_id": eid, "run_id": run.path.name, "scenario": scenario, "label": CACHE_LABEL,
+    label = CACHE_LABEL if not today else f"{CACHE_LABEL}; with today's values of {', '.join(today)}"
+    return {"evaluation_id": eid, "run_id": run.path.name, "scenario": scenario, "label": label,
+            "todays_values": dz.plain(today),
             "sites": order, "overrides": overrides, "sensitivity": bool(overrides),
             "classification": classification_out(c).model_dump(),
             "network": {"coverage_fraction": summary.get("coverage_fraction"),
@@ -336,9 +342,22 @@ def auto_plan(base: Path, config: dict, carrier_id: str, target: float, max_site
         raise ApiError(409, "plan_unavailable", str(exc), {"carrier": carrier_id}) from exc
     except ValueError as exc:
         raise ApiError(422, "value_range", str(exc)) from exc
-    kept = planning.keep_plan(d.stations, p.selected)
+    patch = planning.plan_patch(d.stations, carrier_id, p.selected)
+    kept = planning.apply_plan(d.stations, patch, d.carriers)
     return {**asdict(p), "stopped_because_ar": ar(p.stopped_because), "method": GREEDY_NOTE,
-            "label": CACHE_LABEL, "radio": asdict(d.radio),
+            "label": CACHE_LABEL, "radio": asdict(d.radio), "patch": patch,
             "kept_stations": dz.plain([asdict(s) for s in kept]),
             "note": "greedy heuristic over the design's stations only; never a minimum site count"}
+
+
+def auto_apply(base: Path, config: dict, patch: dict) -> dict:
+    """A kept plan's patch applied to a design as it is now (bns.app.planning.apply_plan): only the planned carrier's
+    on/off on the patched stations change, so edits made since the plan are kept."""
+    d = dz.design(base, config)
+    try:
+        kept = planning.apply_plan(d.stations, patch, d.carriers)
+    except planning.PlanningError as exc:
+        raise ApiError(409, "plan_not_applicable", str(exc), {"stations": sorted(patch)}) from exc
+    changed = [a.station_id for a, b in zip(d.stations, kept, strict=True) if a != b]
+    return {"stations": dz.plain([asdict(s) for s in kept]), "changed": changed}
 

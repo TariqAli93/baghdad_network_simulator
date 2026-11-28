@@ -209,6 +209,8 @@ class ReevaluationDefaults(BaseModel):
                                                                 "state only")
     ranges: dict[str, list[float]] = Field(description="the core's technical range of each value")
     reproduction: Reproduction
+    todays_values: dict[str, Any] = Field(description="radio values that differ today (configs/) from the run's "
+                                                      "record: a re-evaluation computes with today's values")
     classification: ClassificationOut
     method: str
 
@@ -239,6 +241,8 @@ class Reevaluation(BaseModel):
     run_id: str
     scenario: str
     label: str
+    todays_values: dict[str, Any] = Field(description="radio values used today that differ from the run's record "
+                                                      "(named in the classification's deviations)")
     sites: list[str]
     overrides: dict[str, float] = Field(description="values other than the recorded ones (a sensitivity case)")
     sensitivity: bool
@@ -288,9 +292,22 @@ class AutoPlan(BaseModel):
     method: str
     label: str
     radio: dict[str, Any]
-    kept_stations: list[dict[str, Any]] = Field(description="the design's stations with exactly the plan switched on "
-                                                            "(bns.app.planning.keep_plan): what 'keep plan' stores")
+    patch: dict[str, dict[str, bool]] = Field(
+        description="what keeping the plan changes (bns.app.planning.plan_patch): {station id: {carrier id: on}} for "
+                    "the planned carrier only; apply it to the current design with POST /planning/auto/apply")
+    kept_stations: list[dict[str, Any]] = Field(description="the patch applied to the configuration this plan was made "
+                                                            "for (bns.app.planning.apply_plan)")
     note: str
+
+
+class AutoPlanApplyIn(BaseModel):
+    config: dict[str, Any] = Field(description="the design as it is now (edits since the plan are kept)")
+    patch: dict[str, dict[str, bool]]
+
+
+class AutoPlanApplied(BaseModel):
+    stations: list[dict[str, Any]] = Field(description="the design's stations with the patch applied")
+    changed: list[str] = Field(description="station ids whose record changed")
 
 
 # ---------------------------------------------------------------- comparison models
@@ -573,6 +590,8 @@ class MatlabComparison(BaseModel):
     source_run: str | None
     scope_key: str
     has_scope: bool
+    package_verified: bool = Field(description="the results name this case's package (package_sha256 = SHA-256 of its "
+                                               "receivers.csv and case.json); only verified results can be recorded")
     recorded: bool
     statement: str
 
@@ -735,11 +754,19 @@ def get_auto_plan_status(body: DesignCarrierIn, request: Request) -> AutoPlanSta
     return AutoPlanStatus(**pl.auto_status(root(request), body.config, body.carrier))
 
 
+@router.post("/planning/auto/apply", response_model=AutoPlanApplied)
+def apply_auto_plan(body: AutoPlanApplyIn, request: Request) -> AutoPlanApplied:
+    """A kept plan's patch applied to the design as it is now (bns.app.planning.apply_plan): only the planned carrier's
+    on/off changes on the patched stations; 409 plan_not_applicable when a patched station no longer exists."""
+    return AutoPlanApplied(**pl.auto_apply(root(request), body.config, body.patch))
+
+
 @router.post("/planning/auto", response_model=AutoPlan)
 def auto_plan_design(body: AutoPlanIn, request: Request) -> AutoPlan:
     """The workspace's automatic planning: the interference-aware SINR greedy over every station of the design
     (bns.app.planning.plan_design), from the path-gain cache only; 409 traces_missing with the counts otherwise (no
-    tracing). kept_stations is the design with exactly the plan switched on. Nothing is saved."""
+    tracing). patch is what keeping it changes (the planned carrier only); kept_stations is that patch applied to
+    this configuration. Nothing is saved."""
     checked(body.carrier, CARRIER_ID, "carrier")
     return AutoPlan(**pl.auto_plan(root(request), body.config, body.carrier, body.target, body.max_sites))
 
@@ -787,7 +814,8 @@ def _diff(request: Request, a: str, b: str, carrier_a: str, carrier_b: str, laye
 def get_difference_meta(request: Request, a: str, b: str, carrier_a: str, carrier_b: str,
                         layer: str = "sinr_db") -> DifferenceMeta:
     """How to read the A/B difference grid B - A (bns.app.results.difference_map) and its symmetric colour limit;
-    409 grids_differ when the receiver grids are not recorded identically, 422 for a layer that is not in dB."""
+    409 areas_differ for different study areas, grids_differ when the receiver grids are not recorded identically,
+    422 for a layer that is not in dB."""
     g = _diff(request, a, b, carrier_a, carrier_b, layer)
     return DifferenceMeta(meta=g["meta"], info=DifferenceInfo(**g["info"]))
 

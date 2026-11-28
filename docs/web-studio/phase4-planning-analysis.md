@@ -8,8 +8,8 @@ or comes from a `bns` function. Nothing is traced. The visual design is the Phas
 
 **Record.** The evidence numbers below come from `docs/web-studio/phase4-planning-check.json`, written by
 `uv run python backend/tools/phase4_planning_check.py`. The tool is read-only: it reads `outputs/runs`, the path-gain
-cache and `configs`, and runs a temporary server database. It was recorded on commit `861c6d4` with the uncommitted
-Phase 4 working tree.
+cache and `configs`, and runs a temporary server database. It was re-recorded on commit `e9819c0` with the
+uncommitted review fixes of §8.
 
 ## 1. Logic moved into `bns` (test-first)
 
@@ -30,10 +30,22 @@ Phase 4 working tree.
 Also new: `planning.parameter_changes` (values changed since the run vs approval state only), `compare_summaries`,
 `reproduce(root, run, scenario, stacks=None)`.
 
-**Behaviour preserved.** `scripts/export_matlab_case.py` now writes the committed package byte for byte. This holds
-for `scene.stl` and `run_case.m`, and for every receiver row and every `case.json` field. Only the label line differs:
-it names the run's current classification, never the historical approval label. `compare_matlab.py` writes the
-same `comparison.json` and `.md`.
+**MATLAB packages (after the review, §8).** `export_case` writes the committed package's geometry and receivers
+unchanged: the triangles of `scene.stl` and every receiver row. Two things differ:
+- The package name now carries the source comparison and the receivers per class
+  (`uma-…-v2-osm-20261126t130157z-100pc`).
+- `run_case.m` writes the package checksum (`package_sha256`, the SHA-256 of `receivers.csv` followed by `case.json`)
+  into every result row.
+
+The label line names the run's current classification, never the historical approval label.
+`compare_matlab.py` and the studio record a comparison only when:
+- the results are complete and finite;
+- they name this package;
+- nothing is recorded yet.
+
+**The committed package `validation/matlab/uma-tahrir_bab_al_sharqi_v2-osm` predates the checksum.** Its
+`run_case.m` is left as it is, and its results can be compared but never recorded. To record a comparison, export a
+new package and run its `run_case.m`.
 
 **Legacy difference (checked by the lead).** The legacy page's "uncovered" view inverts the recorded `uncovered`
 mask and draws it in the binary covered/not-covered style, whose legend labels both states correctly: it shows the
@@ -54,14 +66,15 @@ Services: `backend/bns_studio/services/planning.py` and `services/analysis.py`.
 | `POST /planning/reevaluate` | network of the chosen sites + SINR greedy with these values (cache only); overrides → labelled sensitivity case; 422 `unknown_site`, `no_site`, `value_range` |
 | `GET /planning/reevaluations/{id}/grids/{layer}[/meta]` | grids of a re-evaluation (in-memory LRU) |
 | `POST /planning/auto/status` | design + carrier: transmitters, traces needed and cached, the research-baseline target |
-| `POST /planning/auto` | `plan_design` over the design's stations; 409 `traces_missing` (with counts), `plan_unavailable`; `kept_stations` = `keep_plan` |
+| `POST /planning/auto` | `plan_design` over the design's stations; 409 `traces_missing` (with counts), `plan_unavailable`; `patch` = `plan_patch` (the planned carrier only), `kept_stations` = that patch applied to this configuration |
+| `POST /planning/auto/apply` | a kept plan's `patch` applied to the design as it is now (`apply_plan`): edits made since are kept; 409 `plan_not_applicable` |
 | `GET /analysis/runs/{run}/bands`, `…/cdf/{carrier}/{metric}`, `…/network` | band table; comparison CDF (≤ 512 points); network vs each site alone, lowered additions, growth |
 | `GET /analysis/compare?runs=a,b,…` | `differences` over `COMPARABLE`, same sites, same grid, band tables; 422 `need_two` |
-| `GET /analysis/difference[/meta]?a&b&carrier_a&carrier_b&layer` | B − A grid and its limit; 409 `grids_differ`, 422 `layer_not_comparable` |
+| `GET /analysis/difference[/meta]?a&b&carrier_a&carrier_b&layer` | B − A grid and its limit; 409 `areas_differ` (different study areas), `grids_differ`; 422 `layer_not_comparable` |
 | `GET /analysis/sensitivity`, `/analysis/height-sensitivity`, `/analysis/limitations` | recorded sweeps with their reference threshold; height-model comparisons (path-loss criterion named); `limitations.general.*` in both languages |
 | `GET /validation` (unchanged), `/validation/engine`, `/validation/records`, `/validation/tr38901/{folder}/cells`, `/validation/scopes[/{run}]` | categories, E1–E5, recorded notes as blocks (old labels replaced), path loss vs distance data, scope and evidence of every run |
 | `POST /validation/matlab/export` | the case package as a ZIP, built in a temporary folder |
-| `POST /validation/matlab/{case}/compare` (multipart `file`, `record`) | comparison + B1 + source scope + statement; `record=true` writes `matlab_results.csv`, `comparison.json` and `.md` into the case folder atomically, 409 `comparison_exists`; 422 `results_invalid` |
+| `POST /validation/matlab/{case}/compare` (multipart `file`, `record`) | comparison + B1 + source scope + `package_verified` + statement. `record=true` (verified results only, else 422 `package_unverified`) creates `matlab_results.csv`, `comparison.md` and `comparison.json` exclusively under the case lock; 409 `comparison_exists` when any of them exists, `busy` while another writer holds the lock; 422 `results_invalid` |
 
 ## 3. Interface
 
@@ -74,8 +87,11 @@ Services: `backend/bns_studio/services/planning.py` and `services/analysis.py`.
     re-evaluation from the cache (`ReevaluatePanel.vue`).
 - **`features/planning/AutoPlan.vue`.**
   - Props: `config` (the design), `carrier` and `disabled`. Event: `keep(plan: KeptPlan)` with `{carrier,
-    selected, target, coverage, targetReached, stations}`.
-  - `stations` is the design's station list with exactly the plan switched on, as the core sets it.
+    selected, target, coverage, targetReached, patch, stations}`.
+  - `patch` (`{station id: {carrier id: on}}`, the planned carrier only) is what the Studio applies to the design
+    as it is then: `applyKeptPlan(config, patch)` in `features/planning/data.ts`, which calls `POST /planning/auto/apply`.
+    `stations` is the patch applied to the configuration the plan was made for, for display only.
+  - Answers that arrive after the design changed are ignored.
   - The lead mounts it in the Studio. It refuses with the missing count and never traces.
 - **Analysis › Comparison.** Four modes:
   - *One run*: band table, CDFs from the core, coverage, received-power and SINR bars, and network vs each site
@@ -93,7 +109,7 @@ Services: `backend/bns_studio/services/planning.py` and `services/analysis.py`.
   - The scope of every run (`ValidationScopes.vue`).
 - Browser-side difference code (`differenceGrid`, `symmetricLimit`, `diffStats`) is removed: the core computes it.
 
-## 4. Scientific evidence (`phase4-planning-check.json`, 19 s)
+## 4. Scientific evidence (`phase4-planning-check.json`, 61 s)
 
 | Check | Result |
 |---|---|
@@ -101,7 +117,7 @@ Services: `backend/bns_studio/services/planning.py` and `services/analysis.py`.
 | (b) Automatic planning (`POST /planning/auto`) of a design made of a plan's candidates vs the recorded `selection_history.csv` and summary | **15/15** bands of the 3 valid plans: same selection, same coverage after each addition (exact), same stop reason. The 20 bands of the invalidated plans are refused by the API (`station_on_monument`: the defect that invalidated them) |
 | (b2) The same core function (`bns.app.planning.plan_design`) on the invalidated plans' stations | **20/20** same selection and curve as recorded, 8 with 2–3 steps (greedy equivalence only, never a result) |
 | (b3) Target 1.0 on the valid plans: `/planning/auto` vs `/planning/reevaluate` (plan_sites.py's evaluation over the cached stacks) | **15/15** identical, 8 multi-step |
-| (c) Band table of every valid saved run vs its `summary.json` | **39/39 runs**, 816 values, 0 mismatches |
+| (c) Band table of every valid saved run vs its `summary.json`, read by the tool itself (not through the API's `scenario_summary`) | **39/39 runs**, 816 values, 0 mismatches |
 
 `scripts/plan_sites.py` was not run: it always creates `outputs/runs/<mode>/<run id>` (lines 184-185). The recorded
 plans are its output.
@@ -131,8 +147,14 @@ phase.
   (`validation_scope.from_manifest` → none). A comparison of it can therefore never mark a run validated; the screen
   says so.
 - Re-evaluation of workspace runs is refused by the core (`load_stacks`): open them in the Studio.
-- The re-evaluation endpoints also accept script multi-site runs, as the legacy page did. The Network Planning
-  screen offers re-evaluation for the site plan it shows; picking a multi-site run there is not offered yet.
+- The re-evaluation panel offers the plan shown and the script multi-site runs of the same project, as the legacy
+  page did. When a multi-site run is shown on the planning map, its raster is drawn without site markers: the plan's
+  candidate roofs are not that run's sites.
+- Deferred to a later phase:
+  - side-by-side band maps on one scale for all carriers of one run;
+  - a pinned reference with a difference layer inside one run;
+  - the TR 38.901 LOS-probability figure.
+  The A/B comparison across runs, the path-loss figure and the per-carrier tables cover the data.
 - Re-evaluation grids live in an in-memory LRU (24) and are evaluated again after a restart.
 - PNG figures of the TR 38.901 folders are not shown, because they carry historical labels. The path-loss figure is
   drawn from `cells.csv` instead.
@@ -144,3 +166,20 @@ phase.
   `Chart`.
 - `legacy-parity.md`: the Comparison, Site planning and Validation lines are covered. The "Logic in UI" items listed
   in §1 are moved.
+
+## 8. Review fixes (2026-11-29, test-first)
+
+| Finding | Fix | Tests |
+|---|---|---|
+| C1: NaN/non-finite MATLAB data passed B1 | `matlab_case.UNREACHED_TOKENS = ("", "nan")`, case-insensitive: the only marks of an unreached receiver. Any other value must be a finite number, so `-nan`, `inf`, `Infinity` and `1e999` are refused. `readiness.b1_check` fails a band whose median is missing or not finite, or which has no reached cell. | `tests/unit/test_matlab_compare.py` (NAN, -nan, inf, empty, all unreached); `test_phase4_analysis_api.py` (`test_non_finite_matlab_values_never_pass_b1`, `test_recorded_nan_results_leave_the_matlab_indicator_pending`) |
+| M1: partial, duplicated or foreign MATLAB results | `read_results` requires exactly one row per (receiver, frequency), every one present. A wrong package is refused when the rows name one. JSON is written strict (`allow_nan=False`). The package name carries the source comparison and the receivers per class. | unit, and `test_empty_duplicated_or_partial_results_are_refused`, `test_verified_results_are_recorded_once_and_never_overwritten` |
+| M2: an existing `matlab_results.csv` was overwritten; a shared `.part` file | The record is refused when any of the three files exists. Each file is created with `open(…, "xb")` under a thread lock and `bns_studio.migration.lock` (OS lock on `outputs/studio/locks/matlab-<case>.import-lock`, never in `validation/matlab`). A partial attempt is removed. | `test_an_existing_results_file_alone_refuses_recording`, `test_concurrent_recordings_write_one_comparison` (4 threads), `test_another_process_holding_the_case_lock_refuses_recording` |
+| M3: keep plan switched off other generations and replaced stations with a snapshot | `planning.plan_patch` gives `{station: {carrier: on}}` for the planned carrier's candidates. `apply_plan` changes only that carrier: own carriers toggle their `StationCarrier`, and all-carrier stations are made explicit with `ws.with_carriers` (the station's values) before the planned carrier is switched off. `keep_plan(stations, carrier, selected, carriers)` combines the two. `POST /planning/auto/apply` applies a patch to the current design. | `test_planning_reevaluation.py` (mixed 4G-only, 5G-only, all-carrier, switched-off and own-carrier stations), `test_a_kept_plan_is_applied_to_the_design_as_it_is_now` |
+| m1 | Check (c) reads `summary.json` itself | tool re-run |
+| m6 | Export errors go through `design.relative`; `source_run` is relative or a name | `test_results_of_the_old_package_are_compared_but_never_recorded` |
+| m7 | `AutoPlan.vue` ignores answers for an older design signature and keeps only a plan of the current one | `planning-autoplan.spec.ts` |
+| m9 | `results.cells_comparable`: same study area and identical grid; 409 `areas_differ` | `test_comparison_evidence.py`, `test_two_areas_with_an_identical_grid_description_are_never_differenced` |
+| m10 | `readiness.b1_tolerance`: no default, so without a configured tolerance nothing passes; the API uses the same rule | `test_b1_fails_on_a_non_finite_median_no_reached_cell_or_no_tolerance` |
+| m11 | `planning.todays_values` names radio values that differ today from the run's record. `reevaluation_classification` makes such a re-evaluation a custom experiment with those deviations, and the label says "with today's values of …". | unit + `test_todays_radio_values_are_named_and_classify_the_reevaluation` |
+| m15 | The re-evaluation panel can pick a script multi-site run of the project (and its carrier); the other items are deferred (§6) | `phase4-planning-plans.spec.ts` |
+

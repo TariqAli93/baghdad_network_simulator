@@ -20,10 +20,11 @@ from __future__ import annotations
 
 import io
 import json
-import os
 import re
 import tempfile
+import threading
 import zipfile
+from contextlib import contextmanager
 from pathlib import Path
 
 import numpy as np
@@ -36,8 +37,10 @@ from bns.app import evidence, results
 from bns.app import workspace as ws
 from bns.validation import matlab_case as mc
 from bns_studio.api import runs as runs_api
-from bns_studio.api.common import KeyedCache, classification_out, finite, read_yaml, signature, stamp, study_area
+from bns_studio.api.common import KeyedCache, classification_out, finite, signature, stamp, study_area
 from bns_studio.errors import ApiError
+from bns_studio.migration.lock import ImportBusy, import_lock
+from bns_studio.services import design as dz
 
 CDF_POINTS = 512
 CDF_METRICS = ("sinr_db", "rate_bps", "rate_3gpp_bps")
@@ -144,7 +147,11 @@ def _difference(base: Path, a: str, carrier_a: str, b: str, carrier_b: str, laye
                        f"({', '.join(results.DIFFERENCE_LAYERS)}) are compared as B - A.",
                        {"layers": list(results.DIFFERENCE_LAYERS)})
     ra, rb = runs_api.load(base, a), runs_api.load(base, b)
-    if not results.grids_comparable(ra, rb):
+    area_a, area_b = (ra.manifest.get("area") or {}).get("name"), (rb.manifest.get("area") or {}).get("name")
+    if not area_a or area_a != area_b:
+        raise ApiError(409, "areas_differ", "The runs are of different study areas: their cells are different places "
+                       "and are not compared cell by cell.", {"a": area_a, "b": area_b})
+    if not results.cells_comparable(ra, rb):
         raise ApiError(409, "grids_differ", "The receiver grids differ (extent, cell size or receiver height): the "
                        "maps are not compared cell by cell.",
                        {"a": ra.manifest.get("grid"), "b": rb.manifest.get("grid")})
@@ -346,13 +353,6 @@ def scope(base: Path, run_id: str) -> dict:
 CASE = re.compile(r"[a-z0-9][a-z0-9_.+-]{0,160}")
 
 
-def _tolerance(base: Path) -> float | None:
-    b1 = (((read_yaml(Path(base) / "configs" / "approvals.yaml") or {}).get("decisions") or {}).get("B1_validation")
-          or {})
-    tol = b1.get("los_median_abs_tolerance_db")
-    return None if tol is None else float(tol)
-
-
 def matlab_export(base: Path, folder: str, scenario: str, per_class: int) -> tuple[str, bytes]:
     """The case package of a saved TR 38.901 comparison, built in a temporary folder, as a ZIP (nothing is written
     into the repository)."""
@@ -363,9 +363,10 @@ def matlab_export(base: Path, folder: str, scenario: str, per_class: int) -> tup
         try:
             out = mc.export_case(base, found[folder], Path(tmp), scenario, per_class)
         except FileNotFoundError as exc:
-            raise ApiError(409, "traces_missing", str(exc), {"folder": folder}) from exc
+            raise ApiError(409, "traces_missing", dz.relative(base, str(exc)), {"folder": folder}) from exc
         except (KeyError, ValueError) as exc:
-            raise ApiError(422, "export_refused", str(exc), {"folder": folder, "scenario": scenario}) from exc
+            raise ApiError(422, "export_refused", dz.relative(base, str(exc)),
+                           {"folder": folder, "scenario": scenario}) from exc
         buf = io.BytesIO()
         with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
             for p in sorted(out.iterdir()):
@@ -383,10 +384,73 @@ def _case_dir(base: Path, case: str) -> Path:
     return folder
 
 
-def _write(path: Path, data: bytes) -> None:
-    tmp = path.with_name(path.name + ".part")
-    tmp.write_bytes(data)
-    os.replace(tmp, path)
+RECORD_FILES = ("matlab_results.csv", "comparison.md", "comparison.json")    # comparison.json last: the evidence
+LOCK_WAIT_SECONDS = 5.0
+_CASE_GUARD = threading.Lock()
+_CASE_LOCKS: dict[str, threading.Lock] = {}
+
+
+def lock_base(base: Path, case: str) -> Path:
+    """Where a case's record lock lives: the studio's folder of the repository (outputs/studio/locks), never inside
+    validation/matlab; every server on this repository uses the same path."""
+    return Path(base) / "outputs" / "studio" / "locks" / f"matlab-{case}"
+
+
+@contextmanager
+def case_lock(base: Path, case: str):
+    """One writer of a case's comparison at a time: a thread lock (threads of this server) and the OS lock of
+    bns_studio.migration.lock (other processes; released by the OS when a holder dies). 409 busy otherwise."""
+    path = lock_base(base, case)
+    key = str(path.resolve()).lower()
+    with _CASE_GUARD:
+        local = _CASE_LOCKS.setdefault(key, threading.Lock())
+    if not local.acquire(timeout=LOCK_WAIT_SECONDS):
+        raise ApiError(409, "busy", "Another comparison of this case is being recorded.", {"case": case})
+    try:
+        with import_lock(path, wait=LOCK_WAIT_SECONDS):
+            yield
+    except ImportBusy as exc:
+        raise ApiError(409, "busy", "Another process is recording a comparison of this case.", {"case": case}) from exc
+    finally:
+        local.release()
+
+
+def _record(base: Path, folder: Path, case: str, files: list[tuple[str, bytes]]) -> None:
+    """Write the comparison files of a case, each created exclusively, under the case lock; refused (409) when any of
+    them exists: recorded evidence is never overwritten, and a partial attempt is removed again."""
+    with case_lock(base, case):
+        existing = [n for n in RECORD_FILES if (folder / n).exists()]
+        if existing:
+            raise ApiError(409, "comparison_exists", "This case already has recorded MATLAB results or a comparison; "
+                           "they are never overwritten.", {"case": case, "files": existing})
+        written: list[Path] = []
+        try:
+            for name, data in files:
+                with open(folder / name, "xb") as f:
+                    written.append(folder / name)
+                    f.write(data)
+        except FileExistsError as exc:
+            for w in written:
+                w.unlink(missing_ok=True)
+            raise ApiError(409, "comparison_exists", "This case already has a recorded comparison.",
+                           {"case": case}) from exc
+        except OSError:
+            for w in written:
+                w.unlink(missing_ok=True)
+            raise
+
+
+def _shown_path(base: Path, text: str | None) -> str | None:
+    """A recorded path as shown: relative to the repository, forward slashes; a path outside it by its name only."""
+    if not text:
+        return None
+    path = Path(str(text).replace("\\", "/"))
+    if not path.is_absolute():
+        return path.as_posix()
+    try:
+        return path.resolve().relative_to(Path(base).resolve()).as_posix()
+    except ValueError:
+        return path.name
 
 
 def matlab_compare(base: Path, case: str, text: str, record: bool) -> dict:
@@ -397,29 +461,33 @@ def matlab_compare(base: Path, case: str, text: str, record: bool) -> dict:
     folder = _case_dir(base, case)
     spec = json.loads((folder / "case.json").read_text(encoding="utf-8"))
     receivers = mc.read_receivers(folder)
+    checksum = mc.package_checksum(folder)
     try:
-        rows = mc.read_results(text, spec, receivers)
+        rows = mc.read_results(text, spec, receivers, package=checksum)
+        comparison, lines = mc.compare(spec, receivers, rows)
+        body = json.dumps(comparison, indent=2, allow_nan=False)       # strict JSON: no NaN or Infinity
     except ValueError as exc:
         raise ApiError(422, "results_invalid", str(exc), {"case": case}) from exc
-    comparison, lines = mc.compare(spec, receivers, rows)
-    tol = _tolerance(base)
-    passes, failing = readiness.b1_check(comparison, tol) if tol is not None else (False, ["no B1 tolerance"])
-    source = Path(base) / str(spec.get("source_run") or "") / "manifest.json"
+    verified = mc.results_package(rows) == checksum
+    tol = readiness.b1_tolerance(base)
+    passes, failing = readiness.b1_check(comparison, tol)
+    source = Path(base) / str(spec.get("source_run") or "").replace("\\", "/") / "manifest.json"
     src_scope = vs.from_manifest(json.loads(source.read_text(encoding="utf-8"))) if source.is_file() else None
     recorded = False
     if record:
-        if (folder / "comparison.json").exists():
-            raise ApiError(409, "comparison_exists", "This case already has a recorded comparison; it is never "
-                           "overwritten.", {"case": case})
-        _write(folder / "matlab_results.csv", text.encode("utf-8"))
-        _write(folder / "comparison.md", ("\n".join(lines) + "\n").encode("utf-8"))
-        _write(folder / "comparison.json", json.dumps(comparison, indent=2).encode("utf-8"))
+        if not verified:
+            raise ApiError(422, "package_unverified", "These results do not name their package (package_sha256): "
+                           "they can be compared but not recorded. Export a new package and run its run_case.m.",
+                           {"case": case})
+        _record(base, folder, case, [("matlab_results.csv", text.encode("utf-8")),
+                                     ("comparison.md", ("\n".join(lines) + "\n").encode("utf-8")),
+                                     ("comparison.json", body.encode("utf-8"))])
         recorded = True
     return {"case": spec.get("case", case), "rows": len(rows), "comparison": finite(comparison)[0],
             "markdown": markdown_blocks("\n".join(lines)), "b1": {"tolerance_db": tol, "passes": passes,
                                                                     "failing": failing},
-            "source_run": spec.get("source_run"), "scope_key": vs.key(src_scope), "has_scope": src_scope is not None,
-            "recorded": recorded,
+            "source_run": _shown_path(base, spec.get("source_run")), "scope_key": vs.key(src_scope),
+            "has_scope": src_scope is not None, "package_verified": verified, "recorded": recorded,
             "statement": "A MATLAB comparison is model-to-model evidence for the source run's propagation scope only. "
                          "It marks nothing validated by itself: Validated Research Results also need the research "
                          "baseline, a complete dataset and an accepted final-scene convergence for the same scope."}

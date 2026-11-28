@@ -256,7 +256,9 @@
       "noScope": "the source run records no complete scope",
       "wasRecorded": "Recorded in the case folder.",
       "notRecorded": "Not recorded: compared only.",
-      "statement": "A MATLAB comparison is model-to-model evidence for the source run's propagation scope only. It marks nothing validated by itself: Validated Research Results also need the research baseline, a complete dataset and an accepted final-scene convergence for the same scope."
+      "statement": "A MATLAB comparison is model-to-model evidence for the source run's propagation scope only. It marks nothing validated by itself: Validated Research Results also need the research baseline, a complete dataset and an accepted final-scene convergence for the same scope.",
+      "packageVerified": "The results name this package (SHA-256 of receivers.csv and case.json).",
+      "packageUnverified": "The results do not name this package (written before checksums, or by another package): compared only, never recorded."
     },
     "scope": {
       "title": "Scope of validation evidence",

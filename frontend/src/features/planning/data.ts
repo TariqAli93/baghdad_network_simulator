@@ -5,7 +5,7 @@
 import { useQuery } from '@tanstack/vue-query'
 import { computed, type Ref } from 'vue'
 
-import { useListSitePlans } from '@/api/generated/analysis/analysis'
+import { applyAutoPlan, useListSitePlans } from '@/api/generated/analysis/analysis'
 import type { GridMeta } from '@/api/generated/model'
 import { api } from '@/api/http'
 import { useGetPresentation } from '@/api/generated/catalog/catalog'
@@ -75,4 +75,13 @@ export function usePlanGrid(source: Ref<PlanGridSource | null>) {
       return { meta, values: new Float32Array(bin.data) }
     },
   })
+}
+
+/**
+ * A kept plan applied to the design as it is now (bns.app.planning.apply_plan on the server): only the planned
+ * carrier's on/off changes on the patched stations; the returned stations replace the design's stations. 409
+ * plan_not_applicable when a patched station no longer exists.
+ */
+export async function applyKeptPlan(config: Record<string, unknown>, patch: Record<string, Record<string, boolean>>) {
+  return applyAutoPlan({ config, patch })
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { AutoPlan, AutoPlanStatus, HistoryRow, ReevaluationDefaults } from '@/api/generated/model'
-import { autoPlanState, changedValues, formFromDefaults, historySteps, inRange, keptPlan, seriesCase, seriesPoints } from '@/features/planning/reevaluate'
+import { autoPlanState, changedValues, designSignature, formFromDefaults, historySteps, inRange, keptPlan, seriesCase, seriesPoints } from '@/features/planning/reevaluate'
 
 const row = (step: number, candidate: string, coverage: number, before: number, selected = false): HistoryRow => ({
   scenario: 'nr_3500',
@@ -79,12 +79,28 @@ describe('automatic planning', () => {
     expect(autoPlanState(status(), null, new Error('x'))).toBe('error')
   })
 
-  it('emits the plan to keep with the stations as the core switched them', () => {
-    const plan = { carrier_id: 'nr_3500', selected: ['S2'], target: 0.9, coverage_after: [0.93], target_reached: true, kept_stations: [{ station_id: 'S1', enabled: false }, { station_id: 'S2', enabled: true }] } as unknown as AutoPlan
+  it('emits the plan to keep as a patch of the planned carrier only (and the stations it gives at plan time)', () => {
+    const plan = {
+      carrier_id: 'nr_3500',
+      selected: ['S2'],
+      target: 0.9,
+      coverage_after: [0.93],
+      target_reached: true,
+      patch: { S1: { nr_3500: false }, S2: { nr_3500: true } },
+      kept_stations: [{ station_id: 'S1', enabled: true }, { station_id: 'S2', enabled: true }],
+    } as unknown as AutoPlan
     expect(autoPlanState(status(), plan, null)).toBe('planned')
     expect(autoPlanState(status({ carrier: 'nr_28000' }), plan, null)).toBe('ready')
     const kept = keptPlan(plan)
-    expect(kept).toEqual({ carrier: 'nr_3500', selected: ['S2'], target: 0.9, coverage: 0.93, targetReached: true, stations: [{ station_id: 'S1', enabled: false }, { station_id: 'S2', enabled: true }] })
+    expect(kept.patch).toEqual({ S1: { nr_3500: false }, S2: { nr_3500: true } })
+    expect(kept).toMatchObject({ carrier: 'nr_3500', selected: ['S2'], target: 0.9, coverage: 0.93, targetReached: true })
+    expect(kept.patch.S1).not.toBe((plan.patch as Record<string, unknown>).S1)
     expect(kept.stations[0]).not.toBe(plan.kept_stations[0])
+  })
+
+  it('signs a design so answers for an older design can be recognised', () => {
+    expect(designSignature({ a: 1 }, 'nr_3500')).toBe(designSignature({ a: 1 }, 'nr_3500'))
+    expect(designSignature({ a: 2 }, 'nr_3500')).not.toBe(designSignature({ a: 1 }, 'nr_3500'))
+    expect(designSignature(null, 'nr_3500')).toBeNull()
   })
 })
