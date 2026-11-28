@@ -75,20 +75,24 @@ def temp_client(tmp_path, monkeypatch):
 def test_student_notes_are_saved_like_the_legacy_page_and_never_in_the_repository(temp_client):
     before = NOTES.read_bytes() if NOTES.exists() else None
     c, root = temp_client
+    url = "/api/v1/roadmap/notes/spectrum"
     assert c.get("/api/v1/roadmap").json()["student_notes"] == {}
-    r = c.put("/api/v1/roadmap/notes/spectrum", headers=H, json={"text": "نطاق 8 GHz أولًا", "base_saved_utc": None})
-    assert r.status_code == 200 and r.json()["text"] == "نطاق 8 GHz أولًا"
-    saved = r.json()["saved_utc"]
+    r = c.put(url, headers=H, json={"text": "نطاق 8 GHz أولًا", "base_token": None})
+    assert r.status_code == 200 and r.json()["text"] == "نطاق 8 GHz أولًا" and r.json()["token"]
+    first = r.json()
     on_disk = json.loads((root / "outputs" / "roadmap" / "student_recommendations.json").read_text(encoding="utf-8"))
-    assert on_disk == {"spectrum": {"text": "نطاق 8 GHz أولًا", "saved_utc": saved}}
-    assert c.get("/api/v1/roadmap").json()["student_notes"]["spectrum"]["text"] == "نطاق 8 GHz أولًا"
-    stale = c.put("/api/v1/roadmap/notes/spectrum", headers=H, json={"text": "other", "base_saved_utc": None})
-    assert stale.status_code == 409 and stale.json()["error"]["details"]["current"]["saved_utc"] == saved
-    ok = c.put("/api/v1/roadmap/notes/spectrum", headers=H, json={"text": "second", "base_saved_utc": saved})
-    assert ok.status_code == 200
-    assert c.put("/api/v1/roadmap/notes/launch", headers=H, json={"text": "x", "base_saved_utc": None}).status_code \
+    assert on_disk == {"spectrum": {"text": "نطاق 8 GHz أولًا", "saved_utc": first["saved_utc"]}}   # legacy format
+    assert c.get("/api/v1/roadmap").json()["student_notes"]["spectrum"] == first
+    stale = c.put(url, headers=H, json={"text": "other", "base_token": None})
+    assert stale.status_code == 409 and stale.json()["error"]["details"]["current"] == first
+    second = c.put(url, headers=H, json={"text": "second", "base_token": first["token"]}).json()
+    # within the same second: saved_utc may be equal, the token is not, so the first editor's save is refused
+    assert second["token"] != first["token"]
+    again = c.put(url, headers=H, json={"text": "third", "base_token": first["token"]})
+    assert again.status_code == 409 and again.json()["error"]["details"]["current"]["text"] == "second"
+    assert c.put("/api/v1/roadmap/notes/launch", headers=H, json={"text": "x", "base_token": None}).status_code \
         == 404
-    assert c.put("/api/v1/roadmap/notes/spectrum", json={"text": "x", "base_saved_utc": None}).status_code == 403
+    assert c.put(url, json={"text": "x", "base_token": None}).status_code == 403
     assert (NOTES.read_bytes() if NOTES.exists() else None) == before          # the repository's file untouched
 
 
@@ -99,8 +103,10 @@ def test_an_unreadable_notes_file_is_reported_and_never_overwritten(temp_client)
     path.write_text("{broken", encoding="utf-8")
     body = c.get("/api/v1/roadmap").json()
     assert body["student_notes"] == {} and "could not be read" in body["notes_problem"]
-    r = c.put("/api/v1/roadmap/notes/spectrum", headers=H, json={"text": "x", "base_saved_utc": None})
+    assert str(root) not in body["notes_problem"] and str(root).replace("\\", "/") not in body["notes_problem"]
+    r = c.put("/api/v1/roadmap/notes/spectrum", headers=H, json={"text": "x", "base_token": None})
     assert r.status_code == 422 and path.read_text(encoding="utf-8") == "{broken"
+    assert str(root) not in r.text
 
 
 def test_no_run_with_both_carriers_gives_not_available(temp_client):
@@ -152,6 +158,9 @@ def test_study_area_statistics_follow_the_core_and_keep_evaluations_aggregate(cl
     heights = [t["height_m"] for t in body["tallest"]]
     assert heights == sorted(heights, reverse=True) and len(heights) == 25
     assert body["methodology"] and body["site_rule"] and body["candidates_gate"]["state"]
+    assert all(r["key"] and r["configuration_key"] for r in body["methodology"])           # translated on display
+    assert {"centre", "receiver_area"} <= {r["key"] for r in body["methodology"]}
+    assert body["tallest_restricted"] is False and body["candidates_gate"]["state_key"]
     assert [g["priorities"] for g in body["observations"]] == [["P0", "P1"], ["P2"], ["S"]]
 
 
@@ -166,4 +175,4 @@ def test_external_evaluations_never_carry_a_single_building_value(client):
     assert ext["gba"]["values"]["receiver_with_gba"] == raw["receiver_with_gba"]
     assert "tower_gba_m" in ext["gba"]["left_out"] and "tower_gba_m" not in ext["gba"]["values"]
     assert str(raw["tower_gba_m"]) not in json.dumps(r.json()["external"])
-    assert r.json()["tallest_licence"] and "CC BY-NC" in r.json()["tallest_licence"]
+    assert r.json()["tallest_restricted"] is True and "CC BY-NC" in r.json()["tallest_licence"]

@@ -19,7 +19,7 @@ from starlette.concurrency import run_in_threadpool
 from bns import i18n
 from bns.app import evidence, sources
 from bns.reporting import figures as figs
-from bns.reporting.report import build_html, gba_derived
+from bns.reporting.report import build_html
 from bns_studio.api import runs as runs_api
 from bns_studio.api.artifacts import ArtifactOut, _out, content_disposition, store
 from bns_studio.api.common import ClassificationOut, classification_out, proj_string, root
@@ -80,7 +80,7 @@ def get_run_exports(run_id: str, request: Request) -> ExportCatalog:
     """What a run can export: its recorded files (with whether each may leave the computer), the figures and the
     grids. A GBA-derived run lists its restricted files with the reason, never their content."""
     run = _run(request, run_id)
-    gba = gba_derived(run.manifest)
+    gba = svc.restricted(run)
     files = [RunFile(name=f["name"], bytes=f["bytes"], media_type=f["media_type"], exportable=f["exportable"],
                      left_out_reason=f["left_out_reason"],
                      url=f"/api/v1/exports/runs/{run.path.name}/files/{f['name']}" if f["exportable"] else None)

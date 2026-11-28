@@ -70,7 +70,7 @@
     "title": "5G site reuse at the upper mid-band",
     "status": "Provisional indicator",
     "assumption": "Definition: docs/assumptions.md §14 (provisional).",
-    "body": "What the 5G mid-band site set reaches on a candidate 6G carrier: the recorded 6G coverage and 5th-percentile Shannon rate of runs in which exactly the same stations carry 3.5 GHz and 8 or 15 GHz. Read from recorded runs only.",
+    "body": "What the 5G mid-band site set reaches on a candidate 6G carrier: the recorded 6G coverage and 5th-percentile Shannon rate of runs in which exactly the same stations carry 3.5 GHz and 8 or 15 GHz. Read from recorded runs only; runs of the study district come first, development datasets are marked.",
     "none": "Not available: no run with both carriers on the same sites.",
     "fromRun": "From the evidence run",
     "fromBest": "From the best-classified qualifying run (the evidence run does not carry both carriers on the same sites)",
@@ -87,7 +87,8 @@
     "custom": "custom carrier",
     "antennas": "The 6G carrier used other antenna settings (bearings, tilt or power) on these sites.",
     "threshold": "Thresholds of the two carriers differ: compare with care.",
-    "shannon": "Shannon rates are upper bounds; candidate 6G bands are research assumptions; 3.5 GHz for Iraq is assumed."
+    "shannon": "Shannon rates are upper bounds; candidate 6G bands are research assumptions; 3.5 GHz for Iraq is assumed.",
+    "development": "Development dataset (not the study district)"
   },
   "stages": {
     "preparation": {

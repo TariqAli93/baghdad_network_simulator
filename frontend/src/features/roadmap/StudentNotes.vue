@@ -2,7 +2,8 @@
 /**
  * The student's recommendation for one roadmap stage: shown, edited and saved through PUT /roadmap/notes/{stage}
  * (bns.app.roadmap_notes writes outputs/roadmap/student_recommendations.json as the legacy page does). The save
- * names the version the editor started from; a newer note on disk is never overwritten (409, shown here).
+ * names the version (token: a hash of the stored note) the editor started from; any other note on disk, even one
+ * saved within the same second, is never overwritten (409, shown here).
  */
 import { PencilLine } from '@lucide/vue'
 import { useQueryClient } from '@tanstack/vue-query'
@@ -38,7 +39,7 @@ watch(
 
 function edit(): void {
   text.value = props.note?.text ?? ''
-  base.value = props.note?.saved_utc ?? null
+  base.value = props.note?.token ?? null
   failure.value = null
   conflict.value = null
   justSaved.value = false
@@ -49,7 +50,7 @@ async function save(): Promise<void> {
   saving.value = true
   failure.value = null
   try {
-    await saveRoadmapNote(props.stage, { text: text.value, base_saved_utc: base.value })
+    await saveRoadmapNote(props.stage, { text: text.value, base_token: base.value })
     editing.value = false
     justSaved.value = true
   } catch (e) {

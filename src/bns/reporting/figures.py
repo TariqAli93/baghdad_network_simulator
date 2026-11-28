@@ -7,8 +7,10 @@ run time (150 dpi) stay as they are; these are new renderings of the same record
     available(run)                       [{id, kind, layer, title}] for the layers the run recorded
     render(run, figure_id, "svg"|"png", dpi=300) -> bytes   (identical bytes for identical input)
 
-Figure ids: map-<layer> (one panel per carrier, outdoor cells only, the stations marked) and cdf-<metric>
-(empirical CDF over the outdoor cells, one line per carrier). Texts are English, like every recorded figure.
+Figure ids: map-<layer> (one panel per carrier, the stations marked; cells below or above the colour range, without a
+propagation path, or inside buildings each have their own colour) and cdf-<metric> (the CDF over the outdoor cells
+exactly as Analysis draws it, bns.app.results.comparison_cdf: SINR cells without a value at the -40 dB floor, rates
+positive only on a logarithmic axis; the counts are in the legend). Texts are English, like every recorded figure.
 """
 
 from __future__ import annotations
@@ -32,6 +34,11 @@ MAPS = {
 CDFS = {"sinr_db": ("SINR", "dB", 1.0), "rate_bps": ("Shannon rate (upper bound)", "Mbit/s", 1e-6)}
 FORMATS = ("svg", "png")
 MIN_DPI, MAX_DPI = 150, 600
+# map cells outside the colour range or without a receiver value: never the background colour
+UNDER_COLOUR = "#f2b8a0"          # below the range (a value, but under the colour bar's start)
+OVER_COLOUR = "#03152e"           # above the range
+NO_PATH_COLOUR = "#7d7b74"        # outdoor cell that no propagation path reached (-inf)
+INDOOR_COLOUR = "#e9e8e3"         # inside a building footprint: no receiver (plotstyle's masked colour)
 _LOCK = threading.Lock()              # plotstyle.apply sets matplotlib's global rcParams
 
 
@@ -74,8 +81,27 @@ def _stations(run: results.Run, cid: str) -> list[tuple[str, float, float]]:
     return [(k, x, y) for k, (x, y) in keep.items()]
 
 
+def map_rgba(values: np.ndarray, outdoor: np.ndarray, vmin: float, vmax: float) -> np.ndarray:
+    """RGBA of a map in display units: the sequential ramp inside [vmin, vmax]; below and above the range their own
+    colours (the colour bar's arrows); outdoor cells without a value (no propagation path) and cells inside buildings
+    (no receiver) two further colours. No cell takes the background colour."""
+    from matplotlib.colors import Normalize, to_rgba
+
+    v = np.asarray(values, dtype=float)
+    outdoor = np.asarray(outdoor, dtype=bool)
+    finite = np.isfinite(v)
+    rgba = np.asarray(plotstyle.SEQUENTIAL(Normalize(vmin, vmax, clip=True)(np.where(finite, v, vmin))), dtype=float)
+    for mask, colour in ((outdoor & finite & (v < vmin), UNDER_COLOUR), (outdoor & finite & (v > vmax), OVER_COLOUR),
+                         (outdoor & ~finite, NO_PATH_COLOUR), (~outdoor, INDOOR_COLOUR)):
+        rgba[mask] = to_rgba(colour)
+    return rgba
+
+
 def _map(run: results.Run, layer: str, arrays: dict):
+    from matplotlib.cm import ScalarMappable
+    from matplotlib.colors import Normalize
     from matplotlib.figure import Figure
+    from matplotlib.patches import Patch
 
     title, unit, scale, rng = MAPS[layer]
     carriers = [sc for sc in run.scenarios if f"{sc['id']}_{layer}" in arrays]
@@ -84,19 +110,21 @@ def _map(run: results.Run, layer: str, arrays: dict):
     cell = float(run.manifest["grid"]["cell_size_m"])
     extent = [xs[0] - cell / 2, xs[-1] + cell / 2, ys[0] - cell / 2, ys[-1] + cell / 2]
     outdoor = np.asarray(arrays["outdoor"], dtype=bool)
-    values = {sc["id"]: np.where(outdoor, np.asarray(arrays[f"{sc['id']}_{layer}"], dtype=float) * scale, np.nan)
-              for sc in carriers}
-    if rng is None:
-        finite = np.concatenate([v[np.isfinite(v)] for v in values.values()] or [np.zeros(1)])
-        rng = (0.0, float(finite.max()) if finite.size else 1.0)
+    values = {sc["id"]: np.asarray(arrays[f"{sc['id']}_{layer}"], dtype=float) * scale for sc in carriers}
+    if rng is None:                                   # rates: 0 to the largest recorded outdoor value
+        finite = np.concatenate([v[outdoor & np.isfinite(v)] for v in values.values()] or [np.zeros(1)])
+        rng = (0.0, float(finite.max()) if finite.size and finite.max() > 0 else 1.0)
     n = len(carriers)
-    fig = Figure(figsize=(3.9 * n, 4.4))
+    fig = Figure(figsize=(3.9 * n, 4.9))
     axes = fig.subplots(1, n, sharey=True, squeeze=False)[0]
-    cmap = plotstyle.SEQUENTIAL.with_extremes(under=plotstyle.SURFACE)
-    im = None
+    counts = {"under": 0, "over": 0, "no_path": 0}
     for ax, sc in zip(axes, carriers, strict=True):
-        im = ax.imshow(values[sc["id"]], origin="lower", extent=extent, cmap=cmap, vmin=rng[0], vmax=rng[1],
-                       interpolation="nearest")
+        v = values[sc["id"]]
+        ok = outdoor & np.isfinite(v)
+        counts["under"] += int((ok & (v < rng[0])).sum())
+        counts["over"] += int((ok & (v > rng[1])).sum())
+        counts["no_path"] += int((outdoor & ~np.isfinite(v)).sum())
+        ax.imshow(map_rgba(v, outdoor, rng[0], rng[1]), origin="lower", extent=extent, interpolation="nearest")
         for sid, x, y in _stations(run, sc["id"]):
             ax.plot(x, y, marker="^", color=plotstyle.INK, markersize=6, linestyle="none")
             ax.annotate(sid, (x, y), xytext=(4, 4), textcoords="offset points", fontsize=7)
@@ -104,36 +132,70 @@ def _map(run: results.Run, layer: str, arrays: dict):
         ax.grid(False)
         ax.set_xlabel("x [m]")
     axes[0].set_ylabel("y [m]")
-    fig.colorbar(im, ax=list(axes), label=unit, shrink=0.85, extend="min" if layer != "rate_bps" else "neither")
+    cmap = plotstyle.SEQUENTIAL.with_extremes(under=UNDER_COLOUR, over=OVER_COLOUR)
+    fig.colorbar(ScalarMappable(Normalize(rng[0], rng[1]), cmap), ax=list(axes), label=unit, shrink=0.85,
+                 extend="both")
+    lo, hi = (f"{b:g}".replace("-", "−") for b in rng)
+    fig.legend(handles=[Patch(color=UNDER_COLOUR, label=f"below {lo} {unit} ({counts['under']} cells)"),
+                        Patch(color=OVER_COLOUR, label=f"above {hi} {unit} ({counts['over']} cells)"),
+                        Patch(color=NO_PATH_COLOUR, label=f"no propagation path ({counts['no_path']} cells)"),
+                        Patch(color=INDOOR_COLOUR, label="inside a building (no receiver)")],
+               loc="lower left", ncol=4, fontsize=7, frameon=False)
     fig.suptitle(f"{title}  |  {run.classification.label}", x=0.02, ha="left", fontsize=10, fontweight="bold")
     return fig
+
+
+def cdf_series(run: results.Run, metric: str, arrays: dict) -> list[dict]:
+    """Per carrier, the CDF over the run's outdoor cells exactly as Analysis draws it (bns.app.results.comparison_cdf:
+    SINR cells without a value at the floor, rates positive only on a logarithmic axis), in display units."""
+    _, _, scale = CDFS[metric]
+    outdoor = np.asarray(arrays["outdoor"], dtype=bool)
+    out = []
+    for sc in run.scenarios:
+        key = f"{sc['id']}_{metric}"
+        if key not in arrays:
+            continue
+        c = results.comparison_cdf(np.asarray(arrays[key], dtype=float)[outdoor], metric)
+        out.append({"carrier": sc["id"], "scenario": sc, "x": np.asarray(c["x"]) * scale, "f": np.asarray(c["f"]),
+                    "floored": c["floored"], "dropped": c["dropped"], "non_finite": c["non_finite"],
+                    "rule": c["rule"], "outdoor_cells": int(outdoor.sum())})
+    return out
 
 
 def _cdf(run: results.Run, metric: str, arrays: dict):
     from matplotlib.figure import Figure
 
-    title, unit, scale = CDFS[metric]
-    outdoor = np.asarray(arrays["outdoor"], dtype=bool)
-    fig = Figure(figsize=(7.2, 4.4))
+    title, unit, _ = CDFS[metric]
+    fig = Figure(figsize=(7.2, 4.8))
     ax = fig.subplots()
     seen: dict[str, int] = {}
-    for sc in run.scenarios:
-        key = f"{sc['id']}_{metric}"
-        if key not in arrays:
-            continue
-        x, f = results.cdf(np.asarray(arrays[key], dtype=float)[outdoor] * scale)
+    rules = []
+    for s in cdf_series(run, metric, arrays):
+        sc = s["scenario"]
         preset = str(sc.get("preset") or sc["id"])
         n = seen[preset] = seen.get(preset, -1) + 1
         colour = plotstyle.SCENARIO_COLORS.get(preset, plotstyle.NEUTRAL_SERIES)
-        name = f"{sc.get('label', sc['id'])} {float(sc['frequency_hz']) / 1e9:g} GHz"
-        ax.step(x, f, where="post", color=colour, linestyle=("-", "--", ":", "-.")[n % 4], label=name)
-        if x.size:
-            plotstyle.label_line_end(ax, x[-1], f[-1], name)
+        label = str(sc.get("label", sc["id"]))
+        name = label if "GHz" in label else f"{label} {float(sc['frequency_hz']) / 1e9:g} GHz"
+        if metric == "sinr_db":
+            floor = f"{results.SINR_CDF_FLOOR_DB:g}".replace("-", "−")
+            note = f"{s['floored']} of {s['outdoor_cells']} outdoor cells without a value at {floor} dB"
+        else:
+            note = f"{s['dropped']} of {s['outdoor_cells']} outdoor cells without a positive rate (curve starts there)"
+        ax.step(s["x"], s["f"], where="post", color=colour, linestyle=("-", "--", ":", "-.")[n % 4],
+                label=f"{name}: {note}")
+        if s["x"].size:
+            plotstyle.label_line_end(ax, s["x"][-1], s["f"][-1], name)
+        rules.append(s["rule"])
+    if metric in results.RATE_METRICS:
+        ax.set_xscale("log")
     ax.set_xlabel(f"{title} [{unit}]")
     ax.set_ylabel("Share of outdoor cells at or below")
     ax.set_ylim(0, 1.02)
-    ax.legend(loc="lower right", fontsize=8)
+    ax.legend(loc="upper left", fontsize=7)
     ax.set_title(f"{title}, outdoor cells  |  {run.classification.label}", fontsize=10)
+    if rules:
+        fig.text(0.01, 0.005, f"As in Analysis: {rules[0]}.", fontsize=7, color=plotstyle.INK_SECONDARY, ha="left")
     return fig
 
 

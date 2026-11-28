@@ -115,3 +115,35 @@ def test_site_plan_reports_list_the_selection_with_its_recorded_stop_reason(tmp_
     page = build_html(tmp_path, lang="ar")
     assert "<tr data-plan='nr_3500'>" in page and "site-003, site-001" in page
     assert "data-key='coverage_after' data-value='0.97'>97.0 %" in page and "target reached" not in page
+
+
+def _quality(root, area, variant, sources):
+    folder = root / "data" / "scenes" / area / variant
+    folder.mkdir(parents=True)
+    (folder / "quality_report.json").write_text(json.dumps({"height_sources": {"by_count": sources}}), encoding="utf-8")
+
+
+def test_gba_derived_follows_the_datasets_height_provenance_not_only_its_name(tmp_path):
+    from bns.reporting.report import gba_derived
+
+    _quality(tmp_path, "a", "osm+extra", {"osm:height": 3, "dataset:GlobalBuildingAtlas GBA.LoD1": 2})
+    _quality(tmp_path, "a", "osm+3d_globfp", {"osm:height": 3, "dataset:3D-GloBFP figshare": 9})
+    assert gba_derived({"area": {"name": "a", "variant": "osm+extra"}}, tmp_path) is True       # name says nothing
+    assert gba_derived({"area": {"name": "a", "variant": "osm+3d_globfp"}}, tmp_path) is False
+    assert gba_derived({"area": {"name": "a", "variant": "osm+gba"}}, tmp_path) is True         # the name alone
+    assert gba_derived({"area": {"name": "a", "variant": "osm+3d_globfp"}}) is False            # no dataset: name
+
+
+def test_a_gba_report_embeds_only_result_figures(tmp_path):
+    root = tmp_path / "repo"
+    (root / "configs").mkdir(parents=True)
+    (root / "configs" / "study_area.yaml").write_text("areas: {}\n", encoding="utf-8")
+    run = root / "outputs" / "runs" / "development" / "r"
+    run.mkdir(parents=True)
+    _multi_site(run, variant="osm+extra")
+    _quality(root, "a", "osm+extra", {"dataset:GlobalBuildingAtlas GBA.LoD1": 1})
+    for name in ("network_sinr_db.png", "near_site_nr_3500.png", "footprint_heights.png"):
+        (run / name).write_bytes(b"\x89PNG\r\n")
+    page = build_html(run)                                   # the dataset root is found from the run folder
+    assert "data-gba='1'" in page and "roof 23.4 m" not in page
+    assert "network_sinr_db.png" in page and "near_site_nr_3500.png" not in page and "footprint_heights" not in page

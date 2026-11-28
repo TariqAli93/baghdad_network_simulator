@@ -3,12 +3,15 @@
 Stored in outputs/roadmap/student_recommendations.json as the legacy Roadmap page writes it (app/views/roadmap.py):
 {stage id: {"text": ..., "saved_utc": ISO time}}, two-space indented, non-ASCII kept. A save replaces one stage's
 entry and keeps the others; it is written to a temporary file and moved into place (os.replace). Passing
-base_saved_utc (the saved_utc the editor started from, None for "no note yet") refuses a save over a newer note.
+base_token (token() of the note the editor started from, None for "no note yet") refuses a save over any other
+content: the token is a SHA-256 of the stored entry, so two saves within the same second still differ (saved_utc
+alone has a one-second resolution). The token is computed, never stored: the file keeps the legacy format.
 The texts are the student's conclusions: nothing here generates or changes them.
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import threading
@@ -17,6 +20,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 MAX_CHARS = 20_000
+RELATIVE = "outputs/roadmap/student_recommendations.json"     # how answers name the file (never an absolute path)
 _UNCHECKED = object()
 _LOCK = threading.Lock()
 
@@ -42,15 +46,26 @@ def read(root: Path) -> tuple[dict, str | None]:
         return {}, None
     try:
         data = json.loads(p.read_text(encoding="utf-8"))
-    except (ValueError, OSError) as exc:
-        return {}, f"{p.name} could not be read: {exc}"
+    except json.JSONDecodeError as exc:
+        return {}, f"{RELATIVE} could not be read: {exc.msg} (line {exc.lineno}, column {exc.colno})"
+    except ValueError as exc:
+        return {}, f"{RELATIVE} could not be read: {type(exc).__name__}"
+    except OSError as exc:                       # its message names the absolute path: only the reason is kept
+        return {}, f"{RELATIVE} could not be read: {exc.strerror or type(exc).__name__}"
     if not isinstance(data, dict):
-        return {}, f"{p.name} is not a mapping of stages"
+        return {}, f"{RELATIVE} is not a mapping of stages"
     return {k: v for k, v in data.items() if isinstance(v, dict)}, None
 
 
+def token(note: dict | None) -> str | None:
+    """The version token of a stored note (None: no note)."""
+    if note is None:
+        return None
+    return hashlib.sha256(json.dumps(note, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()
+
+
 def save(root: Path, stage: str, text: str, *, stages, now: str | None = None,
-         base_saved_utc=_UNCHECKED) -> dict:
+         base_token=_UNCHECKED) -> dict:
     if stage not in tuple(stages):
         raise NoteError(f"unknown roadmap stage {stage!r}")
     if len(text) > MAX_CHARS:
@@ -60,7 +75,7 @@ def save(root: Path, stage: str, text: str, *, stages, now: str | None = None,
         if problem:
             raise NoteError(problem)
         current = notes.get(stage)
-        if base_saved_utc is not _UNCHECKED and (current or {}).get("saved_utc") != base_saved_utc:
+        if base_token is not _UNCHECKED and token(current) != base_token:
             raise NoteConflict(current)
         note = {"text": text, "saved_utc": now or datetime.now(UTC).isoformat(timespec="seconds")}
         notes[stage] = note

@@ -17,12 +17,16 @@ import { evaluationRows, progress } from '@/features/study-area/statistics'
 import '@/features/analysis/sheet.css'
 
 const emit = defineEmits<{ focusBuilding: [id: string] }>()
-const { t, te } = useI18n()
+const { t, te, locale } = useI18n()
 const d = useStudyAreaData()
 const q = useGetAreaStatistics(d.areaName, d.variant, { query: { enabled: computed(() => !!d.areaName.value && !!d.variant.value), staleTime: 5 * 60_000 } })
 const s = computed(() => q.data.value ?? null)
 const pct = (v: number | null | undefined) => (v == null ? null : (v * 100).toFixed(1))
 const category = (c: string) => (te(`studyArea.category.${c}`) ? t(`studyArea.category.${c}`) : c)
+/** a translated label for a recorded text with a key; the recorded (English) text when no translation exists */
+const label = (group: string, key: string | undefined | null, recorded: string | undefined) =>
+  key && te(`studyArea.stats.${group}.${key}`) ? t(`studyArea.stats.${group}.${key}`) : (recorded ?? '—')
+const method = (m: string) => (te(`studyArea.observation.methods.${m}`) ? t(`studyArea.observation.methods.${m}`) : m.replace(/_/g, ' '))
 const counts = computed(() =>
   s.value
     ? (['documented', 'synthetic', 'placeholder'] as const).map((k) => ({ key: k, n: s.value!.provenance[k], share: s.value!.provenance.shares[k] ?? null }))
@@ -56,7 +60,7 @@ const counts = computed(() =>
               </div>
               <bdi dir="ltr" class="num tw:text-ink-2">{{ g.observed }} / {{ g.required }}</bdi>
             </div>
-            <p class="tw:text-2xs tw:text-ink-3">{{ t('studyArea.stats.accepted', { methods: g.accepted.join(', ').replace(/_/g, ' ') }) }}</p>
+            <p class="tw:text-2xs tw:text-ink-3">{{ t('studyArea.stats.accepted', { methods: g.accepted.map(method).join(locale === 'ar' ? '، ' : ', ') }) }}</p>
           </li>
         </ul>
         <p class="tw:mt-1 tw:text-2xs tw:text-ink-3">{{ t('studyArea.stats.observationsNote') }}</p>
@@ -64,29 +68,38 @@ const counts = computed(() =>
 
       <details v-if="s.methodology" class="sec">
         <summary class="tw:font-semibold tw:text-ink">{{ t('studyArea.stats.methodology') }}</summary>
-        <table class="an-table tw:mt-1.5" dir="ltr" lang="en">
+        <table class="an-table tw:mt-1.5">
           <tbody>
-            <tr v-for="r in s.methodology" :key="r.item"><td>{{ r.item }}</td><td>{{ r.value }}</td><td class="tw:text-ink-3">{{ r.configuration }}</td></tr>
+            <tr v-for="r in s.methodology" :key="r.key">
+              <td>{{ label('items', r.key, r.item) }}</td>
+              <td><bdi dir="ltr" lang="en">{{ r.value }}</bdi></td>
+              <td class="tw:text-ink-3">{{ label('configurations', r.configuration_key, r.configuration) }}</td>
+            </tr>
           </tbody>
         </table>
       </details>
 
       <details v-if="s.site_rule" class="sec">
         <summary class="tw:font-semibold tw:text-ink">{{ t('studyArea.stats.siteRule') }}</summary>
-        <table class="an-table tw:mt-1.5" dir="ltr" lang="en">
+        <table class="an-table tw:mt-1.5">
           <tbody>
-            <tr v-for="r in s.site_rule" :key="r.item"><td>{{ r.item }}</td><td>{{ r.value }}</td><td class="tw:text-ink-3">{{ r.file }}</td></tr>
+            <tr v-for="r in s.site_rule" :key="r.key">
+              <td>{{ label('items', r.key, r.item) }}</td>
+              <td><bdi dir="ltr" lang="en">{{ r.value }}</bdi></td>
+              <td class="tw:text-ink-3"><bdi dir="ltr" class="mono">{{ r.file }}</bdi> · {{ label('configurations', r.configuration_key, r.configuration) }}</td>
+            </tr>
           </tbody>
         </table>
         <p v-if="s.candidates_gate" class="tw:mt-1 tw:text-2xs tw:text-ink-2">
-          {{ t('studyArea.stats.gate') }}: <bdi dir="ltr" lang="en">{{ s.candidates_gate.state }} — {{ s.candidates_gate.detail }}</bdi>
+          {{ t('studyArea.stats.gate') }}: {{ label('states', s.candidates_gate.state_key, s.candidates_gate.state) }} —
+          <bdi dir="ltr" lang="en">{{ s.candidates_gate.detail }}</bdi>
         </p>
       </details>
       <p v-if="!s.study_district" class="sec tw:text-2xs tw:text-ink-3">{{ t('studyArea.stats.studyOnly') }}</p>
 
       <details class="sec">
         <summary class="tw:font-semibold tw:text-ink">{{ t('studyArea.stats.tallest') }}</summary>
-        <p v-if="s.tallest_licence" class="tw:mt-1 tw:text-2xs tw:text-warn">{{ s.tallest_licence }}</p>
+        <p v-if="s.tallest_restricted" class="tw:mt-1 tw:text-2xs tw:text-warn" data-testid="stats-tallest-licence">{{ t('studyArea.stats.tallestLicence') }}</p>
         <div class="tw:overflow-x-auto">
           <table class="an-table tw:mt-1.5" data-testid="stats-tallest">
             <thead>
@@ -110,9 +123,11 @@ const counts = computed(() =>
         <div v-for="e in s.external" :key="e.dataset" class="tw:mt-1.5" :data-testid="`stats-external-${e.dataset}`">
           <p class="tw:font-medium tw:text-ink-2"><bdi dir="ltr" lang="en">{{ e.title }}</bdi> <span class="tw:text-2xs tw:text-ink-3">({{ e.licence }})</span></p>
           <p v-if="!e.values" class="tw:text-2xs tw:text-ink-3">{{ t('studyArea.stats.noEvaluation') }}</p>
-          <table v-else class="an-table" dir="ltr">
+          <table v-else class="an-table">
             <tbody>
-              <tr v-for="r in evaluationRows(e.values)" :key="r.key"><td class="mono">{{ r.key }}</td><td class="num">{{ r.value }}</td></tr>
+              <tr v-for="r in evaluationRows(e.values)" :key="r.key">
+                <td :title="r.key">{{ label('evaluationKeys', r.key, r.key) }}</td><td><bdi dir="ltr" class="num">{{ r.value }}</bdi></td>
+              </tr>
             </tbody>
           </table>
           <p v-if="e.left_out.length" class="tw:text-2xs tw:text-ink-3">{{ t('studyArea.stats.leftOut', { keys: e.left_out.join(', ') }) }}</p>

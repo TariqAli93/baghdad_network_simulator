@@ -309,8 +309,62 @@
     "externalNote": "Aggregate evaluation results only; values of single buildings are left out.",
     "noEvaluation": "No evaluation made for this area.",
     "leftOut": "left out (single buildings): {keys}",
-    "englishRows": "Configured texts are shown as recorded (English).",
+    "englishRows": "Labels are translated; configured values are shown as recorded (English).",
     "studyOnly": "Methodology, observations and the site rule apply to the study district.",
-    "focus": "Show on the map"
+    "focus": "Show on the map",
+    "items": {
+      "centre": "Centre",
+      "receiver_area": "Receiver area",
+      "building_margin": "Building margin",
+      "osm_snapshot": "OSM snapshot",
+      "footprint_sources": "Footprint sources",
+      "height_priority": "Height priority",
+      "storey_height": "Storey height",
+      "external_height_dataset": "External height dataset",
+      "height_sensitivity_analysis": "Height sensitivity analysis",
+      "required_observations": "Required observations",
+      "accepted_observation_methods": "Accepted observation methods",
+      "covered_by_sensitivity_instead": "Covered by sensitivity instead",
+      "mast_height_above_the_roof": "Mast height above the roof",
+      "sector_bearings": "Sector bearings",
+      "downtilt": "Downtilt",
+      "antenna_position": "Antenna position",
+      "inset_from_the_roof_edge": "Inset from the roof edge",
+      "candidate_roofs_height_categories": "Candidate roofs: height categories",
+      "minimum_roof_height": "Minimum roof height",
+      "minimum_roof_area": "Minimum roof area",
+      "minimum_spacing": "Minimum spacing",
+      "candidate_count_target": "Candidate count target",
+      "threshold_refinements": "Threshold refinements",
+      "never_candidates_kept_as_obstacles": "Never candidates (kept as obstacles)",
+      "site_selection": "Site selection"
+    },
+    "configurations": {
+      "research_baseline": "research baseline",
+      "modified_custom": "modified (custom)"
+    },
+    "states": {
+      "ready": "Ready",
+      "incomplete_data": "Incomplete data",
+      "synthetic_data_complete": "Synthetic data complete",
+      "research_baseline": "Research baseline",
+      "validation_pending": "Validation pending",
+      "completed": "Completed"
+    },
+    "evaluationKeys": {
+      "receiver_buildings": "Buildings in the receiver area",
+      "receiver_with_gba": "with a GBA height",
+      "receiver_area_share_with_gba": "share of the receiver area's footprint with a GBA height",
+      "tagged_comparisons": "comparisons with tagged OSM heights",
+      "tagged_mean_diff_m": "mean difference (m)",
+      "tagged_rmse_m": "RMSE (m)",
+      "buildings": "Buildings",
+      "dataset_footprints": "Dataset footprints",
+      "match_kinds": "Matches by kind",
+      "osm_unmatched": "OSM buildings without a match",
+      "external_unmatched": "Dataset footprints without a match",
+      "duplicates": "Duplicates"
+    },
+    "tallestLicence": "GlobalBuildingAtlas heights (CC BY-NC 4.0): shown on this computer only, never exported."
   }
 }

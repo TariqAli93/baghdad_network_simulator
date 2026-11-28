@@ -9,12 +9,14 @@ afterwards) and no legacy import. Checks:
       tie point and pixel scale equal to the grid's x0, y0 and cell size, GeoKeys decoded to the grid's projection
       (pyproj CRS equality with the meta's crs.proj);
   (b) ZIP and CSV: every complete run's ZIP holds exactly its exportable files byte for byte (plus EXPORT.json),
-      the recorded cell CSVs download unchanged, and the statistics CSV holds the summary.json values;
+      the recorded cell CSVs download unchanged, and the statistics CSV and JSON hold the summary.json values (read
+      by this tool, not by the exporting code);
   (c) GlobalBuildingAtlas: every exportable file and every generated export of every run scanned for per-building
       GBA heights (bns_studio.services.exports.scan_text against every GBA value held locally), plus the positive
       control on a temporary GBA run (the scan finds the planted value in the run folder, in no export);
-  (d) report numbers: every carrier, generation and plan cell of every report (Arabic and English) equals the
-      run's summary.json value, and its printed text is that value formatted.
+  (d) report numbers: every carrier, generation and plan cell of every report (Arabic and English), parsed with
+      html.parser, equals the run's summary.json value read by this tool, and reads as the documented format.
+GlobalBuildingAtlas values are never written to the output: leaks are recorded by file, building id and field.
 No simulation, nothing written outside the temporary folder and --out.
 """
 
@@ -23,9 +25,9 @@ from __future__ import annotations
 import argparse
 import csv
 import hashlib
-import html
 import io
 import json
+import math
 import os
 import platform
 import re
@@ -34,6 +36,7 @@ import sys
 import tempfile
 import zipfile
 from datetime import UTC, datetime
+from html.parser import HTMLParser
 from pathlib import Path
 
 import numpy as np
@@ -130,22 +133,102 @@ def geotiff_check(c, run_ids: list[str]) -> dict:
                       "projection compared with pyproj CRS.equals"}
 
 
+# ---------------------------------------------------------------- independent readers (never the exporting code)
+STAT_KEYS = ("coverage_fraction", "rx_power_dbm_median", "sinr_db_median", "sinr_db_p5", "rate_p5_bps",
+             "rate_median_bps", "rate_3gpp_p5_bps")
+
+
+def recorded_value(manifest: dict, summary: dict, row: str, key: str):
+    """The summary.json value a statistics row or a report cell must equal, read here from the parsed file:
+    a generation row from summary["generations"], a carrier from summary["results"][carrier] (its "network" block
+    for a multi-site run, "final" for a site plan, the block itself for a single-site run)."""
+    if row.startswith("generation_"):
+        return ((summary.get("generations") or {}).get(row[len("generation_"):]) or {}).get(key)
+    r = (summary.get("results") or {}).get(row) or {}
+    kind = manifest.get("kind", "single_site")
+    block = r.get("network") if kind == "multi_site" else r.get("final") if kind == "site_plan" else r
+    return (block or {}).get(key)
+
+
+def plan_value(summary: dict, row: str, key: str):
+    r = (summary.get("results") or {}).get(row) or {}
+    return (r.get("coverage_after") or [None])[-1] if key == "coverage_after" else r.get(key)
+
+
+def printed(value, key: str) -> str:
+    """How a recorded value must read in the report (the documented format, written out here)."""
+    if value is None:
+        return "—"
+    v = float(value)
+    if math.isinf(v):
+        return "−∞" if v < 0 else "∞"
+    if key in ("coverage_fraction", "coverage_after"):
+        return f"{v * 100:.1f} %"
+    if key.startswith("rate_"):
+        return f"{v / 1e6:.1f} Mbit/s"
+    if "dbm" in key:
+        return f"{v:.1f} dBm"
+    if key.startswith("sinr_"):
+        return f"{v:.1f} dB"
+    if key in ("sites", "uncovered_outdoor_cells"):
+        return str(int(v))
+    if key == "site_density_per_km2":
+        return f"{v:.1f} /km²"
+    raise KeyError(key)
+
+
+def same(got, recorded) -> bool:
+    if got is None or recorded is None:
+        return got is None and recorded is None
+    a, b = float(got), float(recorded)
+    return a == b or (math.isnan(a) and math.isnan(b))
+
+
+class ReportCells(HTMLParser):
+    """Every number cell of a report: (row kind, row id, data-key, data-value, printed text)."""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.cells, self.row, self.cell = [], None, None
+
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        if tag == "tr":
+            self.row = next(((k[5:], v) for k, v in a.items() if k in ("data-carrier", "data-generation",
+                                                                          "data-plan")), None)
+        elif tag == "td" and "data-key" in a and self.row:
+            self.cell = [self.row[0], self.row[1], a["data-key"], a.get("data-value", ""), ""]
+
+    def handle_data(self, data):
+        if self.cell is not None:
+            self.cell[4] += data
+
+    def handle_endtag(self, tag):
+        if tag == "td" and self.cell is not None:
+            self.cells.append(tuple(self.cell))
+            self.cell = None
+        elif tag == "tr":
+            self.row = None
+
+
 # ---------------------------------------------------------------- (b) ZIP and CSV
 def zip_csv_check(c, base: Path, runs: list[dict]) -> dict:
     from bns.app import results
-    from bns.reporting.export import statistics_rows
     from bns_studio.services import exports as svc
 
     out, problems = [], []
     for item in runs:
         run_id = item["run_id"]
-        run = results.load_run(next(p for p in (base / "outputs" / "runs" / m / run_id
-                                                for m in ("research", "development")) if p.exists()))
+        folder = next(p for p in (base / "outputs" / "runs" / m / run_id for m in ("research", "development"))
+                      if p.exists())
+        run = results.load_run(folder)
+        manifest = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
+        summary = json.loads((folder / "summary.json").read_text(encoding="utf-8"))
         files = [f for f in svc.run_files(run) if f["exportable"]]
         _, data = post(c, f"/api/v1/exports/runs/{run_id}/zip")
         with zipfile.ZipFile(io.BytesIO(data)) as z:
             names = sorted(z.namelist())
-            same = all(z.read(f["name"]) == f["path"].read_bytes() for f in files)
+            identical = all(z.read(f["name"]) == f["path"].read_bytes() for f in files)
             record = json.loads(z.read("EXPORT.json"))
         names_ok = names == sorted([f["name"] for f in files] + ["EXPORT.json"])
         checksums_ok = {f["name"]: f["sha256"] for f in record["files"]} == {
@@ -153,29 +236,39 @@ def zip_csv_check(c, base: Path, runs: list[dict]) -> dict:
         cells = [f for f in files if f["name"].startswith("cells_") and f["name"].endswith(".csv")]
         cells_ok = all(c.get(f"/api/v1/exports/runs/{run_id}/files/{f['name']}").content == f["path"].read_bytes()
                        for f in cells)
+        expected_rows = [sc["id"] for sc in manifest.get("scenarios") or []] + [
+            f"generation_{g}" for g in summary.get("generations") or {}]
         _, stat = post(c, f"/api/v1/exports/runs/{run_id}/statistics", format="csv")
         lines = stat.decode("utf-8").splitlines()
         rows = list(csv.DictReader(lines[1:]))
-        expected = statistics_rows(run)
+        _, js = post(c, f"/api/v1/exports/runs/{run_id}/statistics", format="json")
+        jrows = json.loads(js)["rows"]
         compared, mismatched = 0, []
-        for row, exp in zip(rows, expected, strict=True):
-            for key in ("coverage_fraction", "rx_power_dbm_median", "sinr_db_median", "sinr_db_p5", "rate_p5_bps",
-                        "rate_median_bps", "rate_3gpp_p5_bps"):
+        for row in rows:
+            for key in STAT_KEYS:
                 compared += 1
                 got = float(row[key]) if row[key] else None
-                both_nan = got is not None and exp[key] is not None and np.isnan(got) and np.isnan(exp[key])
-                if got != exp[key] and not both_nan:
-                    mismatched.append(f"{row['carrier']}.{key}")
+                if not same(got, recorded_value(manifest, summary, row["carrier"], key)):
+                    mismatched.append(f"csv {row['carrier']}.{key}")
+        for row in jrows:
+            for key in STAT_KEYS:
+                compared += 1
+                rec = recorded_value(manifest, summary, row["carrier"], key)
+                rec = None if rec is not None and not math.isfinite(float(rec)) else rec   # JSON: non-finite as null
+                if not same(row[key], rec):
+                    mismatched.append(f"json {row['carrier']}.{key}")
         label_ok = lines[0] == f"# {run.classification.label}"
-        ok = (names_ok and same and checksums_ok and cells_ok and not mismatched and label_ok
-              and len(rows) == len(expected))
+        rows_ok = [r["carrier"] for r in rows] == expected_rows == [r["carrier"] for r in jrows]
+        ok = names_ok and identical and checksums_ok and cells_ok and not mismatched and label_ok and rows_ok
         if not ok:
             problems.append(run_id)
-        out.append({"run_id": run_id, "zip_entries": len(names), "files_identical": same, "names_equal": names_ok,
+        out.append({"run_id": run_id, "zip_entries": len(names), "files_identical": identical, "names_equal": names_ok,
                     "checksums_equal": checksums_ok, "cell_csvs": len(cells), "cell_csvs_identical": cells_ok,
-                    "statistics_rows": len(rows), "statistics_values_compared": compared,
+                    "statistics_rows_equal_summary_rows": rows_ok, "statistics_values_compared": compared,
                     "statistics_mismatches": mismatched, "classification_line": label_ok})
-    return {"runs": out, "checked": len(out), "failing_runs": problems, "all_pass": not problems}
+    return {"runs": out, "checked": len(out), "failing_runs": problems, "all_pass": not problems,
+            "method": "summary.json and manifest.json parsed by this tool (recorded_value), compared with the "
+                      "statistics CSV and JSON as downloaded; the exporting code is not used for the expectation"}
 
 
 # ---------------------------------------------------------------- (c) GlobalBuildingAtlas scan
@@ -228,13 +321,14 @@ def gba_check(c, base: Path, runs: list[dict], tmp: Path) -> dict:
             files_scanned += 1
             res = svc.scan_text(raw.decode("utf-8"), ref, own)
             run_mentions += res["mentions"]
-            run_leaks += [{**x, "file": name} for x in res["leaks"]]
+            # a leak is recorded by where it is, never with its value (CC BY-NC 4.0)
+            run_leaks += [{"file": name, "building_id": x["building_id"], "field": x["field"]} for x in res["leaks"]]
         leaks += [{**x, "run_id": run_id} for x in run_leaks]
         mentions += run_mentions
-        per_run.append({"run_id": run_id, "gba_derived": svc.gba_derived(run.manifest), "exports_scanned": len(texts),
+        per_run.append({"run_id": run_id, "gba_derived": svc.restricted(run), "exports_scanned": len(texts),
                         "leaks": len(run_leaks), "gba_mentions": run_mentions})
     # positive control: a temporary run made into a GBA run (its folder holds the GBA height)
-    root, planted = gba_root(tmp / "gba-control")
+    root, _ = gba_root(tmp / "gba-control")
     folder = root / "outputs" / "runs" / "development" / GBA_RUN
     cref = svc.gba_reference(root)
     in_folder = {p.name: len(svc.scan_text(p.read_text(encoding="utf-8"), cref, {})["leaks"])
@@ -266,7 +360,10 @@ def gba_check(c, base: Path, runs: list[dict], tmp: Path) -> dict:
         "text_files_scanned": files_scanned, "binary_files_scanned": binary, "bytes_scanned": bytes_scanned,
         "gba_derived_runs": sum(r["gba_derived"] for r in per_run), "leaks": leaks, "leak_count": len(leaks),
         "gba_mentions": mentions, "runs": per_run,
-        "positive_control": {"run": GBA_RUN, "planted_height_m": planted, "leaks_in_run_folder": in_folder,
+        "positive_control": {"run": GBA_RUN,
+                             "planted": "a GBA height read from the local extract at run time; its value is not "
+                                        "recorded here (CC BY-NC 4.0)",
+                             "leaks_in_run_folder": in_folder,
                              "found_in_folder": sum(in_folder.values()) > 0, "leaks_in_exports": control_leaks,
                              "exports_clean": not any(control_leaks.values()), "zip_left_out": left_out,
                              "manifest_download_status": refused},
@@ -274,52 +371,42 @@ def gba_check(c, base: Path, runs: list[dict], tmp: Path) -> dict:
 
 
 # ---------------------------------------------------------------- (d) report numbers = summary
-CELL = re.compile(r"<td class='num ltr' data-key='(\w+)' data-value='([^']*)'>([^<]*)</td>")
-
-
 def report_check(c, base: Path, runs: list[dict]) -> dict:
-    from bns.app import results
-    from bns.reporting.report import STAT_COLUMNS, _carrier_summary, _fmt
-
-    kinds = {k: kind for k, _, kind in STAT_COLUMNS} | {"sites": "count", "coverage_after": "share",
-                                                       "uncovered_outdoor_cells": "count",
-                                                       "site_density_per_km2": "density"}
     out, failing, total = [], [], 0
     for item in runs:
         run_id = item["run_id"]
-        run = results.load_run(next(p for p in (base / "outputs" / "runs" / m / run_id
-                                                for m in ("research", "development")) if p.exists()))
-        if run.kind not in ("single_site", "multi_site", "site_plan"):
+        folder = next(p for p in (base / "outputs" / "runs" / m / run_id for m in ("research", "development"))
+                      if p.exists())
+        manifest = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
+        summary = json.loads((folder / "summary.json").read_text(encoding="utf-8"))
+        if manifest.get("kind", "single_site") not in ("single_site", "multi_site", "site_plan"):
             continue
         mismatches, cells = [], 0
         for lang in ("en", "ar"):
-            page = c.get(f"/api/v1/runs/{run_id}/report", params={"lang": lang}).text
-            for attr, source in (("data-carrier", "carrier"), ("data-generation", "generation"),
-                                 ("data-plan", "plan")):
-                for m in re.finditer(rf"<tr {attr}='([^']+)'>(.*?)</tr>", page, re.S):
-                    key_id, row = m.group(1), m.group(2)
-                    if source == "carrier":
-                        rec = _carrier_summary(run.manifest, run.summary, key_id)
-                    elif source == "generation":
-                        rec = (run.summary.get("generations") or {}).get(key_id) or {}
-                    else:
-                        r = (run.summary.get("results") or {}).get(key_id) or {}
-                        rec = {**r, "coverage_after": (r.get("coverage_after") or [None])[-1]}
-                    for key, value, text in CELL.findall(row):
-                        cells += 1
-                        recorded = rec.get(key)
-                        got = float(value) if value else None
-                        equal = (got == recorded) or (got is not None and recorded is not None
-                                                      and np.isnan(got) and np.isnan(float(recorded)))
-                        if not equal or text != html.escape(_fmt(recorded, kinds[key])):
-                            mismatches.append({"lang": lang, "row": key_id, "key": key, "report": value, "text": text,
-                                               "summary": recorded})
+            parser = ReportCells()
+            parser.feed(c.get(f"/api/v1/runs/{run_id}/report", params={"lang": lang}).text)
+            for kind, row, key, value, text in parser.cells:
+                cells += 1
+                if kind == "plan":
+                    recorded = plan_value(summary, row, key)
+                elif kind == "generation":
+                    recorded = recorded_value(manifest, summary, f"generation_{row}", key)
+                else:
+                    recorded = recorded_value(manifest, summary, row, key)
+                got = float(value) if value else None
+                if not same(got, recorded) or text != printed(recorded, key):
+                    mismatches.append({"lang": lang, "row": row, "key": key, "report": value, "text": text,
+                                       "summary": recorded})
         total += cells
         if mismatches or not cells:
             failing.append(run_id)
-        out.append({"run_id": run_id, "kind": run.kind, "cells_checked": cells, "mismatches": mismatches})
+        out.append({"run_id": run_id, "kind": manifest.get("kind", "single_site"), "cells_checked": cells,
+                    "mismatches": mismatches})
     return {"runs": out, "reports_checked": len(out), "cells_checked": total, "failing_runs": failing,
-            "all_pass": not failing}
+            "all_pass": not failing,
+            "method": "every number cell of the served report parsed with html.parser; its data-value compared with "
+                      "summary.json as parsed by this tool, and its printed text with the documented format "
+                      "(printed()); the report's own lookup and formatting functions are not used"}
 
 
 def main() -> int:

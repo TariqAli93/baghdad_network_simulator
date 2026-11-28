@@ -29,6 +29,7 @@ const first = computed(() => view.value.rows[0] ?? null)
       <div class="tw:flex tw:flex-wrap tw:items-center tw:gap-2">
         <span class="an-tag an-tag--warn">{{ t('roadmap.reuse.status') }}</span>
         <ClassificationBadge v-if="first" :result="first.classification" :label="first.label" />
+        <span v-if="first && !first.study_district" class="an-tag an-tag--note" data-testid="reuse-development" :title="first.area_role ?? ''">{{ t('roadmap.reuse.development') }}</span>
       </div>
       <p class="tw:leading-relaxed tw:text-ink-2">{{ t('roadmap.reuse.body') }}</p>
       <p v-if="q.isLoading.value" class="tw:text-ink-3" role="status">{{ t('common.loading') }}</p>
@@ -37,7 +38,7 @@ const first = computed(() => view.value.rows[0] ?? null)
       <template v-else-if="first">
         <p class="tw:text-2xs tw:text-ink-3">
           {{ view.fromEvidenceRun ? t('roadmap.reuse.fromRun') : t('roadmap.reuse.fromBest') }}:
-          <bdi dir="ltr" class="num">{{ stamp(first.created_utc) }}</bdi> · <bdi dir="ltr" class="mono">{{ first.variant }}</bdi>
+          <bdi dir="ltr" class="num">{{ stamp(first.created_utc) }}</bdi> · <bdi dir="ltr" class="mono">{{ first.area }} / {{ first.variant }}</bdi>
           · {{ t('roadmap.reuse.sites') }} <bdi dir="ltr" class="mono">{{ first.sites.join(', ') }}</bdi>
         </p>
         <div v-for="r in view.rows" :key="r.carrier_6g.id" class="tw:grid tw:gap-1 tw:border-t tw:border-line tw:pt-2" :data-testid="`reuse-${r.carrier_6g.id}`">

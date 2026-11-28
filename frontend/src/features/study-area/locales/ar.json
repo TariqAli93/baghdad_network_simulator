@@ -309,8 +309,62 @@
     "externalNote": "نتائج التقييم الإجمالية فقط؛ وتُستبعد قيم المباني المفردة.",
     "noEvaluation": "لم يُجرَ تقييم لهذه المنطقة.",
     "leftOut": "مستبعد (مبانٍ مفردة): {keys}",
-    "englishRows": "تُعرض نصوص الإعدادات كما سُجّلت (بالإنجليزية).",
+    "englishRows": "التسميات مترجمة؛ وتُعرض قيم الإعدادات كما سُجّلت (بالإنجليزية).",
     "studyOnly": "تنطبق المنهجية والأرصاد وقاعدة المواقع على منطقة الدراسة.",
-    "focus": "إظهار على الخريطة"
+    "focus": "إظهار على الخريطة",
+    "items": {
+      "centre": "المركز",
+      "receiver_area": "منطقة الاستقبال",
+      "building_margin": "هامش المباني",
+      "osm_snapshot": "لقطة OSM",
+      "footprint_sources": "مصادر المخططات",
+      "height_priority": "أولوية مصادر الارتفاع",
+      "storey_height": "ارتفاع الطابق",
+      "external_height_dataset": "مجموعة بيانات الارتفاع الخارجية",
+      "height_sensitivity_analysis": "تحليل الحساسية للارتفاعات",
+      "required_observations": "الأرصاد المطلوبة",
+      "accepted_observation_methods": "طرق الرصد المقبولة",
+      "covered_by_sensitivity_instead": "مغطّى بتحليل الحساسية بدلًا من ذلك",
+      "mast_height_above_the_roof": "ارتفاع السارية فوق السطح",
+      "sector_bearings": "اتجاهات القطاعات",
+      "downtilt": "زاوية الإمالة",
+      "antenna_position": "موضع الهوائي",
+      "inset_from_the_roof_edge": "البُعد عن حافة السطح",
+      "candidate_roofs_height_categories": "الأسطح المرشّحة: أنواع مصادر الارتفاع",
+      "minimum_roof_height": "أدنى ارتفاع للسطح",
+      "minimum_roof_area": "أدنى مساحة للسطح",
+      "minimum_spacing": "أدنى تباعد",
+      "candidate_count_target": "العدد المستهدف للمرشحين",
+      "threshold_refinements": "تعديلات العتبات",
+      "never_candidates_kept_as_obstacles": "لا تكون مرشّحة أبدًا (تبقى عوائق)",
+      "site_selection": "اختيار المواقع"
+    },
+    "configurations": {
+      "research_baseline": "الإعدادات البحثية الأساسية",
+      "modified_custom": "معدَّلة (مخصصة)"
+    },
+    "states": {
+      "ready": "جاهز",
+      "incomplete_data": "بيانات ناقصة",
+      "synthetic_data_complete": "البيانات الاصطناعية مكتملة",
+      "research_baseline": "الإعدادات البحثية الأساسية",
+      "validation_pending": "التحقق قيد الانتظار",
+      "completed": "مكتمل"
+    },
+    "evaluationKeys": {
+      "receiver_buildings": "المباني في منطقة الاستقبال",
+      "receiver_with_gba": "لها ارتفاع من GBA",
+      "receiver_area_share_with_gba": "حصة مساحة مخططات منطقة الاستقبال التي لها ارتفاع من GBA",
+      "tagged_comparisons": "مقارنات مع ارتفاعات OSM الموسومة",
+      "tagged_mean_diff_m": "متوسط الفرق (m)",
+      "tagged_rmse_m": "جذر متوسط مربع الخطأ (m)",
+      "buildings": "المباني",
+      "dataset_footprints": "مخططات مجموعة البيانات",
+      "match_kinds": "المطابقات حسب النوع",
+      "osm_unmatched": "مبانٍ في OSM بلا مطابقة",
+      "external_unmatched": "مخططات مجموعة البيانات بلا مطابقة",
+      "duplicates": "المكررات"
+    },
+    "tallestLicence": "ارتفاعات GlobalBuildingAtlas (رخصة CC BY-NC 4.0): تُعرض على هذا الحاسوب فقط ولا تُصدَّر أبدًا."
   }
 }

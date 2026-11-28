@@ -431,7 +431,8 @@ class ObservationGroup(BaseModel):
 
 
 class Gate(BaseModel):
-    state: str
+    state: str = Field(description="as recorded (English)")
+    state_key: str = Field(description="stable key of the state, for translation at display time")
     detail: str
 
 
@@ -453,12 +454,18 @@ class AreaStatistics(BaseModel):
     display_category_counts: dict[str, int]
     tallest: list[TallBuilding] = Field(description="the 25 tallest buildings with their provenance (shown in the "
                                                     "local studio only; never part of an export)")
-    tallest_licence: str | None = Field(description="licence note when heights come from a restricted dataset")
+    tallest_restricted: bool = Field(False, description="the variant's heights include GlobalBuildingAtlas values "
+                                                       "(by its recorded height provenance): shown here only")
+    tallest_licence: str | None = Field(description="licence note when heights come from a restricted dataset "
+                                                    "(English, recorded; the interface shows its own translation)")
     observations: list[ObservationGroup] | None = Field(description="study district: required observations per "
                                                                     "priority group (bns.analysis.readiness)")
     observations_state: str | None
-    methodology: list[dict[str, str]] | None = Field(description="bns.app.configuration.study_area_rows (English)")
-    site_rule: list[dict[str, str]] | None = Field(description="bns.app.configuration.site_rule_rows (English)")
+    methodology: list[dict[str, str]] | None = Field(description="bns.app.configuration.study_area_rows as recorded "
+                                                                 "(English), each with `key` and `configuration_key` "
+                                                                 "for translation at display time")
+    site_rule: list[dict[str, str]] | None = Field(description="bns.app.configuration.site_rule_rows as recorded, "
+                                                               "with the same keys")
     candidates_gate: Gate | None
     external: list[ExternalEvaluation]
 
@@ -471,6 +478,7 @@ def get_area_statistics(area: str, variant: str, request: Request) -> AreaStatis
     from bns.analysis import readiness
     from bns.app import area_statistics as st
     from bns.app import configuration
+    from bns.reporting.report import gba_derived
 
     base = root(request)
     folder = scene_dir(base, area, variant)
@@ -488,15 +496,16 @@ def get_area_statistics(area: str, variant: str, request: Request) -> AreaStatis
                                           for k in ObservationGroup.model_fields})
                       for g in obs.data.get("groups") or []]
             state = obs.state
-        methodology = configuration.study_area_rows(base, area)
-        rule = configuration.site_rule_rows(base)
+        methodology = st.keyed(configuration.study_area_rows(base, area))
+        rule = st.keyed(configuration.site_rule_rows(base))
         cand = gates.get("candidates")
-        gate = Gate(state=cand.state, detail=cand.detail) if cand else None
-    gba = "gba" in variant.lower()
+        gate = Gate(state=cand.state, state_key=st.row_key(cand.state), detail=cand.detail) if cand else None
+    gba = gba_derived({"area": {"name": area, "variant": variant}}, base)     # the variant's height provenance
     return AreaStatistics(
         area=area, variant=variant, role=info.role, study_district=district,
         provenance=ProvenanceCounts(**st.provenance_counts(quality)), display_category_counts=loaded["counts"],
         tallest=[TallBuilding(**r) for r in st.tallest_buildings(list(loaded["by_id"].values()), 25)],
+        tallest_restricted=gba,
         tallest_licence=("GlobalBuildingAtlas heights (CC BY-NC 4.0): shown on this computer only, never exported"
                          if gba else None),
         observations=groups, observations_state=state, methodology=methodology, site_rule=rule, candidates_gate=gate,

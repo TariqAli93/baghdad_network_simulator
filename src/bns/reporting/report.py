@@ -12,6 +12,8 @@ import html
 import json
 import math
 import re
+from fnmatch import fnmatch
+from functools import lru_cache
 from pathlib import Path
 
 # the fixed limitations section (P16): simulation not measurement, candidate 6G, building heights (accuracy and
@@ -133,10 +135,52 @@ def _class_texts(lang: str, c) -> tuple[str, str, str]:
                              dataset=dataset, validation=validation)
 
 
-def gba_derived(manifest: dict) -> bool:
-    """The run's dataset uses GlobalBuildingAtlas heights (CC BY-NC 4.0): its per-building heights stay local."""
-    text = json.dumps(manifest.get("area") or {}).lower()
-    return "gba" in text or "globalbuildingatlas" in text
+GBA_SOURCE = re.compile(r"^dataset:.*(gba|globalbuildingatlas)", re.IGNORECASE)
+# figures the run scripts draw from result arrays only (maps of results, serving maps, CDFs, plan coverage and
+# history, the sensitivity sweep): the only recorded PNGs a run on GlobalBuildingAtlas heights may show or export
+RESULT_FIGURES = ("network_*.png", "serving_site.png", "cdf.png", "coverage.png", "path_gain_db.png",
+                  "rx_power_dbm.png", "sinr_db.png", "plan_coverage.png", "plan_history.png", "sensitivity.png")
+
+
+@lru_cache(maxsize=32)
+def _gba_sources(path: str, mtime_ns: int, size: int) -> bool:
+    data = json.loads(Path(path).read_text(encoding="utf-8"))
+    if path.endswith("quality_report.json"):
+        names = list(((data.get("height_sources") or {}).get("by_count") or {}))
+    else:                                                # buildings.geojson: every height and alternative source
+        names = []
+        for f in data.get("features") or []:
+            props = f.get("properties") or {}
+            names.append(str(props.get("height_source") or ""))
+            names += [str(a.get("source") or "") for a in props.get("height_alternatives") or [] if isinstance(a, dict)]
+    return any(GBA_SOURCE.search(n) for n in names)
+
+
+def dataset_root(run_dir: Path) -> Path | None:
+    """The repository root of a run folder outputs/runs/<mode>/<run> (None when the folder is elsewhere)."""
+    parents = Path(run_dir).resolve().parents
+    root = parents[3] if len(parents) > 3 else None
+    return root if root is not None and (root / "configs" / "study_area.yaml").is_file() else None
+
+
+def gba_derived(manifest: dict, root: Path | None = None) -> bool:
+    """The run's dataset uses GlobalBuildingAtlas heights (CC BY-NC 4.0): its per-building heights stay local.
+    Decided from the dataset's recorded height provenance (data/scenes/<area>/<variant>/quality_report.json, else its
+    buildings.geojson: any source dataset:...GlobalBuildingAtlas / gba), and, conservatively, from any mention of GBA
+    in the run's recorded area (the variant name), which also decides when the dataset is not on this computer."""
+    area = manifest.get("area") or {}
+    text = json.dumps(area).lower()
+    if "gba" in text or "globalbuildingatlas" in text:
+        return True
+    if root is None or not area.get("name") or not area.get("variant"):
+        return False
+    folder = Path(root) / "data" / "scenes" / str(area["name"]) / str(area["variant"])
+    for name in ("quality_report.json", "buildings.geojson"):
+        path = folder / name
+        if path.is_file():
+            st = path.stat()
+            return _gba_sources(str(path), st.st_mtime_ns, st.st_size)
+    return False
 
 
 def _fmt(value, kind: str) -> str:
@@ -250,11 +294,13 @@ def _statistics(manifest: dict, summary: dict, lang: str) -> list[str]:
 
 def build_html(run_dir: Path, *, extra_markdown: dict[str, str] | None = None,
                invalid_reason: str | None = None, lang: str = "en",
-               references: dict[str, dict] | None = None) -> str:
+               references: dict[str, dict] | None = None, root: Path | None = None) -> str:
     """The report in English (default) or Arabic (right-to-left). Saved notes and figures are the run's
     English records; in Arabic they stay left-to-right with a note saying so. `references` (registry id ->
     {title, check}, bns.app.sources.registry) names the cited sources; without it the ids are listed.
-    Runs on GlobalBuildingAtlas heights leave out their recorded notes (they name per-building heights)."""
+    Runs on GlobalBuildingAtlas heights (gba_derived; `root` is the repository root, found from the run folder when
+    not given) leave out their recorded notes (they name per-building heights) and every figure but the result
+    figures (RESULT_FIGURES)."""
     from bns.analysis.classification import from_manifest
     from bns.i18n import LANGUAGES, RTL, recorded_text, translate, translator
 
@@ -312,7 +358,7 @@ def build_html(run_dir: Path, *, extra_markdown: dict[str, str] | None = None,
                                           if k in ("sionna-rt", "mitsuba", "drjit", "python")))]
     parts.append(f"<h2>{E(T('report.configuration'))}</h2><table>"
                  + "".join(f"<tr><th>{E(k)}</th><td>{E(str(v))}</td></tr>" for k, v in rows) + "</table>")
-    gba = gba_derived(manifest)
+    gba = gba_derived(manifest, dataset_root(run_dir) if root is None else root)
     if gba:                             # CC BY-NC 4.0: per-building values never leave the local files
         parts.insert(3, f"<div class='label' data-gba='1'>{E(T('report.gba_licence'))}</div>")
     params = manifest.get("radio_parameters") or {}
@@ -345,7 +391,7 @@ def build_html(run_dir: Path, *, extra_markdown: dict[str, str] | None = None,
     for title, md in notes:
         parts.append(f"<div class='source' lang='en' dir='ltr'><h2>{E(title)}</h2>"
                      + markdown_to_html(_strip_label_line(md)) + "</div>")
-    pngs = sorted(run_dir.glob("*.png"))
+    pngs = sorted(p for p in run_dir.glob("*.png") if not gba or any(fnmatch(p.name, f) for f in RESULT_FIGURES))
     if pngs and "classification" not in manifest:
         parts.append(f"<p><i>{E(T('report.old_figures'))}</i></p>")
     if pngs and T("report.figures_english"):

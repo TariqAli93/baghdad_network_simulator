@@ -10,8 +10,10 @@ and published atomically through the artifact store (bns_studio.artifacts: stage
     build_report(store, base, run, lang)    the printable HTML report as a file (bns.reporting.report)
 
 GlobalBuildingAtlas (CC BY-NC 4.0): per-building values never leave the local files. A run whose dataset uses GBA
-heights (bns.reporting.report.gba_derived) exports only files that carry no building heights (GBA_SAFE_PATTERNS);
-its station GeoJSON has every height emptied and its report leaves out the recorded notes. The scan below
+heights (restricted(): bns.reporting.report.gba_derived, decided from the dataset's recorded height provenance)
+exports only files that carry no building heights (GBA_SAFE_PATTERNS: result tables and the result figures of
+bns.reporting.report.RESULT_FIGURES; any other figure is left out); its station GeoJSON has every height emptied and
+its report leaves out the recorded notes and any figure but the result figures. The scan below
 (gba_reference, scan_text) is how the export check proves that no export of any run holds a GBA height.
 
 Nothing scientific is computed here: values, grids and figures come from bns functions over recorded files.
@@ -36,13 +38,13 @@ from bns.app import results
 from bns.reporting import figures as figs
 from bns.reporting import geotiff as gt
 from bns.reporting.export import STATISTICS_FIELDS, stations_geojson, statistics_rows
-from bns.reporting.report import gba_derived
+from bns.reporting.report import RESULT_FIGURES, dataset_root, gba_derived
 from bns_studio.artifacts import Artifact, ArtifactStore
 
 GBA_LICENCE = ("GlobalBuildingAtlas building heights (CC BY-NC 4.0, non-commercial use only): per-building heights "
                "stay on this computer and are left out of every export (docs/licensing.md)")
 # files of a GBA-derived run that hold no building height (result tables, figures, sweeps)
-GBA_SAFE_PATTERNS = ("cells_*.csv", "*.png", "summary.json", "sensitivity.json", "backend_agreement.json")
+GBA_SAFE_PATTERNS = ("cells_*.csv", "summary.json", "sensitivity.json", "backend_agreement.json", *RESULT_FIGURES)
 MEDIA = {".csv": "text/csv", ".json": "application/json", ".geojson": "application/geo+json", ".md": "text/markdown",
          ".png": "image/png", ".svg": "image/svg+xml", ".html": "text/html", ".zip": "application/zip",
          ".tif": "image/tiff", ".txt": "text/plain"}
@@ -53,10 +55,16 @@ def media_type(name: str) -> str:
 
 
 # ---------------------------------------------------------------- which recorded files leave the computer
+def restricted(run: results.Run) -> bool:
+    """The run's dataset uses GlobalBuildingAtlas heights: by its recorded height provenance (the run folder's
+    repository root) or, conservatively, by a mention in its recorded area."""
+    return gba_derived(run.manifest, dataset_root(run.path))
+
+
 def run_files(run: results.Run) -> list[dict]:
     """Every regular file directly in the run folder except the arrays (.npz), with whether it may be exported.
     Sorted by name; a name is only ever matched against this listing, never joined from a request."""
-    gba = gba_derived(run.manifest)
+    gba = restricted(run)
     out = []
     for p in sorted(run.path.iterdir(), key=lambda q: q.name):
         if not p.is_file() or p.suffix == ".npz":
@@ -92,7 +100,7 @@ def _publish_bytes(store: ArtifactStore, kind: str, filename: str, data: bytes, 
 def _meta(run: results.Run, export: str, **more) -> dict:
     c = run.classification
     return {"run_id": run.path.name, "export": export, "classification": c.result, "label": c.label,
-            "gba_restricted": gba_derived(run.manifest), **more}
+            "gba_restricted": restricted(run), **more}
 
 
 def _stamp(run: results.Run) -> tuple[int, int, int, int, int, int]:
@@ -181,7 +189,7 @@ def stations_payload(area, run: results.Run, proj: str) -> dict:
     from bns.geospatial.study_area import local_transformer
 
     transformer = local_transformer(area.center_lat, area.center_lon)   # the scene's own projection
-    return stations_geojson(run, transformer, proj=proj, redact_heights=GBA_LICENCE if gba_derived(run.manifest)
+    return stations_geojson(run, transformer, proj=proj, redact_heights=GBA_LICENCE if restricted(run)
                             else None)
 
 

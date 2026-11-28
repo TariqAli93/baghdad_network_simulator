@@ -85,21 +85,37 @@ PNG 300 dpi by default (150–600). Titles carry the classification label. EChar
 backend figures are the same for the report, the CLI and the studio. The PNGs a run saved at run time (150 dpi)
 remain downloadable unchanged.
 
+After the Phase 4 review (2026-11-29): the CDF figures use `bns.app.results.comparison_cdf`, the rule Analysis draws
+with (SINR cells without a value at −40 dB, rates positive only on a logarithmic axis), and state per carrier how many
+of the outdoor cells were floored or left out (legend) and the rule (caption); before, cells without a value were
+dropped (161 of 3,826 cells, 4.2 %, of the c6g_15000 carrier of
+`...-standard-1sites-ws-20261127T152310Z`). Map cells below or above the colour range, outdoor cells without a
+propagation path and cells inside buildings each have their own colour (the colour bar has both arrows; a legend
+counts them); before, below-range cells took the background colour.
+
 ## GlobalBuildingAtlas (CC BY-NC 4.0)
 
 Where per-building GBA values could leak: a run on a GBA variant records its sites' roof (and antenna = roof + mast)
 heights in `manifest.json` (sites, stations, the experiment design), `sites.geojson` / `candidates.geojson` and the
 station list of `summary.md`; the report embeds `summary.md`; a GBA variant's `buildings.geojson` holds every GBA
 height (never part of a run folder or an export); `outputs/datasets/*/gba_buildings.csv` and `gba_evaluation.*`
-(the evaluation's `tower_gba_m` is a single building's value).
+(the evaluation's `tower_gba_m` is a single building's value). Figures: no recorded or generated figure draws
+building heights (the run scripts draw result maps, serving maps, CDFs, plan coverage and history, sensitivity sweeps
+and the near-site excess-loss scatter; the footprint map coloured by height exists only live on the Study Area
+screen); a GBA run still exports only the result figures (`RESULT_FIGURES`), so any other figure is left out.
 
-Rules (`services/exports.py`, `bns.reporting.report.gba_derived`): a run is GBA-derived when its recorded `area`
-mentions GBA. Such a run exports only `cells_*.csv`, `*.png`, `summary.json`, `sensitivity.json`,
-`backend_agreement.json` and only when they hold no height field; `manifest.json`, `sites.geojson`,
+Rules (`services/exports.py`, `bns.reporting.report.gba_derived`): a run is GBA-derived when its dataset's recorded
+height provenance names the GlobalBuildingAtlas (`data/scenes/<area>/<variant>/quality_report.json` height sources,
+else its `buildings.geojson` sources and alternatives: `dataset:...GlobalBuildingAtlas` / `gba`), or, conservatively,
+when its recorded `area` mentions GBA (the variant name; this also decides when the dataset is not on the computer).
+Such a run exports only `cells_*.csv`, `summary.json`, `sensitivity.json`, `backend_agreement.json` and the result
+figures (`network_*.png`, `serving_site.png`, `cdf.png`, `coverage.png`, the three single-site maps,
+`plan_coverage.png`, `plan_history.png`, `sensitivity.png`), and only when they hold no height field; `manifest.json`, `sites.geojson`,
 `candidates.geojson`, `summary.md`, `selection_history.csv` and the notes are listed as left out (409 on download,
 `EXPORT.json` names them); its station GeoJSON has every height emptied (`redacted`); its report leaves the recorded
-notes out and shows the licence notice. The Study Area's external evaluations show aggregate values only
-(`tower_gba_m` and the 3D-GloBFP `tower` record are left out and named). The tallest-buildings table of a GBA variant
+notes and any non-result figure out and shows the licence notice. The Study Area's external evaluations show only
+the allowlisted aggregate values (`bns.app.area_statistics.AGGREGATES`: counts, shares and error statistics; any
+other key, the tagged tower's records included, is left out and named). The tallest-buildings table of a GBA variant
 is shown in the local studio with the licence note and is never exported. No run on this computer is GBA-derived;
 the rules are proven on a fixture (below).
 
@@ -111,16 +127,17 @@ including the invalidated ones). Results of the recorded execution:
 | Check | Result |
 |---|---|
 | (a) GeoTIFF | 13 grids (`sinr_db` of every carrier of the demonstration run and of the mixed-network run, including `nr_3500.f3550b100` and the three generation grids): float32 bits identical through Pillow and through `read_geotiff`; tie point = (0, ny − 1, 0, x0, y0, 0); pixel scale = (cell, cell, 0); decoded projection equal to the meta's `crs.proj` (pyproj) and its origin equal to the area centre |
-| (b) ZIP and CSV | 47 runs, 540 ZIP entries: names = exportable files + `EXPORT.json`, every file byte-identical, checksums equal; 137 recorded cell CSVs download unchanged; 1,169 statistics values equal `summary.json`; the CSV's first line is the classification |
-| (c) GBA | reference: 1,292 GBA heights of 646 buildings held locally; 670 text files (76 MB with the binaries) of every run's ZIP, station GeoJSON, statistics CSV/JSON, Arabic and English reports and GeoTIFF descriptions scanned, 152 PNGs (text chunks only): **0 leaks**, 0 GBA mentions, 0 GBA-derived runs. Positive control: a temporary copy of a v2 run made into an `osm+gba` run with the tower's GBA height (5.43 m) planted: the scan finds it in `manifest.json`, `sites.geojson` and `summary.md` of the run folder, in none of its exports; `manifest.json` download answers 409 |
-| (d) report numbers | 47 reports in Arabic and English, 2,518 number cells: every `data-value` equals the `summary.json` value and its printed text is that value formatted |
+| (b) ZIP and CSV | 47 runs, 540 ZIP entries: names = exportable files + `EXPORT.json`, every file byte-identical, checksums equal; 137 recorded cell CSVs download unchanged; 2,338 statistics values (CSV and JSON) equal `summary.json` as parsed by the tool itself (not by `statistics_rows`), rows in the summary's order; the CSV's first line is the classification |
+| (c) GBA | reference: 1,292 GBA heights of 646 buildings held locally; 670 text files (76 MB with the binaries) of every run's ZIP, station GeoJSON, statistics CSV/JSON, Arabic and English reports and GeoTIFF descriptions scanned, 152 PNGs (text chunks only): **0 leaks**, 0 GBA mentions, 0 GBA-derived runs. Positive control: a temporary copy of a v2 run made into an `osm+gba` run with its site building's GBA height planted (read from the local extract at run time; the value is not recorded): the scan finds it in `manifest.json`, `sites.geojson` and `summary.md` of the run folder, in none of its exports; `manifest.json` download answers 409. The backend tests repeat this with a variant whose name does not mention GBA (the provenance decides) |
+| (d) report numbers | 47 reports in Arabic and English, 2,518 number cells parsed with `html.parser`: every `data-value` equals the `summary.json` value read by the tool, and its printed text equals the documented format written out in the tool (the report's own lookup and `_fmt` are not used) |
 
 Scan method (recorded in the JSON): a leak is a GBA building id paired, in the same JSON record (height fields,
 antenna heights excepted) or the same text record (a line, table cell, HTML element text or `; ` part; lengths in
 m), with a value equal to one of its GBA heights at the written precision and not equal to that building's height in
-the run's own dataset variant. A first version scanned whole text lines and flagged "10 m cells" next to a building
-whose GBA height is 9.7 m in one report's station list; records were narrowed to the station entry and a regression
-test added (`test_the_scan_pairs_heights_with_their_own_record_only`).
+the run's own dataset variant. A first version scanned whole text lines and flagged a "10 m cells" profile entry on
+the same line as one station of a report's station list; records were narrowed to the station entry and a regression
+test with invented values added (`test_the_scan_pairs_heights_with_their_own_record_only`). The evidence file records
+leaks by run, file, building id and field, never with a value.
 
 ## The 5G-site-reuse indicator (P13; `docs/assumptions.md` §14, provisional)
 
@@ -183,3 +200,16 @@ project dependency). tifffile, GDAL and rasterio are not needed.
 - Recorded deviations of the 2026-11-27 mixed-network run contain a mis-encoded degree sign (`Â°`); the report shows
   the recorded text unchanged.
 - `ruff check src` reports long lines that predate this work in `report.py` (the CSS and one line of `build_html`).
+
+## Phase 4 review fixes (2026-11-29)
+
+| Finding | Fix | Tests |
+|---|---|---|
+| m2 (major): GBA per-building values in repository files | removed from `docs/web-studio/phase4-export-check.json` (the positive control's planted value; the file now holds aggregates and counts only), this record (two per-building values in the evidence and scan notes) and `tests/unit/test_area_statistics.py` (fixture values are now invented and marked); `backend/tests/test_phase4_exports_api.py`'s scan test uses invented values; evaluations by allowlist; GBA decided from the dataset's height provenance; non-result figures left out of GBA runs; the tallest-buildings licence note translated | `test_area_statistics.py`, `test_report.py`, `test_phase4_exports_api.py` (by name and by provenance) |
+| 4 (major): CDF dropped cells without a value | `comparison_cdf`, floor and counts stated | `test_figures.py` |
+| m1: the check compared exports with the code that made them | independent readers in the tool (summary.json, html.parser, the documented format) | the re-run above |
+| m3: map cells below the range looked empty | own colours for below / above / no path / indoor, colour bar arrows, legend with counts | `test_figures.py` |
+| m5: note conflict token of one-second resolution | token = SHA-256 of the stored entry (computed, not stored: the legacy file format is unchanged); the API sends `token` and takes `base_token` | `test_roadmap_notes.py`, `test_phase4_reports_api.py` |
+| m6: an absolute path in an answer | the notes file is named by its repository-relative path; OS errors give only their reason | same |
+| m12: development runs in the site-reuse indicator | rows carry `study_district`, `area_role` and the classification's `dataset_class`; study-district runs first; the roadmap marks a development dataset | `test_site_reuse.py` |
+| m15: English-only statistics rows | rows carry `key` / `configuration_key` (and the gate `state_key`); labels, configuration states, gate states, evaluation keys and observation methods are translated in both languages; configured values stay as recorded | `test_area_statistics.py`, `test_phase4_reports_api.py`, `phase4-reports-study-area.spec.ts` |

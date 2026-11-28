@@ -5,8 +5,8 @@
     tallest_buildings(features, n)     the tallest buildings with their height provenance and alternatives
     external_evaluations(root, area)   aggregate results of the external height-dataset evaluations
 
-External evaluations: only aggregate values (numbers, or tables of numbers) are returned. Entries that describe a
-single building (the tagged tower, lists of buildings) are left out and named in `left_out`: per-building
+External evaluations: only the allowlisted aggregate values (AGGREGATES) are returned; every other entry, a single
+building's value (the tagged tower) or any key not reviewed yet, is left out and named in `left_out`: per-building
 GlobalBuildingAtlas values (CC BY-NC 4.0) stay in the local files (configs/distribution.yaml, docs/licensing.md).
 The tallest-buildings table is shown in the local studio only; it is never part of an export.
 """
@@ -14,11 +14,20 @@ The tallest-buildings table is shown in the local studio only; it is never part 
 from __future__ import annotations
 
 import json
+import re
 from numbers import Number
 from pathlib import Path
 
 EVALUATIONS = (("gba", "GlobalBuildingAtlas", "CC BY-NC 4.0"), ("3d_globfp", "3D-GloBFP", "CC BY 4.0"))
-SINGLE_BUILDING_PREFIXES = ("tower",)
+# the aggregate results each evaluation may show (scripts/evaluate_gba.py, evaluate_height_dataset.py): counts, shares
+# and error statistics over many buildings. Anything else, including any new key, is left out until it is reviewed
+# and added here; a single building's value (the tagged tower) is never added.
+AGGREGATES = {
+    "gba": {"receiver_buildings": "count", "receiver_with_gba": "count", "receiver_area_share_with_gba": "share",
+            "tagged_comparisons": "count", "tagged_mean_diff_m": "number", "tagged_rmse_m": "number"},
+    "3d_globfp": {"buildings": "count", "dataset_footprints": "count", "match_kinds": "counts", "osm_unmatched": "count",
+                  "external_unmatched": "count", "duplicates": "count"},
+}
 
 
 def display_category(props: dict) -> str:
@@ -60,13 +69,15 @@ def tallest_buildings(features: list[dict], n: int = 25) -> list[dict]:
     return rows[:n]
 
 
-def _aggregate(value) -> bool:
-    if isinstance(value, bool):
-        return False
-    if isinstance(value, Number):
-        return True
-    return isinstance(value, dict) and bool(value) and all(isinstance(v, Number) and not isinstance(v, bool)
-                                                           for v in value.values())
+def _number(value) -> bool:
+    return isinstance(value, Number) and not isinstance(value, bool)
+
+
+def _allowed(dataset: str, key: str, value) -> bool:
+    kind = AGGREGATES.get(dataset, {}).get(key)
+    if kind == "counts":
+        return isinstance(value, dict) and all(_number(v) for v in value.values())
+    return kind is not None and _number(value)
 
 
 def external_evaluations(root: Path, area: str) -> list[dict]:
@@ -77,8 +88,19 @@ def external_evaluations(root: Path, area: str) -> list[dict]:
                  "file": f"outputs/datasets/{area}/{name}_evaluation.json", "values": None, "left_out": []}
         if path.is_file():
             data = json.loads(path.read_text(encoding="utf-8")) or {}
-            keep = {k: v for k, v in data.items() if _aggregate(v) and not k.startswith(SINGLE_BUILDING_PREFIXES)}
+            keep = {k: v for k, v in data.items() if _allowed(name, k, v)}
             entry["values"] = keep
             entry["left_out"] = sorted(k for k in data if k not in keep)
         out.append(entry)
     return out
+
+
+def row_key(text: str) -> str:
+    """A stable key of a recorded English label, for translation at display time (the label itself is kept)."""
+    return re.sub(r"[^a-z0-9]+", "_", str(text).lower()).strip("_")
+
+
+def keyed(rows: list[dict]) -> list[dict]:
+    """Configuration rows (bns.app.configuration) with keys for their label and configuration state."""
+    return [{**r, "key": row_key(r.get("item", "")),
+             **({"configuration_key": row_key(r["configuration"])} if r.get("configuration") else {})} for r in rows]

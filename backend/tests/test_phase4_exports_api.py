@@ -12,7 +12,7 @@ import zipfile
 
 import numpy as np
 import pytest
-from export_tree import GBA_RUN, gba_root
+from export_tree import GBA_RUN, GBA_RUN_BY_PROVENANCE, gba_root
 from fastapi.testclient import TestClient
 from PIL import Image
 from pyproj import CRS
@@ -161,19 +161,22 @@ def test_exports_need_the_session_token(client, run_id):
 
 
 # ---------------------------------------------------------------- GlobalBuildingAtlas: never in an export
-@pytest.fixture
-def gba_client(tmp_path, monkeypatch):
+@pytest.fixture(params=[("osm+gba", GBA_RUN), ("osm+external", GBA_RUN_BY_PROVENANCE)],
+                ids=["by-name", "by-provenance"])
+def gba_client(tmp_path, monkeypatch, request):
+    """A GBA run named as such, and one whose variant name says nothing: its dataset's height provenance decides."""
     monkeypatch.setenv("BNS_STUDIO_AUTO_IMPORT", "0")
-    root, planted = gba_root(tmp_path)
+    variant, run_id = request.param
+    root, planted = gba_root(tmp_path, variant=variant, run_id=run_id)
     settings = Settings(root=root, data_dir=tmp_path / "studio", static_dir=tmp_path / "dist", session_token=TOKEN)
     with TestClient(create_app(settings), base_url="http://127.0.0.1:8600") as c:
-        yield c, root, planted
+        yield c, root, planted, run_id
 
 
 def test_the_scan_finds_the_planted_gba_height_in_the_run_folder(gba_client):
-    _, root, planted = gba_client
+    _, root, planted, run_id = gba_client
     ref = svc.gba_reference(root)
-    folder = root / "outputs" / "runs" / "development" / GBA_RUN
+    folder = root / "outputs" / "runs" / "development" / run_id
     leaks = {p.name: svc.scan_text(p.read_text(encoding="utf-8"), ref, {})["leaks"]
              for p in folder.iterdir() if p.suffix in (".json", ".geojson", ".md")}
     assert leaks["manifest.json"] and leaks["sites.geojson"] and leaks["summary.md"]   # the positive control
@@ -181,42 +184,46 @@ def test_the_scan_finds_the_planted_gba_height_in_the_run_folder(gba_client):
 
 
 def test_no_export_of_a_gba_run_holds_a_gba_height(gba_client):
-    c, root, planted = gba_client
+    c, root, planted, run_id = gba_client
     ref = svc.gba_reference(root)
-    cat = c.get(f"/api/v1/exports/runs/{GBA_RUN}").json()
+    base = f"/api/v1/exports/runs/{run_id}"
+    cat = c.get(base).json()
     assert cat["gba_restricted"] and "CC BY-NC 4.0" in cat["gba_licence"]
     left = {f["name"] for f in cat["files"] if not f["exportable"]}
-    assert {"manifest.json", "sites.geojson", "summary.md"} <= left
-    assert c.get(f"/api/v1/exports/runs/{GBA_RUN}/files/manifest.json").status_code == 409
+    assert {"manifest.json", "sites.geojson", "summary.md", "footprint_heights.png", "near_site_nr_3500.png"} <= left
+    assert {"serving_site.png", "cells_nr_3500.csv"} & left == set()            # result figures and tables stay
+    assert c.get(f"{base}/files/manifest.json").status_code == 409
+    assert c.get(f"{base}/files/footprint_heights.png").status_code == 409
     texts = {}
-    _, data = _artifact(c, f"/api/v1/exports/runs/{GBA_RUN}/zip")
+    _, data = _artifact(c, f"{base}/zip")
     with zipfile.ZipFile(io.BytesIO(data)) as z:
-        assert not left & set(z.namelist())
+        assert not left & set(z.namelist()) and "serving_site.png" in z.namelist()
         for n in z.namelist():
             if not n.endswith(".png"):
                 texts[f"zip:{n}"] = z.read(n).decode("utf-8")
-    for url, params in ((f"/api/v1/exports/runs/{GBA_RUN}/stations", {}),
-                        (f"/api/v1/exports/runs/{GBA_RUN}/statistics", {"format": "json"}),
-                        (f"/api/v1/exports/runs/{GBA_RUN}/statistics", {"format": "csv"}),
-                        (f"/api/v1/exports/runs/{GBA_RUN}/report", {"lang": "en"}),
-                        (f"/api/v1/exports/runs/{GBA_RUN}/report", {"lang": "ar"})):
+    for url, params in ((f"{base}/stations", {}), (f"{base}/statistics", {"format": "json"}),
+                        (f"{base}/statistics", {"format": "csv"}), (f"{base}/report", {"lang": "en"}),
+                        (f"{base}/report", {"lang": "ar"})):
         _, body = _artifact(c, url, **params)
         texts[f"{url}?{params}"] = body.decode("utf-8")
-    texts["GET report"] = c.get(f"/api/v1/runs/{GBA_RUN}/report", params={"lang": "en"}).text
+    report = c.get(f"/api/v1/runs/{run_id}/report", params={"lang": "en"}).text
+    texts["GET report"] = report
+    assert "serving_site.png" in report and "footprint_heights.png" not in report and "near_site" not in report
     for name, text in texts.items():
         assert svc.scan_text(text, ref, {})["leaks"] == [], name
         assert f"roof {planted:g} m" not in text and f'"roof_height_m": {planted!r}' not in text, name
-    stations = json.loads(texts[f"/api/v1/exports/runs/{GBA_RUN}/stations?{{}}"])
+    stations = json.loads(texts[f"{base}/stations?{{}}"])
     assert stations["redacted"]["fields"] == ["antenna_height_m", "roof_height_m"]
     assert all(f["properties"]["roof_height_m"] is None for f in stations["features"])
 
 
 def test_the_scan_pairs_heights_with_their_own_record_only():
-    ref = {"way/7": [9.73], "way/8": [12.4]}
-    line = "- Stations: S2 rooftop on way/7 (roof 6 m), antenna 9 m at (1, 2)\n- Profile standard: 10 m cells"
-    assert svc.scan_text(line, ref, {})["leaks"] == []                     # 10 m belongs to another record
-    assert svc.scan_text("<li>S2 on way/7 (roof 9.7 m)</li>", ref, {})["leaks"][0]["value"] == "9.7"
-    assert svc.scan_text("<li>S2 on way/7 (roof 9.7 m)</li>", ref, {"way/7": 9.7})["leaks"] == []   # its own height
-    doc = json.dumps({"sites": [{"building_id": "way/8", "roof_height_m": 12.4, "antenna_height_m": 9.73}]})
+    # FIXTURE: invented ids and heights (no dataset value)
+    ref = {"way/7": [11.11], "way/8": [23.45]}
+    line = "- Stations: S2 rooftop on way/7 (roof 6 m), antenna 9 m at (1, 2)\n- Profile standard: 11 m cells"
+    assert svc.scan_text(line, ref, {})["leaks"] == []                     # 11 m belongs to another record
+    assert svc.scan_text("<li>S2 on way/7 (roof 11.1 m)</li>", ref, {})["leaks"][0]["value"] == "11.1"
+    assert svc.scan_text("<li>S2 on way/7 (roof 11.1 m)</li>", ref, {"way/7": 11.1})["leaks"] == []  # its own height
+    doc = json.dumps({"sites": [{"building_id": "way/8", "roof_height_m": 23.45, "antenna_height_m": 11.11}]})
     assert [x["field"] for x in svc.scan_text(doc, ref, {})["leaks"]] == ["roof_height_m"]
     assert svc.scan_text("GlobalBuildingAtlas (CC BY-NC 4.0)", ref, {})["mentions"] == 1

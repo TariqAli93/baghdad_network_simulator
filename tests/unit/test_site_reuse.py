@@ -135,3 +135,22 @@ def test_single_site_runs_use_their_band_summaries(tmp_path):
     (folder / "manifest.json").write_text(json.dumps(m), encoding="utf-8")
     (row,) = evidence.site_reuse(tmp_path)
     assert row["kind"] == "single_site" and row["sites"] == ["site-001"] and row["coverage_6g"] == 0.98
+
+
+def test_study_district_runs_come_first_and_development_datasets_are_marked(tmp_path):
+    res = {"nr_3500": {"network": net(1.0, 1e8)}, "c6g_8000": {"network": net(1.0, 3e8)}}
+    sim = cl.Classification(cl.BASELINE, cl.ESTIMATED, cl.PENDING)
+    pre = cl.Classification(cl.NOT_RECORDED, cl.INCOMPLETE, cl.PENDING)
+    dev = make_run(tmp_path, "v2-sim", [NR, C8], res, classification=sim, created="2026-11-28T00:00:00Z")
+    study = make_run(tmp_path, "study-pre", [NR, C8], res, classification=pre, created="2026-11-26T00:00:00Z")
+    for folder, area in ((dev, {"name": "v2", "variant": "osm", "role": "provisional study area", "approved": False}),
+                         (study, {"name": "s", "variant": "osm", "role": "study district", "approved": True})):
+        m = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
+        m["area"] = area
+        (folder / "manifest.json").write_text(json.dumps(m), encoding="utf-8")
+    rows = evidence.site_reuse(tmp_path)
+    assert [r["run"] for r in rows] == ["study-pre", "v2-sim"]
+    assert (rows[0]["study_district"], rows[0]["area_role"], rows[0]["dataset_class"]) == (
+        True, "study district", cl.INCOMPLETE)
+    assert (rows[1]["study_district"], rows[1]["area_role"], rows[1]["dataset_class"]) == (
+        False, "provisional study area", cl.ESTIMATED)

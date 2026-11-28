@@ -125,6 +125,13 @@ class RoadmapStage(BaseModel):
 class StudentNote(BaseModel):
     text: str
     saved_utc: str | None = None
+    token: str | None = Field(None, description="version of the stored note (SHA-256 of its entry): send it back as "
+                                                "base_token so a save never overwrites a newer note, even in the same "
+                                                "second")
+
+
+def _note(v: dict) -> StudentNote:
+    return StudentNote(text=str(v.get("text", "")), saved_utc=v.get("saved_utc"), token=roadmap_notes.token(v))
 
 
 class Roadmap(BaseModel):
@@ -199,14 +206,14 @@ def get_roadmap(request: Request) -> Roadmap:
     metric the page fills from saved runs (band_comparison, site_density, validation, capacity_tradeoff)."""
     base = root(request)
     raw, problem = roadmap_notes.read(base)
-    notes = {k: StudentNote(text=str(v.get("text", "")), saved_utc=v.get("saved_utc")) for k, v in raw.items()}
+    notes = {k: _note(v) for k, v in raw.items()}
     return Roadmap(stages=_stages(base), student_notes=notes, notes_problem=problem,
                    note="No date in the roadmap is a confirmed deployment date; conclusions are the student's.")
 
 
 class StudentNoteIn(BaseModel):
     text: str = Field(max_length=roadmap_notes.MAX_CHARS)
-    base_saved_utc: str | None = Field(description="saved_utc of the note the editor started from (null: none yet)")
+    base_token: str | None = Field(description="token of the note the editor started from (null: none yet)")
 
 
 @router.put("/roadmap/notes/{stage}", response_model=StudentNote)
@@ -220,12 +227,13 @@ async def save_roadmap_note(stage: str, body: StudentNoteIn, request: Request) -
         raise ApiError(404, "not_found", f"No roadmap stage {stage!r}")
     try:
         note = await run_in_threadpool(lambda: roadmap_notes.save(base, stage, body.text, stages=stages,
-                                                                  base_saved_utc=body.base_saved_utc))
+                                                                  base_token=body.base_token))
     except roadmap_notes.NoteConflict as exc:
-        raise ApiError(409, "note_conflict", str(exc), {"current": exc.current}) from exc
+        raise ApiError(409, "note_conflict", str(exc),
+                       {"current": _note(exc.current).model_dump() if exc.current else None}) from exc
     except roadmap_notes.NoteError as exc:
         raise ApiError(422, "invalid_note", str(exc), {"stage": stage}) from exc
-    return StudentNote(**note)
+    return _note(note)
 
 
 # ---------------------------------------------------------------- 5G site reuse at the upper mid-band (P13)
@@ -262,6 +270,9 @@ class SiteReuseRow(BaseModel):
     same_threshold: bool
     outdoor_cells: int | None
     same_antenna_settings: bool = Field(description="false: the 6G carrier used other bearings, tilt or power")
+    area_role: str | None = Field(description="the area's recorded role (study district, provisional study area, ...)")
+    dataset_class: str = Field(description="the classification's dataset class (bns.analysis.classification)")
+    study_district: bool = Field(description="false: a development dataset, shown after every study-district run")
 
 
 class SiteReuse(BaseModel):

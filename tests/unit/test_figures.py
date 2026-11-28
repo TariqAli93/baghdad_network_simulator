@@ -56,3 +56,44 @@ def test_png_is_high_resolution(run):
         figures.render(run, "cdf-rate_bps", "png", dpi=50)
     with pytest.raises(ValueError):
         figures.render(run, "cdf-rate_bps", "pdf")
+
+
+def test_the_sinr_cdf_keeps_cells_without_a_value_at_the_analysis_floor(run):
+    from bns.app.results import SINR_CDF_FLOOR_DB
+
+    series = {s["carrier"]: s for s in figures.cdf_series(run, "sinr_db", figures._arrays(run))}
+    nr = series["nr_3500"]
+    assert nr["outdoor_cells"] == 10 and nr["floored"] == 1 and len(nr["x"]) == 10      # no cell is dropped
+    assert nr["x"][0] == SINR_CDF_FLOOR_DB and nr["f"][-1] == 1.0
+    svg = figures.render(run, "cdf-sinr_db", "svg").decode("utf-8")
+    assert "1 of 10 outdoor cells without a value at −40 dB" in svg
+    assert "cells without a value at -40 dB" in svg                                     # the rule, as recorded
+
+
+def test_the_rate_cdf_follows_the_analysis_rule_on_a_logarithmic_axis(run):
+    series = figures.cdf_series(run, "rate_bps", figures._arrays(run))
+    assert all(s["dropped"] == 0 and s["x"].min() > 0 for s in series)                  # every fixture rate > 0
+    assert "positive rates only" in figures.render(run, "cdf-rate_bps", "svg").decode("utf-8")
+
+
+def test_map_cells_out_of_range_without_a_path_and_indoors_have_their_own_colours():
+    from matplotlib.colors import to_rgba
+
+    from bns.reporting import plotstyle
+
+    v = np.array([[-50.0, 0.0, 60.0], [-np.inf, 15.0, 5.0]])
+    outdoor = np.array([[True, True, True], [True, True, False]])
+    rgba = figures.map_rgba(v, outdoor, -10.0, 40.0)
+    assert tuple(rgba[0, 0]) == to_rgba(figures.UNDER_COLOUR)          # below the range: visible, not background
+    assert tuple(rgba[0, 2]) == to_rgba(figures.OVER_COLOUR)
+    assert tuple(rgba[1, 0]) == to_rgba(figures.NO_PATH_COLOUR)        # outdoor, no propagation path
+    assert tuple(rgba[1, 2]) == to_rgba(figures.INDOOR_COLOUR)         # inside a building: no receiver
+    assert tuple(rgba[0, 1]) == tuple(plotstyle.SEQUENTIAL(0.2))
+    colours = {figures.UNDER_COLOUR, figures.OVER_COLOUR, figures.NO_PATH_COLOUR, figures.INDOOR_COLOUR,
+               plotstyle.SURFACE}
+    assert len({to_rgba(c) for c in colours}) == 5
+
+
+def test_map_figures_name_the_special_cells_and_extend_the_colour_bar(run):
+    svg = figures.render(run, "map-sinr_db", "svg").decode("utf-8")
+    assert "no propagation path" in svg and "inside a building" in svg and "below −10 dB" in svg

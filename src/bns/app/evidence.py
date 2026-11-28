@@ -102,7 +102,9 @@ def _carrier(sc: dict) -> dict:
 
 def site_reuse(root: Path, runs: list[results.Run] | None = None) -> list[dict]:
     """One row per (run, 5G mid-band carrier, candidate 6G carrier) carried by the same stations
-    (SITE_REUSE_DEFINITION). Ordered by scientific class (validated first), then newest first."""
+    (SITE_REUSE_DEFINITION). Runs of the approved study district first, then runs of development datasets (marked:
+    study_district False, with the area's recorded role and the classification's dataset class); within each, by
+    scientific class (validated first), then newest first."""
     rows = []
     for run in (valid_runs(root) if runs is None else runs):
         if run.kind not in ("single_site", "multi_site", "site_plan"):
@@ -120,6 +122,7 @@ def site_reuse(root: Path, runs: list[results.Run] | None = None) -> list[dict]:
                 same = all(_antenna_settings(run, c5["id"], st) == _antenna_settings(run, c6["id"], st) for st in t5)
                 cov5, cov6 = s5.get("coverage_fraction"), s6.get("coverage_fraction")
                 c = run.classification
+                area = run.manifest.get("area") or {}
                 rows.append({
                     "run": run.path.name, "kind": run.kind, "created_utc": run.manifest.get("created_utc"),
                     "area": (run.manifest.get("area") or {}).get("name"),
@@ -135,10 +138,13 @@ def site_reuse(root: Path, runs: list[results.Run] | None = None) -> list[dict]:
                     "coverage_definition": s6.get("coverage_definition"),
                     "same_threshold": s5.get("coverage_threshold") == s6.get("coverage_threshold")
                     and s5.get("coverage_definition") == s6.get("coverage_definition"),
-                    "outdoor_cells": s6.get("outdoor_cells"), "same_antenna_settings": same})
+                    "outdoor_cells": s6.get("outdoor_cells"), "same_antenna_settings": same,
+                    "area_role": area.get("role"), "dataset_class": c.dataset,
+                    "study_district": area.get("role") == "study district" and bool(area.get("approved"))})
     rank = {name: i for i, name in enumerate(CLASS_ORDER)}
     rows.sort(key=lambda r: r["created_utc"] or "", reverse=True)
     rows.sort(key=lambda r: rank.get(r["classification"], len(rank)))
+    rows.sort(key=lambda r: not r["study_district"])
     return rows
 
 

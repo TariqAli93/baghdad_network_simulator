@@ -1,7 +1,7 @@
 {
   "check": "phase 4 reports and exports against the runs' own files",
-  "recorded_utc": "2026-11-28T11:21:59+00:00",
-  "commit": "861c6d4",
+  "recorded_utc": "2026-11-28T21:49:20+00:00",
+  "commit": "e9819c0",
   "working_tree": "uncommitted changes of the Phase 4 reports-and-export work",
   "python": "3.13.9",
   "platform": "Windows-11-10.0.26300-SP0",
@@ -705,8 +705,8 @@
         "checksums_equal": true,
         "cell_csvs": 1,
         "cell_csvs_identical": true,
-        "statistics_rows": 2,
-        "statistics_values_compared": 14,
+        "statistics_rows_equal_summary_rows": true,
+        "statistics_values_compared": 28,
         "statistics_mismatches": [],
         "classification_line": true
       },
@@ -718,8 +718,8 @@
         "checksums_equal": true,
         "cell_csvs": 1,
         "cell_csvs_identical": true,
-        "statistics_rows": 2,
-        "statistics_values_compared": 14,
+        "statistics_rows_equal_summary_rows": true,
+        "statistics_values_compared": 28,
         "statistics_mismatches": [],
         "classification_line": true
       },
@@ -731,8 +731,8 @@
         "checksums_equal": true,
         "cell_csvs": 1,
         "cell_csvs_identical": true,
-        "statistics_rows": 2,
-        "statistics_values_compared": 14,
+        "statistics_rows_equal_summary_rows": true,
+        "statistics_values_compared": 28,
         "statistics_mismatches": [],
         "classification_line": true
       },
@@ -744,8 +744,8 @@
         "checksums_equal": true,
         "cell_csvs": 1,
         "cell_csvs_identical": true,
-        "statistics_rows": 2,
-        "statistics_values_compared": 14,
+        "statistics_rows_equal_summary_rows": true,
+        "statistics_values_compared": 28,
         "statistics_mismatches": [],
         "classification_line": true
       },
@@ -757,8 +757,8 @@
         "checksums_equal": true,
         "cell_csvs": 1,
         "cell_csvs_identical": true,
-        "statistics_rows": 2,
-        "statistics_values_compared": 14,
+        "statistics_rows_equal_summary_rows": true,
+        "statistics_values_compared": 28,
         "statistics_mismatches": [],
         "classification_line": true
       },
@@ -770,8 +770,8 @@
         "checksums_equal": true,
         "cell_csvs": 1,
         "cell_csvs_identical": true,
-        "statistics_rows": 2,
-        "statistics_values_compared": 14,
+        "statistics_rows_equal_summary_rows": true,
+        "statistics_values_compared": 28,
         "statistics_mismatches": [],
         "classification_line": true
       },
@@ -783,8 +783,8 @@
         "checksums_equal": true,
         "cell_csvs": 1,
         "cell_csvs_identical": true,
-        "statistics_rows": 2,
-        "statistics_values_compared": 14,
+        "statistics_rows_equal_summary_rows": true,
+        "statistics_values_compared": 28,
         "statistics_mismatches": [],
         "classification_line": true
       },
@@ -796,8 +796,8 @@
         "checksums_equal": true,
         "cell_csvs": 1,
         "cell_csvs_identical": true,
-        "statistics_rows": 2,
-        "statistics_values_compared": 14,
+        "statistics_rows_equal_summary_rows": true,
+        "statistics_values_compared": 28,
         "statistics_mismatches": [],
         "classification_line": true
       },
@@ -809,8 +809,8 @@
         "checksums_equal": true,
         "cell_csvs": 1,
         "cell_csvs_identical": true,
-        "statistics_rows": 2,
-        "statistics_values_compared": 14,
+        "statistics_rows_equal_summary_rows": true,
+        "statistics_values_compared": 28,
         "statistics_mismatches": [],
         "classification_line": true
       },
@@ -822,8 +822,8 @@
         "checksums_equal": true,
         "cell_csvs": 1,
         "cell_csvs_identical": true,
-        "statistics_rows": 2,
-        "statistics_values_compared": 14,
+        "statistics_rows_equal_summary_rows": true,
+        "statistics_values_compared": 28,
         "statistics_mismatches": [],
         "classification_line": true
       },
@@ -835,8 +835,8 @@
         "checksums_equal": true,
         "cell_csvs": 1,
         "cell_csvs_identical": true,
-        "statistics_rows": 2,
-        "statistics_values_compared": 14,
+        "statistics_rows_equal_summary_rows": true,
+        "statistics_values_compared": 28,
         "statistics_mismatches": [],
         "classification_line": true
       },
@@ -848,8 +848,8 @@
         "checksums_equal": true,
         "cell_csvs": 2,
         "cell_csvs_identical": true,
-        "statistics_rows": 4,
-        "statistics_values_compared": 28,
+        "statistics_rows_equal_summary_rows": true,
+        "statistics_values_compared": 56,
         "statistics_mismatches": [],
         "classification_line": true
       },
@@ -861,8 +861,8 @@
         "checksums_equal": true,
         "cell_csvs": 1,
         "cell_csvs_identical": true,
-        "statistics_rows": 2,
-        "statistics_values_compared": 14,
+        "statistics_rows_equal_summary_rows": true,
+        "statistics_values_compared": 28,
         "statistics_mismatches": [],
         "classification_line": true
       },
@@ -874,8 +874,8 @@
         "checksums_equal": true,
         "cell_csvs": 1,
         "cell_csvs_identical": true,
-        "statistics_rows": 2,
-        "statistics_values_compared": 14,
+        "statistics_rows_equal_summary_rows": true,
+        "statistics_values_compared": 28,
         "statistics_mismatches": [],
         "classification_line": true
       },
@@ -887,8 +887,8 @@
         "checksums_equal": true,
         "cell_csvs": 1,
         "cell_csvs_identical": true,
-        "statistics_rows": 2,
-        "statistics_values_compared": 14,
+        "statistics_rows_equal_summary_rows": true,
+        "statistics_values_compared": 28,
         "statistics_mismatches": [],
         "classification_line": true
       },
@@ -900,8 +900,8 @@
         "checksums_equal": true,
         "cell_csvs": 1,
         "cell_csvs_identical": true,
-        "statistics_rows": 2,
-        "statistics_values_compared": 14,
+        "statistics_rows_equal_summary_rows": true,
+        "statistics_values_compared": 28,
         "statistics_mismatches": [],
         "classification_line": true
       },
@@ -913,8 +913,8 @@
         "checksums_equal": true,
         "cell_csvs": 2,
         "cell_csvs_identical": true,
-        "statistics_rows": 4,
-        "statistics_values_compared": 28,
+        "statistics_rows_equal_summary_rows": true,
+        "statistics_values_compared": 56,
         "statistics_mismatches": [],
         "classification_line": true
       },
@@ -926,8 +926,8 @@
         "checksums_equal": true,
         "cell_csvs": 1,
         "cell_csvs_identical": true,
-        "statistics_rows": 2,
-        "statistics_values_compared": 14,
+        "statistics_rows_equal_summary_rows": true,
+        "statistics_values_compared": 28,
         "statistics_mismatches": [],
         "classification_line": true
       },
@@ -939,8 +939,8 @@
         "checksums_equal": true,
         "cell_csvs": 1,
         "cell_csvs_identical": true,
-        "statistics_rows": 2,
-        "statistics_values_compared": 14,
+        "statistics_rows_equal_summary_rows": true,
+        "statistics_values_compared": 28,
         "statistics_mismatches": [],
         "classification_line": true
       },
@@ -952,8 +952,8 @@
         "checksums_equal": true,
         "cell_csvs": 1,
         "cell_csvs_identical": true,
-        "statistics_rows": 2,
-        "statistics_values_compared": 14,
+        "statistics_rows_equal_summary_rows": true,
+        "statistics_values_compared": 28,
         "statistics_mismatches": [],
         "classification_line": true
       },
@@ -965,8 +965,8 @@
         "checksums_equal": true,
         "cell_csvs": 5,
         "cell_csvs_identical": true,
-        "statistics_rows": 8,
-        "statistics_values_compared": 56,
+        "statistics_rows_equal_summary_rows": true,
+        "statistics_values_compared": 112,
         "statistics_mismatches": [],
         "classification_line": true
       },
@@ -978,8 +978,8 @@
         "checksums_equal": true,
         "cell_csvs": 5,
         "cell_csvs_identical": true,
-        "statistics_rows": 5,
-        "statistics_values_compared": 35,
+        "statistics_rows_equal_summary_rows": true,
+        "statistics_values_compared": 70,
         "statistics_mismatches": [],
         "classification_line": true
       },
@@ -991,8 +991,8 @@
         "checksums_equal": true,
         "cell_csvs": 1,
         "cell_csvs_identical": true,
-        "statistics_rows": 1,
-        "statistics_values_compared": 7,
+        "statistics_rows_equal_summary_rows": true,
+        "statistics_values_compared": 14,
         "statistics_mismatches": [],
         "classification_line": true
       },
@@ -1004,8 +1004,8 @@
         "checksums_equal": true,
         "cell_csvs": 1,
         "cell_csvs_identical": true,
-        "statistics_rows": 1,
-        "statistics_values_compared": 7,
+        "statistics_rows_equal_summary_rows": true,
+        "statistics_values_compared": 14,
         "statistics_mismatches": [],
         "classification_line": true
       },
@@ -1017,8 +1017,8 @@
         "checksums_equal": true,
         "cell_csvs": 2,
         "cell_csvs_identical": true,
-        "statistics_rows": 2,
-        "statistics_values_compared": 14,
+        "statistics_rows_equal_summary_rows": true,
+        "statistics_values_compared": 28,
         "statistics_mismatches": [],
         "classification_line": true
       },
@@ -1030,8 +1030,8 @@
         "checksums_equal": true,
         "cell_csvs": 1,
         "cell_csvs_identical": true,
-        "statistics_rows": 1,
-        "statistics_values_compared": 7,
+        "statistics_rows_equal_summary_rows": true,
+        "statistics_values_compared": 14,
         "statistics_mismatches": [],
         "classification_line": true
       },
@@ -1043,8 +1043,8 @@
         "checksums_equal": true,
         "cell_csvs": 5,
         "cell_csvs_identical": true,
-        "statistics_rows": 5,
-        "statistics_values_compared": 35,
+        "statistics_rows_equal_summary_rows": true,
+        "statistics_values_compared": 70,
         "statistics_mismatches": [],
         "classification_line": true
       },
@@ -1056,8 +1056,8 @@
         "checksums_equal": true,
         "cell_csvs": 5,
         "cell_csvs_identical": true,
-        "statistics_rows": 5,
-        "statistics_values_compared": 35,
+        "statistics_rows_equal_summary_rows": true,
+        "statistics_values_compared": 70,
         "statistics_mismatches": [],
         "classification_line": true
       },
@@ -1069,8 +1069,8 @@
         "checksums_equal": true,
         "cell_csvs": 5,
         "cell_csvs_identical": true,
-        "statistics_rows": 5,
-        "statistics_values_compared": 35,
+        "statistics_rows_equal_summary_rows": true,
+        "statistics_values_compared": 70,
         "statistics_mismatches": [],
         "classification_line": true
       },
@@ -1082,8 +1082,8 @@
         "checksums_equal": true,
         "cell_csvs": 5,
         "cell_csvs_identical": true,
-        "statistics_rows": 5,
-        "statistics_values_compared": 35,
+        "statistics_rows_equal_summary_rows": true,
+        "statistics_values_compared": 70,
         "statistics_mismatches": [],
         "classification_line": true
       },
@@ -1095,8 +1095,8 @@
         "checksums_equal": true,
         "cell_csvs": 5,
         "cell_csvs_identical": true,
-        "statistics_rows": 5,
-        "statistics_values_compared": 35,
+        "statistics_rows_equal_summary_rows": true,
+        "statistics_values_compared": 70,
         "statistics_mismatches": [],
         "classification_line": true
       },
@@ -1108,8 +1108,8 @@
         "checksums_equal": true,
         "cell_csvs": 5,
         "cell_csvs_identical": true,
-        "statistics_rows": 5,
-        "statistics_values_compared": 35,
+        "statistics_rows_equal_summary_rows": true,
+        "statistics_values_compared": 70,
         "statistics_mismatches": [],
         "classification_line": true
       },
@@ -1121,8 +1121,8 @@
         "checksums_equal": true,
         "cell_csvs": 5,
         "cell_csvs_identical": true,
-        "statistics_rows": 5,
-        "statistics_values_compared": 35,
+        "statistics_rows_equal_summary_rows": true,
+        "statistics_values_compared": 70,
         "statistics_mismatches": [],
         "classification_line": true
       },
@@ -1134,8 +1134,8 @@
         "checksums_equal": true,
         "cell_csvs": 5,
         "cell_csvs_identical": true,
-        "statistics_rows": 5,
-        "statistics_values_compared": 35,
+        "statistics_rows_equal_summary_rows": true,
+        "statistics_values_compared": 70,
         "statistics_mismatches": [],
         "classification_line": true
       },
@@ -1147,8 +1147,8 @@
         "checksums_equal": true,
         "cell_csvs": 5,
         "cell_csvs_identical": true,
-        "statistics_rows": 5,
-        "statistics_values_compared": 35,
+        "statistics_rows_equal_summary_rows": true,
+        "statistics_values_compared": 70,
         "statistics_mismatches": [],
         "classification_line": true
       },
@@ -1160,8 +1160,8 @@
         "checksums_equal": true,
         "cell_csvs": 5,
         "cell_csvs_identical": true,
-        "statistics_rows": 5,
-        "statistics_values_compared": 35,
+        "statistics_rows_equal_summary_rows": true,
+        "statistics_values_compared": 70,
         "statistics_mismatches": [],
         "classification_line": true
       },
@@ -1173,8 +1173,8 @@
         "checksums_equal": true,
         "cell_csvs": 5,
         "cell_csvs_identical": true,
-        "statistics_rows": 5,
-        "statistics_values_compared": 35,
+        "statistics_rows_equal_summary_rows": true,
+        "statistics_values_compared": 70,
         "statistics_mismatches": [],
         "classification_line": true
       },
@@ -1186,8 +1186,8 @@
         "checksums_equal": true,
         "cell_csvs": 5,
         "cell_csvs_identical": true,
-        "statistics_rows": 5,
-        "statistics_values_compared": 35,
+        "statistics_rows_equal_summary_rows": true,
+        "statistics_values_compared": 70,
         "statistics_mismatches": [],
         "classification_line": true
       },
@@ -1199,8 +1199,8 @@
         "checksums_equal": true,
         "cell_csvs": 0,
         "cell_csvs_identical": true,
-        "statistics_rows": 5,
-        "statistics_values_compared": 35,
+        "statistics_rows_equal_summary_rows": true,
+        "statistics_values_compared": 70,
         "statistics_mismatches": [],
         "classification_line": true
       },
@@ -1212,8 +1212,8 @@
         "checksums_equal": true,
         "cell_csvs": 5,
         "cell_csvs_identical": true,
-        "statistics_rows": 5,
-        "statistics_values_compared": 35,
+        "statistics_rows_equal_summary_rows": true,
+        "statistics_values_compared": 70,
         "statistics_mismatches": [],
         "classification_line": true
       },
@@ -1225,8 +1225,8 @@
         "checksums_equal": true,
         "cell_csvs": 5,
         "cell_csvs_identical": true,
-        "statistics_rows": 5,
-        "statistics_values_compared": 35,
+        "statistics_rows_equal_summary_rows": true,
+        "statistics_values_compared": 70,
         "statistics_mismatches": [],
         "classification_line": true
       },
@@ -1238,8 +1238,8 @@
         "checksums_equal": true,
         "cell_csvs": 5,
         "cell_csvs_identical": true,
-        "statistics_rows": 5,
-        "statistics_values_compared": 35,
+        "statistics_rows_equal_summary_rows": true,
+        "statistics_values_compared": 70,
         "statistics_mismatches": [],
         "classification_line": true
       },
@@ -1251,8 +1251,8 @@
         "checksums_equal": true,
         "cell_csvs": 5,
         "cell_csvs_identical": true,
-        "statistics_rows": 5,
-        "statistics_values_compared": 35,
+        "statistics_rows_equal_summary_rows": true,
+        "statistics_values_compared": 70,
         "statistics_mismatches": [],
         "classification_line": true
       },
@@ -1264,8 +1264,8 @@
         "checksums_equal": true,
         "cell_csvs": 5,
         "cell_csvs_identical": true,
-        "statistics_rows": 5,
-        "statistics_values_compared": 35,
+        "statistics_rows_equal_summary_rows": true,
+        "statistics_values_compared": 70,
         "statistics_mismatches": [],
         "classification_line": true
       },
@@ -1277,8 +1277,8 @@
         "checksums_equal": true,
         "cell_csvs": 5,
         "cell_csvs_identical": true,
-        "statistics_rows": 5,
-        "statistics_values_compared": 35,
+        "statistics_rows_equal_summary_rows": true,
+        "statistics_values_compared": 70,
         "statistics_mismatches": [],
         "classification_line": true
       },
@@ -1290,8 +1290,8 @@
         "checksums_equal": true,
         "cell_csvs": 5,
         "cell_csvs_identical": true,
-        "statistics_rows": 5,
-        "statistics_values_compared": 35,
+        "statistics_rows_equal_summary_rows": true,
+        "statistics_values_compared": 70,
         "statistics_mismatches": [],
         "classification_line": true
       },
@@ -1303,15 +1303,16 @@
         "checksums_equal": true,
         "cell_csvs": 5,
         "cell_csvs_identical": true,
-        "statistics_rows": 5,
-        "statistics_values_compared": 35,
+        "statistics_rows_equal_summary_rows": true,
+        "statistics_values_compared": 70,
         "statistics_mismatches": [],
         "classification_line": true
       }
     ],
     "checked": 47,
     "failing_runs": [],
-    "all_pass": true
+    "all_pass": true,
+    "method": "summary.json and manifest.json parsed by this tool (recorded_value), compared with the statistics CSV and JSON as downloaded; the exporting code is not used for the expectation"
   },
   "gba": {
     "method": "Reference: every GlobalBuildingAtlas height held on this computer (data/raw/heights/gba/*.json, outputs/datasets/*/gba_buildings.csv, GBA-sourced heights and alternatives of every scene variant), by building id. Scanned: every file of each run's ZIP (= every exportable recorded file), the station GeoJSON, the statistics CSV and JSON, the Arabic and English reports and the GeoTIFF description. A leak is a GBA building id paired, in the same JSON record (height fields, antenna heights excepted) or text record (a line, table cell, HTML element text or '; ' part; lengths in m), with a value equal to one of its GBA heights at the written precision and not equal to the height of that building in the run's own dataset variant. Mentions count the words GlobalBuildingAtlas / GBA (allowed: licence notices). PNG files are binary renderings of arrays: only their text chunks are scanned (for markers).",
@@ -1658,7 +1659,7 @@
     ],
     "positive_control": {
       "run": "multi_site-tahrir_bab_al_sharqi_v2-osm+gba-preview-1sites-20261127T001247Z",
-      "planted_height_m": 5.43,
+      "planted": "a GBA height read from the local extract at run time; its value is not recorded here (CC BY-NC 4.0)",
       "leaks_in_run_folder": {
         "cells_c6g_15000.csv": 0,
         "cells_c6g_8000.csv": 0,
@@ -1687,7 +1688,15 @@
       "exports_clean": true,
       "zip_left_out": [
         {
+          "name": "footprint_heights.png",
+          "reason": "GlobalBuildingAtlas building heights (CC BY-NC 4.0, non-commercial use only): per-building heights stay on this computer and are left out of every export (docs/licensing.md)"
+        },
+        {
           "name": "manifest.json",
+          "reason": "GlobalBuildingAtlas building heights (CC BY-NC 4.0, non-commercial use only): per-building heights stay on this computer and are left out of every export (docs/licensing.md)"
+        },
+        {
+          "name": "near_site_nr_3500.png",
           "reason": "GlobalBuildingAtlas building heights (CC BY-NC 4.0, non-commercial use only): per-building heights stay on this computer and are left out of every export (docs/licensing.md)"
         },
         {
@@ -1995,6 +2004,7 @@
     "reports_checked": 47,
     "cells_checked": 2518,
     "failing_runs": [],
-    "all_pass": true
+    "all_pass": true,
+    "method": "every number cell of the served report parsed with html.parser; its data-value compared with summary.json as parsed by this tool, and its printed text with the documented format (printed()); the report's own lookup and formatting functions are not used"
   }
 }
