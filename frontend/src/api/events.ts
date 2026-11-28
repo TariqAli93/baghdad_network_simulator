@@ -8,11 +8,16 @@
  *   queries refetch through REST (the database is the source of truth). Invalidations within 200 ms are merged.
  * - `reset` (the server no longer has the events after our id) and a reconnection after a lost stream refetch
  *   every list. While the stream is lost, screens may poll slowly (`eventStreamState`).
+ * - `hello` and `reset` name the server process (`instance`): a new one after a restart refetches every query, since
+ *   the database may have been restored from a backup meanwhile and sequence numbers can repeat.
+ * - A tab hidden for HIDDEN_CLOSE_MS closes its stream (`paused`): browsers allow about six connections per origin,
+ *   so open background tabs would otherwise stall the visible one. Shown again, it reopens from the last id (replay)
+ *   and refetches.
  */
 import type { QueryClient, QueryKey } from '@tanstack/vue-query'
 import { readonly, ref } from 'vue'
 
-export type StreamState = 'connecting' | 'open' | 'lost'
+export type StreamState = 'connecting' | 'open' | 'lost' | 'paused'
 
 export interface StreamEvent {
   seq: number
@@ -32,12 +37,13 @@ const EXPERIMENTS: QueryKey = ['api', 'v1', 'experiments']
 const PROJECTS: QueryKey = ['api', 'v1', 'projects']
 const ARTIFACTS: QueryKey = ['api', 'v1', 'artifacts']
 const STUDY_AREAS: QueryKey = ['api', 'v1', 'study-areas']
-const EVERYTHING: QueryKey[] = [JOBS, RUNS, EXPERIMENTS, PROJECTS, ARTIFACTS]
+const EVERYTHING: QueryKey[] = [JOBS, RUNS, EXPERIMENTS, PROJECTS, ARTIFACTS, STUDY_AREAS]
 const MERGE_MS = 200
 const REOPEN_MS = 5000
+export const HIDDEN_CLOSE_MS = 60_000
 
 const state = ref<StreamState>('connecting')
-/** connecting | open | lost (shown in the status bar; JobStatus polls slowly only while lost) */
+/** connecting | open | lost | paused (hidden tab); the status bar warns and JobStatus polls slowly only while lost */
 export const eventStreamState = readonly(state)
 
 /** the query keys an event makes stale (prefixes: a list key also covers its items) */
@@ -90,6 +96,8 @@ export function startEventStream(client: QueryClient, url = '/api/v1/events'): (
   let stopped = false
   let merge: ReturnType<typeof setTimeout> | null = null
   let reopen: ReturnType<typeof setTimeout> | null = null
+  let hiddenTimer: ReturnType<typeof setTimeout> | null = null
+  let instance: string | null = null
   const pending = new Map<string, QueryKey>()
 
   function flush(): void {
@@ -104,6 +112,23 @@ export function startEventStream(client: QueryClient, url = '/api/v1/events'): (
   function remember(e: MessageEvent): void {
     const id = Number(e.lastEventId)
     if (Number.isInteger(id) && id >= 0) lastSeq = id
+  }
+  /** hello/reset: a server process other than the one we followed may serve a restored database */
+  function server(e: MessageEvent): void {
+    let next: unknown = null
+    try {
+      next = (JSON.parse(String(e.data)) as { instance?: unknown }).instance
+    } catch {
+      return
+    }
+    if (typeof next !== 'string' || !next) return
+    if (instance !== null && next !== instance) {
+      if (merge) clearTimeout(merge)
+      merge = null
+      pending.clear()
+      void client.invalidateQueries()
+    }
+    instance = next
   }
 
   function open(): void {
@@ -128,9 +153,13 @@ export function startEventStream(client: QueryClient, url = '/api/v1/events'): (
         reopen = setTimeout(open, REOPEN_MS)
       }
     }
-    s.addEventListener('hello', (e) => remember(e as MessageEvent))
+    s.addEventListener('hello', (e) => {
+      remember(e as MessageEvent)
+      server(e as MessageEvent)
+    })
     s.addEventListener('reset', (e) => {
       remember(e as MessageEvent)
+      server(e as MessageEvent)
       invalidate(EVERYTHING)
     })
     for (const topic of TOPICS) {
@@ -149,10 +178,35 @@ export function startEventStream(client: QueryClient, url = '/api/v1/events'): (
     }
   }
 
+  function pause(): void {
+    hiddenTimer = null
+    if (stopped || !source) return
+    source.close()
+    source = null
+    if (reopen) clearTimeout(reopen)
+    reopen = null
+    lost = true // reopened later: replay from the last id and refetch
+    state.value = 'paused'
+  }
+  function onVisibility(): void {
+    if (stopped || typeof document === 'undefined') return
+    if (document.hidden) {
+      hiddenTimer ??= setTimeout(pause, HIDDEN_CLOSE_MS)
+      return
+    }
+    if (hiddenTimer) clearTimeout(hiddenTimer)
+    hiddenTimer = null
+    if (!source && !reopen) open()
+  }
+  const hasDocument = typeof document !== 'undefined'
+  if (hasDocument) document.addEventListener('visibilitychange', onVisibility)
+
   open()
   return () => {
     stopped = true
     source?.close()
+    if (hasDocument) document.removeEventListener('visibilitychange', onVisibility)
+    if (hiddenTimer) clearTimeout(hiddenTimer)
     if (reopen) clearTimeout(reopen)
     if (merge) clearTimeout(merge)
     pending.clear()

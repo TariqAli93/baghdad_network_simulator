@@ -251,6 +251,12 @@ def _station_dict(st: m.Station, absent: dict) -> dict:
     return _drop_absent(d, (absent.get("stations") or {}).get(st.station_key), STATION_DEFAULTS)
 
 
+def same_json(a: Any, b: Any) -> bool:
+    """Equal as JSON, types included: 100 and 100.0, True and 1 differ (a value comparison would let them pass);
+    key order does not matter."""
+    return json.dumps(a, sort_keys=True, ensure_ascii=False) == json.dumps(b, sort_keys=True, ensure_ascii=False)
+
+
 def experiment_dict(s: Session, experiment_id: str) -> dict:
     """The experiment as bns.app.experiments stores it (outputs/experiments/<id>.json), rebuilt from the database.
     `experiment_id`: the database id or the legacy experiment id."""
@@ -415,12 +421,16 @@ class Importer:
         """Jobs adopted from legacy run folders (or finished while no importer existed) that recorded the run they
         wrote get the imported run linked; a job whose run folder lost its manifest stays unlinked."""
         with self.db.session() as s:
-            linked = s.execute(text(
-                "UPDATE jobs SET run_id = (SELECT runs.id FROM runs WHERE runs.run_key = jobs.output_run_key), "
-                "revision = revision + 1 WHERE run_id IS NULL AND output_run_key IS NOT NULL "
-                "AND EXISTS (SELECT 1 FROM runs WHERE runs.run_key = jobs.output_run_key)")).rowcount
-        if linked:
-            self.r.count("updated", "job_links", linked)
+            pairs = s.execute(select(m.Job.id, m.Run.id).join(m.Run, m.Run.run_key == m.Job.output_run_key)
+                              .where(m.Job.run_id.is_(None))).all()
+            for job_id, run_id in pairs:
+                job = s.get(m.Job, job_id)
+                job.run_id = run_id
+                s.flush()                               # revision + 1 (optimistic version)
+                s.add(m.JobEvent(job_id=job_id, type="run_linked", payload={"run_id": run_id, "by": "import"}))
+                publish(s, "job", "job.run_linked", job_id, revision=job.revision, payload={"run_id": run_id})
+        if pairs:
+            self.r.count("updated", "job_links", len(pairs))
 
     # ------------------------------------------------------------------ discovery
     def discover(self) -> None:
@@ -956,7 +966,7 @@ class Importer:
                                                            "content_sha256": None})
         s.flush()
         rebuilt = experiment_dict(s, row.id)
-        if rebuilt != data:
+        if not same_json(rebuilt, data):
             raise RoundTripError("the database copy would differ from the file: "
                                  + "; ".join(_diff(rebuilt, data)[:8]))
         audit = _last_import_audit(s, "experiment", row.id)

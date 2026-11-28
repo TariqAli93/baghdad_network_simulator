@@ -405,4 +405,24 @@ def test_completed_jobs_are_linked_to_their_imported_run(tmp_path):
         runs = {r.run_key: r.id for r in s.query(Run)}
         linked = {j.output_run_key: j.run_id for j in s.query(Job)}
     assert linked == {"multi_site-x": runs["multi_site-x"], "gone": None}
+    from bns_studio.database.models import Event, JobEvent
+    with db.session() as s:
+        job = s.query(Job).filter(Job.output_run_key == "multi_site-x").one()
+        assert job.revision == 2                                  # an ORM change: the revision follows
+        events = [(e.topic, e.type, e.entity_id) for e in s.query(Event)]
+        assert events == [("job", "job.run_linked", job.id)]       # the jobs list refetches through the stream
+        assert [e.type for e in s.query(JobEvent).filter(JobEvent.job_id == job.id)] == ["run_linked"]
+    imp.job_links()                                               # idempotent: nothing more to link
+    with db.session() as s:
+        assert s.query(Event).count() == 1
     db.dispose()
+
+
+def test_the_experiment_round_trip_compares_types_not_only_values():
+    """100 == 100.0 and True == 1 in Python: the import check compares JSON, so a database copy that changed a
+    number's type would be refused."""
+    from bns_studio.migration.importer import same_json
+    assert same_json({"a": 1, "b": [1.5, "x"]}, {"b": [1.5, "x"], "a": 1})
+    assert not same_json({"cell_size_m": 25}, {"cell_size_m": 25.0})
+    assert not same_json({"enabled": True}, {"enabled": 1})
+    assert not same_json({"carriers": None}, {})

@@ -1,7 +1,7 @@
 import { QueryClient } from '@tanstack/vue-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { eventStreamState, keysFor, startEventStream } from '@/api/events'
+import { HIDDEN_CLOSE_MS, eventStreamState, keysFor, startEventStream } from '@/api/events'
 
 /** A stand-in for the browser's EventSource: the test opens, fails and sends events by hand. */
 class FakeSource {
@@ -51,7 +51,7 @@ describe('the server event stream', () => {
     client = new QueryClient()
     invalidated = []
     vi.spyOn(client, 'invalidateQueries').mockImplementation(async (filters) => {
-      invalidated.push([...((filters as { queryKey: unknown[] }).queryKey ?? [])])
+      invalidated.push(filters ? [...((filters as { queryKey: unknown[] }).queryKey ?? [])] : ['*']) // '*': every query
     })
   })
   afterEach(() => {
@@ -108,5 +108,52 @@ describe('the server event stream', () => {
     expect(FakeSource.all).toHaveLength(2)
     expect(FakeSource.all[1]!.url).toBe('/api/v1/events?after=12')
     stop()
+  })
+
+  it('refetches every query when a new server process answers (a restored database may repeat ids)', async () => {
+    const stop = startEventStream(client)
+    const s = FakeSource.all[0]!
+    s.open()
+    s.send('hello', 3, { after: 3, last_seq: 3, instance: 'server-a' })
+    await vi.advanceTimersByTimeAsync(250)
+    expect(invalidated).toEqual([]) // the first instance seen: nothing to refetch
+    s.fail()
+    s.open()
+    await vi.advanceTimersByTimeAsync(250)
+    invalidated = []
+    s.send('hello', 3, { after: 3, last_seq: 3, instance: 'server-a' }) // the same server reconnected
+    await vi.advanceTimersByTimeAsync(250)
+    expect(invalidated).toEqual([])
+    s.send('hello', 3, { after: 3, last_seq: 3, instance: 'server-b' }) // restarted (perhaps on a restored copy)
+    await vi.advanceTimersByTimeAsync(250)
+    expect(invalidated).toEqual([['*']])
+    stop()
+  })
+
+  it('a tab hidden for a minute closes its stream and reopens it from the last id when shown', async () => {
+    let hidden = false
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden })
+    const stop = startEventStream(client)
+    const s = FakeSource.all[0]!
+    s.open()
+    s.send('job', 21, job(21, 'job.progress'))
+    hidden = true
+    document.dispatchEvent(new Event('visibilitychange'))
+    await vi.advanceTimersByTimeAsync(HIDDEN_CLOSE_MS - 1000)
+    expect(s.closed).toBe(false) // a short switch away keeps the stream
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(s.closed).toBe(true)
+    expect(eventStreamState.value).toBe('paused')
+    hidden = false
+    document.dispatchEvent(new Event('visibilitychange'))
+    expect(FakeSource.all).toHaveLength(2)
+    expect(FakeSource.all[1]!.url).toBe('/api/v1/events?after=21')
+    invalidated = []
+    FakeSource.all[1]!.open()
+    await vi.advanceTimersByTimeAsync(250)
+    expect(invalidated).toContainEqual(['api', 'v1', 'study-areas']) // refetched after the pause
+    stop()
+    expect(FakeSource.all[1]!.closed).toBe(true)
+    delete (document as { hidden?: boolean }).hidden
   })
 })

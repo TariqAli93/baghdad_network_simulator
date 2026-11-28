@@ -522,11 +522,11 @@ was done (commit `46ae9be` unless noted):
 | 7 | A run that never stops after a cancel held the queue forever | minor | terminated after 600 s (only the recorded process and its workers), cancelled with the reason |
 | 8 | Crash window in `workspace_runs.start` | minor | documented above (core, not changed) |
 | 9 | The lease could expire during a tick that waited for an import | minor | runs are imported on a linker thread |
-| 10 | `job_links` changes jobs without an event | minor | open (importer, with the Studio's importer changes) |
+| 10 | `job_links` changes jobs without an event | minor | linked through the ORM (revision + 1) with a job event and a `job.run_linked` stream event (Phase 3 follow-up) |
 | 11 | Absolute paths in the migration API | minor | shown relative to the project root |
-| 12 | The experiment round-trip compares values, not types | minor | open (importer); the real experiments are identical when serialised |
-| 13 | Seven tabs exhaust the browser's six connections per origin | minor | open (frontend event stream) |
-| 14 | A restored database is not detected on reconnection | minor | backend: `hello`/`reset` carry the server instance id (a restore needs a stopped server); frontend part open |
+| 12 | The experiment round-trip compares values, not types | minor | compared as canonical JSON (100 ≠ 100.0, True ≠ 1); a full import of the real tree passes (9 experiments, 0 conflicts or errors) |
+| 13 | Seven tabs exhaust the browser's six connections per origin | minor | a tab hidden for 60 s closes its stream (`paused`) and reopens from the last id when shown |
+| 14 | A restored database is not detected on reconnection | minor | `hello`/`reset` carry the server instance id (a restore needs a stopped server); the client refetches every query when it changes |
 
 Real database after the fixes: schema 0005 (backup `bns-20261128T034830Z.sqlite`), integrity ok, no foreign-key
 violations. Tests: backend 214 passed (the two contract tests then failed only on Phase 3 endpoints still being
