@@ -68,14 +68,14 @@ Last update: Phase 4 accepted after review, 2026-11-29 (gate and review: `phase4
 | A3 | `.bnsproj` project import/export | no | P5 | planned |
 | A4 | Station import: CSV, GeoJSON, KML | no | P5 | planned |
 | A5 | GeoTIFF grids, GeoJSON stations | partial (`sites.geojson`, `candidates.geojson`, cell CSV with lon/lat) | P4 | done (P4): GeoTIFF in the grid's own transverse Mercator (bit-identical read-back), GeoJSON stations and sites |
-| A6 | Live validation (placement, duplicates, unsupported settings, geometry, comparability); warnings vs errors | partial (`PlacementError`: outside, monument, rooftop_only, height_needed; carrier range refusals; comparability warnings) | P3 | done (P3) except the WRC-27 range check: core done (P5, `bns.app.spectrum`, `configs/spectrum.yaml`, ITU-RES256), wiring into the live validation in P5 |
+| A6 | Live validation (placement, duplicates, unsupported settings, geometry, comparability); warnings vs errors | partial (`PlacementError`: outside, monument, rooftop_only, height_needed; carrier range refusals; comparability warnings) | P3 | done (P3, P5): every live check of the specification, including the WRC-27 band warning for candidate 6G carriers (`carrier_outside_wrc27`, ITU-RES256; a warning, never an error) |
 | A7 | Keyboard shortcuts, command palette | partial (map: Delete, Escape) | P1 (prototype), P3 | prototype (P1): palette Ctrl+K, Alt+1–7, V/A/G/M tools, P 3D, Delete, Ctrl+Z/Y, Ctrl+Enter, 1–5 carriers, [ ] B panels |
 | A8 | Audit log with structured differences | no | P2 | done (P3): audit rows with structured differences for every studio write (experiments) |
 | A9 | Autosave and recovery | no (explicit Save; runs survive reloads) | P2, P3 | done (P3): autosaved drafts with recovery; runs read saved experiments only |
 | A10 | A/B comparison with valid difference layers | partial (pinned reference + difference map; side-by-side heatmaps) | P4 | done (P4): A/B difference layer, refused when grids differ |
 | A11 | Elevation and line-of-sight profile | no | P5 | planned |
 | A12 | Building observations with photo, note, uncertainty, priority | partial (fieldwork worklist and template, import scripts) | P3, P5 | P3: observations with method class, uncertainty, source, note, observer, date, priority from the worklist; photos P5 |
-| A13 | Templates: research baseline, sensitivity | partial ("Reset to research baseline", demonstration experiment) | P4 | done (P4): reset to the research baseline, duplicate as candidate 6G, template editor |
+| A13 | Templates: research baseline, sensitivity | partial ("Reset to research baseline", demonstration experiment) | P4 | done (P4, P5): research baseline, rain-rate sensitivity templates from configs/atmosphere.yaml (classified by bns), duplicate as candidate 6G, template editor; height-model variants as a sensitivity case: owner's decision |
 | A14 | Publication figures: SVG and high-resolution PNG | partial (PNG at 150 dpi) | P4 | done (P4): SVG and high-resolution PNG figures (matplotlib with plotstyle; ECharts SVG export on screen) |
 | A15 | Dark mode | no | P1 | prototype (P1): light, dark, system |
 | A16 | Storage management, safe cleanup | no | P5 | planned |
