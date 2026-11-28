@@ -7,8 +7,9 @@
   before are skipped, a changed run or scene is reported and never merged, and an experiment changed in the
   studio since its import is left alone. If the database already exists it is copied first with SQLite's online
   backup API (bns_studio.backup.database_backup) into the "backups" folder beside it; then the import runs and
-  the report's paths are printed (<database folder>\migrations\<id>.md and .json). The studio server may keep
-  running; a dry run imports into a temporary copy and keeps only the report.
+  the report's paths are printed (<database folder>\migrations\<id>.md and .json). While a studio server uses the
+  database the import refuses to run (exit code 2): start it from the Projects screen instead, or stop the server.
+  A dry run imports into a temporary copy and keeps only the report.
 .EXAMPLE
   .\migrate-web.ps1
   .\migrate-web.ps1 -DryRun
@@ -49,5 +50,6 @@ $importArgs = @("-m", "bns_studio.migration", "import", "--db", $db)
 if ($DryRun) { $importArgs += "--dry-run" }
 & $python @importArgs
 $code = $LASTEXITCODE
-if ($code -ne 0) { Write-Host "The import did not complete; see the report above." -ForegroundColor Red }
+if ($code -eq 2) { Write-Host "Nothing was imported: the database is in use (see above)." -ForegroundColor Yellow }
+elseif ($code -ne 0) { Write-Host "The import did not complete; see the report above." -ForegroundColor Red }
 exit $code

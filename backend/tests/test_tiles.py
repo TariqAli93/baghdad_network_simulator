@@ -259,3 +259,13 @@ def test_a_range_of_a_large_archive_reads_only_that_range(tclient, tiles_setting
         assert s.status_code == 200 and s.headers["content-length"] == str(size)
         total = sum(len(chunk) for chunk in s.iter_raw())
     assert total == size and max(reads) <= ranges.CHUNK and len(reads) == size // ranges.CHUNK
+
+
+def test_tiles_an_overlong_or_non_ascii_range_is_ignored_not_an_error():
+    """More than 18 digits (Python refuses integers above 4,300 digits: a 500 before) or non-ASCII digits make the
+    header invalid, so it is ignored and the whole file is the answer."""
+    assert ranges.parse_range("bytes=" + "9" * 5000 + "-", 100) is None
+    assert ranges.parse_range("bytes=0-" + "9" * 5000, 100) is None
+    assert ranges.parse_range("bytes=-" + "9" * 19, 100) is None
+    assert ranges.parse_range("bytes=٣-٤", 100) is None
+    assert ranges.parse_range("bytes=0-" + "9" * 18, 100) == (0, 99)

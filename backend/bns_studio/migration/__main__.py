@@ -5,8 +5,12 @@ prints the report's paths. The default database is the studio's (outputs/studio/
 it); reports go to <the database's folder>/migrations/. --dry-run imports into a temporary copy of the database
 and keeps only the report. migrate-web.ps1 backs the database up first.
 
+It refuses to run while a studio server uses the database (start the import from the Projects screen instead, or
+stop the server): the schema upgrade and the import would otherwise run under the server. One import into a
+database runs at a time across processes (bns_studio.migration.lock).
+
 Exit code: 0 when the import completed (conflicts, unsupported records and warnings are reported, not failures),
-1 when it failed or was interrupted.
+1 when it failed or was interrupted, 2 when a server or another import uses the database.
 """
 
 from __future__ import annotations
@@ -30,17 +34,33 @@ def main(argv: list[str] | None = None) -> int:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
 
     from bns.runtime import PROJECT_ROOT
-    from bns_studio.database import Database, upgrade
+    from bns_studio.database import Database, upgrade, uuid7
+    from bns_studio.jobs.supervisor import server_holding
     from bns_studio.migration.importer import run_import
+    from bns_studio.migration.lock import ImportBusy, import_lock
+    from bns_studio.migration.report import Report
     from bns_studio.settings import Settings
 
     db_path = (args.db or Settings.from_env().database_path).resolve()
     root = (args.root or PROJECT_ROOT).resolve()
     db = Database(db_path)
     try:
-        if not args.dry_run:
-            upgrade(db, db_path.parent / "backups")
-        report = run_import(root, db, db_path.parent / "migrations", dry_run=args.dry_run, backup_dir=args.backup_dir)
+        holder = server_holding(db)
+        if holder is not None:
+            print(f"A studio server (process {holder.get('pid')}) uses {db_path}: start the import from the "
+                  "Projects screen, or stop the server first.", file=sys.stderr)
+            return 2
+        try:
+            with import_lock(db_path):
+                if not args.dry_run:
+                    upgrade(db, db_path.parent / "backups")
+                report = Report(migration_id=uuid7(), root=str(root), database=str(db_path), dry_run=args.dry_run)
+                report.write(db_path.parent / "migrations")          # `running` on disk until it ends
+                report = run_import(root, db, db_path.parent / "migrations", report=report, dry_run=args.dry_run,
+                                    backup_dir=args.backup_dir)
+        except ImportBusy as exc:
+            print(f"{exc}: try again when it has finished.", file=sys.stderr)
+            return 2
     finally:
         db.dispose()
     snap = report.snapshot(checksums=False)

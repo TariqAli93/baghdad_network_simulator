@@ -59,7 +59,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
-        # schema first (a backup is taken before migrating an existing database), then the services
+        # schema first (a backup is taken before migrating an existing database), then the services; never under
+        # another live server that uses this database (it would run on a schema it does not know)
+        from bns_studio.database.engine import current_revision, head_revision
+        from bns_studio.jobs.supervisor import server_holding
+
+        if current_revision(db) != head_revision() and (holder := server_holding(db)) is not None:
+            raise RuntimeError(f"another studio server (process {holder.get('pid')}) uses {settings.database_path}"
+                               " with an older schema: stop it before starting this version")
         app.state.migration = upgrade(db, settings.data_dir / "backups")
         for start in app.state.on_start:
             start(app)

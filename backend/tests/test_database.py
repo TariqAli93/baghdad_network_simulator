@@ -44,7 +44,7 @@ def _experiment(s, legacy_id="exp-1") -> Experiment:
 
 
 def test_the_schema_is_created_once_and_sound(db):
-    assert dbe.current_revision(db) == dbe.head_revision() == "0004"
+    assert dbe.current_revision(db) == dbe.head_revision() == "0005"
     again = upgrade(db)
     assert again["from"] == again["to"] and again["backup"] is None          # idempotent
     report = integrity(db)
@@ -167,7 +167,7 @@ def test_uuid7_is_time_ordered_and_valid():
 
 def test_the_application_migrates_its_database_at_start(client, settings):
     body = client.get("/api/v1/health").json()
-    assert body["database"] == {"revision": "0004", "journal_mode": "wal"}
+    assert body["database"] == {"revision": "0005", "journal_mode": "wal"}
     assert settings.database_path.exists()
 
 
@@ -209,7 +209,7 @@ def test_revision_0002_keeps_every_row_while_rebuilding_buildings(tmp_path):
         conn.exec_driver_sql("INSERT INTO buildings_rtree VALUES (7, 44.40, 44.41, 33.32, 33.33)")
         conn.commit()
     report = upgrade(d)
-    assert report["from"] == "0001" and report["to"] == "0004" and report["backup"]
+    assert report["from"] == "0001" and report["to"] == "0005" and report["backup"]
     with d.engine.connect() as conn:
         assert conn.exec_driver_sql("SELECT COUNT(*) FROM building_height_history").scalar() == 1
         assert conn.exec_driver_sql("SELECT piece FROM buildings WHERE id = 7").scalar() == 0
@@ -236,3 +236,87 @@ def test_the_models_and_the_migrations_describe_the_same_schema(db):
     diff = [d for d in diff if not (isinstance(d, tuple) and d[0] == "remove_table"
                                     and str(d[1].name).startswith("buildings_rtree"))]
     assert diff == []
+
+
+def _at(tmp_path, revision: str, name: str = "old.sqlite") -> Database:
+    from alembic import command
+    d = Database(tmp_path / name)
+    cfg = dbe._alembic_config(f"sqlite:///{d.path.as_posix()}")
+    with d.engine.connect() as conn:
+        cfg.attributes["connection"] = conn
+        command.upgrade(cfg, revision)
+        conn.commit()
+    return d
+
+
+def _schema(d: Database) -> set[str]:
+    with d.engine.connect() as c:
+        return {r[0] for r in c.exec_driver_sql("SELECT name FROM sqlite_master WHERE name NOT LIKE 'sqlite_%'")}
+
+
+def test_a_failed_upgrade_is_rolled_back_completely_and_can_be_retried(tmp_path, monkeypatch):
+    """All revisions of an upgrade run in one transaction (pysqlite would commit before each DDL statement): a
+    failure after the DDL leaves the old schema and revision, and a retry in the same second works (new backup)."""
+    d = _at(tmp_path, "0002")
+    before = _schema(d)
+
+    def fail(conn, old):
+        raise RuntimeError("simulated failure after the DDL")
+    real = dbe._check_foreign_keys
+    monkeypatch.setattr(dbe, "_check_foreign_keys", fail)
+    with pytest.raises(RuntimeError, match="simulated"):
+        upgrade(d)
+    assert dbe.current_revision(d) == "0002"
+    assert _schema(d) == before and "ux_jobs_legacy_folder" not in before
+    monkeypatch.setattr(dbe, "_check_foreign_keys", real)
+    first = upgrade(d)
+    assert first["from"] == "0002" and first["to"] == dbe.head_revision()
+    assert len(list((tmp_path / "backups").glob("old-*.sqlite"))) == 2      # one per attempt, none overwritten
+    with d.engine.connect() as c:
+        assert c.exec_driver_sql("PRAGMA foreign_keys").scalar() == 1
+    d.dispose()
+
+
+def test_violations_older_than_the_upgrade_do_not_block_it(tmp_path):
+    """An orphan row that predates the upgrade is reported, not a reason to refuse every later start."""
+    d = _at(tmp_path, "0002")
+    with d.engine.connect() as c:
+        c.exec_driver_sql("PRAGMA foreign_keys=OFF")
+        c.exec_driver_sql("INSERT INTO building_height_history (id, building_id, category, alternatives, warnings, "
+                          "origin, note, recorded_at) VALUES ('h', 999, 'observed', '[]', '[]', 'import', '', 't')")
+        c.commit()
+    report = upgrade(d)
+    assert report["to"] == dbe.head_revision() and report["preexisting_foreign_key_violations"] == 1
+    d.dispose()
+
+
+def test_database_backups_never_overwrite_and_get_unique_names(tmp_path):
+    from bns_studio.backup import database_backup
+    d = _at(tmp_path, "0004")
+    names = {database_backup(d.path, tmp_path / "b").name for _ in range(3)}
+    assert len(names) == 3
+    d.dispose()
+
+
+@pytest.mark.parametrize("column, value", [("backend", "'gpu'"), ("scene_fingerprint", "'x'"), ("area", "'b'"),
+                                           ("profile", "'standard'"), ("engine_versions", "'{}'")])
+def test_recorded_run_values_cannot_change(db, column, value):
+    with db.session() as s:
+        s.add(Run(run_key="r1", kind="multi_site", source="workspace", manifest_generation="workspace",
+                  mode_folder="development", path="outputs/runs/development/r1", manifest={}, manifest_sha256="0"))
+    with pytest.raises((IntegrityError, OperationalError)), db.engine.begin() as c:
+        c.exec_driver_sql(f"UPDATE runs SET {column} = {value} WHERE run_key = 'r1'")
+    with db.engine.begin() as c:                        # the allowed changes: invalidation and links
+        c.exec_driver_sql("UPDATE runs SET status = 'invalid', invalid_reason = 'x' WHERE run_key = 'r1'")
+
+
+def test_runs_and_results_cannot_be_deleted(db):
+    with db.session() as s:
+        s.add(Run(run_key="r1", kind="multi_site", source="workspace", manifest_generation="workspace",
+                  mode_folder="development", path="outputs/runs/development/r1", manifest={}, manifest_sha256="0"))
+    with pytest.raises((IntegrityError, OperationalError)), db.engine.begin() as c:
+        c.exec_driver_sql("DELETE FROM runs WHERE run_key = 'r1'")
+    with db.engine.connect() as c:
+        triggers = {r[0] for r in c.exec_driver_sql("SELECT name FROM sqlite_master WHERE type = 'trigger'")}
+    assert {f"{t}_no_delete" for t in ("runs", "result_grids", "result_metrics", "result_distributions",
+                                        "planning_results", "validation_results")} <= triggers

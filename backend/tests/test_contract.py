@@ -23,5 +23,5 @@ def test_every_operation_has_a_response_model_and_a_tag():
     for path, ops in spec["paths"].items():
         for method, op in ops.items():
             assert op.get("tags"), f"{method.upper()} {path} has no tag"
-            ok = op["responses"].get("200") or op["responses"].get("202") or op["responses"].get("201")
+            ok = next((op["responses"][c] for c in ("200", "201", "202", "204") if c in op["responses"]), None)
             assert ok is not None, f"{method.upper()} {path} declares no success response"

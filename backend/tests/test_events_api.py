@@ -94,7 +94,7 @@ def test_events_reset_when_the_id_is_older_than_the_kept_events(db, tmp_path):
     assert removed == 7
     frames = parse(collect(db, 2))
     assert frames[1]["event"] == "reset" and frames[1]["id"] == seqs[-1]
-    assert frames[1]["data"] == {"requested": 2, "oldest_seq": 8, "last_seq": 10}
+    assert frames[1]["data"] == {"requested": 2, "oldest_seq": 8, "last_seq": 10, "instance": ""}
     assert parse(collect(db, 7))[1]["event"] == "hello"        # 8 is the next one and still kept
     assert parse(collect(db, 99))[1]["event"] == "reset"       # an id this database never issued
     with db.session() as s:
@@ -208,3 +208,24 @@ def test_events_stream_is_not_gzipped_and_a_disconnect_ends_it(tmp_path):
     finally:
         server.should_exit = True
         thread.join(10)
+
+
+def test_events_an_overlong_or_non_ascii_id_is_ignored():
+    """Python refuses integers above 4,300 digits (a 500 before); non-ASCII digits are not ids either."""
+    assert ev.start_position("9" * 5000, 2) == 2
+    assert ev.start_position("1" * 19, None) is None
+    assert ev.start_position("٣", 4) == 4 and ev.start_position("²", 4) == 4
+    assert ev.start_position(" 123456789012345678 ", None) == 123456789012345678
+
+
+def test_events_hello_and_reset_name_the_server_instance(db):
+    add(db, 2)
+    hello = parse(collect(db, 1, instance="i-1"))[1]
+    assert hello["event"] == "hello" and hello["data"]["instance"] == "i-1"
+    reset = parse(collect(db, 99, instance="i-1"))[1]
+    assert reset["event"] == "reset" and reset["data"]["instance"] == "i-1"
+
+
+def test_events_the_api_refuses_an_overlong_query_position(client):
+    assert client.get("/api/v1/events", params={"after": "9" * 5000}).status_code == 422
+    assert client.get("/api/v1/events/since", params={"after": "9" * 5000}).status_code == 422

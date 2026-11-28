@@ -6,7 +6,9 @@ client never sees a change that was rolled back.
 
 Protocol (text/event-stream):
 - `retry: 3000` first: the browser reconnects 3 s after a lost connection, sending Last-Event-ID;
-- `event: hello` with `id:` the position the stream starts from (the browser then remembers it);
+- `event: hello` with `id:` the position the stream starts from (the browser then remembers it) and `instance`, the
+  id of this server process: a client that sees a new instance refetches everything (the database may have been
+  restored from a backup while the server was stopped, so its sequence numbers can repeat);
 - replay of every event with seq > Last-Event-ID (header, else `?after=`), then new events as they are committed:
   `id: <seq>`, `event: <topic>` (job, run, experiment, project, migration, artifact, system),
   `data: {"seq", "topic", "type", "entity_id", "revision", "payload", "ts"}`;
@@ -23,6 +25,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 import time
 from collections.abc import AsyncIterator, Awaitable, Callable
 
@@ -32,7 +35,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from starlette.concurrency import run_in_threadpool
 
-from bns_studio.database import Database
+from bns_studio.database import Database, uuid7
 from bns_studio.database.events import since
 from bns_studio.database.models import Event
 
@@ -77,6 +80,7 @@ class EventStreamResponse(StreamingResponse):
 
 def install(app: FastAPI) -> None:
     app.state.events_closing = False
+    app.state.instance = uuid7()                 # this server process (sent in `hello` and `reset`)
 
     def stop(app: FastAPI) -> None:
         app.state.events_closing = True
@@ -113,16 +117,21 @@ def frame(event: str, data: dict, event_id: int | None = None) -> str:
     return f"{head}event: {event}\ndata: {json.dumps(data, ensure_ascii=False, separators=(',', ':'))}\n\n"
 
 
+MAX_ID_DIGITS = 18                           # an event id fits a signed 64-bit integer
+
+
 def start_position(header: str | None, after: int | None) -> int | None:
-    """Last-Event-ID (sent by the browser on reconnection) wins over `?after=` (the URL it reconnects to)."""
-    if header is not None and header.strip().isdigit():
+    """Last-Event-ID (sent by the browser on reconnection) wins over `?after=` (the URL it reconnects to); an id
+    that is not 1-18 ASCII digits is ignored (never parsed: Python refuses integers above 4,300 digits)."""
+    if header is not None and re.fullmatch(rf"[0-9]{{1,{MAX_ID_DIGITS}}}", header.strip()):
         return int(header.strip())
     return after
 
 
 async def event_stream(db: Database, after: int | None, is_disconnected: Callable[[], Awaitable[bool]], *,
                        closing: Callable[[], bool] = lambda: False, poll: float = POLL_SECONDS,
-                       heartbeat: float = HEARTBEAT_SECONDS, max_seconds: float | None = None) -> AsyncIterator[str]:
+                       heartbeat: float = HEARTBEAT_SECONDS, max_seconds: float | None = None,
+                       instance: str = "") -> AsyncIterator[str]:
     STREAMS.open += 1
     STREAMS.opened += 1
     began = time.monotonic()
@@ -130,11 +139,12 @@ async def event_stream(db: Database, after: int | None, is_disconnected: Callabl
         yield f"retry: {RETRY_MS}\n\n"
         oldest, last = await run_in_threadpool(bounds, db)
         if after is not None and needs_reset(after, oldest, last):
-            yield frame("reset", {"requested": after, "oldest_seq": oldest, "last_seq": last}, last)
+            yield frame("reset", {"requested": after, "oldest_seq": oldest, "last_seq": last, "instance": instance},
+                        last)
             cursor = last
         else:
             cursor = last if after is None else after
-            yield frame("hello", {"after": cursor, "last_seq": last}, cursor)
+            yield frame("hello", {"after": cursor, "last_seq": last, "instance": instance}, cursor)
         quiet_since = time.monotonic()
         while True:
             if closing() or await is_disconnected():
@@ -168,7 +178,8 @@ async def stream_events(request: Request, after: int | None = Query(None, ge=0),
     app = request.app
     stream = event_stream(app.state.db, start_position(last_event_id, after), request.is_disconnected,
                           closing=lambda: bool(getattr(app.state, "events_closing", False)),
-                          max_seconds=getattr(app.state, "events_max_seconds", None))
+                          max_seconds=getattr(app.state, "events_max_seconds", None),
+                          instance=getattr(app.state, "instance", ""))
     return EventStreamResponse(stream, headers={"cache-control": "no-cache, no-transform",
                                                 "x-accel-buffering": "no"})
 

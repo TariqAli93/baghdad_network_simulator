@@ -6,9 +6,13 @@ phase and counts) and GET /api/v1/migration/imports/{id} returns one (per-file c
 import into a database that already holds imports, the database is copied with SQLite's online backup API into
 <data>/backups/. Reports are the files <data>/migrations/<id>.json|.md.
 
-At server start, when the database holds no import yet, the first import starts in the background (never
-blocking start-up). It is on for the studio's own database (outputs/studio of this repository); BNS_STUDIO_AUTO_IMPORT
-= 1 or 0 forces it on or off.
+A report is written as `running` before the import starts and again when it ends; one import into a database
+runs at a time across processes (bns_studio.migration.lock: the command line, another server). At server start,
+reports left `running` by a process that was killed are marked `interrupted` and, with the automatic import on,
+the import starts again (it is idempotent and continues where the files were not yet recorded); when the database
+holds no import yet, the first import starts in the background (never blocking start-up). The automatic import is
+on for the studio's own database (outputs/studio of this repository); BNS_STUDIO_AUTO_IMPORT = 1 or 0 forces it on
+or off.
 """
 
 from __future__ import annotations
@@ -27,7 +31,8 @@ from bns.runtime import PROJECT_ROOT
 from bns_studio.database import Database, uuid7
 from bns_studio.database.models import ImportRecord
 from bns_studio.errors import ApiError
-from bns_studio.migration.report import Report, list_reports, read_report
+from bns_studio.migration import lock
+from bns_studio.migration.report import Report, list_reports, mark_interrupted, read_report
 from bns_studio.settings import Settings
 
 router = APIRouter(prefix="/api/v1/migration", tags=["migration"])
@@ -117,9 +122,12 @@ class MigrationStarted(BaseModel):
 
 # ------------------------------------------------------------------ the background runner
 class ImportRunning(RuntimeError):
-    def __init__(self, migration_id: str):
+    def __init__(self, migration_id: str | None):
         super().__init__(migration_id)
         self.migration_id = migration_id
+
+
+INTERRUPTED = "the process running this import stopped before it finished (found at the next server start)"
 
 
 class LegacyImports:
@@ -144,8 +152,11 @@ class LegacyImports:
         with self.lock:
             if self.thread is not None and self.thread.is_alive() and self.report is not None:
                 raise ImportRunning(self.report.migration_id)
+            if lock.busy(self.db.path):
+                raise ImportRunning(None)            # another process (the command line, another server)
             report = Report(migration_id=uuid7(), root=str(Path(self.settings.root).resolve()),
                             database=str(self.db.path), dry_run=dry_run)
+            report.write(self.reports_dir)           # `running` on disk: a killed server leaves a trace
             self.report, self.cancel = report, threading.Event()
             self.thread = threading.Thread(target=self._work, args=(report, dry_run), daemon=True,
                                            name=f"legacy-import-{report.migration_id[:8]}")
@@ -156,8 +167,9 @@ class LegacyImports:
         from bns_studio.migration.importer import run_import
 
         try:
-            run_import(self.settings.root, self.db, self.reports_dir, report=report, dry_run=dry_run,
-                       backup_dir=Path(self.settings.data_dir) / "backups", cancel=self.cancel)
+            with lock.import_lock(self.db.path):
+                run_import(self.settings.root, self.db, self.reports_dir, report=report, dry_run=dry_run,
+                           backup_dir=Path(self.settings.data_dir) / "backups", cancel=self.cancel)
         except Exception as exc:                      # the import itself records phase errors; this is the rest
             log.exception("legacy import %s failed", report.migration_id)
             report.state, report.error = "failed", f"{type(exc).__name__}: {exc}"
@@ -195,14 +207,18 @@ def install(app: FastAPI) -> None:
     app.state.legacy_imports = LegacyImports(app.state.settings, app.state.db)
 
     def first_import(app: FastAPI) -> None:
-        if not auto_import_enabled(app.state.settings):
-            return
         runner: LegacyImports = app.state.legacy_imports
         try:
-            if runner.has_imports():
+            stale = [] if lock.busy(runner.db.path) else mark_interrupted(runner.reports_dir, INTERRUPTED)
+            if stale:
+                log.warning("legacy import(s) %s were interrupted by a stopped process", ", ".join(stale))
+            if not auto_import_enabled(app.state.settings):
+                return
+            if runner.has_imports() and not stale:
                 return
             report = runner.start()
-            log.info("no legacy import yet: import %s started in the background", report.migration_id)
+            log.info("legacy import %s started in the background (%s)", report.migration_id,
+                     "continuing an interrupted import" if stale else "no import yet")
         except Exception:                             # never block or break start-up
             log.exception("the first legacy import could not be started")
 
@@ -221,7 +237,22 @@ def _report(runner: LegacyImports, data: dict, checksums: bool = True) -> Migrat
     d.setdefault("checksum_count", len(data.get("checksums") or []))
     files = [runner.reports_dir / f"{d['migration_id']}{ext}" for ext in (".md", ".json")]
     d["report_files"] = [str(p) for p in files if p.is_file()]
+    root = Path(runner.settings.root)
+    for key in ("root", "database", "backup"):
+        d[key] = _shown(d.get(key), root)
+    d["report_files"] = [_shown(p, root) for p in d["report_files"]]
     return MigrationReport(**d)
+
+
+def _shown(path: str | None, root: Path) -> str | None:
+    """A path as the API shows it: relative to the project root (`.` for the root), else only its name."""
+    if not path:
+        return path
+    try:
+        rel = Path(path).resolve().relative_to(root.resolve()).as_posix()
+        return rel or "."
+    except (ValueError, OSError):
+        return Path(path).name
 
 
 def _item(d: dict) -> MigrationListItem:
@@ -242,8 +273,9 @@ def start_import(request: Request, body: MigrationRequest | None = None) -> Migr
     try:
         report = _runner(request).start(dry_run=bool(body and body.dry_run))
     except ImportRunning as exc:
-        raise ApiError(409, "migration_running", "A legacy import is already running",
-                       {"migration_id": exc.migration_id}) from exc
+        message = ("A legacy import is already running" if exc.migration_id else
+                   "Another process (the command line or another server) is importing into this database")
+        raise ApiError(409, "migration_running", message, {"migration_id": exc.migration_id}) from exc
     return MigrationStarted(migration_id=report.migration_id,
                             report_url=f"/api/v1/migration/imports/{report.migration_id}")
 

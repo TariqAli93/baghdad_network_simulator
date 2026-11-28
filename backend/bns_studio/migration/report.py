@@ -183,3 +183,24 @@ def read_report(folder: Path, migration_id: str) -> dict | None:
         return json.loads(p.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
+
+
+def mark_interrupted(folder: Path, warning: str) -> list[str]:
+    """Reports left `running` by a process that ended without finishing (a killed server or command line) become
+    `interrupted`, with `warning`; returns their ids. Only while no process holds the import lock (migration.lock)."""
+    out = []
+    for d in list_reports(folder):
+        if d.get("state") != "running":
+            continue
+        d["state"], d["phase"] = "interrupted", None
+        d["warnings"] = [*(d.get("warnings") or []), warning]
+        js = Path(folder) / f"{d['migration_id']}.json"
+        tmp = js.with_suffix(".json.tmp")
+        tmp.write_text(json.dumps(d, indent=1, ensure_ascii=False, allow_nan=False), encoding="utf-8")
+        tmp.replace(js)
+        try:
+            js.with_suffix(".md").write_text(markdown(d), encoding="utf-8")
+        except (KeyError, TypeError, ValueError):     # a report from an older writer: the JSON is the record
+            pass
+        out.append(d["migration_id"])
+    return out

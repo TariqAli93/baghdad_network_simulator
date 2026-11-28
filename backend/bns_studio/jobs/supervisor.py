@@ -10,13 +10,19 @@
   the terminal line; every new log line becomes a job event (numbered by its line, so nothing is recorded twice,
   also across restarts); a checkpoint is recorded when the WORKLOAD line appears and whenever the committed-trace
   count changes; the heartbeat is refreshed; progress events are published at most every 0.5 s.
-- **Terminal states**: DONE with OUTPUT → completed (the new run is imported when the importer exists);
+- **Terminal states**: DONE with OUTPUT → completed (the new run is imported and linked on a thread of its own, so
+  a long import never holds the supervision or lets the lease expire);
   CANCELLED → cancelled; ERROR / Traceback, DONE without OUTPUT, or a process that ended without a final line →
   failed with the recorded error (the log stays in the job events).
 - **Recovery at start**: running/cancelling jobs whose process is alive (control._alive: pid and start time, so a
   reused pid is not mistaken for the run) are re-attached; dead ones are completed / cancelled / failed from
   their log, or interrupted when the log has no final line. Workspace run folders that the table does not know yet
-  (Streamlit runs, history) are adopted as jobs; a live one is then supervised.
+  (Streamlit runs, history) are adopted as jobs; a live one is then supervised. Completed jobs whose run was never
+  linked (a stop between the end of the run and its import, a failed import, adopted runs) are imported and linked
+  at start and after each adoption (once per job and server process).
+- **A cancel that does not take effect**: a run still alive CANCEL_GRACE_SECONDS after its cancel request (its
+  evaluation, which is not interruptible, hangs) is terminated with its worker processes (only the process whose pid
+  and start time the job recorded) and the job is cancelled with the reason; committed traces stay in the cache.
 - **Single supervisor**: a lease row in app_settings (owner, pid, process start time, heartbeat) taken by a
   compare-and-set UPDATE. A second server process on the same database finds a fresh lease held by a live process
   and stays passive (it serves the API and queues jobs; the owner starts them). The studio is meant to run as one
@@ -29,6 +35,8 @@ from __future__ import annotations
 import json
 import logging
 import os
+import queue
+import re
 import threading
 import time
 from datetime import UTC, datetime
@@ -36,6 +44,7 @@ from pathlib import Path
 
 import psutil
 from sqlalchemy import delete, func, select, text, update
+from sqlalchemy.exc import OperationalError
 
 from bns.app import control
 from bns.app import workspace_runs as wr
@@ -44,7 +53,8 @@ from bns_studio.database.models import Event, Job, JobCheckpoint, JobEvent, utcn
 from bns_studio.jobs import requests as rq
 from bns_studio.jobs import runlog
 from bns_studio.jobs import states as st
-from bns_studio.jobs.manager import JobManager, brief, normalise_utc, retrying
+from bns_studio.jobs.manager import JobManager, brief, normalise_utc, retrying, seconds_between
+from bns_studio.migration import lock as import_lock
 
 log = logging.getLogger("bns_studio.jobs")
 
@@ -55,6 +65,8 @@ PROGRESS_EVENT_SECONDS = 0.5
 ADOPT_SECONDS = 30.0
 PRUNE_SECONDS = 600.0
 KEEP_EVENTS = 50_000                 # the stream keeps this many events; an older Last-Event-ID gets `reset`
+CANCEL_GRACE_SECONDS = 600.0         # a cancelled run still alive after this is terminated
+RUN_KEY = re.compile(r"[A-Za-z0-9][A-Za-z0-9._+\-]{0,239}")     # a run folder's name (no glob characters)
 # compare-and-set of the lease: the update applies only if nobody changed the row since it was read
 CAS = text("UPDATE app_settings SET value = :v, updated_at = :t WHERE key = :k AND value = :old")
 
@@ -68,6 +80,43 @@ def relative(root: Path, folder: Path) -> str:
         return Path(folder).resolve().relative_to(Path(root).resolve()).as_posix()
     except ValueError:
         return Path(folder).as_posix()
+
+
+def server_holding(db) -> dict | None:
+    """The lease record of a studio server process that is still alive on this database (whatever its heartbeat:
+    a server between two ticks still uses the database), or None. A stopped server's record names a dead process."""
+    try:
+        with db.engine.connect() as c:
+            raw = c.execute(text("SELECT value FROM app_settings WHERE key = :k"), {"k": LOCK_KEY}).scalar()
+    except OperationalError:                        # no schema yet: no server has used this database
+        return None
+    try:
+        held = json.loads(raw) if isinstance(raw, str) else dict(raw or {})
+    except ValueError:
+        return None
+    pid, started = int(held.get("pid") or 0), str(held.get("process_started_utc") or "")
+    if pid and pid != os.getpid() and control._alive(pid, started):
+        return held
+    return None
+
+
+def terminate_tree(pid: int, started_utc: str) -> bool:
+    """Kill a run process and its worker processes, only if `pid` still names the process started at
+    `started_utc` (a reused pid is never killed). True when it was killed."""
+    try:
+        proc = psutil.Process(int(pid))
+        if abs(proc.create_time() - datetime.fromisoformat(started_utc).timestamp()) >= 30:
+            return False
+        procs = [*proc.children(recursive=True), proc]
+    except (psutil.Error, ValueError, TypeError):
+        return False
+    for p in procs:
+        try:
+            p.kill()
+        except psutil.Error:
+            pass
+    psutil.wait_procs(procs, timeout=10)
+    return True
 
 
 def outcome(run: wr.RunState) -> tuple[str, str | None] | None:
@@ -97,6 +146,9 @@ class Supervisor:
         self._published: dict[str, float] = {}    # time of the last progress event, per job
         self._pending: set[str] = set()           # progress recorded but not yet published (throttled)
         self._last_adopt = self._last_prune = 0.0
+        self._links: queue.Queue[tuple[str, Path]] = queue.Queue()    # finished runs to import and link
+        self._linker: threading.Thread | None = None
+        self._link_tried: set[str] = set()        # jobs the sweep has handed to the linker (once per process)
         self.ticks = 0
         self.last_error: str | None = None
 
@@ -107,12 +159,15 @@ class Supervisor:
             return
         self._stop.clear()
         self._thread = threading.Thread(target=self._run, name="bns-job-supervisor", daemon=True)
+        self._linker = threading.Thread(target=self._link_loop, name="bns-run-linker", daemon=True)
         self._thread.start()
+        self._linker.start()
 
     def stop(self, timeout: float = 15.0) -> None:
         self._stop.set()
-        if self._thread:
-            self._thread.join(timeout)
+        for thread in (self._thread, self._linker):
+            if thread:
+                thread.join(timeout)
         self._release()
 
     def _run(self) -> None:
@@ -134,9 +189,11 @@ class Supervisor:
         now = time.monotonic()
         if not self._recovered:
             self.recover()
+            self.link_pending()
             self._recovered = True
         if now - self._last_adopt >= ADOPT_SECONDS:
             self.adopt()
+            self.link_pending()
             self._last_adopt = now
         with self.db.session() as s:
             live = list(s.scalars(select(Job.id).where(Job.state.in_(st.LIVE)).order_by(Job.created_at)))
@@ -260,6 +317,7 @@ class Supervisor:
             if job is None or job.state not in st.LIVE:
                 return None
             folder_rel, state = job.legacy_folder, job.state
+            pid, started, cancel_at = job.pid, job.process_started_utc, job.cancel_requested_at
         if not folder_rel:                          # claimed; the start is being recorded by this thread
             return None
         folder = self.root / folder_rel
@@ -279,6 +337,11 @@ class Supervisor:
             return self._finish(job_id, result[0], result[1], run, lines, start)
         if state == st.CANCELLING and not (folder / "cancel").exists():
             wr.cancel(folder)                       # a cancel committed just before a crash
+        overdue = state == st.CANCELLING and (seconds_between(cancel_at) or 0.0) > CANCEL_GRACE_SECONDS
+        if overdue and pid and started and terminate_tree(int(pid), started):
+            reason = (f"terminated: the run was still running {int(CANCEL_GRACE_SECONDS)} s after the cancel request "
+                      "(traces committed before stay in the cache)")
+            return self._finish(job_id, st.CANCELLED, None, run, lines, start, reason=reason)
         self._progress(job_id, run, lines, start)
         return None
 
@@ -335,7 +398,7 @@ class Supervisor:
             self._committed[job_id] = run.committed
 
     def _finish(self, job_id: str, to: str, error: str | None, run: wr.RunState | None, lines: list[str],
-                start: int) -> str | None:
+                start: int, *, reason: str | None = None) -> str | None:
         _, committed_before = self._cursor(job_id)
         with self.db.session() as s:
             job = s.get(Job, job_id)
@@ -349,21 +412,67 @@ class Supervisor:
                 self._checkpoint(s, job, run, committed_before)
                 if run.output:
                     fields["output_run_key"] = Path(run.output).name
-            if to == st.COMPLETED and job.state == st.CANCELLING:
+            if reason is None and to == st.COMPLETED and job.state == st.CANCELLING:
                 reason = "the cancel came during evaluation, which is not interruptible; the run completed"
-            else:
+            elif reason is None:
                 reason = error if to in (st.FAILED, st.INTERRUPTED) else None
             self.m.transition(s, job, to, reason=reason, **fields)
             output = Path(run.output) if run is not None and run.output else None
         self._lines[job_id] = start + len(lines)
         self._pending.discard(job_id)
         if to == st.COMPLETED and output is not None:
-            self.link_run(job_id, output)
+            self._link_later(job_id, output)
         return to
 
+    # ------------------------------------------------------------------ importing finished runs
+
+    def _link_later(self, job_id: str, run_folder: Path) -> None:
+        """On the linker thread while the supervisor runs; at once when it is driven directly (tests, tools)."""
+        if self._linker is not None and self._linker.is_alive():
+            self._links.put((job_id, Path(run_folder)))
+        else:
+            self.link_run(job_id, Path(run_folder))
+
+    def _link_loop(self) -> None:
+        while not self._stop.is_set():
+            try:
+                job_id, folder = self._links.get(timeout=0.5)
+            except queue.Empty:
+                continue
+            try:
+                self.link_run(job_id, folder)
+            except Exception:                       # noqa: BLE001 - logged; the next start's sweep tries again
+                log.exception("linking the run of job %s failed", job_id)
+
+    def run_folder(self, run_key: str) -> Path | None:
+        """The run folder of a recorded output run key (outputs/runs/<mode>/<key>), or None."""
+        if not RUN_KEY.fullmatch(run_key or ""):
+            return None
+        base = self.root / "outputs" / "runs"
+        found = sorted(p for p in base.glob(f"*/{run_key}") if p.is_dir()) if base.is_dir() else []
+        return found[0] if found else None
+
+    def link_pending(self) -> int:
+        """Completed jobs that recorded their output run but have none linked: handed to the linker, once per job
+        and server process (a folder without a manifest is not retried at every adoption). Returns how many."""
+        with self.db.session() as s:
+            rows = [(j.id, j.output_run_key) for j in s.scalars(
+                select(Job).where(Job.state == st.COMPLETED, Job.output_run_key.is_not(None), Job.run_id.is_(None))
+                .order_by(Job.created_at))]
+        n = 0
+        for job_id, key in rows:
+            if job_id in self._link_tried:
+                continue
+            self._link_tried.add(job_id)
+            folder = self.run_folder(key)
+            if folder is not None:
+                self._link_later(job_id, folder)
+                n += 1
+        return n
+
     def link_run(self, job_id: str, run_folder: Path) -> str | None:
-        """Import the finished run into the studio database (bns_studio.migration.importer.import_run, when it
-        exists) and record its id on the job."""
+        """Import the finished run into the studio database (bns_studio.migration.importer.import_run) and record
+        its id on the job. Deferred to a later sweep while another process imports into the database."""
         try:
             from bns_studio.migration import importer  # written by the migration engineer
             import_run = importer.import_run
@@ -376,7 +485,12 @@ class Supervisor:
             retrying(note_missing)
             return None
         try:
-            result = import_run(self.db, self.root, Path(run_folder))
+            with import_lock.import_lock(self.db.path):
+                result = import_run(self.db, self.root, Path(run_folder))
+        except import_lock.ImportBusy:
+            self._link_tried.discard(job_id)        # the next sweep tries again
+            log.info("run of job %s not imported yet: another process is importing", job_id)
+            return None
         except Exception as exc:                    # noqa: BLE001 - the run folder exists either way
             log.exception("importing run %s failed", run_folder)
             message = f"run import failed: {exc}"

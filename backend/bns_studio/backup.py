@@ -85,11 +85,25 @@ def legacy_snapshot(root: Path, out_dir: Path, folders: tuple[str, ...] = LEGACY
     return manifest
 
 
+def _claim(path: Path) -> Path:
+    """Create `path`, or `<stem>-2<suffix>`, `-3`, ... when it exists (two backups in one second): exclusively,
+    so a backup never overwrites a file."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    for n in range(1, 1000):
+        candidate = path if n == 1 else path.with_name(f"{path.stem}-{n}{path.suffix}")
+        try:
+            with open(candidate, "xb"):
+                return candidate
+        except FileExistsError:
+            continue
+    raise BackupError(f"no free backup name next to {path}")
+
+
 def database_backup(db_path: Path, out_dir: Path) -> Path:
     """A consistent copy of a live SQLite database (online backup API), then an integrity check of the copy."""
     if not Path(db_path).exists():
         raise BackupError(f"no database at {db_path}")
-    target = _new_file(Path(out_dir) / f"{Path(db_path).stem}-{_stamp()}.sqlite")
+    target = _claim(Path(out_dir) / f"{Path(db_path).stem}-{_stamp()}.sqlite")
     src = sqlite3.connect(f"file:{Path(db_path).as_posix()}?mode=ro", uri=True)
     dst = sqlite3.connect(target)
     try:
