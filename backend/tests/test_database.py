@@ -44,7 +44,7 @@ def _experiment(s, legacy_id="exp-1") -> Experiment:
 
 
 def test_the_schema_is_created_once_and_sound(db):
-    assert dbe.current_revision(db) == dbe.head_revision() == "0003"
+    assert dbe.current_revision(db) == dbe.head_revision() == "0004"
     again = upgrade(db)
     assert again["from"] == again["to"] and again["backup"] is None          # idempotent
     report = integrity(db)
@@ -167,7 +167,7 @@ def test_uuid7_is_time_ordered_and_valid():
 
 def test_the_application_migrates_its_database_at_start(client, settings):
     body = client.get("/api/v1/health").json()
-    assert body["database"] == {"revision": "0003", "journal_mode": "wal"}
+    assert body["database"] == {"revision": "0004", "journal_mode": "wal"}
     assert settings.database_path.exists()
 
 
@@ -209,7 +209,7 @@ def test_revision_0002_keeps_every_row_while_rebuilding_buildings(tmp_path):
         conn.exec_driver_sql("INSERT INTO buildings_rtree VALUES (7, 44.40, 44.41, 33.32, 33.33)")
         conn.commit()
     report = upgrade(d)
-    assert report["from"] == "0001" and report["to"] == "0003" and report["backup"]
+    assert report["from"] == "0001" and report["to"] == "0004" and report["backup"]
     with d.engine.connect() as conn:
         assert conn.exec_driver_sql("SELECT COUNT(*) FROM building_height_history").scalar() == 1
         assert conn.exec_driver_sql("SELECT piece FROM buildings WHERE id = 7").scalar() == 0

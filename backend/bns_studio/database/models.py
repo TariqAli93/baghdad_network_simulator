@@ -169,6 +169,46 @@ class BuildingHeightHistory(Base):
     recorded_at: Mapped[str] = _created()
 
 
+class BuildingObservation(Base):
+    """A field or desk observation of a building's height (A12), kept apart from the scene's recorded heights: it
+    enters a dataset only through a rebuild with the core's observation rules (method classes of
+    configs/study_area.yaml), which makes a new scene variant; nothing here changes an existing scene."""
+    __tablename__ = "building_observations"
+    id: Mapped[str] = _id()
+    study_area_id: Mapped[str] = mapped_column(ForeignKey("study_areas.id", ondelete="CASCADE"), index=True)
+    building_key: Mapped[str] = mapped_column(String(128), index=True)
+    height_m: Mapped[float | None] = mapped_column(Float)
+    levels: Mapped[int | None] = mapped_column(Integer)
+    # measured | documented | storey_count | visual_estimate (the core's method classes)
+    method_class: Mapped[str] = mapped_column(String(24))
+    uncertainty_m: Mapped[float | None] = mapped_column(Float)
+    source: Mapped[str] = mapped_column(Text, default="")
+    note: Mapped[str] = mapped_column(Text, default="")
+    observed_at: Mapped[str | None] = mapped_column(String(40))
+    observer: Mapped[str] = mapped_column(String(80), default="")
+    photo_artifact_id: Mapped[str | None] = mapped_column(ForeignKey("artifacts.id", ondelete="SET NULL"))
+    priority: Mapped[str | None] = mapped_column(String(8))         # worklist priority (P0, P1, P2, S) when listed
+    status: Mapped[str] = mapped_column(String(16), default="recorded")   # recorded | exported | superseded
+    created_at: Mapped[str] = _created()
+    revision: Mapped[int] = mapped_column(Integer, default=1)
+    __mapper_args__ = {"version_id_col": revision}
+    __table_args__ = (CheckConstraint(
+        "method_class IN ('measured', 'documented', 'storey_count', 'visual_estimate')", name="method_class"),)
+
+
+class Draft(Base):
+    """Unsaved edits of an experiment (autosave, A9): recovered after a crash or a closed tab; never a result and
+    never read by a run (runs use saved experiments only)."""
+    __tablename__ = "drafts"
+    id: Mapped[str] = _id()
+    experiment_legacy_id: Mapped[str] = mapped_column(String(160), unique=True)
+    base_modified_utc: Mapped[str | None] = mapped_column(String(40))   # the saved version the draft started from
+    payload: Mapped[dict[str, Any]] = mapped_column(JSON)
+    updated_at: Mapped[str] = mapped_column(String(40), default=utcnow, onupdate=utcnow)
+    revision: Mapped[int] = mapped_column(Integer, default=1)
+    __mapper_args__ = {"version_id_col": revision}
+
+
 # ------------------------------------------------------------------ technologies and radio profiles
 
 class Technology(Base):
