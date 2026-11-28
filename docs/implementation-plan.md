@@ -1254,3 +1254,30 @@ lifts the feature freeze for new code in `backend/` and `frontend/` only, `app/`
   for one run), beside the 4 experiments deleted at 18:48; the surviving files are exactly the git-ignored ones.
   Nothing was restored; the acceptance runs of `docs/simulation-workspace.md` §11.1 are among them.
 - Next: Phase 1, the interactive prototype of the seven screens, then the visual approval gate.
+
+## Local Web Studio — Phase 1: interactive prototype and design system (2026-11-28) — awaiting visual approval
+
+Record: `docs/web-studio/phase1-prototype.md`, `design-system.md`, screenshots in `docs/web-studio/prototype/`
+(24: every screen in Arabic light, Arabic dark and English light, 1440×900, from the production build).
+
+- API over the legacy data (28 operations in the OpenAPI document: read-only endpoints, jobs, geometry validation and a stateless station placement through `bns.app.workspace`; nothing computed in the backend; binary Float32 grids with
+  georeferencing and SHA-256; OpenAPI → Orval TypeScript client).
+- Frontend `frontend/`: Vue 3.5 + TypeScript 6 (strict), Vite 8, Vuetify 4.3 + Tailwind 4.3 (`tw:` prefix, no
+  Preflight, one cascade-layer order declared in `index.html`, Sass settings for density), Pinia, Vue Query,
+  vue-i18n (Arabic RTL default, English), Lucide, MapLibre 6 (2D/3D), Terra Draw, ECharts 6 (SVG). The seven
+  screens with real data; Simulation Studio with recorded grids on the map, metrics, CDFs, cell and building
+  inspection, mixed-generation stations, local editing with undo/redo, real job start for saved experiments.
+  Screens 1–2, 4 and 5–7 were built by two delegated engineers in separate folders and reviewed; defects they
+  found in shared code (kept-alive toolbars and shortcuts, a missing "Simulation results" class) were fixed.
+- Production details fixed: cascade-layer order before any stylesheet, `.mjs` served as JavaScript, `blob:` in
+  the CSP's `connect-src`, MapLibre worker as an asset, third-party CSS in a `vendor` layer.
+- Tests (development PC): `uv run pytest` 649 passed (563 legacy unit + 86 backend), `uv run ruff check backend`
+  clean; frontend `pnpm typecheck` clean, `pnpm lint` clean, `pnpm test` 59 passed (10 files), Playwright 19
+  passed against the production build (every screen in both languages without console errors, studio results,
+  keyboard, CSRF refusal). `-m app` and `-m engine` were run in Phase 0 (66 and 7 passed); no core change since.
+- Bundle (production): JavaScript + CSS 3.7 MB, 1.04 MB gzip; MapLibre 320 kB and its worker 156 kB gzip,
+  ECharts 227 kB gzip, each loaded only by the screens that need them.
+- Not done in Phase 1 (by design): persistence (SQLite), SSE, saving edits, PMTiles basemap, drawing → scene
+  build, exports; listed per screen with their phase in the interface.
+- Gate: visual approval by the user before production UI work (Phase 3); Phase 2 (backend, database, jobs,
+  migration) follows the approval.

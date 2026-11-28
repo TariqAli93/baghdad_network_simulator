@@ -77,7 +77,7 @@ function download(kind: 'svg' | 'png'): void {
     <VChart ref="chart" :option="themed" autoresize class="tw:h-full tw:w-full" />
     <v-menu location="bottom end">
       <template #activator="{ props: menu }">
-        <v-btn v-bind="menu" icon size="x-small" variant="text" class="chart__export" :aria-label="t('common.details')"><Download :size="13" /></v-btn>
+        <v-btn v-bind="menu" icon size="x-small" variant="text" class="chart__export" :aria-label="t('common.exportFigure')" :title="t('common.exportFigure')"><Download :size="13" /></v-btn>
       </template>
       <v-list density="compact" class="tw:border tw:border-line">
         <v-list-item title="SVG" @click="download('svg')" />

@@ -140,14 +140,12 @@
     "diff": {
       "title": "Difference B − A",
       "legend": "B − A",
-      "statistic": "Display statistic of the difference grid",
+      "statistic": "Difference map cells",
       "notDrawn": "Not available: the difference map was refused.",
-      "median": "Median",
-      "mean": "Mean",
       "cells": "Cells",
       "noPath": "No path in A or B",
       "onlyOne": "Outdoor in one run only",
-      "note": "Over the cells that are outdoor and reached in both runs. A display statistic, not a result of either run.",
+      "note": "The difference map shows B − A cell by cell for display only. Statistics of a difference are computed by the scientific core in phase 4, not in the browser.",
       "noPathLegend": "no path in A or B",
       "range": "Symmetric range: 99th percentile of {'|'}B − A{'|'}.",
       "refusedHint": "Side-by-side maps stay available; choose runs on the same receiver grid to see a difference."

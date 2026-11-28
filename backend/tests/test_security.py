@@ -80,3 +80,53 @@ def test_module_workers_are_served_as_javascript(client, settings):
     with TestClient(create_app(settings), base_url="http://127.0.0.1:8600") as c:
         r = c.get("/assets/worker.mjs")
     assert r.status_code == 200 and r.headers["content-type"].startswith("text/javascript")
+
+
+def test_no_request_path_reaches_the_filesystem(client, settings, monkeypatch):
+    """Windows resolves //host/share paths over SMB: the static handlers must never resolve a requested path."""
+    import pathlib
+    import time
+
+    settings.static_dir.mkdir(parents=True, exist_ok=True)
+    (settings.static_dir / "index.html").write_text("<!doctype html><title>studio</title>", encoding="utf-8")
+    (settings.static_dir / "assets").mkdir(exist_ok=True)
+    (settings.static_dir / "assets" / "app-1.js").write_text("1", encoding="utf-8")
+    touched: list[str] = []
+    for name in ("resolve", "is_file", "exists", "stat"):
+        original = getattr(pathlib.Path, name)
+
+        def spy(self, *a, _original=original, **k):
+            touched.append(str(self))
+            return _original(self, *a, **k)
+        monkeypatch.setattr(pathlib.Path, name, spy)
+    for path in ("///192.0.2.2/share/x.txt", "/%5C%5C192.0.2.1%5Cshare%5Cx.txt", "/assets/%5C%5C192.0.2.3%5Cs%5Cx",
+                 "/assets/..%5C..%5Cpyproject.toml", "/C:/Windows/win.ini", "/%2F%2F192.0.2.4/s/x"):
+        t = time.perf_counter()
+        r = client.get(path)
+        assert time.perf_counter() - t < 2.0
+        assert "pyproject" not in r.text and "[fonts]" not in r.text
+    assert not [p for p in touched if "192.0.2" in p or "Windows" in p], touched
+    assert client.get("/assets/app-1.js").text == "1"
+    assert client.get("/assets/app-1.js").headers["cache-control"].endswith("immutable")
+
+
+def test_oversized_bodies_are_refused(settings):
+    from dataclasses import replace
+
+    from fastapi.testclient import TestClient
+
+    from bns_studio.main import create_app
+    small = replace(settings, max_upload_bytes=1000)
+    with TestClient(create_app(small), base_url="http://127.0.0.1:8600") as c:
+        r = c.post("/api/v1/jobs", content="x" * 1001, headers={"x-csrf-token": settings.session_token,
+                                                                "content-type": "application/json"})
+    assert r.status_code == 413 and r.json()["error"]["code"] == "too_large"
+
+
+def test_an_inline_experiment_names_only_existing_things(client, settings):
+    exp = {"experiment_id": "x", "name": "x", "area": "tahrir_bab_al_sharqi_study", "variant": "\\host\\share",
+           "profile": "preview", "cell_size_m": 25.0, "rays_per_site": 100000000, "backend": "cpu", "rx_height_m": 1.5,
+           "radio": {}, "carriers": [{"id": "lte_1800"}], "stations": []}
+    r = client.post("/api/v1/jobs", json={"experiment": exp, "carriers": ["lte_1800"]},
+                    headers={"x-csrf-token": settings.session_token})
+    assert r.status_code == 422 and "variant" in r.json()["error"]["details"]["fields"]

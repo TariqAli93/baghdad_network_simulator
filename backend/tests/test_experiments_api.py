@@ -67,3 +67,29 @@ def test_explicit_station_carriers_are_derived_per_carrier(client):
 @pytest.mark.parametrize("bad", ["..", "%2e%2e", "..%5C..%5Cconfigs%5Capprovals", "no-such-experiment", ".deleted"])
 def test_unknown_or_traversing_experiment_ids_answer_404(client, bad):
     assert client.get(f"/api/v1/experiments/{bad}").status_code == 404
+
+
+def test_placement_snaps_a_station_to_a_roof_with_the_experiments_template(client, settings):
+    """bns.app.workspace.place decides; the response is not saved anywhere."""
+    from studio_data import EXPERIMENT as DEMO_EXPERIMENT
+    detail = client.get(f"/api/v1/experiments/{DEMO_EXPERIMENT}").json()
+    s1 = next(s for s in detail["stations"] if s["lon"] is not None)
+    before = (settings.root / "outputs" / "experiments" / f"{DEMO_EXPERIMENT}.json").read_bytes()
+    r = client.post(f"/api/v1/experiments/{DEMO_EXPERIMENT}/placement", json={"lon": s1["lon"], "lat": s1["lat"]},
+                    headers={"x-csrf-token": settings.session_token})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["station"]["mount"] == "rooftop" and body["station"]["building_id"]
+    # the template's values (the demonstration keeps the research baseline)
+    assert body["station"]["tx_power_dbm"] == body["template"]["tx_power_dbm"] == 46.0
+    assert body["template"]["pattern"] == "tr38901"
+    assert body["station"]["antenna_height_m"] > body["station"]["roof_height_m"]
+    assert (settings.root / "outputs" / "experiments" / f"{DEMO_EXPERIMENT}.json").read_bytes() == before
+
+
+def test_placement_refusals_come_from_the_core(client, settings):
+    from studio_data import EXPERIMENT as DEMO_EXPERIMENT
+    # far outside the study area
+    r = client.post(f"/api/v1/experiments/{DEMO_EXPERIMENT}/placement", json={"lon": 44.6, "lat": 33.5},
+                    headers={"x-csrf-token": settings.session_token})
+    assert r.status_code == 422 and r.json()["error"]["code"].startswith("placement_")

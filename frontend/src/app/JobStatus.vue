@@ -17,7 +17,7 @@ const progress = computed(() => (running.value && running.value.total ? running.
 <template>
   <v-menu location="bottom end" :close-on-content-click="false">
     <template #activator="{ props }">
-      <button v-bind="props" type="button" class="job tw:flex tw:h-7 tw:min-w-0 tw:items-center tw:gap-2 tw:rounded-control tw:px-2 tw:text-xs" :class="{ 'job--running': running }">
+      <button v-bind="props" type="button" class="job tw:flex tw:h-7 tw:min-w-0 tw:items-center tw:gap-2 tw:rounded-control tw:px-2 tw:text-xs" :class="{ 'job--running': running }" :aria-label="running ? `${t('job.running')}: ${t('job.traces', { done: running.done, total: running.total })}` : t('job.idle')" aria-live="polite">
         <template v-if="running">
           <LoaderCircle :size="14" class="job__spin" />
           <span class="tw:truncate">{{ running.evaluating ? t('job.evaluating') : t('job.traces', { done: running.done, total: running.total }) }}</span>

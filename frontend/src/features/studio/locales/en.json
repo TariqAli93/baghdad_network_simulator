@@ -85,7 +85,10 @@
     "bearings": "Sector bearings",
     "mode": "Carriers",
     "modeAll": "All selected carriers (one set of values)",
-    "modeExplicit": "Own carriers (values per carrier)"
+    "modeExplicit": "Own carriers (values per carrier)",
+    "lat": "Latitude",
+    "lon": "Longitude",
+    "moveTo": "Move"
   },
   "carriers": {
     "frequency": "Frequency",
@@ -153,7 +156,11 @@
     "legendNoPath": "No path",
     "legendIndoor": "Indoor (transparent)",
     "notTraced": "This layer is not in the run",
-    "legendRunRange": "Range of this run's recorded values (display only; not comparable with other maps)"
+    "legendRunRange": "Range of this run's recorded values (display only; not comparable with other maps)",
+    "approx": "Mapped with NR constants: an approximation for candidate 6G",
+    "candidate": "candidate",
+    "logAxisNote": "Logarithmic axis: cells with a zero rate are not drawn.",
+    "rasterFailed": "The result grid could not be drawn"
   },
   "cursor": "Cursor",
   "context": {
@@ -161,5 +168,15 @@
     "inspect": "Inspect this grid cell",
     "measure": "Measure from here",
     "copy": "Copy coordinates"
+  },
+  "keyboard": {
+    "addCentre": "Add a station at the map centre",
+    "inspectCentre": "Inspect the grid cell at the map centre"
+  },
+  "placement": {
+    "outside": "The study area does not include this point.",
+    "monument": "Monuments, memorials and artworks are never transmitter sites.",
+    "rooftop_only": "This experiment places stations on roofs only: choose a building.",
+    "height_needed": "A station on open ground needs an antenna height in the experiment's template."
   }
 }

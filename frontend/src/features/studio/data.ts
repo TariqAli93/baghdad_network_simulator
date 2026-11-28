@@ -11,7 +11,7 @@ import { useGetPresentation, useListTechnologies } from '@/api/generated/catalog
 import { useGetRun, useListRuns } from '@/api/generated/runs/runs'
 import type { GridMeta, StationDerived } from '@/api/generated/model'
 import { api } from '@/api/http'
-import { useStudioStore, type WorkingStation } from '@/features/studio/store'
+import { clone, useStudioStore, type WorkingStation } from '@/features/studio/store'
 import { useUiStore } from '@/stores/ui'
 
 const FOREVER = { staleTime: Infinity, gcTime: 30 * 60_000 }
@@ -65,7 +65,8 @@ export function useStudioData() {
     (detail) => {
       if (!detail) return
       const raw = (detail.config.stations ?? []) as Record<string, unknown>[]
-      studio.load(detail.experiment_id, detail.stations.map((s) => working(s, raw.find((r) => r.station_id === s.station_id) ?? {})))
+      // a station without a position (its area is no longer configured) cannot be drawn: left out of the map
+      studio.load(detail.experiment_id, detail.stations.filter((s) => s.lon !== null && s.lat !== null).map((s) => working(s, raw.find((r) => r.station_id === s.station_id) ?? {})))
     },
     { immediate: true },
   )
@@ -103,24 +104,25 @@ export function useStudioData() {
   }
 }
 
-function num(v: unknown, fallback = 0): number {
+/** a recorded number; NaN (shown as "—") when the record lacks it: never a made-up value */
+function num(v: unknown, fallback = Number.NaN): number {
   return typeof v === 'number' && Number.isFinite(v) ? v : fallback
 }
 
 function working(s: StationDerived, raw: Record<string, unknown>): WorkingStation {
   const values = {
     tx_power_dbm: num(raw.tx_power_dbm),
-    pattern: String(raw.pattern ?? 'tr38901'),
-    sectors: num(raw.sectors, 3),
+    pattern: String(raw.pattern ?? ''),
+    sectors: num(raw.sectors),
     azimuth_deg: num(raw.azimuth_deg),
     downtilt_deg: num(raw.downtilt_deg),
   }
   return {
     station_id: s.station_id,
-    lon: s.lon ?? 0,
-    lat: s.lat ?? 0,
+    lon: s.lon as number,
+    lat: s.lat as number,
     enabled: s.enabled,
-    mount: String(raw.mount ?? 'rooftop'),
+    mount: String(raw.mount ?? ''),
     antenna_height_m: num(raw.antenna_height_m),
     building_id: (raw.building_id as string | null) ?? null,
     carriers_mode: s.carriers_mode === 'explicit' ? 'explicit' : 'all',
@@ -135,6 +137,7 @@ function working(s: StationDerived, raw: Record<string, unknown>): WorkingStatio
       downtilt_deg: num(c.downtilt_deg, values.downtilt_deg),
     })),
     origin: String(raw.origin ?? ''),
+    record: clone(raw),
   }
 }
 

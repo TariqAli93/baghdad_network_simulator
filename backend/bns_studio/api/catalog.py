@@ -57,8 +57,8 @@ class LayerSpec(BaseModel):
     raw_unit: str = Field(description="unit of the values in the run's arrays and the binary grids")
     display_scale: float = Field(description="display value = raw value x display_scale")
     default_range: list[float] | None = Field(
-        description="colour range in display units; null: from the data (rates: 0 to the 99th percentile of "
-                    "positive outdoor values)")
+        description="colour range in display units; null: from the data (the studio uses 0 to the recorded "
+                    "maximum; the legacy page used the 99th percentile of positive outdoor values)")
     kind: Literal["seq", "rate", "binary", "site"]
 
 

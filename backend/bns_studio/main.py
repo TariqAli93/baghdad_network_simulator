@@ -2,18 +2,22 @@
 
 Only frontend/dist is served as static content (never the data or outputs folders); any other
 non-API path answers the application's index.html so client-side routes survive a reload.
+
+Static files are served by exact name from a listing of the build folder: a request path is never handed to
+the filesystem. On Windows, resolving a path such as "//host/share/x" opens an SMB connection to that host
+(a page on any site could make the browser send that GET and leak the user's NTLM credentials).
 """
 
 from __future__ import annotations
 
 import mimetypes
+import re
 from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.routing import APIRoute
-from fastapi.staticfiles import StaticFiles
 
 import bns_studio
 from bns_studio import errors
@@ -29,8 +33,9 @@ mimetypes.add_type("text/javascript", ".mjs")
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or Settings.from_env()
     token = settings.session_token or new_token()
+    # no Swagger page: it loads from a CDN (an external dependency the CSP refuses); the contract is the JSON
     app = FastAPI(title="Baghdad Network Simulator — Local Web Studio", version=bns_studio.__version__,
-                  openapi_url="/api/v1/openapi.json", docs_url="/api/docs", redoc_url=None,
+                  openapi_url="/api/v1/openapi.json", docs_url=None, redoc_url=None,
                   generate_unique_id_function=operation_id)
     app.state.settings, app.state.token = settings, token
     errors.install(app)
@@ -47,20 +52,41 @@ def operation_id(route: APIRoute) -> str:
     return route.name
 
 
+SAFE_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,200}")
+IMMUTABLE = {"cache-control": "public, max-age=31536000, immutable"}    # hashed build file names
+
+
+def _names(folder: Path) -> dict[str, Path]:
+    """Files directly in a fixed folder of the build, by exact name (listing a fixed folder is safe)."""
+    try:
+        return {p.name: p for p in folder.iterdir() if p.is_file()}
+    except OSError:
+        return {}
+
+
 def _spa(app: FastAPI, static: Path) -> None:
     index = static / "index.html"
-    if (static / "assets").is_dir():
-        app.mount("/assets", StaticFiles(directory=static / "assets"), name="assets")
+    assets = static / "assets"
+
+    def not_found(_path: str) -> JSONResponse:
+        return JSONResponse({"error": {"code": "not_found", "message": "No such file", "details": {}}},
+                            status_code=404)
+
+    @app.get("/assets/{name}", include_in_schema=False)
+    def asset(name: str):
+        # names are matched against a fresh listing (a rebuild changes them); never joined from the request
+        found = _names(assets).get(name) if SAFE_NAME.fullmatch(name) else None
+        return FileResponse(found, headers=IMMUTABLE) if found else not_found(name)
 
     @app.get("/{path:path}", include_in_schema=False)
     def spa(path: str):
-        if path.startswith(("api/", "tiles/", "artifacts/")):
-            return JSONResponse({"error": {"code": "not_found", "message": f"No route /{path}", "details": {}}},
-                                status_code=404)
-        candidate = (static / path).resolve()
-        # top-level files of the build (favicon, fonts manifest); never anything outside the build folder
-        if path and candidate.is_file() and candidate.parent == static.resolve():
-            return FileResponse(candidate)
+        if path.startswith(("api/", "tiles/", "artifacts/", "assets/")):
+            return not_found(path)
+        # top-level files of the build (favicon) by exact name; anything else is a client-side route
+        if SAFE_NAME.fullmatch(path) and path != "index.html":
+            found = _names(static).get(path)
+            if found:
+                return FileResponse(found)
         if index.exists():
             return FileResponse(index, headers={"cache-control": "no-cache"})
         return JSONResponse({"error": {"code": "frontend_not_built",

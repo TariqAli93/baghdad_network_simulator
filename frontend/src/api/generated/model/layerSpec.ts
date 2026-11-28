@@ -7,7 +7,7 @@
 import type { LayerSpecKind } from './layerSpecKind';
 
 export interface LayerSpec {
-  /** colour range in display units; null: from the data (rates: 0 to the 99th percentile of positive outdoor values) */
+  /** colour range in display units; null: from the data (the studio uses 0 to the recorded maximum; the legacy page used the 99th percentile of positive outdoor values) */
   default_range: number[] | null;
   /** display value = raw value x display_scale */
   display_scale: number;

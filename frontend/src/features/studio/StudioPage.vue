@@ -13,7 +13,7 @@ import {
   TowerControl,
   Undo2,
 } from '@lucide/vue'
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { useCreateJob } from '@/api/generated/jobs/jobs'
@@ -32,6 +32,7 @@ import MapLegend from '@/features/studio/MapLegend.vue'
 import NetworkPanel from '@/features/studio/NetworkPanel.vue'
 import ResultsDrawer from '@/features/studio/ResultsDrawer.vue'
 import { cellAt, useGrid, useStudioData } from '@/features/studio/data'
+import { usePlacement } from '@/features/studio/placement'
 import { useStudioStore } from '@/features/studio/store'
 import { useUiStore } from '@/stores/ui'
 import { useQueryClient } from '@tanstack/vue-query'
@@ -102,21 +103,27 @@ function onBuilding(id: string | null): void {
   studio.selectedBuilding = id
 }
 
-function onAdd(lon: number, lat: number): void {
-  const template = d.config.value.template as Record<string, number> | undefined
-  studio.add(
-    lon,
-    lat,
-    {
-      tx_power_dbm: template?.tx_power_dbm ?? 46,
-      pattern: 'tr38901',
-      sectors: template?.sectors ?? 3,
-      azimuth_deg: template?.azimuth_deg ?? 0,
-      downtilt_deg: template?.downtilt_deg ?? 10,
-    },
-    d.selectedCarriers.value.map((c) => c.id),
-  )
-  studio.tool = 'select'
+// placing and moving go through the core (roof snapping, the template's values, the core's refusals)
+const placement = usePlacement()
+watch(raster.error, (e) => e && (snack.value = { text: `${t('studio.results.rasterFailed')} (${e})`, error: true }))
+watch(placement.message, (m) => {
+  if (m) snack.value = { text: m, error: true }
+  placement.message.value = null
+})
+
+async function onAdd(lon: number, lat: number): Promise<void> {
+  if (await placement.add(lon, lat, d.selectedCarriers.value.map((c) => c.id))) studio.tool = 'select'
+}
+
+async function onMoved(id: string, lon: number, lat: number): Promise<void> {
+  // a refused move leaves the station where it was: put its marker back
+  if (!(await placement.move(id, lon, lat))) mapRef.value?.syncMarkers()
+}
+
+/** keyboard alternatives to pointer-only map actions: act at the map centre (crosshair shown while focused) */
+function centre(): { lon: number; lat: number } | null {
+  const c = mapRef.value?.map?.getCenter()
+  return c ? { lon: c.lng, lat: c.lat } : null
 }
 
 // ------------------------------------------------------------------ run
@@ -153,6 +160,8 @@ useShortcuts([
   { keys: 'g', run: () => (studio.tool = 'move') },
   { keys: 'm', run: () => (studio.tool = 'measure') },
   { keys: 'p', run: () => (studio.view3d = !studio.view3d) },
+  { keys: 'shift+a', run: () => { const c = centre(); if (c) void onAdd(c.lon, c.lat) } },
+  { keys: 'i', run: () => { const c = centre(); if (c) onInspect(c.lon, c.lat) } },
   { keys: 'escape', run: () => ((studio.tool = 'select'), (studio.inspectAt = null)) },
   { keys: 'delete, backspace', when: () => !!studio.selected, run: () => studio.remove(studio.selected!) },
   { keys: 'ctrl+z', run: () => studio.undo() },
@@ -167,6 +176,8 @@ useShortcuts([
 provideCommands(() => [
   ...tools.map((tool) => ({ id: `tool-${tool.id}`, label: t(`studio.tools.${tool.id}`), hint: tool.key, icon: tool.icon, run: () => (studio.tool = tool.id) })),
   { id: 'view3d', label: t('studio.view.toggle'), hint: 'P', icon: Box, run: () => (studio.view3d = !studio.view3d) },
+  { id: 'add-centre', label: t('studio.keyboard.addCentre'), hint: 'Shift+A', icon: TowerControl, run: () => { const c = centre(); if (c) void onAdd(c.lon, c.lat) } },
+  { id: 'inspect-centre', label: t('studio.keyboard.inspectCentre'), hint: 'I', icon: Crosshair, run: () => { const c = centre(); if (c) onInspect(c.lon, c.lat) } },
   { id: 'run', label: t('studio.run.title'), hint: 'Ctrl+Enter', icon: Play, run: () => (runDialog.value = true) },
   ...d.selectedCarriers.value.map((c, i) => ({ id: `carrier-${c.id}`, label: `${t('studio.carrier')}: ${(c.frequency_hz / 1e9).toFixed(2)} GHz`, hint: String(i + 1), icon: Crosshair, run: () => (studio.carrier = c.id) })),
 ])
@@ -276,7 +287,7 @@ const attribution = computed(() => (d.variant.value.includes('3d_globfp') ? '© 
         :attribution="attribution"
         :cell-outline="cell?.outline ?? null"
         @station="(id) => ((studio.selected = id), (studio.inspectAt = null), (studio.selectedBuilding = null))"
-        @station-moved="(id, lon, lat) => studio.move(id, lon, lat)"
+        @station-moved="onMoved"
         @add="onAdd"
         @inspect="onInspect"
         @building="onBuilding"

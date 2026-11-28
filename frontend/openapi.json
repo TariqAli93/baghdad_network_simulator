@@ -1759,7 +1759,7 @@
                 "type": "null"
               }
             ],
-            "description": "colour range in display units; null: from the data (rates: 0 to the 99th percentile of positive outdoor values)",
+            "description": "colour range in display units; null: from the data (the studio uses 0 to the recorded maximum; the legacy page used the 99th percentile of positive outdoor values)",
             "title": "Default Range"
           },
           "display_scale": {
@@ -2204,6 +2204,73 @@
         "title": "NetworkSummary",
         "type": "object"
       },
+      "Placement": {
+        "properties": {
+          "lat": {
+            "title": "Lat",
+            "type": "number"
+          },
+          "lon": {
+            "title": "Lon",
+            "type": "number"
+          },
+          "station": {
+            "additionalProperties": true,
+            "description": "bns.app.workspace.Station fields, as the experiment would store it",
+            "title": "Station",
+            "type": "object"
+          },
+          "template": {
+            "additionalProperties": true,
+            "description": "the values a new station takes: the experiment's template, the research baseline for anything it does not set",
+            "title": "Template",
+            "type": "object"
+          }
+        },
+        "required": [
+          "station",
+          "lon",
+          "lat",
+          "template"
+        ],
+        "title": "Placement",
+        "type": "object"
+      },
+      "PlacementRequest": {
+        "properties": {
+          "lat": {
+            "maximum": 90.0,
+            "minimum": -90.0,
+            "title": "Lat",
+            "type": "number"
+          },
+          "lon": {
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "Lon",
+            "type": "number"
+          },
+          "station": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "the station to move, as the experiment stores it (bns.app.workspace.Station fields); omitted: a new station",
+            "title": "Station"
+          }
+        },
+        "required": [
+          "lon",
+          "lat"
+        ],
+        "title": "PlacementRequest",
+        "type": "object"
+      },
       "PlanBand": {
         "properties": {
           "all_candidates_reference": {
@@ -2308,6 +2375,17 @@
             ],
             "title": "Stop Explanation"
           },
+          "stop_explanation_ar": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stop Explanation Ar"
+          },
           "stopped_because": {
             "anyOf": [
               {
@@ -2318,6 +2396,18 @@
               }
             ],
             "title": "Stopped Because"
+          },
+          "stopped_because_ar": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "bns.i18n.recorded_text in Arabic (unchanged if unknown)",
+            "title": "Stopped Because Ar"
           },
           "target": {
             "anyOf": [
@@ -4419,6 +4509,59 @@
         ]
       }
     },
+    "/api/v1/experiments/{experiment_id}/placement": {
+      "post": {
+        "description": "Where bns.app.workspace puts a station at a map point: on a roof at its rooftop point (antenna = roof +\nmast), on open ground a hypothetical station when the template allows it; refusals are the core's own\n(outside, monument, rooftop_only, height_needed). Nothing is saved.",
+        "operationId": "place_station",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "experiment_id",
+            "required": true,
+            "schema": {
+              "title": "Experiment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlacementRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Placement"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Place Station",
+        "tags": [
+          "experiments"
+        ]
+      }
+    },
     "/api/v1/geometry/validate": {
       "post": {
         "description": "Validity, area and perimeter of a study-area outline (GeoJSON Polygon, circle or rectangle).",
@@ -4901,9 +5044,56 @@
         "responses": {
           "200": {
             "content": {
-              "application/octet-stream": {}
+              "application/octet-stream": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
             },
-            "description": "uint8 outdoor mask (1 = outdoor), [ny, nx], rows south to north"
+            "description": "uint8 outdoor mask (1 = outdoor), [ny, nx], rows south to north",
+            "headers": {
+              "X-Grid-Cell-Size-M": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Grid-Dtype": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Grid-Outdoor-Cells": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Grid-Row-Order": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Grid-Sha256": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Grid-Shape": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Grid-X0": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Grid-Y0": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
           },
           "422": {
             "content": {
@@ -4970,9 +5160,36 @@
         "responses": {
           "200": {
             "content": {
-              "application/octet-stream": {}
+              "application/octet-stream": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
             },
-            "description": "raw float32 little-endian, [ny, nx], rows south to north"
+            "description": "raw float32 little-endian, [ny, nx], rows south to north",
+            "headers": {
+              "X-Grid-Dtype": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Grid-Row-Order": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Grid-Sha256": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Grid-Shape": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
           },
           "422": {
             "content": {

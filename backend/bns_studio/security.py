@@ -55,6 +55,9 @@ class Guard:
         host = headers.get(b"host", b"").decode("latin-1")
         if _host_name(host) not in self.settings.allowed_hosts:
             return await _refuse(send, 421, "host_not_allowed", "This server answers only on its loopback address")
+        length = headers.get(b"content-length", b"")
+        if length and (not length.isdigit() or int(length) > self.settings.max_upload_bytes):
+            return await _refuse(send, 413, "too_large", "The request body is larger than the studio accepts")
         if scope["type"] == "http" and scope["method"] in UNSAFE:
             origin = headers.get(b"origin", b"").decode("latin-1")
             if origin and origin not in self.settings.allowed_origins:
@@ -71,7 +74,19 @@ class Guard:
                 message["headers"] = list(message["headers"]) + [(k, v) for k, v in HEADERS if k not in present]
             await send(message)
 
-        await self.app(scope, receive, send_with_headers)
+        limit, received = self.settings.max_upload_bytes, 0
+
+        async def receive_limited():
+            # bodies without a Content-Length (chunked) are counted as they arrive
+            nonlocal received
+            message = await receive()
+            if message["type"] == "http.request":
+                received += len(message.get("body", b""))
+                if received > limit:
+                    raise ValueError("request body over the studio's limit")
+            return message
+
+        await self.app(scope, receive_limited, send_with_headers)
 
 
 async def _refuse(send, status: int, code: str, message: str):

@@ -10,7 +10,7 @@ selected carrier (carriers null: "all") or on its own list ("explicit"), its eff
 from __future__ import annotations
 
 import time
-from dataclasses import asdict
+from dataclasses import asdict, fields
 from pathlib import Path
 from typing import Any, Literal
 
@@ -34,6 +34,7 @@ from bns_studio.api.common import (
     study_area,
     to_wgs84,
 )
+from bns_studio.errors import ApiError
 
 router = APIRouter(prefix="/api/v1/experiments", tags=["experiments"])
 _CLASSIFIED = KeyedCache(size=32)
@@ -190,3 +191,63 @@ def get_experiment(experiment_id: str, request: Request) -> ExperimentDetail:
                             carriers=[_brief(c) for c in carriers],
                             stations=derived, classification=cls, classification_note=note,
                             classification_seconds=seconds, run_ids=xp.runs_of(base, e.experiment_id))
+
+
+# ------------------------------------------------------------------ placement (stateless; nothing is saved)
+
+class PlacementRequest(BaseModel):
+    lon: float = Field(..., ge=-180, le=180)
+    lat: float = Field(..., ge=-90, le=90)
+    station: dict[str, Any] | None = Field(
+        None, description="the station to move, as the experiment stores it (bns.app.workspace.Station fields); "
+                          "omitted: a new station")
+
+
+class Placement(BaseModel):
+    station: dict[str, Any] = Field(description="bns.app.workspace.Station fields, as the experiment would store it")
+    lon: float
+    lat: float
+    template: dict[str, Any] = Field(description="the values a new station takes: the experiment's template, the "
+                                                 "research baseline for anything it does not set")
+
+
+_CONTEXTS: dict[tuple, Any] = {}
+_TEMPLATE_FIELDS = {f.name for f in fields(ws.StationTemplate)}
+_STATION_FIELDS = {f.name for f in fields(ws.Station)}
+
+
+def _context(base: Path, e: xp.Experiment, path: Path):
+    key = (str(base), stamp(path), signature((base / "configs").glob("*.yaml")))
+    if key not in _CONTEXTS:
+        if len(_CONTEXTS) >= 4:
+            _CONTEXTS.clear()
+        _CONTEXTS[key] = xp.context(base, e)
+    return _CONTEXTS[key]
+
+
+@router.post("/{experiment_id}/placement", response_model=Placement)
+def place_station(experiment_id: str, body: PlacementRequest, request: Request) -> Placement:
+    """Where bns.app.workspace puts a station at a map point: on a roof at its rooftop point (antenna = roof +
+    mast), on open ground a hypothetical station when the template allows it; refusals are the core's own
+    (outside, monument, rooftop_only, height_needed). Nothing is saved."""
+    base = root(request)
+    path = _path(base, experiment_id)
+    e = xp.load(base, experiment_id)
+    ctx = _context(base, e, path)
+    own = {k: v for k, v in (e.template or {}).items() if k in _TEMPLATE_FIELDS}
+    template = ws.StationTemplate(**{**asdict(ws.StationTemplate.baseline(ctx)), **own})
+    area = study_area(base, e.area)
+    x, y = area.transformer().transform(body.lon, body.lat)
+    stations = xp.stations(e)
+    try:
+        if body.station is not None:
+            moving = ws.Station.from_dict({k: v for k, v in body.station.items() if k in _STATION_FIELDS})
+            placed = ws.move(ctx, moving, float(x), float(y), template, stations)
+        else:
+            placed = ws.place(ctx, float(x), float(y), template, stations)
+    except ws.PlacementError as exc:
+        raise ApiError(422, f"placement_{exc.code}", str(exc), {"code": exc.code, **exc.values}) from exc
+    except (TypeError, ValueError) as exc:
+        raise ApiError(422, "invalid_station", str(exc)) from exc
+    [(lon, lat)] = to_wgs84(area, [placed.x], [placed.y])
+    return Placement(station=asdict(placed), lon=lon, lat=lat, template=asdict(template))

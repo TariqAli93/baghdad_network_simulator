@@ -349,6 +349,7 @@ onMounted(() => {
   m.on('mousemove', (e) => emit('cursor', { lon: e.lngLat.lng, lat: e.lngLat.lat }))
   m.on('contextmenu', (e) => emit('context', e.lngLat.lng, e.lngLat.lat, e.originalEvent.clientX, e.originalEvent.clientY))
   m.getCanvas().addEventListener('mouseleave', () => emit('cursor', null))
+  m.getCanvas().setAttribute('aria-label', t('map.label'))
   m.on('click', (e) => {
     const { lng, lat } = e.lngLat
     if (props.tool === 'add') return emit('add', lng, lat)
@@ -415,12 +416,14 @@ function measureFrom(lon: number, lat: number): void {
   measurePts.value = [[lon, lat]]
 }
 
-defineExpose({ map, fitArea, measureFrom })
+defineExpose({ map, fitArea, measureFrom, syncMarkers })
 </script>
 
 <template>
   <div class="tw:absolute tw:inset-0">
     <div ref="el" class="studio-map tw:h-full tw:w-full" />
+    <!-- keyboard users act at the centre (arrow keys pan the focused map; I inspects, Shift+A adds a station) -->
+    <div class="mapcross" aria-hidden="true" />
     <div class="mapctl tw:absolute tw:end-3 tw:top-3 tw:flex tw:flex-col tw:overflow-hidden tw:rounded-panel tw:border tw:border-line tw:bg-surface" role="group">
       <button type="button" class="mapctl__btn" :aria-label="t('map.zoomIn')" :title="t('map.zoomIn')" @click="map?.zoomIn()"><Plus :size="15" /></button>
       <button type="button" class="mapctl__btn" :aria-label="t('map.zoomOut')" :title="t('map.zoomOut')" @click="map?.zoomOut()"><Minus :size="15" /></button>
@@ -476,6 +479,22 @@ defineExpose({ map, fitArea, measureFrom })
   outline: 2px solid rgb(var(--v-theme-focus));
   outline-offset: 2px;
   border-radius: 3px;
+}
+.mapcross {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: 50%;
+  inline-size: 22px;
+  block-size: 22px;
+  margin: -11px;
+  pointer-events: none;
+  opacity: 0;
+  background:
+    linear-gradient(rgb(var(--v-theme-primary)), rgb(var(--v-theme-primary))) center / 2px 100% no-repeat,
+    linear-gradient(rgb(var(--v-theme-primary)), rgb(var(--v-theme-primary))) center / 100% 2px no-repeat;
+}
+.studio-map:has(canvas:focus-visible) + .mapcross {
+  opacity: 0.9;
 }
 .mapctl__btn {
   display: grid;

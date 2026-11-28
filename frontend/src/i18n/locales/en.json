@@ -46,7 +46,8 @@
     "hide": "Hide",
     "collapse": "Collapse panel",
     "expand": "Expand panel",
-    "resize": "Resize panel"
+    "resize": "Resize panel",
+    "exportFigure": "Export figure (SVG or PNG)"
   },
   "job": {
     "idle": "No simulation running",
@@ -131,6 +132,7 @@
     "zoomIn": "Zoom in",
     "zoomOut": "Zoom out",
     "north": "Reset north and tilt",
-    "fit": "Fit the study area"
+    "fit": "Fit the study area",
+    "label": "Map"
   }
 }

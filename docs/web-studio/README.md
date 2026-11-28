@@ -6,8 +6,8 @@ The successor of the Streamlit application: a Vue 3 interface served by a FastAP
 (Phase 4) is accepted.
 
 ```
-Browser (Vue 3, Vuetify + Tailwind, MapLibre)  ──REST /api/v1, SSE, binary grids──►  FastAPI (backend/bns_studio)
-                                                                                        │  services, jobs, SQLite
+Browser (Vue 3, Vuetify + Tailwind, MapLibre)  ──REST /api/v1, binary grids (SSE: phase 2)──►  FastAPI (backend/bns_studio)
+                                                                                        │  services, jobs (SQLite: phase 2)
                                                                                         ▼
                                                      src/bns (scientific core)  ──►  scripts/run_workspace.py
                                                                                         isolated Sionna RT workers

@@ -3,7 +3,7 @@
  * Comparison › two runs A/B. First what differs (the recorded configuration and the grid metadata), then the two
  * recorded grids side by side on one colour scale, and — only when the backend metadata shows that both grids
  * describe the same cells — the display difference B − A on a symmetric diverging scale. The difference and its
- * median/mean are display statistics of the grid, not results of either run.
+ * The difference map is display only; statistics of a difference come from the scientific core (phase 4).
  */
 import type { Map as MlMap } from 'maplibre-gl'
 import { computed, ref, watch } from 'vue'
@@ -198,7 +198,6 @@ const criterionDiffers = computed(() => {
 const carrierOptions = (list: RunCarrier[]) => list.map((c) => ({ value: c.id, title: `${ghz(c.frequency_hz)} GHz · ${mhz(c.bandwidth_hz)} MHz`, subtitle: c.label ?? c.id, ltr: true }))
 const carrierText = (c: RunCarrier | null) => (c ? `${ghz(c.frequency_hz)} GHz · ${mhz(c.bandwidth_hz)} MHz` : '—')
 const sameGrid = computed(() => props.runA === props.runB && carrierA.value?.id === carrierB.value?.id)
-const disp = (v: number | null, digits = 2) => (v == null ? null : (v * (spec.value?.display_scale ?? 1)).toFixed(digits))
 const loadError = computed(() => {
   const e = a.error.value ?? b.error.value
   return e ? (e instanceof Error ? e.message : String(e)) : null
@@ -305,10 +304,6 @@ const loadError = computed(() => {
             <h2 id="ab-diff" class="an-sect">{{ t('analysis.ab.diff.statistic') }}</h2>
             <p v-if="!stats" class="tw:px-3 tw:text-ink-3">{{ issues && !compatible ? t('analysis.ab.diff.notDrawn') : t('analysis.ab.grid.waiting') }}</p>
             <dl v-else class="an-kv tw:px-3">
-              <dt>{{ t('analysis.ab.diff.median') }}</dt>
-              <dd><Qty :value="disp(stats.median)" :unit="spec?.unit ?? metaA?.unit" signed /></dd>
-              <dt>{{ t('analysis.ab.diff.mean') }}</dt>
-              <dd><Qty :value="disp(stats.mean)" :unit="spec?.unit ?? metaA?.unit" signed /></dd>
               <dt>{{ t('analysis.ab.diff.cells') }}</dt>
               <dd class="num">{{ stats.n }}</dd>
               <dt>{{ t('analysis.ab.diff.noPath') }}</dt>

@@ -92,6 +92,8 @@ bearing 7° (not yet in the cache, so 3 traces were missing). `POST /api/v1/jobs
 | Wall time | 60.6 s | 1.5 s |
 | Result | coverage 100 %, median SINR 19.28 dB, 5th-percentile Shannon rate 34.17 Mbit/s | identical: 20 of 20 arrays bit-identical, network summary identical |
 
+Scope of the comparison: the CLI run used the traces the API run had committed to the path-gain cache (`to_trace` 0), so it shows that the API path traces through the isolated workers and that everything after tracing (evaluation, run record) is identical between the API and the command line. Trace reproducibility itself is covered by the engine tests and `docs/convergence.md`, not by this check.
+
 Record: `docs/web-studio/phase0-api-check.json`. Both are ordinary immutable run folders (Custom Experiment,
 preview); no experiment file was written.
 

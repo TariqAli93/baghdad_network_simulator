@@ -51,11 +51,17 @@ export function scaleFor(layer: LayerSpec | undefined, meta: GridMeta, p: Presen
 export function useRasterImage(input: Ref<RasterInput | null>, scale: Ref<Scale | null>, noPath: Ref<string>, opacity: Ref<number>) {
   const url = ref<string | null>(null)
   const clamped = ref({ low: 0, high: 0 })
+  const error = ref<string | null>(null)
   const worker = new Worker(new URL('../../workers/raster.worker.ts', import.meta.url), { type: 'module' })
   let seq = 0
 
   worker.onmessage = (e: MessageEvent<{ id: number; blob?: Blob; error?: string; clampedLow?: number; clampedHigh?: number }>) => {
-    if (e.data.id !== seq || !e.data.blob) return
+    if (e.data.id !== seq) return
+    if (e.data.error || !e.data.blob) {
+      error.value = e.data.error ?? 'no image'
+      return
+    }
+    error.value = null
     if (url.value) URL.revokeObjectURL(url.value)
     url.value = URL.createObjectURL(e.data.blob)
     clamped.value = { low: e.data.clampedLow ?? 0, high: e.data.clampedHigh ?? 0 }
@@ -94,5 +100,5 @@ export function useRasterImage(input: Ref<RasterInput | null>, scale: Ref<Scale 
     if (url.value) URL.revokeObjectURL(url.value)
   })
 
-  return { url, clamped }
+  return { url, clamped, error }
 }

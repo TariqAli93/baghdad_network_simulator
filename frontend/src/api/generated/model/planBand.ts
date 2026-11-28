@@ -21,7 +21,10 @@ export interface PlanBand {
   /** selection_history.csv rows with selected = 1, in order */
   steps: SelectionStep[];
   stop_explanation: string | null;
+  stop_explanation_ar?: string | null;
   stopped_because: string | null;
+  /** bns.i18n.recorded_text in Arabic (unchanged if unknown) */
+  stopped_because_ar?: string | null;
   target: number | null;
   target_reached: boolean | null;
 }

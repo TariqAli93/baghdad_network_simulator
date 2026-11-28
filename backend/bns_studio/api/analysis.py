@@ -14,9 +14,13 @@ from typing import Any, Literal
 from fastapi import APIRouter, Request
 from pydantic import BaseModel, Field
 
+from bns import i18n
 from bns.analysis import readiness
 from bns.app import evidence, results
 from bns_studio.api.common import as_text, finite, read_json, read_yaml, root
+
+# recorded English status texts are translated by the core's catalogue, never re-translated in the browser
+_AR = i18n.translator("ar")
 
 router = APIRouter(prefix="/api/v1", tags=["analysis"])
 
@@ -59,6 +63,8 @@ class PlanBand(BaseModel):
     target_reached: bool | None
     stopped_because: str | None
     stop_explanation: str | None
+    stopped_because_ar: str | None = Field(None, description="bns.i18n.recorded_text in Arabic (unchanged if unknown)")
+    stop_explanation_ar: str | None = None
     sites: int | None
     site_density_per_km2: float | None
     selected: list[str]
@@ -189,7 +195,9 @@ def list_site_plans(request: Request) -> PlanningOut:
                 scenario_id=sc["id"], label=sc.get("label"), frequency_hz=float(sc["frequency_hz"]),
                 target=r.get("target"), target_reached=r.get("target_reached"),
                 stopped_because=r.get("stopped_because"),
-                stop_explanation=r.get("stop_explanation"), sites=r.get("sites"),
+                stop_explanation=r.get("stop_explanation"),
+                stopped_because_ar=i18n.recorded_text(_AR, r.get("stopped_because")),
+                stop_explanation_ar=i18n.recorded_text(_AR, r.get("stop_explanation")), sites=r.get("sites"),
                 site_density_per_km2=r.get("site_density_per_km2"), selected=list(r.get("selected") or []),
                 coverage_after=[float(v) for v in r.get("coverage_after") or []], steps=steps.get(sc["id"], []),
                 evaluations=r.get("evaluations"), degrading_additions=list(r.get("degrading_additions") or []),

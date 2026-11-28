@@ -5,13 +5,17 @@
  * OpenAPI spec version: 0.1.0
  */
 import {
+  useMutation,
   useQuery
 } from '@tanstack/vue-query';
 import type {
   DataTag,
+  MutationFunction,
   QueryClient,
   QueryFunction,
   QueryKey,
+  UseMutationOptions,
+  UseMutationReturnType,
   UseQueryOptions,
   UseQueryReturnType
 } from '@tanstack/vue-query';
@@ -28,7 +32,9 @@ import type {
 import type {
   ExperimentDetail,
   ExperimentSummary,
-  HTTPValidationError
+  HTTPValidationError,
+  Placement,
+  PlacementRequest
 } from '../model';
 
 import { request } from '../../http';
@@ -170,3 +176,78 @@ export function useGetExperiment<TData = Awaited<ReturnType<typeof getExperiment
 
 
 
+/**
+ * Where bns.app.workspace puts a station at a map point: on a roof at its rooftop point (antenna = roof +
+ * mast), on open ground a hypothetical station when the template allows it; refusals are the core's own
+ * (outside, monument, rooftop_only, height_needed). Nothing is saved.
+ * @summary Place Station
+ */
+export const placeStation = (
+    experimentId: MaybeRefOrGetter<string>,
+    placementRequest: MaybeRefOrGetter<PlacementRequest>,
+ signal?: AbortSignal
+) => {
+      experimentId = toValue(experimentId);
+placementRequest = toValue(placementRequest);
+
+      return request<Placement>(
+      {url: `/api/v1/experiments/${experimentId}/placement`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: placementRequest, signal
+    },
+      );
+    }
+
+
+
+
+export const getPlaceStationMutationKey = () => ['placeStation'] as const;
+
+export const getPlaceStationMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof placeStation>>, TError,PlaceStationMutationVariables, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof placeStation>>, TError,PlaceStationMutationVariables, TContext> => {
+
+const mutationKey = getPlaceStationMutationKey();
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof placeStation>>, PlaceStationMutationVariables> = (props) => {
+          const {experimentId,data} = props ?? {};
+
+          return  placeStation(experimentId,data,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PlaceStationMutationResult = NonNullable<Awaited<ReturnType<typeof placeStation>>>
+    export type PlaceStationMutationBody = PlacementRequest
+    export type PlaceStationMutationError = HTTPValidationError
+    export type PlaceStationMutationVariables = {experimentId: string;data: PlacementRequest}
+
+    /**
+ * Where bns.app.workspace puts a station at a map point: on a roof at its rooftop point (antenna = roof +
+ * mast), on open ground a hypothetical station when the template allows it; refusals are the core's own
+ * (outside, monument, rooftop_only, height_needed). Nothing is saved.
+ * @summary Place Station
+ */
+export const usePlaceStation = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof placeStation>>, TError,PlaceStationMutationVariables, TContext>, }
+ , queryClient?: QueryClient): UseMutationReturnType<
+        Awaited<ReturnType<typeof placeStation>>,
+        TError,
+        PlaceStationMutationVariables,
+        TContext
+      > => {
+      return useMutation(getPlaceStationMutationOptions(options), queryClient);
+    }

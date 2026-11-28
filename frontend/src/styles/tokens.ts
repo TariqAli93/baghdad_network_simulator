@@ -11,7 +11,10 @@
 
 export type ThemeName = 'light' | 'dark'
 
-/** Semantic colours. Names are what the colour is for, never what it looks like. */
+/**
+ * Semantic colours. Names are what the colour is for, never what it looks like. Every text colour reaches
+ * 4.5:1 on every surface of its theme (checked 2026-11-28; ink-3, warning/stale, success, class-baseline raised).
+ */
 export interface Palette {
   background: string // the canvas behind panels
   surface: string // panels, dialogs
@@ -60,14 +63,14 @@ export const palettes: Record<ThemeName, Palette> = {
     'on-background': '#161a21',
     ink: '#161a21',
     'ink-2': '#4a5261',
-    'ink-3': '#757d8c',
+    'ink-3': '#5f6676',
     border: '#d8dce2',
     'border-strong': '#b9bfc9',
     primary: '#4146c8',
     'on-primary': '#ffffff',
     secondary: '#3c4554',
-    success: '#1d7f48',
-    warning: '#a76a12',
+    success: '#18703f',
+    warning: '#8a560a',
     error: '#bf3434',
     info: '#2a65a8',
     focus: '#4146c8',
@@ -77,10 +80,10 @@ export const palettes: Record<ThemeName, Palette> = {
     'map-area': '#161a21',
     'class-preliminary': '#6b7280',
     'class-custom': '#7a4cc2',
-    'class-sensitivity': '#a76a12',
-    'class-baseline': '#0f7a83',
-    'class-validated': '#1d7f48',
-    stale: '#a76a12',
+    'class-sensitivity': '#8a560a',
+    'class-baseline': '#0c6d75',
+    'class-validated': '#18703f',
+    stale: '#8a560a',
   },
   dark: {
     background: '#0c0f14',
@@ -93,7 +96,7 @@ export const palettes: Record<ThemeName, Palette> = {
     'on-background': '#e5e8ed',
     ink: '#e5e8ed',
     'ink-2': '#a6aebb',
-    'ink-3': '#717a88',
+    'ink-3': '#8b94a3',
     border: '#272e39',
     'border-strong': '#384151',
     primary: '#8f93f5',

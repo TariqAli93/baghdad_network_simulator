@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Building2, Grid3x3, RadioTower, Trash2 } from '@lucide/vue'
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { useGetBuilding } from '@/api/generated/study-areas/study-areas'
@@ -8,6 +8,7 @@ import type { GridMeta } from '@/api/generated/model'
 import Qty from '@/components/Qty.vue'
 import CellValue from '@/features/studio/CellValue.vue'
 import { useStudioData } from '@/features/studio/data'
+import { usePlacement } from '@/features/studio/placement'
 import { useStudioStore, type CarrierValues, type WorkingStation } from '@/features/studio/store'
 
 const props = defineProps<{ cell: { index: number; row: number; col: number } | null; grid: { meta: GridMeta } | null }>()
@@ -16,6 +17,17 @@ const studio = useStudioStore()
 const d = useStudioData()
 
 const station = computed(() => studio.selection)
+
+// moving by coordinates (the keyboard alternative to dragging): the core snaps the station again
+const placement = usePlacement()
+const goto = ref({ lat: '', lon: '' })
+watch(station, (s) => (goto.value = s ? { lat: s.lat.toFixed(6), lon: s.lon.toFixed(6) } : { lat: '', lon: '' }), { immediate: true })
+async function moveTo(): Promise<void> {
+  const lat = Number(goto.value.lat)
+  const lon = Number(goto.value.lon)
+  if (!station.value || !Number.isFinite(lat) || !Number.isFinite(lon)) return
+  await placement.move(station.value.station_id, lon, lat)
+}
 const buildingQuery = useGetBuilding(
   computed(() => d.area.value?.name ?? ''),
   d.variant,
@@ -47,9 +59,18 @@ function update(fn: (s: WorkingStation) => void): void {
   })
 }
 
-function setValue(key: Field, raw: string | number): void {
+/** an edited value within its field's limits; an empty field changes nothing (never 0) */
+function accepted(key: Field, raw: string | number | null): number | null {
+  if (raw === null || raw === '') return null
   const v = Number(raw)
-  if (!Number.isFinite(v)) return
+  const f = fields.find((x) => x.key === key)!
+  if (!Number.isFinite(v)) return null
+  return key === 'azimuth_deg' ? v : Math.min(f.max, Math.max(f.min, v))
+}
+
+function setValue(key: Field, raw: string | number): void {
+  const v = accepted(key, raw)
+  if (v === null) return
   update((s) => {
     s.values[key] = key === 'azimuth_deg' ? ((v % 360) + 360) % 360 : v
     if (s.carriers_mode === 'all') for (const c of s.carriers) c[key] = s.values[key]
@@ -62,8 +83,8 @@ function setCarrier(c: CarrierValues, key: Field | 'enabled', raw: string | numb
     if (!e) return
     if (key === 'enabled') e.enabled = Boolean(raw)
     else {
-      const v = Number(raw)
-      if (Number.isFinite(v)) e[key] = key === 'azimuth_deg' ? ((v % 360) + 360) % 360 : v
+      const v = accepted(key, raw as string | number)
+      if (v !== null) e[key] = key === 'azimuth_deg' ? ((v % 360) + 360) % 360 : v
     }
   })
 }
@@ -109,6 +130,12 @@ const cellLayers = computed(() => {
         <dt class="tw:text-ink-3">{{ t('studio.station.origin') }}</dt>
         <dd><bdi dir="ltr" class="mono">{{ station.origin || '—' }}</bdi></dd>
       </dl>
+      <form class="tw:mb-3 tw:grid tw:grid-cols-[1fr_1fr_auto] tw:items-end tw:gap-2" @submit.prevent="moveTo">
+        <v-text-field v-model="goto.lat" :label="t('studio.station.lat')" inputmode="decimal" dir="ltr" />
+        <v-text-field v-model="goto.lon" :label="t('studio.station.lon')" inputmode="decimal" dir="ltr" />
+        <v-btn type="submit" variant="outlined" :loading="placement.busy.value" height="36">{{ t('studio.station.moveTo') }}</v-btn>
+      </form>
+      <p v-if="placement.message.value" class="tw:mb-2 tw:text-2xs tw:text-bad" role="alert">{{ placement.message.value }}</p>
       <v-switch :model-value="station.enabled" :label="t('studio.station.enabled')" @update:model-value="(v) => update((s) => (s.enabled = !!v))" />
 
       <div class="tw:mt-3 tw:mb-1 tw:text-xs tw:text-ink-2">{{ t('studio.station.mode') }}</div>

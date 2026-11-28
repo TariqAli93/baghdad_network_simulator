@@ -72,6 +72,27 @@ def _job(state: wr.RunState) -> Job:
                error=state.error, log_tail=state.log_tail)
 
 
+def _check_inline(root: Path, experiment: dict) -> None:
+    """An unsaved configuration names only things that exist: a configured area, a built dataset of it, a known
+    profile and backend (they reach the run process and its file paths)."""
+    from bns_studio.api.common import AREA_ID, EXPERIMENT_ID, VARIANT_ID, study_areas
+    area, variant = str(experiment.get("area", "")), str(experiment.get("variant", ""))
+    problems = []
+    if not AREA_ID.fullmatch(area) or area not in study_areas(root):
+        problems.append("area")
+    if not VARIANT_ID.fullmatch(variant) or not (root / "data" / "scenes" / area / variant / "scene.xml").is_file():
+        problems.append("variant")
+    if experiment.get("profile") not in ("preview", "standard", "custom"):
+        problems.append("profile")
+    if experiment.get("backend") not in ("cpu", "gpu"):
+        problems.append("backend")
+    if not EXPERIMENT_ID.fullmatch(str(experiment.get("experiment_id", ""))):
+        problems.append("experiment_id")
+    if problems:
+        raise ApiError(422, "invalid_experiment", "Unknown or invalid values in the configuration",
+                       {"fields": problems})
+
+
 @router.post("", status_code=202, response_model=Job)
 def create_job(body: JobRequest, request: Request) -> Job:
     root = request.app.state.settings.root
@@ -87,6 +108,7 @@ def create_job(body: JobRequest, request: Request) -> Job:
             experiment = xp.Experiment.from_dict(body.experiment or {}).to_dict()
         except TypeError as exc:      # a required field is missing
             raise ApiError(422, "invalid_experiment", str(exc)) from exc
+        _check_inline(root, experiment)
     known = {c["id"] for c in experiment.get("carriers", [])}
     unknown = [c for c in body.carriers if c not in known]
     if unknown:

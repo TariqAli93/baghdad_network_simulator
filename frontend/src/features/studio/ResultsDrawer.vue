@@ -119,13 +119,18 @@ const job = computed(() => (jobs.data.value ?? []).find((j) => (j.experiment as 
             :key="c.id"
             class="metrics__row tw:cursor-pointer"
             :class="{ 'metrics__row--on': studio.carrier === c.id }"
+            tabindex="0"
+            :aria-selected="studio.carrier === c.id"
             @click="studio.carrier = c.id"
+            @keydown.enter.prevent="studio.carrier = c.id"
+            @keydown.space.prevent="studio.carrier = c.id"
           >
             <td class="tw:px-3 tw:py-1.5">
               <span class="tw:flex tw:items-center tw:gap-2">
                 <span class="tw:size-2.5 tw:rounded-sm" :style="{ background: color(c) }" />
                 <Qty :value="ghz(c.frequency_hz)" unit="GHz" />
                 <span class="tw:text-ink-3"><Qty :value="(c.bandwidth_hz / 1e6).toFixed(0)" unit="MHz" /></span>
+                <span v-if="c.generation === '6g' || c.status === 'candidate'" class="tw:rounded-sm tw:border tw:border-class-custom/40 tw:px-1 tw:text-2xs tw:text-class-custom" :title="t('studio.carriers.candidate6g')">{{ t('studio.results.candidate') }}</span>
               </span>
             </td>
             <td class="tw:px-2 tw:text-end tw:font-semibold"><Qty :value="pct(c.network?.coverage_fraction)" unit="%" /></td>
@@ -135,7 +140,10 @@ const job = computed(() => (jobs.data.value ?? []).find((j) => (j.experiment as 
             <td class="tw:px-2 tw:text-end"><Qty :value="db(c.network?.rx_power_dbm_median)" unit="dBm" /></td>
             <td class="tw:px-2 tw:text-end"><Qty :value="mbps(c.network?.rate_median_bps)" unit="Mbit/s" /></td>
             <td class="tw:px-2 tw:text-end tw:font-semibold"><Qty :value="mbps(c.network?.rate_p5_bps)" unit="Mbit/s" /></td>
-            <td class="tw:px-2 tw:text-end"><Qty :value="mbps(c.network?.rate_3gpp_p5_bps)" unit="Mbit/s" /></td>
+            <td class="tw:px-2 tw:text-end">
+              <span v-if="c.network?.rate_3gpp_caveat" class="tw:me-1 tw:text-warn" :title="t('studio.results.approx')">≈</span>
+              <Qty :value="mbps(c.network?.rate_3gpp_p5_bps)" unit="Mbit/s" />
+            </td>
             <td class="tw:px-2 tw:text-end"><Qty :value="pct(c.network?.interference_limited_share)" unit="%" /></td>
             <td class="tw:px-3"><bdi dir="ltr" class="mono tw:text-2xs">{{ (c.network?.transmitting_stations ?? c.transmitting_sites).join(' ') }}</bdi></td>
           </tr>
@@ -154,6 +162,7 @@ const job = computed(() => (jobs.data.value ?? []).find((j) => (j.experiment as 
       </figure>
       <figure class="tw:flex tw:min-h-0 tw:flex-col">
         <figcaption class="tw:px-1 tw:text-2xs tw:text-ink-2">{{ t('studio.results.cdfRate') }}</figcaption>
+        <p class="tw:px-1 tw:text-2xs tw:text-ink-3">{{ t('studio.results.logAxisNote') }}</p>
         <Chart :option="rateOption" class="tw:flex-1" export-name="cdf-rate" />
       </figure>
     </div>

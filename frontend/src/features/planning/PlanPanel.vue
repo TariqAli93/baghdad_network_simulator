@@ -126,9 +126,9 @@ function onPlanKey(e: KeyboardEvent, i: number): void {
                   <tr class="tbl__row tbl__row--sub" :class="{ 'tbl__row--on': d.band.value?.scenario_id === b.scenario_id }" @click="store.band = b.scenario_id">
                     <td colspan="5" class="tw:ps-3 tw:pe-3 tw:pb-1.5 tw:text-2xs">
                       <span class="tw:text-ink-3">{{ t('planning.stop') }}: </span>
-                      <bdi dir="ltr" lang="en" :class="b.target_reached ? 'tw:text-ok' : 'tw:text-warn'">{{ b.stopped_because ?? '—' }}</bdi>
+                      <bdi :dir="ui.lang === 'ar' && b.stopped_because_ar !== b.stopped_because ? 'rtl' : 'ltr'" :lang="ui.lang === 'ar' && b.stopped_because_ar !== b.stopped_because ? 'ar' : 'en'" :class="b.target_reached ? 'tw:text-ok' : 'tw:text-warn'">{{ (ui.lang === 'ar' ? b.stopped_because_ar : b.stopped_because) ?? '—' }}</bdi>
                       <template v-if="b.stop_explanation">
-                        <span class="tw:text-ink-3"> · </span><bdi dir="ltr" lang="en" class="tw:text-ink-3">{{ b.stop_explanation }}</bdi>
+                        <span class="tw:text-ink-3"> · </span><bdi :dir="ui.lang === 'ar' && b.stop_explanation_ar !== b.stop_explanation ? 'rtl' : 'ltr'" class="tw:text-ink-3">{{ ui.lang === 'ar' ? b.stop_explanation_ar : b.stop_explanation }}</bdi>
                       </template>
                     </td>
                   </tr>
