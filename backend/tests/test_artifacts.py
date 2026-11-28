@@ -54,7 +54,8 @@ def test_publish_moves_the_file_into_place_and_records_it(store):
     body = b"<html>coverage</html>"
     staged, a = _publish(store, body=body, meta={"run_id": "run-1"})
     sha = hashlib.sha256(body).hexdigest()
-    assert a.id == f"report-{sha}" and a.sha256 == sha and a.bytes == len(body) and a.media_type == "text/html"
+    assert a.id.startswith("report-") and a.id != f"report-{sha}"            # content, name and meta
+    assert a.sha256 == sha and a.bytes == len(body) and a.media_type == "text/html"
     target = store.root / "report" / sha[:2] / f"{sha}-summary.html"
     assert target.read_bytes() == body and not staged.exists()
     assert store.lookup(a.id) == a and store.all() == [a]
@@ -121,15 +122,28 @@ def test_a_lost_record_is_restored_by_reconcile(store, monkeypatch):
     assert [a.id for a in store.all()] == [first.id]                  # the old index is intact
     report = store.reconcile()
     sha = hashlib.sha256(b"second").hexdigest()
-    assert report.reindexed == [f"report-{sha}"]
-    assert store.lookup(f"report-{sha}").filename == "b.html"
+    [restored] = report.reindexed
+    assert store.lookup(restored).filename == "b.html" and store.lookup(restored).sha256 == sha
+    assert store.reconcile().reindexed == []                           # recorded now: not restored twice
 
 
-def test_identical_content_is_one_artifact(store):
-    _, a = _publish(store, name="one.html", body=b"same")
-    staged, b = _publish(store, name="two.html", body=b"same")
+def test_identical_content_with_the_same_name_and_meta_is_one_artifact(store):
+    _, a = _publish(store, name="one.html", body=b"same", meta={"run_id": "run-1"})
+    staged, b = _publish(store, name="one.html", body=b"same", meta={"run_id": "run-1"})
     assert a == b and not staged.exists() and len(store.all()) == 1
     assert len(list((store.root / "report").rglob("*"))) == 2              # the prefix folder and one file
+
+
+def test_identical_content_of_another_run_or_name_is_its_own_artifact(store):
+    """Phase 4 review m4: a second run's byte-identical CSV must keep its own name and run id (the first record's
+    were returned before)."""
+    _, a = _publish(store, name="cells_run1.csv", body=b"x,y;1,2;", meta={"run_id": "run-1"})
+    _, b = _publish(store, name="cells_run1.csv", body=b"x,y;1,2;", meta={"run_id": "run-2"})
+    _, c = _publish(store, name="cells_run2.csv", body=b"x,y;1,2;", meta={"run_id": "run-2"})
+    assert len({a.id, b.id, c.id}) == 3 and a.sha256 == b.sha256 == c.sha256
+    assert (b.meta, c.filename) == ({"run_id": "run-2"}, "cells_run2.csv")
+    assert {x.id for x in store.all()} == {a.id, b.id, c.id}
+    assert store.path_of(a) == store.path_of(b) and store.path_of(c).read_bytes() == b"x,y;1,2;"
 
 
 def test_reconcile_moves_old_staged_files_and_reports_missing_ones(store):

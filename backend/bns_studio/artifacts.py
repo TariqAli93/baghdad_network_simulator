@@ -86,7 +86,9 @@ class Artifact:
 
     @property
     def id(self) -> str:
-        return f"{self.kind}-{self.sha256}"
+        """kind-<SHA-256 of the content's SHA-256, the file name and the metadata>: identical bytes published for
+        another run or under another name are another record (the file on disk is shared when the name is too)."""
+        return f"{self.kind}-{record_key(self.sha256, self.filename, self.meta)}"
 
     @property
     def relative_path(self) -> str:
@@ -166,6 +168,13 @@ class ReconcileReport:
     unrecognised: list[str] = field(default_factory=list)   # other files under artifacts/ (left alone)
 
 
+def record_key(sha256: str, filename: str, meta: dict[str, Any] | None) -> str:
+    """The record part of an artifact id (see Artifact.id)."""
+    body = json.dumps([sha256, filename, meta or {}], sort_keys=True, ensure_ascii=False, separators=(",", ":"),
+                      default=str)
+    return hashlib.sha256(body.encode("utf-8")).hexdigest()
+
+
 def _now() -> str:
     return datetime.now(UTC).replace(microsecond=0).isoformat().replace("+00:00", "Z")
 
@@ -216,9 +225,9 @@ class ArtifactStore:
         if expected_sha256 is not None and digest != expected_sha256.lower():
             raise ArtifactError("checksum_mismatch",
                                 f"SHA-256 of the staged file is {digest}, not {expected_sha256.lower()}")
-        existing = self.index.lookup(f"{kind}-{digest}")
+        existing = self.index.lookup(f"{kind}-{record_key(digest, filename, dict(meta or {}))}")
         if existing is not None and self.path_of(existing).is_file():
-            os.remove(staged)                        # identical content already published under this kind
+            os.remove(staged)                        # the same content, name and metadata already published
             return existing
         artifact = Artifact(kind=kind, sha256=digest, bytes=size, filename=filename,
                             media_type=media_type or mimetypes.guess_type(filename)[0] or "application/octet-stream",
@@ -279,6 +288,7 @@ class ArtifactStore:
             report.orphaned.append(e.name)
 
         records = {a.id: a for a in self.index.all()}
+        files_recorded = {(a.kind, a.sha256, a.filename) for a in records.values()}   # one file, possibly many records
         for artifact in records.values():
             path = self.path_of(artifact)
             try:
@@ -298,21 +308,21 @@ class ArtifactStore:
                     if not m or m["sha"][:2] != prefix.name:
                         report.unrecognised.append(f"{kind_dir.name}/{prefix.name}/{e.name}")
                         continue
-                    artifact_id = f"{kind_dir.name}-{m['sha']}"
-                    if artifact_id in records:
+                    if (kind_dir.name, m["sha"], m["filename"]) in files_recorded:
                         continue
                     digest, size = sha256_of(Path(e.path))
                     if digest != m["sha"]:
                         report.unrecognised.append(f"{kind_dir.name}/{prefix.name}/{e.name}")
                         continue
                     filename = m["filename"]
-                    self.index.record(Artifact(
+                    restored = Artifact(
                         kind=kind_dir.name, sha256=digest, bytes=size, filename=filename,
                         media_type=mimetypes.guess_type(filename)[0] or "application/octet-stream",
                         created=datetime.fromtimestamp(e.stat().st_mtime, UTC).replace(microsecond=0)
                         .isoformat().replace("+00:00", "Z"),
-                        meta={"reindexed": report.checked_at}))
-                    report.reindexed.append(artifact_id)
+                        meta={"reindexed": report.checked_at})
+                    self.index.record(restored)
+                    report.reindexed.append(restored.id)
         return report
 
     @staticmethod
