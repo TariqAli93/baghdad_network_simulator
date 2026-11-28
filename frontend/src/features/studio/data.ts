@@ -20,6 +20,14 @@ const FOREVER = { staleTime: Infinity, gcTime: 30 * 60_000 }
 /** the saved version changed elsewhere (another tab, the Streamlit workspace) while this copy has unsaved edits */
 export const changedElsewhere = ref<ExperimentDetail | null>(null)
 
+/** the open experiment was deleted elsewhere while this tab holds unsaved edits (kept; "Save as" keeps them) */
+export const deletedElsewhere = ref(false)
+
+/** an experiment that disappeared: an edited working copy is kept, an unedited one closes (pure: unit-tested) */
+export function onMissing(dirty: boolean): 'keep' | 'close' {
+  return dirty ? 'keep' : 'close'
+}
+
 /** what the open experiment's detail means for the working copy (pure: unit-tested) */
 export function onDetail(
   current: { experimentId: string | null; sha256: string | null; dirty: boolean; working: ExperimentConfig | null },
@@ -84,13 +92,18 @@ export function useStudioData() {
   watch(
     () => experiment.error.value,
     (e) => {
-      if (e instanceof ApiError && e.status === 404 && studio.experimentId === experimentId.value) {
+      if (!(e instanceof ApiError) || e.status !== 404 || studio.experimentId !== experimentId.value) return
+      // deleted elsewhere (another tab, the Streamlit workspace): unsaved edits are kept and can be saved as a new
+      // experiment; an unedited copy simply closes
+      if (onMissing(studio.dirty) === 'keep') deletedElsewhere.value = true
+      else {
         studio.experimentId = null
         studio.saved = null
         studio.config = null
       }
     },
   )
+  watch(() => studio.experimentId, () => (deletedElsewhere.value = false))
   const config = computed(() => studio.config)
   const variant = computed(() => String(studio.config?.variant ?? area.value?.primary_variant ?? ''))
 

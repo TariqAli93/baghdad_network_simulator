@@ -9,6 +9,8 @@ export interface BuildImportOut {
   error?: string | null;
   finished_utc?: string | null;
   migration_id?: string | null;
+  /** run again at start-up after a stopped server left it running */
+  resumed?: boolean;
   started_utc?: string | null;
   state: string;
 }

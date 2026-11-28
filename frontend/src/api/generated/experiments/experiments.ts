@@ -731,6 +731,8 @@ export const useDeleteExperiment = <TError = HTTPValidationError,
       return useMutation(getDeleteExperimentMutationOptions(options), queryClient);
     }
     /**
+ * An experiment and what the workspace derives from it; 404 when it is gone (also when it is deleted while it
+ * is read).
  * @summary Get Experiment
  */
 export const getExperiment = (
@@ -777,7 +779,11 @@ export type GetExperimentQueryResult = NonNullable<Awaited<ReturnType<typeof get
 export type GetExperimentQueryError = HTTPValidationError
 
 
-/** @summary Get Experiment */
+/**
+ * An experiment and what the workspace derives from it; 404 when it is gone (also when it is deleted while it
+ * is read).
+ * @summary Get Experiment
+ */
 export function useGetExperiment<TData = Awaited<ReturnType<typeof getExperiment>>, TError = HTTPValidationError>(
  experimentId: MaybeRefOrGetter<string>, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getExperiment>>, TError, TData>>, }
  , queryClient?: QueryClient
@@ -1007,7 +1013,8 @@ export function useGetExperimentDraft<TData = Awaited<ReturnType<typeof getExper
 
 
 /**
- * Keep the unsaved edits (autosave). A draft never affects a run: runs use saved experiments only.
+ * Keep the unsaved edits (autosave): one draft per experiment, refused (409 draft_outdated) when it starts from an
+ * older version than the saved file. A draft never affects a run: runs use saved experiments only.
  * @summary Put Experiment Draft
  */
 export const putExperimentDraft = (
@@ -1064,7 +1071,8 @@ const {mutation: mutationOptions} = options ?
     export type PutExperimentDraftMutationVariables = {experimentId: string;data: DraftIn}
 
     /**
- * Keep the unsaved edits (autosave). A draft never affects a run: runs use saved experiments only.
+ * Keep the unsaved edits (autosave): one draft per experiment, refused (409 draft_outdated) when it starts from an
+ * older version than the saved file. A draft never affects a run: runs use saved experiments only.
  * @summary Put Experiment Draft
  */
 export const usePutExperimentDraft = <TError = HTTPValidationError,

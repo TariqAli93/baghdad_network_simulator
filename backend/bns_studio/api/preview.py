@@ -158,7 +158,24 @@ def _experiment(base: Path, body: PreviewRequest) -> tuple[xp.Experiment, tuple]
         e = xp.Experiment.from_dict({**_CONFIG_DEFAULTS, **body.config})
     except TypeError as exc:
         raise ApiError(422, "invalid_config", f"Not an experiment configuration: {exc}") from exc
+    _identifiers(base, e)
+    radio = e.radio if isinstance(e.radio, dict) else {}
+    bad = [k for k, v in radio.items() if isinstance(v, bool) or not isinstance(v, (int, float))
+           or not math.isfinite(v)]
+    if not isinstance(e.radio, dict) or bad:
+        raise ApiError(422, "invalid_config", f"Radio values must be numbers: {', '.join(bad) or 'radio'}",
+                       {"fields": bad})
     return e, ("config", hashlib.sha256(json.dumps(body.config, sort_keys=True, default=str).encode()).hexdigest())
+
+
+def _identifiers(base: Path, e: xp.Experiment) -> None:
+    """Area and variant checked as identifiers before any path is built from them (a UNC or absolute value would
+    otherwise reach the filesystem): bns_studio.services.design.dataset_issues."""
+    from bns_studio.services import design as dz
+
+    issues = dz.dataset_issues(base, e.area, e.variant)
+    if issues:
+        raise dz.DesignError(issues)
 
 
 def _context(base: Path, e: xp.Experiment, configs: tuple) -> dict:
@@ -166,6 +183,7 @@ def _context(base: Path, e: xp.Experiment, configs: tuple) -> dict:
     the configuration files, which are part of the key). Keyed by the configuration fields loading depends on.
     The backend is irrelevant to the preview (nothing is traced): the context is loaded for the CPU, so a GPU
     experiment previews on any computer."""
+    _identifiers(base, e)
     try:
         custom = (float(e.cell_size_m), int(e.rays_per_site)) if e.profile == "custom" else None
         key = (str(base), e.area, e.variant, xp.base_profile(e), custom, float(e.rx_height_m), configs,
@@ -181,7 +199,9 @@ def _context(base: Path, e: xp.Experiment, configs: tuple) -> dict:
     try:
         return _CONTEXTS.get(key, load)
     except ExperimentError as exc:
-        raise ApiError(422, "experiment_unavailable", str(exc)) from exc
+        from bns_studio.services import design as dz
+
+        raise ApiError(422, "experiment_unavailable", dz.relative(base, str(exc))) from exc
     except (KeyError, TypeError, ValueError) as exc:
         raise ApiError(422, "invalid_config", f"The configuration cannot be loaded: {exc}") from exc
 

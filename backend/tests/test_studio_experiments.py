@@ -134,8 +134,8 @@ def test_a_station_with_explicit_and_empty_carriers_keeps_its_mode(client, folde
     one["carriers"] = [asdict(ws.StationCarrier.of(ws.Station.from_dict(one), "lte_1800", tx_power_dbm=40.0))]
     none_.update(station_id="S2", carriers=[], x=one["x"] + 0.0, y=one["y"])
     config["stations"] = [one, none_]
-    r = client.put(f"/api/v1/experiments/{eid}", json={"config": config, "base_modified_utc": config["modified_utc"]},
-                   headers=H)
+    r = client.put(f"/api/v1/experiments/{eid}", headers=H, json={
+        "config": config, "base_modified_utc": config["modified_utc"], "base_sha256": body["sha256"]})
     assert r.status_code == 200, r.text
     stored = _file(folder, eid)
     assert stored["stations"][0]["carriers"][0]["tx_power_dbm"] == 40.0 and stored["stations"][1]["carriers"] == []
@@ -157,8 +157,8 @@ def test_a_stale_base_answers_409_with_the_current_configuration_and_the_differe
     before = (folder / f"{eid}.json").read_bytes()
     mine = copy.deepcopy(base)
     mine["radio"]["noise_figure_db"] = 7.0
-    r = client.put(f"/api/v1/experiments/{eid}", json={"config": mine, "base_modified_utc": base["modified_utc"]},
-                   headers=H)
+    r = client.put(f"/api/v1/experiments/{eid}", headers=H, json={
+        "config": mine, "base_modified_utc": base["modified_utc"], "base_sha256": body["sha256"]})
     assert r.status_code == 409
     err = r.json()["error"]
     assert err["code"] == "experiment_conflict"
@@ -168,8 +168,8 @@ def test_a_stale_base_answers_409_with_the_current_configuration_and_the_differe
     assert diff["fields"]["radio.noise_figure_db"] == [theirs["radio"]["noise_figure_db"], 7.0]
     assert (folder / f"{eid}.json").read_bytes() == before        # nothing written
     # keeping mine after confirming: saved over the current version
-    over = client.put(f"/api/v1/experiments/{eid}", json={"config": mine, "base_modified_utc": theirs["modified_utc"]},
-                      headers=H)
+    over = client.put(f"/api/v1/experiments/{eid}", headers=H, json={
+        "config": mine, "base_modified_utc": theirs["modified_utc"], "base_sha256": err["details"]["sha256"]})
     assert over.status_code == 200 and _file(folder, eid)["radio"]["noise_figure_db"] == 7.0
 
 
@@ -192,8 +192,8 @@ def test_invalid_configurations_are_refused_with_the_cores_codes(client, folder)
     s = _demo_station()
     s["tx_power_dbm"] = 99.0
     config["stations"] = [s, copy.deepcopy(s)]
-    r = client.put(f"/api/v1/experiments/{eid}", json={"config": config, "base_modified_utc": config["modified_utc"]},
-                   headers=H)
+    r = client.put(f"/api/v1/experiments/{eid}", headers=H, json={
+        "config": config, "base_modified_utc": config["modified_utc"], "base_sha256": body["sha256"]})
     assert r.status_code == 422
     codes = {e["code"] for e in r.json()["error"]["details"]["errors"]}
     assert {"value_range", "station_duplicate"} <= codes
@@ -212,9 +212,8 @@ def test_save_as_rename_duplicate_and_delete(client, folder):
     assert _file(folder, eid)["stations"] == []                   # the original stays as saved
     assert _db_dict(client, new["experiment_id"]) == _file(folder, new["experiment_id"])
 
-    renamed = client.post(f"/api/v1/experiments/{eid}/rename", json={"name": "Renamed",
-                                                                     "base_modified_utc": body["modified_utc"]},
-                          headers=H)
+    renamed = client.post(f"/api/v1/experiments/{eid}/rename", headers=H, json={
+        "name": "Renamed", "base_modified_utc": body["modified_utc"], "base_sha256": body["sha256"]})
     assert renamed.status_code == 200 and _file(folder, eid)["name"] == "Renamed"
     assert renamed.json()["difference"]["fields"]["name"] == ["Phase 3 test", "Renamed"]
 
@@ -226,7 +225,7 @@ def test_save_as_rename_duplicate_and_delete(client, folder):
     out = gone.json()
     assert not (folder / f"{eid}.json").exists()
     moved = list((folder / ".deleted").glob(f"{eid}.*.json"))
-    assert len(moved) == 1 and out["moved_to"] and out["mirror"]["outcome"] == "updated"
+    assert len(moved) == 1 and out["moved_to"] == f".deleted/{moved[0].name}" and out["mirror"]["outcome"] == "updated"
     with client.app.state.db.session() as s:
         assert s.scalar(select(m.Experiment.deleted).where(m.Experiment.legacy_id == eid)) is True
     assert client.get(f"/api/v1/experiments/{eid}").status_code == 404
@@ -243,21 +242,20 @@ def test_drafts_keep_unsaved_edits_and_a_save_drops_them(client, folder):
     eid, config = body["experiment_id"], copy.deepcopy(body["config"])
     assert client.get(f"/api/v1/experiments/{eid}/draft").json() is None
     config["radio"]["coverage_threshold"] = -5.0
-    r = client.put(f"/api/v1/experiments/{eid}/draft", json={"config": config,
-                                                             "base_modified_utc": body["modified_utc"]}, headers=H)
+    base = {"base_modified_utc": body["modified_utc"], "base_sha256": body["sha256"]}
+    r = client.put(f"/api/v1/experiments/{eid}/draft", json={"config": config, **base}, headers=H)
     assert r.status_code == 200 and r.json()["revision"] == 1
     config["radio"]["coverage_threshold"] = -6.0
-    again = client.put(f"/api/v1/experiments/{eid}/draft", json={"config": config,
-                                                                 "base_modified_utc": body["modified_utc"]}, headers=H)
+    again = client.put(f"/api/v1/experiments/{eid}/draft", json={"config": config, **base}, headers=H)
     assert again.json()["revision"] == 2
     got = client.get(f"/api/v1/experiments/{eid}/draft").json()
     assert got["config"] == config and got["base_modified_utc"] == body["modified_utc"]
     assert _file(folder, eid)["radio"]["coverage_threshold"] != -5.0         # a draft is never the experiment
-    saved = client.put(f"/api/v1/experiments/{eid}", json={"config": config, "base_modified_utc": body["modified_utc"]},
-                       headers=H)
+    saved = client.put(f"/api/v1/experiments/{eid}", json={"config": config, **base}, headers=H)
     assert saved.status_code == 200
     assert client.get(f"/api/v1/experiments/{eid}/draft").json() is None
-    client.put(f"/api/v1/experiments/{eid}/draft", json={"config": config}, headers=H)
+    now = {"base_modified_utc": saved.json()["modified_utc"], "base_sha256": saved.json()["sha256"]}
+    assert client.put(f"/api/v1/experiments/{eid}/draft", json={"config": config, **now}, headers=H).status_code == 200
     assert client.delete(f"/api/v1/experiments/{eid}/draft", headers=H).status_code == 204
     assert client.get(f"/api/v1/experiments/{eid}/draft").json() is None
 

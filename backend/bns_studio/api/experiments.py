@@ -137,7 +137,7 @@ def _brief(c: dict) -> CarrierBrief:
 def list_experiments(request: Request) -> list[ExperimentSummary]:
     base = root(request)
     out = []
-    for e in xp.list_all(base):
+    for e in _settled(xp.list_all, base):
         stations = [s for s in e.stations if isinstance(s, dict)]
         runs = xp.runs_of(base, e.experiment_id)
         out.append(ExperimentSummary(
@@ -171,8 +171,31 @@ def _classify(base: Path, e: xp.Experiment, path: Path):
     return _CLASSIFIED.get(key, compute)
 
 
+def _settled(fn, *args):
+    """A read of the experiment files while another request replaces or deletes one: Windows refuses to open a file
+    pending deletion (PermissionError) and a listed file may have vanished (FileNotFoundError); both last
+    milliseconds, so the read is repeated (at most half a second)."""
+    for attempt in range(store.SHARING_RETRIES):
+        try:
+            return fn(*args)
+        except (PermissionError, FileNotFoundError):
+            if attempt == store.SHARING_RETRIES - 1:
+                raise
+            time.sleep(store.SHARING_PAUSE_SECONDS)
+    raise AssertionError("unreachable")
+
+
 @router.get("/{experiment_id}", response_model=ExperimentDetail)
 def get_experiment(experiment_id: str, request: Request) -> ExperimentDetail:
+    """An experiment and what the workspace derives from it; 404 when it is gone (also when it is deleted while it
+    is read)."""
+    try:
+        return _settled(_detail, experiment_id, request)
+    except FileNotFoundError as exc:
+        raise not_found("experiment", experiment_id) from exc
+
+
+def _detail(experiment_id: str, request: Request) -> ExperimentDetail:
     base = root(request)
     path = _path(base, experiment_id)
     try:
@@ -257,11 +280,14 @@ def place_station(experiment_id: str, body: PlacementRequest, request: Request) 
             e = xp.Experiment.from_dict(body.config)
         except TypeError as exc:
             raise ApiError(422, "experiment_invalid", f"Not an experiment configuration: {exc}") from exc
+        issues = dz.dataset_issues(base, e.area, e.variant) + dz.structure_issues(e)    # before any path
+        if issues:
+            raise dz.DesignError(issues)
     try:
         ctx = dz.context(base, e)
         stations = xp.stations(e)
     except (ex.ExperimentError, TypeError, ValueError) as exc:
-        raise ApiError(422, "experiment_unavailable", str(exc)) from exc
+        raise ApiError(422, "experiment_unavailable", dz.relative(base, str(exc))) from exc
     own = {k: v for k, v in (e.template or {}).items() if k in _TEMPLATE_FIELDS}
     template = ws.StationTemplate(**{**asdict(ws.StationTemplate.baseline(ctx)), **own})
     area = study_area(base, e.area)
@@ -388,12 +414,15 @@ def delete_experiment(experiment_id: str, request: Request,
 
 class DraftIn(BaseModel):
     config: dict[str, Any]
-    base_modified_utc: str | None = Field(None, description="the saved version the edits started from")
+    base_modified_utc: str | None = Field(None, description="the saved version the edits started from (required; 409 "
+                                                            "draft_outdated when the saved file is newer)")
+    base_sha256: str | None = Field(None, description="that version's file checksum")
 
 
 class DraftOut(BaseModel):
     experiment_id: str
     base_modified_utc: str | None
+    base_sha256: str | None
     config: dict[str, Any]
     updated_at: str
     revision: int
@@ -401,9 +430,10 @@ class DraftOut(BaseModel):
 
 @router.put("/{experiment_id}/draft", response_model=DraftOut)
 def put_experiment_draft(experiment_id: str, body: DraftIn, request: Request) -> DraftOut:
-    """Keep the unsaved edits (autosave). A draft never affects a run: runs use saved experiments only."""
+    """Keep the unsaved edits (autosave): one draft per experiment, refused (409 draft_outdated) when it starts from an
+    older version than the saved file. A draft never affects a run: runs use saved experiments only."""
     return DraftOut(**store.put_draft(root(request), _db(request), experiment_id, body.config,
-                                      body.base_modified_utc))
+                                      body.base_modified_utc, body.base_sha256))
 
 
 @router.get("/{experiment_id}/draft", response_model=DraftOut | None)
@@ -530,6 +560,8 @@ class EvaluateIn(BaseModel):
     config: dict[str, Any]
     carrier: str = Field(..., description="the carrier to evaluate (a carrier id of the configuration)")
     generations: bool = Field(True, description="also ws.by_generation over the selected carriers with results")
+    scope: Literal["all", "shown"] = Field("all", description="classify as a run of every selected carrier, or of "
+                                                              "this carrier only, would record it")
 
 
 class EvaluationGrid(BaseModel):
@@ -561,7 +593,10 @@ class Evaluation(BaseModel):
     trace_seconds: float
     traces: int
     radio: dict[str, Any]
-    classification: ClassificationOut | None
+    classification: ClassificationOut | None = Field(description="as a run of the scope would record it "
+                                                                 "(bns.app.run_record)")
+    classification_scope: dict[str, Any] = Field(description="scope (all | shown), the simulated carriers and the "
+                                                             "network the classification is for")
     grid: EvaluationGrid
     generations: list[GenerationEvaluation]
     other_carriers: dict[str, Any] = Field(description="state of the other selected carriers (current, traces_missing, "
@@ -576,7 +611,8 @@ def evaluate_design(body: EvaluateIn, request: Request) -> Evaluation:
     experiment that computed exactly this design (ws.evaluation_from_run). 409 traces_missing (with counts) or
     no_transmitter otherwise. Labelled "evaluated from the cache (not a saved run)"."""
     checked(body.carrier, CARRIER_ID, "carrier")
-    return Evaluation(**dz.evaluate(root(request), body.config, body.carrier, generations=body.generations))
+    return Evaluation(**dz.evaluate(root(request), body.config, body.carrier, generations=body.generations,
+                                    scope=body.scope))
 
 
 EVALUATION_ID = re.compile(r"[0-9a-f]{64}")

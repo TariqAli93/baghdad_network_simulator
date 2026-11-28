@@ -21,6 +21,8 @@ export interface BuildOut {
   finished_utc: string | null;
   id: string;
   log_tail?: string[];
+  /** how a build that a stopped server left running was settled */
+  note?: string | null;
   options: BuildOptionsOut;
   /** build | observations */
   origin: string;

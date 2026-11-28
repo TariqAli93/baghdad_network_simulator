@@ -252,7 +252,9 @@
     "deleted": "“{name}” moved to the deleted experiments (recoverable)",
     "failed": "The request failed: {error}",
     "refused": "Not saved: the configuration has errors",
-    "changedElsewhere": "Saved elsewhere since you opened it (another tab or the Streamlit workspace): saving will show the difference."
+    "changedElsewhere": "Saved elsewhere since you opened it (another tab or the Streamlit workspace): saving will show the difference.",
+    "deletedElsewhere": "Deleted elsewhere (another tab or the Streamlit workspace). Your edits are kept here: save them as a new experiment.",
+    "saveAsKeep": "Save as…"
   },
   "conflict": {
     "title": "Saved elsewhere since you opened it",
@@ -392,6 +394,8 @@
     "run": "Saved run",
     "showDesign": "Show this design",
     "staleNote": "The dimmed result belongs to the configuration before your last edit.",
-    "noCdf": "Distributions come with a saved run: simulate to record one."
+    "noCdf": "Distributions come with a saved run: simulate to record one.",
+    "scopeAll": "classified as a run of {carriers} would be",
+    "notInGeneration": "without a result, not included: {carriers}"
   }
 }

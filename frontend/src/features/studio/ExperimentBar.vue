@@ -9,7 +9,7 @@ import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import ToolbarSelect from '@/components/ToolbarSelect.vue'
-import { changedElsewhere } from '@/features/studio/data'
+import { changedElsewhere, deletedElsewhere } from '@/features/studio/data'
 import { useDesign } from '@/features/studio/design'
 import { useLifecycle } from '@/features/studio/lifecycle'
 import NameDialog from '@/features/studio/NameDialog.vue'
@@ -62,6 +62,11 @@ const options = computed(() => props.experiments.map((e) => ({ value: e.experime
         <v-chip v-bind="tip" :color="studio.dirty ? 'warning' : undefined" size="small" class="tw:shrink-0" data-testid="dirty-state" :data-dirty="studio.dirty">
           {{ studio.dirty ? t('studio.lifecycle.unsaved') : t('studio.lifecycle.savedState') }}
         </v-chip>
+      </template>
+    </v-tooltip>
+    <v-tooltip v-if="deletedElsewhere" :text="t('studio.lifecycle.deletedElsewhere')" max-width="360">
+      <template #activator="{ props: tip }">
+        <v-btn v-bind="tip" size="small" color="error" variant="tonal" class="tw:shrink-0" data-testid="deleted-elsewhere" @click="ask = 'saveAs'">{{ t('studio.lifecycle.saveAsKeep') }}</v-btn>
       </template>
     </v-tooltip>
     <v-tooltip v-if="changedElsewhere" :text="t('studio.lifecycle.changedElsewhere')" max-width="360">

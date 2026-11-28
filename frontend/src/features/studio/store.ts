@@ -98,6 +98,12 @@ export interface SavedVersion {
   sha256: string
 }
 
+/** the version a write names as its base (the server answers 409 when the file is no longer that version) */
+export interface WriteBase {
+  modified_utc: string
+  sha256: string
+}
+
 const LIMIT = 200
 export type StationField = 'tx_power_dbm' | 'sectors' | 'azimuth_deg' | 'downtilt_deg'
 
@@ -204,6 +210,12 @@ export const useStudioStore = defineStore('studio', () => {
   const experimentId = ref<string | null>(null)
   const saved = shallowRef<SavedVersion | null>(null)
   const config = ref<ExperimentConfig | null>(null)
+  /**
+   * The base of the working copy when it is not the saved version: edits restored from a draft that started from an
+   * older version. A save then names that older version, so the server answers 409 with the difference instead of
+   * silently reverting what was saved since.
+   */
+  const restoredBase = shallowRef<WriteBase | null>(null)
   const past = shallowRef<ExperimentConfig[]>([])
   const future = shallowRef<ExperimentConfig[]>([])
   /** selected stations in selection order (the last one is the primary selection) */
@@ -227,6 +239,7 @@ export const useStudioStore = defineStore('studio', () => {
   const positions = ref<Record<string, [number, number]>>({})
 
   const savedSignature = computed(() => signature(saved.value?.config ?? null))
+  const writeBase = computed<WriteBase | null>(() => restoredBase.value ?? (saved.value ? { modified_utc: saved.value.config.modified_utc, sha256: saved.value.sha256 } : null))
   const dirty = computed(() => !!config.value && !!saved.value && signature(config.value) !== savedSignature.value)
   const stations = computed(() => config.value?.stations ?? [])
   const primary = computed(() => selected.value.at(-1) ?? null)
@@ -254,6 +267,7 @@ export const useStudioStore = defineStore('studio', () => {
   /** show a saved experiment (or a recovered draft over it) as the working copy */
   function load(version: SavedVersion, working?: ExperimentConfig): void {
     experimentId.value = version.config.experiment_id
+    restoredBase.value = null
     saved.value = { config: normalized(version.config), sha256: version.sha256 }
     config.value = normalized(working ?? version.config)
     past.value = []
@@ -268,6 +282,7 @@ export const useStudioStore = defineStore('studio', () => {
   /** after a save: the saved version moves on; the working copy keeps edits made while the request ran */
   function markSaved(version: SavedVersion, sent: ExperimentConfig): void {
     const unchanged = config.value && signature(config.value) === signature(sent)
+    restoredBase.value = null
     saved.value = { config: normalized(version.config), sha256: version.sha256 }
     if (unchanged || !config.value) config.value = normalized(version.config)
     else config.value = { ...config.value, modified_utc: version.config.modified_utc, created_utc: version.config.created_utc }
@@ -359,6 +374,8 @@ export const useStudioStore = defineStore('studio', () => {
     experimentId,
     saved,
     config,
+    restoredBase,
+    writeBase,
     past,
     future,
     selected,

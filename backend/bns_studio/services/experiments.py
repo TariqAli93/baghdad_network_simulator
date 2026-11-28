@@ -28,6 +28,7 @@ import hashlib
 import json
 import logging
 import threading
+import time
 from dataclasses import asdict
 from pathlib import Path
 
@@ -52,6 +53,23 @@ IGNORED = ("created_utc", "modified_utc")
 
 
 # ---------------------------------------------------------------- files
+SHARING_RETRIES, SHARING_PAUSE_SECONDS = 20, 0.025
+
+
+def _core(fn, *args):
+    """A core write (bns.app.experiments), retried briefly when Windows refuses the atomic replace because another
+    request is reading the file at that moment (a sharing violation, PermissionError): readers hold it for
+    milliseconds. Anything else, or a file still held after half a second, is raised."""
+    for attempt in range(SHARING_RETRIES):
+        try:
+            return fn(*args)
+        except PermissionError:
+            if attempt == SHARING_RETRIES - 1:
+                raise
+            time.sleep(SHARING_PAUSE_SECONDS)
+    raise AssertionError("unreachable")
+
+
 def path(root: Path, experiment_id: str) -> Path:
     checked(experiment_id, EXPERIMENT_ID, "experiment")
     p = xp.folder(root) / f"{experiment_id}.json"
@@ -148,9 +166,12 @@ def _conflict(stored: dict, sha: str, mine: dict | None) -> ApiError:
 
 def check_base(stored: dict, sha: str, base_modified_utc: str | None, base_sha256: str | None,
                mine: dict | None) -> None:
-    if base_modified_utc is None:
-        raise ApiError(428, "base_required", "A write must name the version it was based on (base_modified_utc).")
-    if stored.get("modified_utc") != base_modified_utc or (base_sha256 and base_sha256 != sha):
+    """The file must still be the version the write was based on: its modification time AND its checksum (the core's
+    time has a resolution of one second, so a change within the same second is caught by the checksum only)."""
+    if base_modified_utc is None or base_sha256 is None:
+        raise ApiError(428, "base_required", "A write must name the version it was based on (base_modified_utc and "
+                       "base_sha256).")
+    if stored.get("modified_utc") != base_modified_utc or base_sha256 != sha:
         raise _conflict(stored, sha, mine)
 
 
@@ -198,6 +219,8 @@ def _mirror(db: Database, root: Path, experiment_id: str, *, action: str, diff: 
 
 def _answer(root: Path, experiment_id: str, mirror: dict, diff: dict | None) -> dict:
     stored, sha = current(root, experiment_id)
+    if mirror.get("path") and Path(mirror["path"]).is_absolute():      # an experiments folder outside the project
+        mirror = {**mirror, "path": Path(mirror["path"]).name}
     return {"experiment_id": experiment_id, "config": stored, "modified_utc": stored.get("modified_utc"),
             "sha256": sha, "difference": diff, "mirror": mirror}
 
@@ -212,10 +235,10 @@ def create(root: Path, db: Database, *, name: str, area: str | None = None, vari
     with WRITE_LOCK:
         if duplicate_of is not None:
             path(root, duplicate_of)
-            saved = xp.duplicate(root, duplicate_of, name.strip())
+            saved = _core(xp.duplicate, root, duplicate_of, name.strip())
             action = "duplicate"
         else:
-            saved = xp.save(root, dz.baseline_config(root, name.strip(), area, variant))
+            saved = _core(xp.save, root, dz.baseline_config(root, name.strip(), area, variant))
             action = "create"
         new = saved.to_dict()
         diff = difference({}, new)
@@ -233,14 +256,18 @@ def save(root: Path, db: Database, experiment_id: str, config: dict, base_modifi
         mine = normalized(config)
     except (TypeError, ValueError, AttributeError) as exc:
         raise dz.DesignError([dz.Issue("experiment_invalid", f"Not an experiment configuration: {exc}")]) from exc
+    if base_modified_utc is None or base_sha256 is None:
+        raise ApiError(428, "base_required", "A write must name the version it was based on (base_modified_utc and "
+                       "base_sha256).")
+    path(root, experiment_id)
+    _valid(root, mine)            # slow (up to a few tenths of a second cold): before the version check, never between
     with WRITE_LOCK:
         stored, sha = current(root, experiment_id)
         check_base(stored, sha, base_modified_utc, base_sha256, mine)
-        _valid(root, mine)
         diff = difference(stored, mine)
         e = xp.Experiment.from_dict({**mine, "created_utc": stored.get("created_utc", mine.get("created_utc", "")),
                                      "origin": mine.get("origin", stored.get("origin", {}))})
-        saved = xp.save(root, e).to_dict()
+        saved = _core(xp.save, root, e).to_dict()
         mirror = _mirror(db, root, experiment_id, action="update", diff=diff, saved=saved, drop_draft=True)
         return _answer(root, experiment_id, mirror, diff)
 
@@ -249,14 +276,14 @@ def save_as(root: Path, db: Database, experiment_id: str, config: dict, name: st
     """The working configuration under a new id and name (xp.save_as; origin saved_as_from); the original stays."""
     if not name or not name.strip():
         raise ApiError(422, "name_required", "An experiment needs a name.")
-    path(root, experiment_id)
+    checked(experiment_id, EXPERIMENT_ID, "experiment")     # the original may have been deleted elsewhere meanwhile
     try:
         mine = normalized({**config, "experiment_id": experiment_id})
     except (TypeError, ValueError, AttributeError) as exc:
         raise dz.DesignError([dz.Issue("experiment_invalid", f"Not an experiment configuration: {exc}")]) from exc
     _valid(root, mine)
     with WRITE_LOCK:
-        saved = xp.save_as(root, xp.Experiment.from_dict(mine), name.strip()).to_dict()
+        saved = _core(xp.save_as, root, xp.Experiment.from_dict(mine), name.strip()).to_dict()
         diff = difference({}, saved)
         mirror = _mirror(db, root, saved["experiment_id"], action="save_as", diff=diff, saved=saved, drop_draft=False)
         return _answer(root, saved["experiment_id"], mirror, diff)
@@ -269,7 +296,7 @@ def rename(root: Path, db: Database, experiment_id: str, name: str, base_modifie
     with WRITE_LOCK:
         stored, sha = current(root, experiment_id)
         check_base(stored, sha, base_modified_utc, base_sha256, {**stored, "name": name.strip()})
-        saved = xp.rename(root, experiment_id, name.strip()).to_dict()
+        saved = _core(xp.rename, root, experiment_id, name.strip()).to_dict()
         diff = difference(stored, saved)
         mirror = _mirror(db, root, experiment_id, action="rename", diff=diff, saved=saved, drop_draft=False)
         return _answer(root, experiment_id, mirror, diff)
@@ -282,11 +309,13 @@ def delete(root: Path, db: Database, experiment_id: str, base_modified_utc: str 
         stored, sha = current(root, experiment_id)
         if base_modified_utc is not None:
             check_base(stored, sha, base_modified_utc, base_sha256, None)
-        xp.delete(root, experiment_id)
+        _core(xp.delete, root, experiment_id)
         mirror = _mirror(db, root, experiment_id, action="delete", diff=None, saved=stored, drop_draft=True)
         found = importer._experiment_file(Path(root), experiment_id)
         return {"experiment_id": experiment_id, "deleted": True,
-                "moved_to": str(found[0]) if found and found[1] else None, "mirror": mirror}
+                "moved_to": f".deleted/{found[0].name}" if found and found[1] else None,      # never an absolute path
+                "mirror": {**mirror, "path": Path(mirror["path"]).name if mirror.get("path")
+                           and Path(mirror["path"]).is_absolute() else mirror.get("path")}}
 
 
 # ---------------------------------------------------------------- drafts
@@ -298,23 +327,35 @@ def _drop_draft(s: Session, experiment_id: str) -> None:
 
 def _draft_out(row: m.Draft) -> dict:
     return {"experiment_id": row.experiment_legacy_id, "base_modified_utc": row.base_modified_utc,
-            "config": row.payload.get("config", {}), "updated_at": row.updated_at, "revision": row.revision}
+            "base_sha256": row.payload.get("base_sha256"), "config": row.payload.get("config", {}),
+            "updated_at": row.updated_at, "revision": row.revision}
 
 
-def put_draft(root: Path, db: Database, experiment_id: str, config: dict, base_modified_utc: str | None) -> dict:
-    path(root, experiment_id)
+def put_draft(root: Path, db: Database, experiment_id: str, config: dict, base_modified_utc: str | None,
+              base_sha256: str | None = None) -> dict:
+    """Keep the unsaved edits of an experiment: ONE draft per experiment (the last tab that autosaved wins; a save in
+    any tab drops it). A draft must start from the saved file as it is now: one based on an older version (a draft
+    request still in flight after a save, or a tab that did not see another tab's save) is refused (409
+    draft_outdated), so a stale draft is never recreated."""
+    if base_modified_utc is None:
+        raise ApiError(428, "base_required", "A draft must name the saved version it started from.")
     if config.get("experiment_id") != experiment_id:
         raise ApiError(422, "experiment_id_mismatch", "The draft names another experiment.")
-    with db.session() as s:
-        row = s.scalar(select(m.Draft).where(m.Draft.experiment_legacy_id == experiment_id))
-        if row is None:
-            row = m.Draft(experiment_legacy_id=experiment_id, base_modified_utc=base_modified_utc,
-                          payload={"config": config})
-            s.add(row)
-        else:
-            row.base_modified_utc, row.payload = base_modified_utc, {"config": config}
-        s.flush()
-        return _draft_out(row)
+    with WRITE_LOCK:
+        stored, sha = current(root, experiment_id)
+        if stored.get("modified_utc") != base_modified_utc or (base_sha256 is not None and base_sha256 != sha):
+            raise ApiError(409, "draft_outdated", "The draft starts from an older version than the saved experiment.",
+                           {"modified_utc": stored.get("modified_utc"), "sha256": sha})
+        with db.session() as s:
+            row = s.scalar(select(m.Draft).where(m.Draft.experiment_legacy_id == experiment_id))
+            payload = {"config": config, "base_sha256": base_sha256}
+            if row is None:
+                row = m.Draft(experiment_legacy_id=experiment_id, base_modified_utc=base_modified_utc, payload=payload)
+                s.add(row)
+            else:
+                row.base_modified_utc, row.payload = base_modified_utc, payload
+            s.flush()
+            return _draft_out(row)
 
 
 def get_draft(db: Database, experiment_id: str) -> dict | None:
@@ -358,14 +399,22 @@ def carrier_edit(root: Path, config: dict, op: str, *, carrier_id: str | None = 
 
     try:
         e = xp.Experiment.from_dict(copy.deepcopy(config))
+    except (TypeError, ValueError, AttributeError) as exc:
+        raise ApiError(422, "experiment_invalid", f"Not an experiment configuration: {exc}") from exc
+    issues = dz.dataset_issues(root, e.area, e.variant) + dz.structure_issues(e)
+    if issues:
+        raise dz.DesignError(issues)
+    try:
         stations = _stations(config)
     except (TypeError, ValueError, AttributeError) as exc:
         raise ApiError(422, "experiment_invalid", f"Not an experiment configuration: {exc}") from exc
     rows = dz.carriers_of(root, e)
     try:
         ctx = dz.context(root, e)
+    except ApiError:
+        raise
     except Exception as exc:                            # noqa: BLE001 - a technical problem stops the edit
-        raise ApiError(422, "experiment_unavailable", str(exc)) from exc
+        raise ApiError(422, "experiment_unavailable", dz.relative(root, str(exc))) from exc
     scene = ctx.exp.scene_dir
     patterns = dz.patterns_in_use(stations, (e.template or {}).get("pattern")
                                   or ws.StationTemplate.baseline(ctx).pattern)

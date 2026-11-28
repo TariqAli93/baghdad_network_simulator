@@ -1,4 +1,10 @@
+import { readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
+
+/** the experiments folder of the studio under test (BNS_EXPERIMENTS_DIR of its server), for a Streamlit-like write */
+const EXPERIMENTS = process.env.BNS_EXPERIMENTS_DIR
 
 /**
  * Phase 3: the experiment lifecycle in the Studio against a running studio server (its own data folder; see
@@ -186,4 +192,59 @@ test('validation errors block Save and Simulate; a refused carrier is explained'
   await panel.getByLabel('Frequency').last().fill('500')
   await panel.getByRole('button', { name: 'Add' }).click()
   await expect(page.getByTestId('carrier-error')).toContainText('500 GHz')
+})
+
+test('an outdated draft, once restored, is saved against its own base: 409 with the difference', async ({ page, request }) => {
+  test.skip(!EXPERIMENTS, 'needs BNS_EXPERIMENTS_DIR: the experiments folder of the studio under test')
+  test.setTimeout(120_000)
+  await english(page)
+  await page.goto('/studio')
+  await expect(page.getByTestId('dirty-state')).toBeVisible({ timeout: 20_000 })
+  const id = await newExperiment(page, `E2E outdated draft ${Date.now()}`)
+  await page.getByTestId('tab-settings').click()
+  const drafted = page.waitForResponse((r) => r.url().endsWith(`/api/v1/experiments/${id}/draft`) && r.request().method() === 'PUT')
+  await setField(page, 'radio-coverage_threshold', '-4')
+  expect((await drafted).status()).toBe(200)
+  // the Streamlit workspace saves the file meanwhile (bns.app.experiments.save: an atomic rewrite with a new
+  // modification time; it never touches the studio's drafts): the draft is now older than the saved experiment.
+  // A save from another studio tab would drop the experiment's one draft instead.
+  const file = join(EXPERIMENTS!, `${id}.json`)
+  const stored = JSON.parse(readFileSync(file, 'utf-8')) as Record<string, unknown>
+  await new Promise((r) => setTimeout(r, 1100))
+  writeFileSync(file, JSON.stringify({ ...stored, notes: 'saved in another tab', modified_utc: new Date().toISOString().slice(0, 19) + '+00:00' }, null, 1))
+  await page.reload()
+  await expect(page.getByTestId('draft-banner')).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByTestId('draft-banner')).toContainText('older saved version')
+  await page.getByTestId('draft-restore').click()
+  await page.getByTestId('save').click()
+  const dialog = page.getByTestId('conflict-dialog')
+  await expect(dialog).toBeVisible()
+  await expect(dialog.getByTestId('diff-list')).toContainText('notes') // what saving the draft would revert
+  await dialog.getByTestId('conflict-reload').click()
+  const kept = (await (await request.get(`/api/v1/experiments/${id}`)).json()) as { config: { notes: string } }
+  expect(kept.config.notes).toBe('saved in another tab')
+})
+
+test('an experiment deleted elsewhere keeps the unsaved edits, which can be saved as a new experiment', async ({ page, request }) => {
+  test.setTimeout(120_000)
+  await english(page)
+  await page.goto('/studio')
+  await expect(page.getByTestId('dirty-state')).toBeVisible({ timeout: 20_000 })
+  const id = await newExperiment(page, `E2E deleted elsewhere ${Date.now()}`)
+  await page.getByTestId('tab-settings').click()
+  await setField(page, 'radio-coverage_threshold', '-2')
+  await expect(page.getByTestId('dirty-state')).toHaveAttribute('data-dirty', 'true')
+  const csrf = await token(request)
+  expect((await request.delete(`/api/v1/experiments/${id}`, { headers: { 'X-CSRF-Token': csrf } })).status()).toBe(200)
+  created.splice(created.indexOf(id), 1)
+  await expect(page.getByTestId('deleted-elsewhere')).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByTestId('radio-coverage_threshold').locator('input')).toHaveValue('-2')
+  await page.getByTestId('deleted-elsewhere').click()
+  await page.getByTestId('name-input').locator('input').fill(`E2E kept ${Date.now()}`)
+  const saved = page.waitForResponse((r) => r.url().includes(`/api/v1/experiments/${id}/save-as`))
+  await page.getByTestId('name-submit').click()
+  const body = (await (await saved).json()) as { experiment_id: string; config: { radio: { coverage_threshold: number } } }
+  created.push(body.experiment_id)
+  expect(body.config.radio.coverage_threshold).toBe(-2)
+  await expect(page.getByTestId('deleted-elsewhere')).toHaveCount(0)
 })

@@ -8,6 +8,7 @@ import type { DraftOutConfig } from './draftOutConfig';
 
 export interface DraftOut {
   base_modified_utc: string | null;
+  base_sha256: string | null;
   config: DraftOutConfig;
   experiment_id: string;
   revision: number;

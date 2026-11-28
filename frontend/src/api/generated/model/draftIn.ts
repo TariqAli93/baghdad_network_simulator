@@ -7,7 +7,9 @@
 import type { DraftInConfig } from './draftInConfig';
 
 export interface DraftIn {
-  /** the saved version the edits started from */
+  /** the saved version the edits started from (required; 409 draft_outdated when the saved file is newer) */
   base_modified_utc?: string | null;
+  /** that version's file checksum */
+  base_sha256?: string | null;
   config: DraftInConfig;
 }

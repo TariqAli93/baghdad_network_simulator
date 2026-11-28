@@ -44,6 +44,11 @@ from bns.geospatial import sites
 from bns.simulation import experiment as ex
 from bns.simulation.cache import PathGainCache
 from bns_studio.api.common import (
+    AREA_ID,
+    CARRIER_ID,
+    EXPERIMENT_ID,
+    RUN_ID,
+    VARIANT_ID,
     KeyedCache,
     area_config,
     classification_out,
@@ -209,6 +214,9 @@ def context(root: Path, e: xp.Experiment) -> ws.Context:
     """The loaded experiment context of a configuration (bns.app.experiments.context), cached by what it depends on:
     dataset, profile, backend, the grid-changing overrides and the configuration and scene files."""
     root = Path(root)
+    issues = dataset_issues(root, e.area, e.variant)          # identifiers first: never a path from a raw value
+    if issues:
+        raise DesignError(issues)
     scene = root / "data" / "scenes" / e.area / e.variant
     key = (str(root), e.area, e.variant, xp.base_profile(e), e.backend,
            json.dumps(xp.overrides(root, e), sort_keys=True), signature((root / "configs").glob("*.yaml")),
@@ -248,6 +256,11 @@ def carriers_of(root: Path, e: xp.Experiment) -> list[dict]:
 
 
 def _range(errors: list[Issue], name: str, value, where: str, **who) -> None:
+    """The core's range of a value; a value that is not a number is refused (never converted: "1.5" is no number)."""
+    if not _finite(value):
+        errors.append(Issue("value_invalid", f"{where} must be a number, not {_shown(value)}.", where,
+                            values={"parameter": name, "value": _shown(value)}, **who))
+        return
     try:
         ex.validate_overrides({name: value})
     except ex.ExperimentError as exc:
@@ -256,6 +269,145 @@ def _range(errors: list[Issue], name: str, value, where: str, **who) -> None:
 
 def _finite(value) -> bool:
     return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(float(value))
+
+
+def _integer(value) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def _shown(value) -> str:
+    """A request value for a message (shortened; never used as a path)."""
+    return (value if isinstance(value, str) else repr(value))[:80]
+
+
+def relative(root: Path, text: str) -> str:
+    """A message without the project's absolute path (answers never disclose where the studio's files are)."""
+    out = str(text)
+    root = Path(root)
+    for base in sorted({str(root), str(root.resolve()), root.as_posix(), root.resolve().as_posix()}, key=len,
+                       reverse=True):
+        out = out.replace(base + "\\", "").replace(base + "/", "").replace(base, ".")
+    return out
+
+
+def dataset_issues(root: Path, area, variant) -> list[Issue]:
+    """The study area and dataset of a configuration, checked as identifiers BEFORE any path is built from them: the
+    area must be a configured one, the variant a dataset name (no separator, drive, '..' or glob character), and
+    only then is its scene looked for. A raw value never reaches the filesystem (a UNC path would open an SMB
+    connection; an absolute one would replace the base)."""
+    if not isinstance(area, str) or not AREA_ID.fullmatch(area) or area not in study_areas(root):
+        return [Issue("area_unknown", f"Unknown study area {_shown(area)}.", "area", values={"area": _shown(area)})]
+    if not isinstance(variant, str) or not VARIANT_ID.fullmatch(variant) or ".." in variant:
+        return [Issue("variant_invalid", f"Not a dataset name: {_shown(variant)}.", "variant",
+                      values={"area": area, "variant": _shown(variant)})]
+    if not (Path(root) / "data" / "scenes" / area / variant / "scene.xml").is_file():
+        return [Issue("variant_unknown", f"No built dataset {area}/{variant}.", "variant",
+                      values={"area": area, "variant": variant})]
+    return []
+
+
+STRING_FIELDS = ("name", "profile", "backend", "created_utc", "modified_utc", "notes")
+TEMPLATE_NUMBERS = ("tx_power_dbm", "azimuth_deg", "downtilt_deg", "mast_height_m")
+STATION_NUMBERS = ("x", "y", "antenna_height_m", "tx_power_dbm", "azimuth_deg", "downtilt_deg")
+STATION_TEXT = ("mount", "pattern", "origin", "antenna_position")
+STATION_OPTIONAL_TEXT = ("building_id", "height_category", "source_run")
+CARRIER_NUMBERS = ("tx_power_dbm", "azimuth_deg", "downtilt_deg")
+
+
+def _station_types(d, i: int) -> list[Issue]:
+    where = f"stations[{i}]"
+    if not isinstance(d, dict):
+        return [Issue("station_invalid", f"Station {i + 1} is not an object.", where)]
+    sid = d.get("station_id")
+    if not isinstance(sid, str) or not sid.strip() or len(sid) > 64:
+        return [Issue("station_invalid", f"Station {i + 1} has no valid station_id.", where)]
+    who = {"station": sid}
+    out = [Issue("value_invalid", f"{sid}: {k} must be a number.", f"{where}.{k}", values={"parameter": k}, **who)
+           for k in STATION_NUMBERS if k in d and not _finite(d[k])]
+    if "sectors" in d and not _integer(d["sectors"]):
+        out.append(Issue("value_invalid", f"{sid}: sectors must be a whole number.", f"{where}.sectors",
+                         values={"parameter": "sectors"}, **who))
+    if d.get("roof_height_m") is not None and not _finite(d["roof_height_m"]):
+        out.append(Issue("value_invalid", f"{sid}: roof_height_m must be a number.", f"{where}.roof_height_m", **who))
+    for k in STATION_TEXT:
+        if k in d and not isinstance(d[k], str):
+            out.append(Issue("station_invalid", f"{sid}: {k} must be text.", f"{where}.{k}", **who))
+    for k in STATION_OPTIONAL_TEXT:
+        if d.get(k) is not None and not isinstance(d[k], str):
+            out.append(Issue("station_invalid", f"{sid}: {k} must be text.", f"{where}.{k}", **who))
+    if "enabled" in d and not isinstance(d["enabled"], bool):
+        out.append(Issue("station_invalid", f"{sid}: enabled must be true or false.", f"{where}.enabled", **who))
+    if d.get("meets_site_rule") is not None and not isinstance(d["meets_site_rule"], bool):
+        out.append(Issue("station_invalid", f"{sid}: meets_site_rule must be true, false or null.", where, **who))
+    cs = d.get("carriers")
+    if cs is not None:
+        if not isinstance(cs, list) or not all(isinstance(c, dict) for c in cs):
+            return [*out, Issue("station_invalid", f"{sid}: carriers must be a list of carriers or null.",
+                                f"{where}.carriers", **who)]
+        for j, c in enumerate(cs):
+            w = f"{where}.carriers[{j}]"
+            if not isinstance(c.get("carrier_id"), str):
+                out.append(Issue("station_invalid", f"{sid}: carrier {j + 1} has no carrier_id.", w, **who))
+            out += [Issue("value_invalid", f"{sid}: {k} must be a number.", f"{w}.{k}", values={"parameter": k}, **who)
+                    for k in CARRIER_NUMBERS if k in c and not _finite(c[k])]
+            if "sectors" in c and not _integer(c["sectors"]):
+                out.append(Issue("value_invalid", f"{sid}: sectors must be a whole number.", f"{w}.sectors",
+                                 values={"parameter": "sectors"}, **who))
+            if "enabled" in c and not isinstance(c["enabled"], bool):
+                out.append(Issue("station_invalid", f"{sid}: enabled must be true or false.", f"{w}.enabled", **who))
+            if "pattern" in c and not isinstance(c["pattern"], str):
+                out.append(Issue("station_invalid", f"{sid}: pattern must be text.", f"{w}.pattern", **who))
+    return out
+
+
+def structure_issues(e: xp.Experiment) -> list[Issue]:
+    """The shape and types of a configuration (before anything reads it): identifiers, text and numbers where the
+    core stores them, carriers, stations and the template as lists and objects of the right kinds."""
+    out: list[Issue] = []
+    if not isinstance(e.experiment_id, str) or not EXPERIMENT_ID.fullmatch(e.experiment_id) or ".." in e.experiment_id:
+        out.append(Issue("experiment_invalid", f"Not an experiment id: {_shown(e.experiment_id)}.", "experiment_id"))
+    for k in STRING_FIELDS:
+        if not isinstance(getattr(e, k), str):
+            out.append(Issue("name_required" if k == "name" else "value_invalid", f"{k} must be text.", k,
+                             values={"parameter": k}))
+    if not isinstance(e.origin, dict):
+        out.append(Issue("origin_invalid", "origin must be an object.", "origin"))
+    else:
+        run = e.origin.get("opened_from_run")
+        if run is not None and (not isinstance(run, str) or not RUN_ID.fullmatch(run) or ".." in run):
+            out.append(Issue("origin_invalid", f"Not a run id: {_shown(run)}.", "origin.opened_from_run",
+                             values={"run": _shown(run)}))
+    if not isinstance(e.template, dict):
+        out.append(Issue("template_invalid", "template must be an object.", "template"))
+    else:
+        t = e.template
+        bad = [k for k in TEMPLATE_NUMBERS if k in t and not _finite(t[k])]
+        bad += ["sectors"] if "sectors" in t and not _integer(t["sectors"]) else []
+        bad += ["hypothetical_height_m"] if t.get("hypothetical_height_m") is not None \
+            and not _finite(t["hypothetical_height_m"]) else []
+        bad += ["allow_hypothetical"] if "allow_hypothetical" in t and not isinstance(t["allow_hypothetical"], bool) \
+            else []
+        bad += ["pattern"] if "pattern" in t and t["pattern"] not in PATTERNS else []
+        if bad:
+            out.append(Issue("template_invalid", f"Template values of the wrong kind: {', '.join(bad)}.", "template",
+                             values={"fields": bad}))
+    if not isinstance(e.carriers, list):
+        out.append(Issue("carriers_invalid", "carriers must be a list.", "carriers"))
+    else:
+        for i, c in enumerate(e.carriers):
+            ok = (isinstance(c, dict) and isinstance(c.get("id"), str) and CARRIER_ID.fullmatch(c["id"])
+                  and isinstance(c.get("preset"), str) and _finite(c.get("frequency_hz"))
+                  and _finite(c.get("bandwidth_hz"))
+                  and all(isinstance(c.get(k, False), bool) for k in ("selected", "added", "custom")))
+            if not ok:
+                out.append(Issue("carriers_invalid", f"Carrier {i + 1} is not a carrier (id, preset, frequency_hz, "
+                                 "bandwidth_hz).", f"carriers[{i}]"))
+    if not isinstance(e.stations, list):
+        out.append(Issue("stations_invalid", "stations must be a list.", "stations"))
+    else:
+        for i, d in enumerate(e.stations):
+            out += _station_types(d, i)
+    return out
 
 
 def patterns_in_use(stations: list[ws.Station], template_pattern: str | None) -> tuple[str, ...]:
@@ -276,14 +428,15 @@ def parse(root: Path, config: dict) -> tuple[Design | None, list[Issue], list[Is
         e = xp.Experiment.from_dict(config)
     except TypeError as exc:
         return None, [Issue("experiment_invalid", f"Not an experiment configuration: {exc}")], notes
-    if not isinstance(e.name, str) or not e.name.strip():
+    dataset = dataset_issues(root, e.area, e.variant)      # identifiers before any path is built from them
+    errors += structure_issues(e)
+    if isinstance(e.name, str) and not e.name.strip():
         errors.append(Issue("name_required", "An experiment needs a name.", "name"))
-    if e.area not in study_areas(root):
-        return None, [*errors, Issue("area_unknown", f"Unknown study area {e.area!r}.", "area",
-                                     values={"area": e.area})], notes
-    if not isinstance(e.variant, str) or not (root / "data" / "scenes" / e.area / e.variant / "scene.xml").is_file():
-        errors.append(Issue("variant_unknown", f"No built dataset {e.area}/{e.variant}.", "variant",
-                            values={"area": e.area, "variant": e.variant}))
+    if any(i.code == "area_unknown" for i in dataset):
+        return None, [*errors, *dataset], notes
+    errors += dataset
+    if any(i.code in ("carriers_invalid", "stations_invalid") for i in errors):
+        return None, errors, notes
     if e.profile not in PROFILES:
         errors.append(Issue("profile_unknown", f"Unknown profile {e.profile!r} (preview, standard or custom).",
                             "profile", values={"profile": e.profile}))
@@ -294,6 +447,11 @@ def parse(root: Path, config: dict) -> tuple[Design | None, list[Issue], list[Is
     if e.profile == "custom":
         _range(errors, "cell_size_m", e.cell_size_m, "cell_size_m")
         _range(errors, "rays_per_site", e.rays_per_site, "rays_per_site")
+    else:
+        if not _finite(e.cell_size_m):
+            errors.append(Issue("value_invalid", "cell_size_m must be a number.", "cell_size_m"))
+        if not _integer(e.rays_per_site):
+            errors.append(Issue("value_invalid", "rays_per_site must be a whole number.", "rays_per_site"))
     radio = e.radio if isinstance(e.radio, dict) else {}
     missing = [k for k in RADIO_FIELDS if k not in radio]
     if missing:
@@ -315,6 +473,8 @@ def parse(root: Path, config: dict) -> tuple[Design | None, list[Issue], list[Is
     stations: list[ws.Station] = []
     for i, d in enumerate(e.stations if isinstance(e.stations, list) else []):
         sid = d.get("station_id") if isinstance(d, dict) else None
+        if _station_types(d, i):                            # reported by structure_issues
+            continue
         try:
             s = ws.Station.from_dict(d)
         except (TypeError, ValueError, AttributeError) as exc:
@@ -372,7 +532,8 @@ def parse(root: Path, config: dict) -> tuple[Design | None, list[Issue], list[Is
         ctx = context(root, e)
     except ex.ExperimentError as exc:
         code = "backend_unavailable" if e.backend == "gpu" and "GPU" in str(exc) else "experiment_unavailable"
-        return None, [Issue(code, str(exc), "backend" if code == "backend_unavailable" else None)], notes
+        return None, [Issue(code, relative(root, str(exc)), "backend" if code == "backend_unavailable" else None)], \
+            notes
     template_pattern = (e.template or {}).get("pattern") or ws.StationTemplate.baseline(ctx).pattern
     patterns = patterns_in_use(stations, template_pattern)
     for c in carriers:
@@ -508,12 +669,12 @@ def validate(root: Path, config: dict) -> dict:
     out["stations"] = [_station_view(d, s, ll) for s, ll in zip(d.stations, lonlat, strict=True)]
     out["profile"] = {"name": exp.profile.name, "cell_size_m": float(exp.profile.cell_size_m),
                       "rays_per_site": int(exp.profile.rays_per_site), "outdoor_cells": int(exp.outdoor.sum())}
-    if any(s.enabled for s in d.stations) and d.selected:
-        c = ws.classify(d.ctx, d.stations, d.radio, carriers=d.selected, network=d.selected)
-        out["classification"] = classification_out(c).model_dump()
-        out["deviations"] = list(c.deviations)
+    classification, _ = run_classification(d, [c["id"] for c in d.selected])
+    if classification is not None:
+        out["classification"] = classification
+        out["deviations"] = list(classification["deviations"])
     else:
-        out["classification_note"] = "no enabled station or no selected carrier: no classification"
+        out["classification_note"] = "no enabled station transmits on a selected carrier: no classification"
     out["warnings"] = [w.out() for w in warnings]
     out["seconds"] = round(time.perf_counter() - t0, 4)
     return out
@@ -649,9 +810,11 @@ def evaluation_key(d: Design, carrier: dict, network: list[dict]) -> str:
 
 def _runs_to_try(root: Path, e: xp.Experiment) -> list[Path]:
     """The experiment's own runs and the run it was opened from (as the workspace's saved_run_dirs)."""
-    names = list(dict.fromkeys([*xp.runs_of(root, e.experiment_id),
-                                *([e.origin["opened_from_run"]] if (e.origin or {}).get("opened_from_run") else [])]))
-    return [p for n in names for p in sorted((Path(root) / "outputs" / "runs").glob(f"*/{n}")) if p.is_dir()]
+    origin = (e.origin or {}).get("opened_from_run") if isinstance(e.origin, dict) else None
+    names = list(dict.fromkeys([*xp.runs_of(root, e.experiment_id), *([origin] if origin else [])]))
+    names = [n for n in names if isinstance(n, str) and RUN_ID.fullmatch(n) and ".." not in n]   # run keys only
+    base = Path(root) / "outputs" / "runs"
+    return [base / mode / n for n in names for mode in ("research", "development") if (base / mode / n).is_dir()]
 
 
 def _store_carrier(d: Design, key: str, carrier: dict, ev: ws.Evaluation, source: str, run_id: str | None,
@@ -719,9 +882,22 @@ def _store_generation(d: Design, base_key: str, g: ws.GenerationResult, station_
                                   answer))
 
 
-def evaluate(root: Path, config: dict, carrier_id: str, *, generations: bool = True) -> dict:
+def run_classification(d: Design, requested: list[str]) -> tuple[dict | None, dict]:
+    """The classification a run of these carriers would record (scripts/run_workspace.py: the network is the selected
+    carriers and the requested ones; the simulated carriers are the requested ones a station transmits on;
+    bns.app.run_record classifies with both), and that scope."""
+    network = [c for c in d.carriers if c.get("selected", True) or c["id"] in requested]
+    simulated = [c for c in network if c["id"] in requested and ws.transmitting(d.stations, c["id"])]
+    scope = {"carriers": [c["id"] for c in simulated], "network": [c["id"] for c in network]}
+    if not simulated or not any(s.enabled for s in d.stations):
+        return None, scope
+    return classification_out(ws.classify(d.ctx, d.stations, d.radio, simulated, network)).model_dump(), scope
+
+
+def evaluate(root: Path, config: dict, carrier_id: str, *, generations: bool = True, scope: str = "all") -> dict:
     """The design's results on one carrier (409 traces_missing / no_transmitter when there are none) and, when several
-    carriers are selected, ws.by_generation over the selected carriers whose results exist."""
+    carriers are selected, ws.by_generation over the selected carriers whose results exist. The classification is the
+    one a run would record for `scope`: all selected carriers, or the shown carrier only."""
     t0 = time.perf_counter()
     d = design(root, config)
     carrier = d.carrier(carrier_id)
@@ -729,12 +905,11 @@ def evaluate(root: Path, config: dict, carrier_id: str, *, generations: bool = T
         raise ApiError(404, "not_found", f"No carrier {carrier_id!r} in the configuration", {"carrier": carrier_id})
     if not any(s.enabled for s in d.stations):
         raise ApiError(409, "no_transmitter", "No enabled station.", {"carrier": carrier_id})
-    classification = None
-    if d.selected:
-        classification = classification_out(ws.classify(d.ctx, d.stations, d.radio, carriers=d.selected,
-                                                        network=d.selected)).model_dump()
+    requested = [carrier_id] if scope == "shown" else [c["id"] for c in d.selected]
+    classification, classified = run_classification(d, requested)
     main = _evaluate_carrier(d, carrier, classification, strict=True)
-    answer = {**main.answer, "classification": classification, "generations": [], "other_carriers": {}}
+    answer = {**main.answer, "classification": classification, "classification_scope": {"scope": scope, **classified},
+              "generations": [], "other_carriers": {}}
     if generations and len(d.selected) > 1:
         evaluated, states = {}, {}
         for c in d.selected:
@@ -797,8 +972,9 @@ def baseline_config(root: Path, name: str, area: str | None = None, variant: str
     (StationTemplate.baseline, RadioSettings.baseline), the five preset carriers, the area's primary variant and the
     profile's cell size and ray count."""
     area = area or default_area(root)
-    if area not in study_areas(root):
-        raise ApiError(422, "area_unknown", f"Unknown study area {area!r}.", {"area": area})
+    issues = dataset_issues(root, area, variant if variant is not None else "unchecked")
+    if issues and issues[0].code == "area_unknown" or (variant is not None and issues):
+        raise ApiError(422, issues[0].code, issues[0].message, issues[0].values)
     variant = variant or default_variant(root, area)
     base = ex.baseline_values(root, profile)
     e = xp.Experiment.new(name, area=area, variant=variant, profile=profile, cell_size_m=float(base["cell_size_m"]),
@@ -808,7 +984,7 @@ def baseline_config(root: Path, name: str, area: str | None = None, variant: str
     try:
         ctx = context(root, e)
     except ex.ExperimentError as exc:
-        raise ApiError(422, "experiment_unavailable", str(exc)) from exc
+        raise ApiError(422, "experiment_unavailable", relative(root, str(exc))) from exc
     e.radio = asdict(ws.RadioSettings.baseline(ctx))
     e.template = asdict(ws.StationTemplate.baseline(ctx))
     return e

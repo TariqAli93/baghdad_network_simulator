@@ -22,8 +22,8 @@ import {
 } from '@/api/generated/experiments/experiments'
 import type { DraftOut, ExperimentWritten } from '@/api/generated/model'
 import { ApiError } from '@/api/http'
-import { changedElsewhere } from '@/features/studio/data'
-import { clone, signature, useStudioStore, type ExperimentConfig } from '@/features/studio/store'
+import { changedElsewhere, deletedElsewhere } from '@/features/studio/data'
+import { clone, signature, useStudioStore, type ExperimentConfig, type SavedVersion, type WriteBase } from '@/features/studio/store'
 
 export const DRAFT_MS = 1500
 
@@ -54,6 +54,17 @@ export function changes(d: Difference | null): number {
   return Object.keys(d.fields).length + keyed(d.stations) + keyed(d.carriers)
 }
 
+/**
+ * The version a draft's edits started from when it is not the saved one (null: the draft is based on the saved
+ * version). Restoring an outdated draft keeps this base, so the save answers 409 with the difference instead of
+ * silently reverting what was saved meanwhile. A draft without a checksum (older drafts) is judged by its time.
+ */
+export function draftBase(draft: Pick<DraftOut, 'base_modified_utc' | 'base_sha256'>, saved: SavedVersion): WriteBase | null {
+  const sameTime = draft.base_modified_utc === saved.config.modified_utc
+  const sameSha = !draft.base_sha256 || draft.base_sha256 === saved.sha256
+  return sameTime && sameSha ? null : { modified_utc: draft.base_modified_utc ?? '', sha256: draft.base_sha256 ?? '' }
+}
+
 /** a draft worth offering: other edits than the saved configuration */
 export function recoverable(draft: DraftOut | null, saved: ExperimentConfig | null): boolean {
   return !!draft && !!saved && signature(draft.config as unknown as ExperimentConfig) !== signature(saved)
@@ -70,6 +81,15 @@ function createLifecycle() {
   const refused = ref<{ code: string; message: string }[]>([])
   let draftTimer: ReturnType<typeof setTimeout> | null = null
   let draftFor: string | null = null
+  /** the draft request in flight: aborted by a save (its answer would recreate a stale draft) */
+  let draftRequest: AbortController | null = null
+
+  function stopDraftWrites(): void {
+    if (draftTimer) clearTimeout(draftTimer)
+    draftTimer = null
+    draftRequest?.abort()
+    draftRequest = null
+  }
 
   function refreshLists(): void {
     void client.invalidateQueries({ queryKey: getListExperimentsQueryKey() })
@@ -95,18 +115,20 @@ function createLifecycle() {
 
   /** Save (Ctrl+S): the working copy over the version it started from; true when saved */
   async function save(over?: Conflict): Promise<boolean> {
-    const base = studio.saved
+    const base = studio.writeBase
     const config = studio.config
     if (!base || !config || busy.value) return false
     busy.value = true
     refused.value = []
     const sent = clone(config)
+    stopDraftWrites()
     try {
       const w = await saveExperiment(config.experiment_id, {
         config: sent as never,
-        base_modified_utc: over ? over.modifiedUtc : base.config.modified_utc,
+        base_modified_utc: over ? over.modifiedUtc : base.modified_utc,
         base_sha256: over ? over.sha256 : base.sha256,
       })
+      stopDraftWrites()
       studio.markSaved(written(w), sent)
       conflict.value = null
       changedElsewhere.value = null
@@ -165,6 +187,7 @@ function createLifecycle() {
     busy.value = true
     try {
       const w = await saveExperimentAs(config.experiment_id, { config: clone(config) as never, name })
+      deletedElsewhere.value = false
       await open(w.experiment_id, written(w))
       message.value = { text: 'studio.lifecycle.saved', params: { name } }
       return true
@@ -241,10 +264,13 @@ function createLifecycle() {
     if (id) await deleteExperimentDraft(id).catch(() => undefined)
   }
 
+  /** the draft's edits become the working copy; an outdated draft keeps its own base (the save then answers 409) */
   function restoreDraft(): void {
     const d = draft.value
-    if (!d || !studio.saved) return
-    studio.edit((c) => Object.assign(c, clone(d.config as unknown as ExperimentConfig), { modified_utc: studio.saved!.config.modified_utc }))
+    const saved = studio.saved
+    if (!d || !saved) return
+    studio.edit((c) => Object.assign(c, clone(d.config as unknown as ExperimentConfig), { modified_utc: saved.config.modified_utc }))
+    studio.restoredBase = draftBase(d, saved)
     draft.value = null
   }
 
@@ -272,15 +298,23 @@ function createLifecycle() {
       if (draftTimer) clearTimeout(draftTimer)
       if (!dirty || draft.value) return
       draftTimer = setTimeout(() => {
+        draftTimer = null
         const config = studio.config
-        const base = studio.saved
+        const base = studio.writeBase
         if (!config || !base || !studio.dirty) return
-        void putExperimentDraft(config.experiment_id, { config: clone(config) as never, base_modified_utc: base.config.modified_utc }).catch(() => undefined)
+        // one draft per experiment, based on the version the edits started from; the server refuses a draft older
+        // than the saved file (409 draft_outdated: nothing to keep), and a save aborts a request still in flight
+        draftRequest?.abort()
+        const request = new AbortController()
+        draftRequest = request
+        void putExperimentDraft(config.experiment_id, { config: clone(config) as never, base_modified_utc: base.modified_utc, base_sha256: base.sha256 }, request.signal)
+          .catch(() => undefined)
+          .finally(() => draftRequest === request && (draftRequest = null))
       }, DRAFT_MS)
     },
   )
 
-  const draftOutdated = computed(() => !!draft.value && !!studio.saved && draft.value.base_modified_utc !== studio.saved.config.modified_utc)
+  const draftOutdated = computed(() => !!draft.value && !!studio.saved && draftBase(draft.value, studio.saved) !== null)
 
   return { busy, conflict, draft, draftOutdated, message, refused, save, reloadTheirs, keepMine, create, saveAs, duplicate, rename, remove, restoreDraft, dropDraft }
 }

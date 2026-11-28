@@ -16,7 +16,7 @@ import ClassificationBadge from '@/components/ClassificationBadge.vue'
 import Qty from '@/components/Qty.vue'
 import ToolbarSelect from '@/components/ToolbarSelect.vue'
 import { useStudioData } from '@/features/studio/data'
-import { useDesign } from '@/features/studio/design'
+import { missingFromGeneration, useDesign } from '@/features/studio/design'
 import { useStudioStore } from '@/features/studio/store'
 
 const { t } = useI18n()
@@ -111,15 +111,31 @@ function cdfOption(results: { data?: Distribution }[], scale: number, unit: stri
 const sinrOption = computed(() => cdfOption(sinr.value, 1, 'dB', false))
 const rateOption = computed(() => cdfOption(rate.value, 1e-6, 'Mbit/s', true))
 
-const generations = computed(() =>
+/** every carrier of the shown result with its generation: a generation's figures cover only those with results */
+const carrierGenerations = computed(() =>
   studio.view === 'run'
-    ? (d.run.data.value?.generations ?? []).map((g) => ({ generation: g.generation, coverage: g.coverage_fraction, sinr: g.sinr_db_median, rate: g.rate_p5_bps, shares: g.served_share_per_carrier ?? {} }))
-    : (design.shown.value?.generations ?? []).map((g) => {
-        const s = g.summary as { coverage_fraction?: number; sinr_db_median?: number; rate_p5_bps?: number; served_share_per_carrier?: Record<string, number> }
-        return { generation: g.generation, coverage: s.coverage_fraction, sinr: s.sinr_db_median, rate: s.rate_p5_bps, shares: s.served_share_per_carrier ?? {} }
-      }),
+    ? (d.run.data.value?.carriers ?? []).map((c) => ({ id: c.id, generation: c.generation ?? '' }))
+    : (design.validation.value?.carriers ?? []).map((c) => ({ id: c.carrier_id, generation: c.generation })),
 )
+const generations = computed(() => {
+  const rows =
+    studio.view === 'run'
+      ? (d.run.data.value?.generations ?? []).map((g) => ({ generation: g.generation, carriers: g.carriers, coverage: g.coverage_fraction, sinr: g.sinr_db_median, rate: g.rate_p5_bps, shares: g.served_share_per_carrier ?? {} }))
+      : (design.shown.value?.generations ?? []).map((g) => {
+          const s = g.summary as { coverage_fraction?: number; sinr_db_median?: number; rate_p5_bps?: number; served_share_per_carrier?: Record<string, number> }
+          return { generation: g.generation, carriers: g.carriers, coverage: s.coverage_fraction, sinr: s.sinr_db_median, rate: s.rate_p5_bps, shares: s.served_share_per_carrier ?? {} }
+        })
+  return rows.map((g) => ({ ...g, missing: missingFromGeneration(g.generation, g.carriers, carrierGenerations.value) }))
+})
+/** the design's generation figures belong to the configuration before the last edit until it is evaluated again */
+const generationsStale = computed(() => studio.view === 'design' && !design.current.value && !!design.shown.value)
 const classification = computed(() => (studio.view === 'run' ? (d.run.data.value?.classification ?? null) : (design.shown.value?.classification ?? design.validation.value?.classification ?? null)))
+/** what the design's classification is for: a run of every selected carrier (the run record's rule) */
+const scopeNote = computed(() => {
+  if (studio.view !== 'design') return null
+  const s = design.shown.value?.classification_scope as { carriers?: string[] } | undefined
+  return s?.carriers?.length ? t('studio.result.scopeAll', { carriers: s.carriers.join(', ') }) : null
+})
 
 // the newest job of this experiment (the job list is refreshed by the server's events) and its own record
 const jobs = useListJobs({ limit: 20 })
@@ -224,6 +240,7 @@ const logText = computed(() => (jobEvents.data.value?.items ?? []).map(logLine).
       <div v-if="classification" class="tw:flex tw:items-center tw:gap-2 tw:px-3 tw:py-2 tw:text-2xs tw:text-ink-3">
         <ClassificationBadge :result="classification.result" :label="classification.label" />
         <span v-if="studio.view === 'design' && design.shown.value" class="tw:truncate">{{ design.shown.value.source === 'cache' ? t('studio.result.cache') : t('studio.result.fromRun', { run: design.shown.value.run_id ?? '' }) }}</span>
+        <span v-if="scopeNote" class="tw:truncate">{{ scopeNote }}</span>
         <span v-for="dev in classification.deviations.slice(0, 3)" :key="dev" class="tw:truncate" dir="ltr">{{ dev }}</span>
       </div>
       <p v-if="studio.view === 'design' && !design.current.value && design.shown.value" class="tw:px-3 tw:pb-2 tw:text-2xs tw:text-stale">{{ t('studio.result.staleNote') }}</p>
@@ -246,7 +263,8 @@ const logText = computed(() => (jobEvents.data.value?.items ?? []).map(logLine).
 
     <div v-else-if="tab === 'generations'" class="tw:min-h-0 tw:flex-1 tw:overflow-auto">
       <p v-if="!generations.length" class="tw:p-4 tw:text-xs tw:text-ink-3">{{ t('studio.results.noGenerations') }}</p>
-      <table v-else class="metrics tw:w-full tw:text-xs">
+      <p v-if="generations.length && generationsStale" class="tw:px-3 tw:pt-2 tw:text-2xs tw:text-stale" data-testid="generations-stale">{{ t('studio.result.staleNote') }}</p>
+      <table v-if="generations.length" class="metrics tw:w-full tw:text-xs" :class="{ 'metrics--stale': generationsStale }" data-testid="generations-table">
         <thead class="tw:sticky tw:top-0 tw:bg-surface-variant tw:text-ink-2">
           <tr>
             <th class="tw:px-3 tw:py-1.5 tw:text-start tw:font-medium">{{ t('studio.results.generation') }}</th>
@@ -264,6 +282,7 @@ const logText = computed(() => (jobEvents.data.value?.items ?? []).map(logLine).
             <td class="tw:px-2 tw:text-end"><Qty :value="mbps(g.rate)" unit="Mbit/s" /></td>
             <td class="tw:px-3">
               <span v-for="(share, cid) in g.shares" :key="cid" class="tw:me-3"><bdi dir="ltr" class="mono tw:text-2xs">{{ cid }}</bdi> <Qty :value="pct(share as number)" unit="%" /></span>
+              <span v-if="g.missing.length" class="tw:text-2xs tw:text-warn">{{ t('studio.result.notInGeneration', { carriers: g.missing.join(', ') }) }}</span>
             </td>
           </tr>
         </tbody>

@@ -696,6 +696,12 @@
             ],
             "title": "Migration Id"
           },
+          "resumed": {
+            "default": false,
+            "description": "run again at start-up after a stopped server left it running",
+            "title": "Resumed",
+            "type": "boolean"
+          },
           "started_utc": {
             "anyOf": [
               {
@@ -994,6 +1000,18 @@
             },
             "title": "Log Tail",
             "type": "array"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "how a build that a stopped server left running was settled",
+            "title": "Note"
           },
           "options": {
             "$ref": "#/components/schemas/BuildOptionsOut"
@@ -1862,8 +1880,20 @@
                 "type": "null"
               }
             ],
-            "description": "the saved version the edits started from",
+            "description": "the saved version the edits started from (required; 409 draft_outdated when the saved file is newer)",
             "title": "Base Modified Utc"
+          },
+          "base_sha256": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "that version's file checksum",
+            "title": "Base Sha256"
           },
           "config": {
             "additionalProperties": true,
@@ -1890,6 +1920,17 @@
             ],
             "title": "Base Modified Utc"
           },
+          "base_sha256": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Sha256"
+          },
           "config": {
             "additionalProperties": true,
             "title": "Config",
@@ -1911,6 +1952,7 @@
         "required": [
           "experiment_id",
           "base_modified_utc",
+          "base_sha256",
           "config",
           "updated_at",
           "revision"
@@ -2018,6 +2060,16 @@
             "description": "also ws.by_generation over the selected carriers with results",
             "title": "Generations",
             "type": "boolean"
+          },
+          "scope": {
+            "default": "all",
+            "description": "classify as a run of every selected carrier, or of this carrier only, would record it",
+            "enum": [
+              "all",
+              "shown"
+            ],
+            "title": "Scope",
+            "type": "string"
           }
         },
         "required": [
@@ -2041,7 +2093,14 @@
               {
                 "type": "null"
               }
-            ]
+            ],
+            "description": "as a run of the scope would record it (bns.app.run_record)"
+          },
+          "classification_scope": {
+            "additionalProperties": true,
+            "description": "scope (all | shown), the simulated carriers and the network the classification is for",
+            "title": "Classification Scope",
+            "type": "object"
           },
           "evaluation_id": {
             "description": "SHA-256 of the inputs; grids: /evaluations/{id}/grids/{layer}",
@@ -2149,6 +2208,7 @@
           "traces",
           "radio",
           "classification",
+          "classification_scope",
           "grid",
           "generations",
           "other_carriers",
@@ -10260,6 +10320,7 @@
         ]
       },
       "get": {
+        "description": "An experiment and what the workspace derives from it; 404 when it is gone (also when it is deleted while it\nis read).",
         "operationId": "get_experiment",
         "parameters": [
           {
@@ -10435,7 +10496,7 @@
         ]
       },
       "put": {
-        "description": "Keep the unsaved edits (autosave). A draft never affects a run: runs use saved experiments only.",
+        "description": "Keep the unsaved edits (autosave): one draft per experiment, refused (409 draft_outdated) when it starts from an\nolder version than the saved file. A draft never affects a run: runs use saved experiments only.",
         "operationId": "put_experiment_draft",
         "parameters": [
           {

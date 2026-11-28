@@ -5,6 +5,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { ClassificationOut } from './classificationOut';
+import type { EvaluationClassificationScope } from './evaluationClassificationScope';
 import type { EvaluationGrid } from './evaluationGrid';
 import type { EvaluationOtherCarriers } from './evaluationOtherCarriers';
 import type { EvaluationRadio } from './evaluationRadio';
@@ -14,7 +15,10 @@ import type { GenerationEvaluation } from './generationEvaluation';
 
 export interface Evaluation {
   carrier: string;
+  /** as a run of the scope would record it (bns.app.run_record) */
   classification: ClassificationOut | null;
+  /** scope (all | shown), the simulated carriers and the network the classification is for */
+  classification_scope: EvaluationClassificationScope;
   /** SHA-256 of the inputs; grids: /evaluations/{id}/grids/{layer} */
   evaluation_id: string;
   generations: GenerationEvaluation[];

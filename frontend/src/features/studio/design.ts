@@ -43,6 +43,19 @@ export function resultState(i: ResultInput): ResultKind {
 
 export const ACTIVE_JOB = new Set(['queued', 'running', 'cancelling'])
 
+/** the carriers of a generation that have no result in it (by_generation leaves carriers without results out) */
+export function missingFromGeneration(generation: string, included: string[], carriers: { id: string; generation: string }[]): string[] {
+  return carriers.filter((c) => c.generation === generation && !included.includes(c.id)).map((c) => c.id)
+}
+
+/**
+ * An evaluation is current only for the design it was computed for (its configuration's signature) and the carrier
+ * shown: after an edit the previous answer is a stale result until the new one arrives.
+ */
+export function isCurrent(e: { carrier: string } | null, evaluatedFor: string, carrier: string | null, design: string): boolean {
+  return !!e && e.carrier === carrier && evaluatedFor === design
+}
+
 function createDesign() {
   const studio = useStudioStore()
   const validation = shallowRef<Validation | null>(null)
@@ -55,12 +68,15 @@ function createDesign() {
   const last = shallowRef<Record<string, Evaluation>>({})
   const pending = ref(0)
   const designSig = computed(() => signature(studio.config))
+  /** the signature of the design `evaluation` belongs to */
+  const evaluatedFor = ref('')
   let seq = 0
   let timer: ReturnType<typeof setTimeout> | null = null
   let controller: AbortController | null = null
 
   async function check(config: ExperimentConfig, carrier: string | null): Promise<void> {
     const mine = ++seq
+    const sig = signature(config)
     controller?.abort()
     controller = new AbortController()
     const signal = controller.signal
@@ -87,6 +103,7 @@ function createDesign() {
         refusal.value = { code: e.code, details: e.details }
       } else if (e && !(e instanceof Error)) {
         evaluation.value = e as Evaluation
+        evaluatedFor.value = sig
         refusal.value = null
         last.value = { ...last.value, [(e as Evaluation).carrier]: e as Evaluation }
       } else {
@@ -96,6 +113,8 @@ function createDesign() {
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') return
       if (mine !== seq) return
+      // the check failed (server error, connection lost): no result is current; the last one is shown as stale
+      evaluation.value = null
       refusal.value = { code: err instanceof ApiError ? err.code : 'error', details: err instanceof ApiError ? err.details : {} }
     } finally {
       pending.value--
@@ -133,7 +152,7 @@ function createDesign() {
 
   const shownTraces = computed(() => traces.value?.carriers.find((c) => c.carrier_id === studio.carrier) ?? null)
   const previous = computed(() => (studio.carrier ? (last.value[studio.carrier] ?? null) : null))
-  const current = computed(() => (evaluation.value && evaluation.value.carrier === studio.carrier ? evaluation.value : null))
+  const current = computed(() => (isCurrent(evaluation.value, evaluatedFor.value, studio.carrier, designSig.value) ? evaluation.value : null))
   /** what is drawn: the current evaluation, else the last one of this carrier (stale) */
   const shown = computed(() => current.value ?? (refusal.value?.code === 'no_transmitter' ? null : previous.value))
   const errors = computed(() => validation.value?.errors ?? [])

@@ -5,6 +5,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { EvaluateInConfig } from './evaluateInConfig';
+import type { EvaluateInScope } from './evaluateInScope';
 
 export interface EvaluateIn {
   /** the carrier to evaluate (a carrier id of the configuration) */
@@ -12,4 +13,6 @@ export interface EvaluateIn {
   config: EvaluateInConfig;
   /** also ws.by_generation over the selected carriers with results */
   generations?: boolean;
+  /** classify as a run of every selected carrier, or of this carrier only, would record it */
+  scope?: EvaluateInScope;
 }
