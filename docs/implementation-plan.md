@@ -1271,13 +1271,15 @@ Record: `docs/web-studio/phase1-prototype.md`, `design-system.md`, screenshots i
   found in shared code (kept-alive toolbars and shortcuts, a missing "Simulation results" class) were fixed.
 - Production details fixed: cascade-layer order before any stylesheet, `.mjs` served as JavaScript, `blob:` in
   the CSP's `connect-src`, MapLibre worker as an asset, third-party CSS in a `vendor` layer.
-- Tests (development PC): `uv run pytest` 649 passed (563 legacy unit + 86 backend), `uv run ruff check backend`
-  clean; frontend `pnpm typecheck` clean, `pnpm lint` clean, `pnpm test` 59 passed (10 files), Playwright 19
+- Tests (development PC): `uv run pytest` 654 passed (563 legacy unit + 91 backend), `uv run ruff check backend`
+  clean; frontend `pnpm typecheck` clean, `pnpm lint` clean, `pnpm test` 61 passed (11 files), Playwright 19
   passed against the production build (every screen in both languages without console errors, studio results,
   keyboard, CSRF refusal). `-m app` and `-m engine` were run in Phase 0 (66 and 7 passed); no core change since.
 - Bundle (production): JavaScript + CSS 3.7 MB, 1.04 MB gzip; MapLibre 320 kB and its worker 156 kB gzip,
   ECharts 227 kB gzip, each loaded only by the screens that need them.
 - Not done in Phase 1 (by design): persistence (SQLite), SSE, saving edits, PMTiles basemap, drawing → scene
   build, exports; listed per screen with their phase in the interface.
+- Independent review: 1 critical (SMB access through the SPA fallback on Windows), 4 major, 10 minor findings;
+  all fixed except the open items listed in `phase1-prototype.md`.
 - Gate: visual approval by the user before production UI work (Phase 3); Phase 2 (backend, database, jobs,
   migration) follows the approval.

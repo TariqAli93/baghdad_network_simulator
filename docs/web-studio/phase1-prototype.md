@@ -66,3 +66,30 @@ placeholders, no empty Arabic text), `pnpm lint`, Playwright smoke tests against
 (`tests/e2e/screens.spec.ts`: every screen in both languages without console errors, the studio shows a run's
 results, keyboard, CSRF refusal). Backend: `uv run pytest backend/tests`, `uv run ruff check backend`.
 Results are recorded in `docs/implementation-plan.md` at the end of the phase.
+
+## Independent review (2026-11-28) and resolution
+
+A separate read-only review pass checked security, scientific integrity, frontend quality, accessibility and the
+documentation (legacy code confirmed unchanged).
+
+| Finding | Severity | Resolution |
+|---|---|---|
+| The SPA fallback resolved request paths on the filesystem; on Windows `GET ///host/share/x` made the server open an SMB connection (NTLM credential leak, threads blocked 21 s) | critical | static files served by exact name from a listing of the build folder; regression test spies on path resolution; former paths answer in < 30 ms |
+| Radio defaults (46 dBm, 3 sectors, 10°) and positions (0,0) invented in the browser | major | stations are placed and moved by `bns.app.workspace.place/move` (`POST /experiments/{id}/placement`, stateless) with the experiment's template and the research baseline for missing values; missing recorded values show "—" |
+| Candidate-6G and NR-approximated rates unmarked in the Studio table | major | "candidate" tag and ≈ mark with explanations |
+| Map actions pointer-only | major | Shift+A adds and I inspects at the map centre (crosshair while the map has keyboard focus; arrow keys pan); latitude/longitude move form. Study-area drawing still needs a pointer (Phase 3: numeric outline entry) |
+| Text contrast below 4.5:1 (ink-3, warning) | major | tokens raised; every text token ≥ 4.5:1 on every surface in both themes |
+| Browser-computed median/mean of B − A | minor | removed; difference statistics come from the core in Phase 4 |
+| Recorded stop reasons in English in the Arabic interface | minor | translated by `bns.i18n.recorded_text` in the API |
+| Inline job configurations unchecked; no body limit | minor | areas, datasets, profiles and backends checked; bodies over the limit get 413 |
+| Swagger page from a CDN | minor | removed (the contract is `/api/v1/openapi.json`) |
+| Unnamed or mislabelled controls; metric rows not keyboard-reachable; worker errors silent; empty fields became 0 | minor | fixed |
+| Doc claims (SSE/SQLite in the diagram, scope of the Phase 0 comparison, endpoint count, "recorded heights") | minor | corrected |
+
+Open (recorded, not fixed in Phase 1): type escapes around MapLibre's style types (`as never`, 12 places);
+classification matched by text instead of exact codes (Phase 2 contract); `discover()` hashes every artifact
+per request (0.4–0.7 s; the database index of Phase 2 replaces it); rate colour range is 0 to the recorded
+maximum (the legacy page used the 99th percentile of all carriers).
+
+Found while fixing: the working copy's undo history cloned Vue reactive data with `structuredClone`, which
+refuses proxies; a deep copy that unwraps proxies (and keeps NaN) replaces it, with unit tests.
