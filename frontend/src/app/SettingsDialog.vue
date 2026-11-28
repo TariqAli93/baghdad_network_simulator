@@ -1,17 +1,19 @@
 <script setup lang="ts">
-import { X } from '@lucide/vue'
-import { computed } from 'vue'
+import { HardDrive, X } from '@lucide/vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { useGetStorage } from '@/api/generated/storage/storage'
 import { useGetHealth } from '@/api/generated/system/system'
 import Qty from '@/components/Qty.vue'
+import DataDialog from '@/features/data/DataDialog.vue'
 import { useUiStore } from '@/stores/ui'
 
 const { t } = useI18n()
 const ui = useUiStore()
 const health = useGetHealth({ query: { enabled: computed(() => ui.settingsOpen) } })
 const storage = useGetStorage({ query: { enabled: computed(() => ui.settingsOpen) } })
+const dataOpen = ref(false)
 
 const cacheEntries = computed(() => (storage.data.value?.inventory as { pathgain_cache?: { entries?: number } } | undefined)?.pathgain_cache?.entries ?? '—')
 const engineRows = computed(() => Object.entries(health.data.value?.engine ?? {}))
@@ -60,7 +62,10 @@ function mb(bytes: number | null | undefined): string {
         </section>
 
         <section v-if="storage.data.value">
-          <h3 class="tw:mb-2 tw:text-xs tw:font-semibold tw:text-ink-2">{{ t('settings.storage') }}</h3>
+          <div class="tw:mb-2 tw:flex tw:items-center tw:justify-between">
+            <h3 class="tw:text-xs tw:font-semibold tw:text-ink-2">{{ t('settings.storage') }}</h3>
+            <v-btn size="small" variant="outlined" :prepend-icon="HardDrive" data-testid="open-data" @click="dataOpen = true">{{ t('data.open') }}</v-btn>
+          </div>
           <table class="kv tw:w-full tw:text-xs">
             <tbody>
               <tr v-for="f in storage.data.value.folders" :key="f.path">
@@ -77,6 +82,7 @@ function mb(bytes: number | null | undefined): string {
       </v-card-text>
     </v-card>
   </v-dialog>
+  <DataDialog v-model="dataOpen" />
 </template>
 
 <style scoped>

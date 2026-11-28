@@ -108,6 +108,7 @@ class Index(Protocol):
     def record(self, artifact: Artifact) -> None: ...
     def lookup(self, artifact_id: str) -> Artifact | None: ...
     def all(self) -> list[Artifact]: ...
+    def remove(self, artifact_id: str) -> None: ...
 
 
 class JsonIndex:
@@ -156,6 +157,12 @@ class JsonIndex:
             items = self._read()
         return sorted((Artifact.from_dict(v) for v in items.values()), key=lambda a: (a.created, a.id))
 
+    def remove(self, artifact_id: str) -> None:
+        with self.lock:
+            items = self._read()
+            if items.pop(artifact_id, None) is not None:
+                self._write(items)
+
 
 @dataclass
 class ReconcileReport:
@@ -166,6 +173,19 @@ class ReconcileReport:
     damaged: list[str] = field(default_factory=list)        # ids whose file has another size (left alone)
     reindexed: list[str] = field(default_factory=list)      # published files without a record, re-recorded
     unrecognised: list[str] = field(default_factory=list)   # other files under artifacts/ (left alone)
+    verified: int = 0                                       # records whose file was hashed (verify=True)
+    checksum_failed: list[str] = field(default_factory=list)   # ids whose file has another SHA-256 (left alone)
+
+
+@dataclass
+class VerifyReport:
+    """The SHA-256 of every (or every named) artifact against its record; nothing is deleted or forgotten."""
+    checked_at: str
+    checked: int = 0
+    ok: list[str] = field(default_factory=list)
+    damaged: list[dict] = field(default_factory=list)       # id, expected/actual sha256, bytes
+    missing: list[str] = field(default_factory=list)        # recorded, file absent
+    unknown: list[str] = field(default_factory=list)        # ids asked for that have no record
 
 
 def record_key(sha256: str, filename: str, meta: dict[str, Any] | None) -> str:
@@ -238,6 +258,57 @@ class ArtifactStore:
         self.index.record(artifact)
         return artifact
 
+    def verify(self, ids: list[str] | None = None) -> VerifyReport:
+        """Hash every recorded file (or the named ones) and compare with its record. Damaged or missing files are
+        reported, never deleted, moved or re-recorded."""
+        report = VerifyReport(checked_at=_now())
+        records = self.index.all() if ids is None else []
+        if ids is not None:
+            for artifact_id in ids:
+                a = self.lookup(artifact_id)
+                (records.append(a) if a is not None else report.unknown.append(artifact_id))
+        for a in records:
+            path = self.path_of(a)
+            report.checked += 1
+            try:
+                digest, size = sha256_of(path)
+            except OSError:
+                report.missing.append(a.id)
+                continue
+            if digest == a.sha256 and size == a.bytes:
+                report.ok.append(a.id)
+            else:
+                report.damaged.append({"id": a.id, "expected_sha256": a.sha256, "actual_sha256": digest,
+                                       "bytes": size, "expected_bytes": a.bytes})
+        return report
+
+    def retire(self, artifact_id: str, folder: Path) -> Path:
+        """Move a published file out of the store (into `folder`, e.g. a recycle folder) and forget its record; the
+        caller keeps the record to bring it back with restore(). Returns the moved file's path."""
+        a = self.lookup(artifact_id)
+        if a is None:
+            raise ArtifactError("not_found", f"No artifact {artifact_id!r}")
+        target = Path(folder) / a.relative_path
+        if target.exists():
+            raise ArtifactError("exists", f"{target} exists; a retired file never overwrites another")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        os.replace(self.path_of(a), target)
+        self.index.remove(a.id)
+        return target
+
+    def restore(self, artifact: Artifact, moved: Path) -> Artifact:
+        """Bring a retired file back to its published place with its record (checksum verified first)."""
+        digest, size = sha256_of(moved)
+        if digest != artifact.sha256 or size != artifact.bytes:
+            raise ArtifactError("checksum_mismatch", f"{moved} is not the retired artifact {artifact.id}")
+        target = self.path_of(artifact)
+        if target.exists():
+            raise ArtifactError("exists", f"{target} exists")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        os.replace(moved, target)
+        self.index.record(artifact)
+        return artifact
+
     def discard(self, staged: Path) -> None:
         """Remove a staged file the caller gave up on (only a staged file; published files are never removed)."""
         self._parse_staged(staged)
@@ -257,9 +328,11 @@ class ArtifactStore:
         return self.index.all()
 
     # ------------------------------------------------------------ start-up check
-    def reconcile(self, now: float | None = None, orphan_age_s: float = ORPHAN_AGE_S) -> ReconcileReport:
+    def reconcile(self, now: float | None = None, orphan_age_s: float = ORPHAN_AGE_S,
+                  verify: bool = True) -> ReconcileReport:
         """Moves staged leftovers older than orphan_age_s to .orphaned/, reports missing or damaged files,
-        re-records published files whose record was lost (after verifying their checksum). Deletes nothing."""
+        re-records published files whose record was lost (after verifying their checksum), and with `verify`
+        hashes every recorded file against its SHA-256 (checksum_failed). Deletes nothing."""
         now = time.time() if now is None else now
         report = ReconcileReport(checked_at=_now())
         if not self.root.is_dir():
@@ -298,6 +371,11 @@ class ArtifactStore:
                 continue
             if size != artifact.bytes:
                 report.damaged.append(artifact.id)
+                continue
+            if verify:
+                report.verified += 1
+                if sha256_of(path)[0] != artifact.sha256:
+                    report.checksum_failed.append(artifact.id)
 
         for kind_dir in self._dirs(self.root):
             if not KIND.fullmatch(kind_dir.name):

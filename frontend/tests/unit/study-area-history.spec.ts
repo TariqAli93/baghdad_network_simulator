@@ -14,7 +14,7 @@ function fakeServer() {
     async create(area, body) {
       calls.push(`create ${body.building_id}`)
       if ([...rows.values()].some((o) => o.building_id === body.building_id)) throw Object.assign(new Error('exists'), { status: 409 })
-      const values: ObservationValues = { method_class: body.method_class, height_m: body.height_m, storeys: body.storeys, uncertainty_m: body.uncertainty_m, source: body.source, note: body.note, observer: body.observer, observed_at: body.observed_at }
+      const values: ObservationValues = { method_class: body.method_class, height_m: body.height_m, storeys: body.storeys, uncertainty_m: body.uncertainty_m, method: body.method ?? '', source: body.source, note: body.note, observer: body.observer, observed_at: body.observed_at }
       const building_id = body.building_id
       const o: Observation = { ...values, id: `obs-${++n}`, area, building_id, priority: null, status: 'recorded', category: null, resulting_height_m: values.height_m, created_at: '', revision: 1, photo_artifact_id: null }
       rows.set(o.id, o)
@@ -39,7 +39,7 @@ function fakeServer() {
   return { api, rows, calls, of }
 }
 
-const measured = (h: number): ObservationValues => ({ method_class: 'measured', height_m: h, storeys: null, uncertainty_m: 0.5, source: 'tape', note: '', observer: 'T', observed_at: '2026-11-28' })
+const measured = (h: number): ObservationValues => ({ method_class: 'measured', height_m: h, storeys: null, uncertainty_m: 0.5, method: 'tape measure', source: 'tape', note: '', observer: 'T', observed_at: '2026-11-28' })
 
 describe('the undo stack', () => {
   it('undoes and redoes in order and clears the redo side on a new operation', async () => {

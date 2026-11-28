@@ -20,7 +20,7 @@ from collections import Counter
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, FastAPI, File, Query, Request, Response, UploadFile
+from fastapi import APIRouter, FastAPI, File, Form, Query, Request, Response, UploadFile
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
@@ -629,6 +629,8 @@ class ObservationValues(BaseModel):
     height_m: float | None = Field(None, gt=0)
     storeys: int | None = Field(None, ge=1, le=200)
     uncertainty_m: float | None = Field(None, ge=0)
+    method: str = Field("", max_length=500, description="how the height was obtained, in words (instrument, "
+                                                        "drawing, count); written to the observations file")
     source: str = Field("", max_length=500)
     note: str = Field("", max_length=2000)
     observer: str = Field("", max_length=80)
@@ -729,6 +731,29 @@ def delete_observation(area: str, observation_id: str, request: Request,
     """Remove an observation (its values stay in the audit log)."""
     svc.delete_observation(_db(request), root(request), _area_name(area), observation_id, revision)
     return Response(status_code=204)
+
+
+@router.post("/{area}/observations/{observation_id}/photo", response_model=ObservationOut)
+async def attach_observation_photo(area: str, observation_id: str, request: Request,
+                                   file: Annotated[UploadFile, File()],
+                                   revision: Annotated[int, Form()]) -> ObservationOut:
+    """A photograph of the observed building (A12): a JPEG or PNG recognised by its bytes, at most 15 MiB, its
+    metadata (EXIF with GPS position, text chunks) stripped losslessly, stored as an artifact (download it from
+    /api/v1/artifacts/{photo_artifact_id}) and linked to the observation. 409 when the observation changed."""
+    from bns_studio.api.artifacts import store
+
+    raw = await file.read(svc.MAX_PHOTO_BYTES + 1)
+    out = await run_in_threadpool(svc.attach_photo, _db(request), root(request), store(request.app),
+                                  _area_name(area), observation_id, revision, raw, file.filename)
+    return ObservationOut(**out)
+
+
+@router.delete("/{area}/observations/{observation_id}/photo", response_model=ObservationOut)
+def detach_observation_photo(area: str, observation_id: str, request: Request,
+                             revision: int = Query(description="the revision that was read")) -> ObservationOut:
+    """Unlink the photograph; its artifact stays (photographs are never deleted)."""
+    return ObservationOut(**svc.detach_photo(_db(request), root(request), _area_name(area), observation_id,
+                                             revision))
 
 
 @router.get("/{area}/worklist", response_model=WorklistOut)

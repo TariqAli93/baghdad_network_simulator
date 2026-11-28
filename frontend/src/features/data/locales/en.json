@@ -1,0 +1,129 @@
+{
+  "title": "Data management",
+  "open": "Manage data…",
+  "tabs": {
+    "storage": "Storage",
+    "archives": "Project archives",
+    "backups": "Backups",
+    "basemap": "Offline basemap"
+  },
+  "common": {
+    "size": "Size",
+    "files": "Files",
+    "cancel": "Cancel",
+    "confirm": "Confirm",
+    "refresh": "Refresh",
+    "failed": "Failed: {message}",
+    "none": "None"
+  },
+  "storage": {
+    "categories": {
+      "pathgain_referenced": "Path-gain cache used by recorded runs",
+      "pathgain_unreferenced": "Path-gain cache no recorded run uses",
+      "work_folders": "Trace work folders",
+      "artifacts_exports": "Exports (reports, tables, archives)",
+      "artifacts_photos": "Observation photographs",
+      "artifacts_other": "Other artifacts",
+      "database": "Studio database",
+      "backups": "Backups",
+      "scenes": "Scenes",
+      "drjit_kernels": "Compiled kernels",
+      "datasets_cache": "Downloaded height datasets",
+      "runs": "Run folders",
+      "experiments": "Experiments",
+      "raw_data": "Raw data (snapshots, observations)",
+      "tiles": "Offline basemaps",
+      "recycle": "Recycle folder"
+    },
+    "cleanable": "regenerable",
+    "kept": "kept",
+    "policy": "A cleanup moves regenerable data to a recycle batch you can restore; only emptying a batch deletes. Runs, experiments, raw data, backups, scenes, the database and referenced files are never offered.",
+    "offers": "Cleanup",
+    "move": "Move to recycle",
+    "confirmTitle": "Move {count} item(s), {size}, to the recycle folder?",
+    "confirmBody": "Nothing is deleted: the batch can be restored until you empty it.",
+    "pathgainNote": "An experiment shown in the Studio without a run may use these entries; it would need ray tracing again (restore the batch to avoid that).",
+    "recycle": "Recycle batches",
+    "restore": "Restore",
+    "empty": "Delete for good",
+    "emptyTitle": "Delete {count} item(s), {size}, for good?",
+    "emptyBody": "This cannot be undone. It is recorded in the audit log.",
+    "states": {
+      "recycled": "in the recycle folder",
+      "restored": "restored",
+      "emptied": "deleted"
+    },
+    "integrity": "Artifact integrity",
+    "verify": "Verify every artifact",
+    "verified": "{checked} checked: {ok} intact, {damaged} damaged, {missing} missing (nothing is deleted).",
+    "disk": "Disk: {free} free of {total}"
+  },
+  "archives": {
+    "export": "Export a project",
+    "area": "Study area",
+    "includeCache": "Include the path-gain cache the runs need",
+    "includeScenes": "Include the scene builds",
+    "make": "Build the archive",
+    "built": "{runs} run(s), {experiments} experiment(s), {files} files, {size}",
+    "download": "Download",
+    "gba": "GlobalBuildingAtlas per-building values are never included (CC BY-NC 4.0).",
+    "import": "Import a project",
+    "choose": "Archive (.bnsproj)",
+    "inspect": "Check the archive",
+    "plan": "Area {area}: {runs} run(s), {experiments} experiment(s); {write} file(s) to write, {skip} already here, {obs} new observation(s).",
+    "conflicts": "Conflicts (nothing will be written):",
+    "doImport": "Import",
+    "imported": "Imported: {written} file(s) written, {skipped} already here, {obs} observation(s) added. Provenance recorded.",
+    "rules": "Every check runs before anything is written: size and zip-bomb limits, safe file names, checksums, the schema and the study area. Existing runs, experiments and snapshots are never overwritten."
+  },
+  "backups": {
+    "make": "Back up now",
+    "list": "Backups",
+    "verify": "Verify",
+    "ok": "intact",
+    "bad": "damaged: {problems}",
+    "verifiedTag": "verified",
+    "experiments": "{n} experiment file(s)",
+    "procedure": "Restore"
+  },
+  "basemap": {
+    "intro": "The offline basemap of an area is downloaded once from a public map build (OpenStreetMap data, ODbL) on your explicit request; the studio never goes online otherwise.",
+    "prepare": "Prepare the offline basemap",
+    "confirmTitle": "Download map tiles for {area}?",
+    "confirmBody": "This connects to the internet (range requests to a public PMTiles build) for the area's box plus 3 km. It can take a few minutes.",
+    "states": {
+      "idle": "Not started",
+      "running": "Downloading…",
+      "completed": "Prepared",
+      "failed": "Failed"
+    },
+    "archives": "Prepared basemaps"
+  },
+  "stations": {
+    "title": "Import stations",
+    "file": "Station file (CSV, GeoJSON, KML)",
+    "format": "Format",
+    "preview": "Preview",
+    "formats": "CSV: name, lon,lat or x,y, optional height_m (open ground). GeoJSON points; KML placemarks.",
+    "summary": "{accepted} placed, {refused} refused",
+    "apply": "Add {n} station(s)",
+    "applyNote": "Added as one edit you can undo. Every point is placed by the simulator's own rules.",
+    "placed": {
+      "rooftop": "roof of {building}",
+      "hypothetical": "open ground (hypothetical), {height} m"
+    },
+    "codes": {
+      "outside": "outside the scene",
+      "monument": "a monument, memorial or artwork: never a site",
+      "rooftop_only": "open ground, but only rooftop stations are allowed",
+      "height_needed": "open ground: give height_m",
+      "missing_coordinates": "a coordinate is empty",
+      "not_a_number": "a value is not a number",
+      "out_of_range": "not a valid position",
+      "not_a_point": "not a point",
+      "bad_height": "height_m must be positive",
+      "duplicate": "a station already stands there"
+    },
+    "invalid": "The answer could not be checked: {message}"
+  }
+}

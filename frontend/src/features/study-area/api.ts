@@ -147,6 +147,8 @@ export interface ObservationValues {
   height_m: number | null
   storeys: number | null
   uncertainty_m: number | null
+  /** how the height was obtained, in words (instrument, drawing, count) */
+  method: string
   source: string
   note: string
   observer: string
@@ -227,6 +229,14 @@ export const areaApi = {
     request<Observation>({ url: `${BASE}/${enc(area)}/observations/${enc(id)}`, method: 'PUT', data: body }),
   deleteObservation: (area: string, id: string, revision: number) =>
     request<void>({ url: `${BASE}/${enc(area)}/observations/${enc(id)}`, method: 'DELETE', params: { revision } }),
+  attachPhoto(area: string, id: string, revision: number, file: File): Promise<Observation> {
+    const data = new FormData()
+    data.append('file', file, file.name)
+    data.append('revision', String(revision))
+    return request<Observation>({ url: `${BASE}/${enc(area)}/observations/${enc(id)}/photo`, method: 'POST', data })
+  },
+  detachPhoto: (area: string, id: string, revision: number) =>
+    request<Observation>({ url: `${BASE}/${enc(area)}/observations/${enc(id)}/photo`, method: 'DELETE', params: { revision } }),
   worklist: (area: string, signal?: AbortSignal) => request<Worklist>({ url: `${BASE}/${enc(area)}/worklist`, method: 'GET', signal }),
   apply: (area: string, baseVariant: string) => request<Build>({ url: `${BASE}/${enc(area)}/observations/apply`, method: 'POST', data: { base_variant: baseVariant } }),
 }
@@ -238,6 +248,7 @@ export function valuesOf(o: ObservationValues): ObservationValues {
     height_m: o.height_m ?? null,
     storeys: o.storeys ?? null,
     uncertainty_m: o.uncertainty_m ?? null,
+    method: o.method ?? '',
     source: o.source ?? '',
     note: o.note ?? '',
     observer: o.observer ?? '',

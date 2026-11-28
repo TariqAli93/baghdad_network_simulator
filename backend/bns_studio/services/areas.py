@@ -785,7 +785,7 @@ def _float_or_none(v) -> float | None:
 
 
 # ------------------------------------------------------------------ observations (A12)
-TEXT_LIMITS = {"source": 500, "note": 2000, "observer": 80}
+TEXT_LIMITS = {"source": 500, "note": 2000, "observer": 80, "method": 500}
 
 
 def area_row_id(s: Session, name: str) -> str | None:
@@ -809,7 +809,7 @@ def observation_out(o: m.BuildingObservation, name: str, policy: ht.HeightPolicy
             "height_m": o.height_m, "storeys": o.levels, "uncertainty_m": o.uncertainty_m, "source": o.source,
             "note": o.note, "observer": o.observer, "observed_at": o.observed_at, "priority": o.priority,
             "status": o.status, "category": category, "resulting_height_m": height, "created_at": o.created_at,
-            "revision": o.revision, "photo_artifact_id": o.photo_artifact_id}
+            "revision": o.revision, "photo_artifact_id": o.photo_artifact_id, "method": o.method or ""}
 
 
 def _csv_row_of(o: m.BuildingObservation) -> dict:
@@ -886,7 +886,8 @@ def list_observations(db: Database, root: Path, name: str) -> list[dict]:
         return [observation_out(o, name, policy) for o in rows]
 
 
-FIELDS = ("method_class", "height_m", "storeys", "uncertainty_m", "source", "note", "observer", "observed_at")
+FIELDS = ("method_class", "height_m", "storeys", "uncertainty_m", "method", "source", "note", "observer",
+          "observed_at")
 
 
 def create_observation(db: Database, root: Path, name: str, building_id: str, values: dict) -> dict:
@@ -905,7 +906,8 @@ def create_observation(db: Database, root: Path, name: str, building_id: str, va
                            {"observation": observation_out(existing, name, policy)})
         o = m.BuildingObservation(study_area_id=sa_id, building_key=building_id, height_m=values.get("height_m"),
                                   levels=values.get("storeys"), method_class=values["method_class"],
-                                  uncertainty_m=values.get("uncertainty_m"), source=values.get("source") or "",
+                                  uncertainty_m=values.get("uncertainty_m"), method=values.get("method") or "",
+                                  source=values.get("source") or "",
                                   note=values.get("note") or "", observer=values.get("observer") or "",
                                   observed_at=values.get("observed_at"), priority=priority, status="recorded")
         s.add(o)
@@ -943,7 +945,7 @@ def update_observation(db: Database, root: Path, name: str, observation_id: str,
         _validate(values, o.building_key, policy)
         before = observation_out(o, name, policy)
         o.method_class, o.height_m, o.levels = values["method_class"], values.get("height_m"), values.get("storeys")
-        o.uncertainty_m = values.get("uncertainty_m")
+        o.uncertainty_m, o.method = values.get("uncertainty_m"), values.get("method") or ""
         o.source, o.note = values.get("source") or "", values.get("note") or ""
         o.observer, o.observed_at, o.status = values.get("observer") or "", values.get("observed_at"), "recorded"
         s.flush()
@@ -977,7 +979,8 @@ def export_rows(observations: list[dict]) -> list[dict]:
     for o in sorted(observations, key=lambda o: o["building_id"]):
         rows.append({"building_id": o["building_id"], "priority": o.get("priority") or "",
                      "method_class": o["method_class"], "height_m": o.get("height_m"), "storeys": o.get("storeys"),
-                     "method": "", "source": o.get("source") or "", "date": o.get("observed_at") or "",
+                     "method": o.get("method") or "", "source": o.get("source") or "",
+                     "date": o.get("observed_at") or "",
                      "uncertainty_m": o.get("uncertainty_m"), "observer": o.get("observer") or "",
                      "notes": o.get("note") or ""})
     return rows
@@ -1013,3 +1016,143 @@ def observations_file(root: Path, name: str) -> Path:
         if not path.exists():
             return path
     raise ApiError(500, "export_failed", "No free observation file name")
+
+
+# ------------------------------------------------------------------ observation photographs (A12, Phase 5)
+# Images only, recognised by their bytes (JPEG, PNG; never by a file name or a declared type), at most
+# MAX_PHOTO_BYTES, decodable by Pillow within MAX_PHOTO_PIXELS (a decompression-bomb guard). Their metadata is
+# STRIPPED, losslessly (the pixel data is copied unchanged): JPEG APP1 (Exif, with GPS position, device and serial
+# numbers; XMP), APP13 (IPTC) and comment segments; PNG eXIf, tEXt, zTXt, iTXt and tIME chunks. Chosen because a
+# photograph's GPS position is where the observer stood (personal data), while the building's position is already
+# its footprint; the observation records who, when and how. The cleaned image is an artifact (kind "photo", never
+# offered by a cleanup) linked by building_observations.photo_artifact_id.
+MAX_PHOTO_BYTES = 15 * 1024 * 1024
+MAX_PHOTO_PIXELS = 60_000_000
+_JPEG_DROP = {0xE1, 0xED, 0xFE} | set(range(0xE3, 0xED)) | {0xEF}     # APP1, APP13, COM, APP3-12, APP15
+_PNG_DROP = {b"eXIf", b"tEXt", b"zTXt", b"iTXt", b"tIME"}
+
+
+def photo_type(raw: bytes) -> tuple[str, str]:
+    """(media type, extension) from the file's own bytes; 422 for anything that is not a JPEG or PNG image."""
+    if raw[:3] == b"\xff\xd8\xff":
+        return "image/jpeg", ".jpg"
+    if raw[:8] == b"\x89PNG\r\n\x1a\n":
+        return "image/png", ".png"
+    raise ApiError(422, "not_an_image", "A photograph must be a JPEG or PNG image (checked by its content)")
+
+
+def _strip_jpeg(raw: bytes) -> bytes:
+    out, i = bytearray(raw[:2]), 2
+    while i + 4 <= len(raw):
+        if raw[i] != 0xFF:
+            raise ApiError(422, "not_an_image", "The JPEG structure is not readable")
+        marker = raw[i + 1]
+        if marker == 0xDA or marker == 0xD9:                    # start of scan: the rest is image data
+            out += raw[i:]
+            return bytes(out)
+        if 0xD0 <= marker <= 0xD7 or marker == 0x01:
+            out += raw[i:i + 2]
+            i += 2
+            continue
+        length = int.from_bytes(raw[i + 2:i + 4], "big")
+        if length < 2 or i + 2 + length > len(raw):
+            raise ApiError(422, "not_an_image", "The JPEG structure is not readable")
+        if marker not in _JPEG_DROP:
+            out += raw[i:i + 2 + length]
+        i += 2 + length
+    raise ApiError(422, "not_an_image", "The JPEG has no image data")
+
+
+def _strip_png(raw: bytes) -> bytes:
+    out, i = bytearray(raw[:8]), 8
+    while i + 12 <= len(raw):
+        length = int.from_bytes(raw[i:i + 4], "big")
+        kind = raw[i + 4:i + 8]
+        end = i + 12 + length
+        if end > len(raw):
+            raise ApiError(422, "not_an_image", "The PNG structure is not readable")
+        if kind not in _PNG_DROP:
+            out += raw[i:end]
+        i = end
+        if kind == b"IEND":
+            return bytes(out)
+    raise ApiError(422, "not_an_image", "The PNG has no end")
+
+
+def strip_metadata(raw: bytes, media_type: str) -> bytes:
+    return _strip_jpeg(raw) if media_type == "image/jpeg" else _strip_png(raw)
+
+
+def _check_image(raw: bytes) -> tuple[int, int]:
+    import io
+    import warnings
+
+    from PIL import Image
+
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", Image.DecompressionBombWarning)
+            with Image.open(io.BytesIO(raw)) as im:
+                if im.width * im.height > MAX_PHOTO_PIXELS:
+                    raise ApiError(422, "image_too_large", f"At most {MAX_PHOTO_PIXELS // 1_000_000} megapixels")
+                size = im.size
+                im.verify()
+    except ApiError:
+        raise
+    except Exception as exc:                            # noqa: BLE001 - any decoder failure: not an image
+        raise ApiError(422, "not_an_image", f"The image cannot be decoded: {type(exc).__name__}") from None
+    return size
+
+
+def attach_photo(db: Database, root: Path, store, name: str, observation_id: str, revision: int, raw: bytes,
+                 filename: str | None) -> dict:
+    """Store a photograph of the observed building and link it to the observation (optimistic revision)."""
+    area_of(root, name)
+    policy = height_policy(root)
+    if len(raw) > MAX_PHOTO_BYTES:
+        raise ApiError(413, "too_large", f"A photograph is limited to {MAX_PHOTO_BYTES // (1024 * 1024)} MiB")
+    media, ext = photo_type(raw)
+    clean = strip_metadata(raw, media)
+    width, height = _check_image(clean)
+    stem = re.sub(r"[^A-Za-z0-9_-]+", "_", Path(filename or "photo").stem)[:60].strip("_") or "photo"
+    staged = store.stage("photo", f"{stem}{ext}")
+    staged.write_bytes(clean)
+    artifact = store.publish(staged, hashlib.sha256(clean).hexdigest(), media_type=media,
+                             meta={"observation": observation_id, "width": width, "height": height,
+                                   "metadata": "stripped (EXIF, GPS, text chunks)"})
+    with db.session() as s:
+        o = _load_observation(s, name, observation_id)
+        if o.revision != revision:
+            raise ApiError(409, "revision_conflict", "The observation was changed since it was read",
+                           {"observation": observation_out(o, name, policy), "expected_revision": revision})
+        if s.get(m.Artifact, artifact.id) is None:
+            s.add(m.Artifact(id=artifact.id, kind="photo", path=artifact.relative_path, filename=artifact.filename,
+                             media_type=media, bytes=artifact.bytes, sha256=artifact.sha256))
+            s.flush()
+        before = o.photo_artifact_id
+        o.photo_artifact_id = artifact.id
+        s.flush()
+        out = observation_out(o, name, policy)
+        publish(s, "dataset", "dataset.observation.updated", o.id, revision=o.revision,
+                payload={"area": name, "building_id": o.building_key}, journal="building_observation",
+                audit={"photo_artifact_id": [before, artifact.id]}, action="update")
+        return out
+
+
+def detach_photo(db: Database, root: Path, name: str, observation_id: str, revision: int) -> dict:
+    """Unlink the photograph (the artifact file stays: a photograph is never deleted by the studio)."""
+    area_of(root, name)
+    policy = height_policy(root)
+    with db.session() as s:
+        o = _load_observation(s, name, observation_id)
+        if o.revision != revision:
+            raise ApiError(409, "revision_conflict", "The observation was changed since it was read",
+                           {"observation": observation_out(o, name, policy), "expected_revision": revision})
+        before = o.photo_artifact_id
+        o.photo_artifact_id = None
+        s.flush()
+        out = observation_out(o, name, policy)
+        publish(s, "dataset", "dataset.observation.updated", o.id, revision=o.revision,
+                payload={"area": name, "building_id": o.building_key}, journal="building_observation",
+                audit={"photo_artifact_id": [before, None]}, action="update")
+        return out

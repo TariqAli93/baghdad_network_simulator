@@ -282,11 +282,19 @@
     "sourceHint": "where the value comes from (instrument, document, photo)",
     "observer": "Observer",
     "note": "Note",
-    "noPhoto": "Photos cannot be attached yet.",
     "save": "Record observation",
     "update": "Save changes",
     "remove": "Remove",
-    "sceneUnchanged": "The scene's recorded height does not change: apply the observations to build a new variant."
+    "sceneUnchanged": "The scene's recorded height does not change: apply the observations to build a new variant.",
+    "howMeasured": "How it was measured",
+    "howMeasuredHint": "Instrument, drawing or count, in words (written to the observations file)",
+    "photo": "Photograph",
+    "photoAlt": "Photograph of {building}",
+    "photoAdd": "Add a photograph",
+    "photoReplace": "Replace the photograph",
+    "photoRemove": "Remove",
+    "photoAfterSave": "Save the observation first, then add a photograph.",
+    "photoNote": "JPEG or PNG, at most 15 MiB. Its location (EXIF GPS) and other metadata are removed; the image itself is unchanged."
   },
   "stats": {
     "title": "Dataset statistics",
