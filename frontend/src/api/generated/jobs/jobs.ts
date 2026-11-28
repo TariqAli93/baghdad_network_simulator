@@ -415,7 +415,8 @@ export function useListJobEvents<TData = Awaited<ReturnType<typeof listJobEvents
 
 /**
  * A new queued job with the same request as a failed, cancelled or interrupted one (`resumed_from`). The run
- * traces only what is not cached yet: its first checkpoint reports `cached` and `to_trace`.
+ * traces only what is not cached yet: its first checkpoint reports `cached` and `to_trace`. A schedule is not
+ * carried over: a resumed job runs as soon as nothing else runs (schedule a new job for a later start).
  * @summary Resume Job
  */
 export const resumeJob = (
@@ -469,7 +470,8 @@ const {mutation: mutationOptions} = options ?
 
     /**
  * A new queued job with the same request as a failed, cancelled or interrupted one (`resumed_from`). The run
- * traces only what is not cached yet: its first checkpoint reports `cached` and `to_trace`.
+ * traces only what is not cached yet: its first checkpoint reports `cached` and `to_trace`. A schedule is not
+ * carried over: a resumed job runs as soon as nothing else runs (schedule a new job for a later start).
  * @summary Resume Job
  */
 export const useResumeJob = <TError = HTTPValidationError,

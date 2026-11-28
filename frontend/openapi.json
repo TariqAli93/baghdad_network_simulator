@@ -17127,7 +17127,7 @@
     },
     "/api/v1/jobs/{job_id}/resume": {
       "post": {
-        "description": "A new queued job with the same request as a failed, cancelled or interrupted one (`resumed_from`). The run\ntraces only what is not cached yet: its first checkpoint reports `cached` and `to_trace`.",
+        "description": "A new queued job with the same request as a failed, cancelled or interrupted one (`resumed_from`). The run\ntraces only what is not cached yet: its first checkpoint reports `cached` and `to_trace`. A schedule is not\ncarried over: a resumed job runs as soon as nothing else runs (schedule a new job for a later start).",
         "operationId": "resume_job",
         "parameters": [
           {

@@ -602,3 +602,81 @@ def test_jobs_api_schedules_a_job_and_refuses_a_bad_time(api, runs):
     assert api.get(f"/api/v1/jobs/{r.json()['job_id']}").json()["state"] == "queued"
     bad = api.post("/api/v1/jobs", json={"experiment_id": "b", "carriers": ["lte_1800"], "not_before": "soon"})
     assert bad.status_code == 422 and bad.json()["error"]["code"] == "invalid_schedule"
+
+
+# ------------------------------------------------------------------ A17: scheduled jobs (Phase 4 review and closure)
+def _in(hours: float) -> str:
+    return (datetime.now(UTC) + timedelta(hours=hours)).isoformat()
+
+
+def test_jobs_a_duplicate_is_returned_only_with_the_same_schedule(mgr):
+    """'Run now' must never hand back an identical job that waits for tomorrow, and scheduling over an identical
+    queued job must not silently drop the schedule: either the same schedule (the same job) or 409."""
+    later, _ = mgr.submit(request("a"), not_before=_in(6))
+    again, created = mgr.submit(request("a"), not_before=later.not_before)
+    assert again.id == later.id and not created
+    with pytest.raises(JobError) as now:
+        mgr.submit(request("a"))
+    assert now.value.status == 409 and now.value.code == "duplicate_scheduled"
+    assert now.value.details["job_id"] == later.id and now.value.details["not_before"] == later.not_before
+    queued, _ = mgr.submit(request("b"))
+    with pytest.raises(JobError) as sched:
+        mgr.submit(request("b"), not_before=_in(2))
+    assert sched.value.status == 409 and sched.value.details == {"job_id": queued.id, "not_before": None}
+
+
+def test_jobs_a_scheduled_job_survives_a_server_restart(db, mgr, runs, monkeypatch):
+    clock = {"now": "2026-11-28T20:00:00.000+00:00"}
+    monkeypatch.setattr(supmod, "now_utc", lambda: clock["now"])
+    job_, _ = mgr.submit(request("night"), not_before="2026-11-28T22:00:00+00:00")
+    first = Supervisor(JobManager(db, runs.root, owner="server-1"))
+    first.tick()
+    first.stop()                                           # the server stops before the time
+    second = Supervisor(JobManager(db, runs.root, owner="server-2"))
+    second.tick()                                          # restarted, still early: stays queued
+    assert job(db, job_.id).state == "queued" and job(db, job_.id).not_before == "2026-11-28T22:00:00.000+00:00"
+    clock["now"] = "2026-11-28T23:30:00.000+00:00"         # the server was down at 22:00: it starts now
+    second.tick()
+    assert job(db, job_.id).state == "running" and len(runs.started) == 1
+
+
+def test_jobs_a_due_scheduled_job_starts_once_with_two_servers(db, runs, monkeypatch):
+    monkeypatch.setattr(supmod, "now_utc", lambda: "2026-11-28T23:00:00.000+00:00")
+    m1, m2 = JobManager(db, runs.root, owner="a"), JobManager(db, runs.root, owner="b")
+    job_, _ = m1.submit(request("x"), not_before="2026-11-28T22:00:00+00:00")
+    s1, s2 = Supervisor(m1), Supervisor(m2)
+    s1.tick()
+    s2.tick()
+    s1.tick()
+    assert len(runs.started) == 1 and job(db, job_.id).state == "running"
+
+
+def test_jobs_a_cancelled_scheduled_job_never_starts(db, mgr, sup, runs, monkeypatch):
+    clock = {"now": "2026-11-28T20:00:00.000+00:00"}
+    monkeypatch.setattr(supmod, "now_utc", lambda: clock["now"])
+    job_, _ = mgr.submit(request("night"), not_before="2026-11-28T22:00:00+00:00")
+    mgr.cancel(job_.id)
+    clock["now"] = "2026-11-28T23:00:00.000+00:00"
+    sup.tick()
+    assert job(db, job_.id).state == "cancelled" and runs.started == []
+
+
+@pytest.mark.parametrize("value, stored", [
+    ("2026-11-29T01:00:00+03:00", "2026-11-28T22:00:00.000+00:00"),       # Baghdad (UTC+3, no daylight saving)
+    ("2026-11-28T22:00:00Z", "2026-11-28T22:00:00.000+00:00"),
+    ("2026-11-28T17:00:00-05:00", "2026-11-28T22:00:00.000+00:00"),
+    ("2026-11-28T22:00:00.123456+00:00", "2026-11-28T22:00:00.123+00:00"),
+])
+def test_jobs_schedule_times_in_any_zone_are_stored_in_utc(mgr, value, stored):
+    from bns_studio.jobs.manager import schedule_time
+    assert schedule_time(value) == stored
+
+
+@pytest.mark.parametrize("value", ["0001-01-01T00:00:00+03:00",   # below year 1 in UTC: OverflowError before
+                                   "9999-12-31T23:59:59+00:00", "2026-13-01T00:00:00Z", "2026-11-28T22:00:00",
+                                   "x" * 40])
+def test_jobs_impossible_schedule_times_are_422_not_500(mgr, value):
+    from bns_studio.jobs.manager import schedule_time
+    with pytest.raises(JobError) as e:
+        schedule_time(value)
+    assert e.value.status == 422

@@ -186,7 +186,8 @@ def resume_job(job_id: str, request: Request,
                idempotency_key: str | None = Header(None, alias="Idempotency-Key", max_length=128,
                                                     pattern=r"^[\x21-\x7e]+$")) -> Job:
     """A new queued job with the same request as a failed, cancelled or interrupted one (`resumed_from`). The run
-    traces only what is not cached yet: its first checkpoint reports `cached` and `to_trace`."""
+    traces only what is not cached yet: its first checkpoint reports `cached` and `to_trace`. A schedule is not
+    carried over: a resumed job runs as soon as nothing else runs (schedule a new job for a later start)."""
     m = _manager(request)
     try:
         job, _ = m.resume(_ref(job_id), idempotency_key)

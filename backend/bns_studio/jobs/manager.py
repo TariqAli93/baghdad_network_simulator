@@ -80,9 +80,14 @@ def schedule_time(value: str | None) -> str | None:
         raise JobError(422, "invalid_schedule", f"Not an ISO date and time: {value!r}") from exc
     if t.tzinfo is None:
         raise JobError(422, "invalid_schedule", "The start time needs a time zone (for example +03:00)")
-    if t - datetime.now(UTC) > timedelta(days=SCHEDULE_DAYS):
+    try:
+        utc = t.astimezone(UTC)
+        ahead = utc - datetime.now(UTC)
+    except (OverflowError, ValueError) as exc:          # e.g. year 1 with a positive offset: below year 1 in UTC
+        raise JobError(422, "invalid_schedule", f"Not a possible start time: {value!r}") from exc
+    if ahead > timedelta(days=SCHEDULE_DAYS):
         raise JobError(422, "invalid_schedule", f"A job can be scheduled at most {SCHEDULE_DAYS} days ahead")
-    return t.astimezone(UTC).isoformat(timespec="milliseconds")
+    return utc.isoformat(timespec="milliseconds")
 
 
 def normalise_utc(value: str | None) -> str | None:
@@ -161,6 +166,15 @@ class JobManager:
             duplicate = s.scalar(select(Job).where(Job.input_hash == digest, Job.state.in_(st.DUPLICATE_TARGETS))
                                  .order_by(Job.created_at.desc()).limit(1))
             if duplicate is not None:
+                # the same job only for the same schedule (a running one counts as "now"); otherwise say which
+                # identical job exists, never hand back one that waits nor drop a requested schedule silently
+                same = duplicate.not_before == not_before or (duplicate.state != st.QUEUED and not_before is None)
+                if not same:
+                    raise JobError(409, "duplicate_scheduled",
+                                   "An identical simulation is already " + (
+                                       f"scheduled for {duplicate.not_before}" if duplicate.not_before else
+                                       "queued or running") + ": cancel it first, or wait for it",
+                                   {"job_id": duplicate.id, "not_before": duplicate.not_before})
                 return duplicate, False
             legacy_id = (request.get("experiment") or {}).get("experiment_id") or request.get("experiment_id")
             job = Job(kind=request.get("kind", rq.KIND), state=st.QUEUED, request=request, input_hash=digest,
