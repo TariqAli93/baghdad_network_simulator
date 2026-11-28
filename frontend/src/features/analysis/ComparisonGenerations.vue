@@ -10,12 +10,14 @@ import { useI18n } from 'vue-i18n'
 import { useTheme } from 'vuetify'
 
 import { useGetPresentation } from '@/api/generated/catalog/catalog'
-import type { Distribution, RunCarrier } from '@/api/generated/model'
+import type { ComparisonCdf, RunCarrier } from '@/api/generated/model'
 import { useGetRun } from '@/api/generated/runs/runs'
 import { ApiError, api } from '@/api/http'
 import Chart, { type ChartOption } from '@/components/Chart.vue'
 import Qty from '@/components/Qty.vue'
 import RunContext from '@/features/analysis/RunContext.vue'
+import RunNetworkSection from '@/features/analysis/RunNetworkSection.vue'
+import { cdfPoints } from '@/features/analysis/compare'
 import { criterion, db, ghz, mbps, mhz, pct } from '@/features/analysis/runs'
 import '@/features/analysis/sheet.css'
 
@@ -35,15 +37,16 @@ const label = (c: RunCarrier) => `${ghz(c.frequency_hz)} GHz${c.custom ? ` · ${
 const hasCandidate6g = computed(() => carriers.value.some((c) => c.generation === '6g' || c.status === 'candidate'))
 const statusKey = (s: string | null) => (s === 'deployed' || s === 'assumed' || s === 'candidate' ? s : null)
 
-// CDFs from the backend (bns.app.results.cdf over the outdoor cells); query keys shared with the studio drawer
+// CDFs from the backend (bns.app.results.comparison_cdf over the outdoor cells: unreached cells at the SINR floor,
+// positive rates only for the logarithmic axis, shares of all cells with a value)
 function distributions(metric: 'sinr_db' | 'rate_bps') {
   return useQueries({
     queries: computed(() =>
       network.value.map((c) => ({
-        queryKey: ['distribution', props.runId, c.id, metric],
+        queryKey: ['comparison-cdf', props.runId, c.id, metric],
         ...FOREVER,
         queryFn: ({ signal }: { signal: AbortSignal }) =>
-          api.get<Distribution>(`/api/v1/runs/${encodeURIComponent(props.runId)}/distributions/${encodeURIComponent(c.id)}/${metric}`, undefined, signal),
+          api.get<ComparisonCdf>(`/api/v1/analysis/runs/${encodeURIComponent(props.runId)}/cdf/${encodeURIComponent(c.id)}/${metric}`, undefined, signal),
       })),
     ),
   })
@@ -56,7 +59,7 @@ const cdfError = computed(() => {
   return e ? (e instanceof Error ? e.message : String(e)) : null
 })
 
-function cdfOption(results: { data?: Distribution }[], scale: number, unit: string, log: boolean): ChartOption {
+function cdfOption(results: { data?: ComparisonCdf }[], scale: number, unit: string, log: boolean): ChartOption {
   return {
     grid: { left: 44, right: 18, top: network.value.length > 4 ? 52 : 36, bottom: 30 },
     xAxis: { type: log ? 'log' : 'value', name: unit, nameLocation: 'end', nameGap: 4, scale: true },
@@ -73,7 +76,7 @@ function cdfOption(results: { data?: Distribution }[], scale: number, unit: stri
           step: 'end' as const,
           lineStyle: { width: 1.6, color: color(c), type: c.custom ? ('dashed' as const) : ('solid' as const) },
           itemStyle: { color: color(c) },
-          data: r.data.x.map((x, k) => [x * scale, r.data!.f[k]!]).filter(([x]) => Number.isFinite(x) && (!log || x! > 0)),
+          data: cdfPoints(r.data, scale, log),
         },
       ]
     }),
@@ -102,6 +105,26 @@ const coverageOption = computed<ChartOption>(() => ({
     },
   ],
 }))
+
+function barOption(values: (number | null)[], unit: string, digits: number): ChartOption {
+  return {
+    grid: { left: 44, right: 18, top: 40, bottom: 30 },
+    legend: { show: false },
+    xAxis: { type: 'category', name: 'GHz', nameGap: 6, data: network.value.map((c) => ghz(c.frequency_hz)), axisTick: { show: false }, axisLabel: { interval: 0 } },
+    yAxis: { type: 'value', name: unit, splitNumber: 4, scale: true },
+    tooltip: { trigger: 'axis', valueFormatter: (v) => (typeof v === 'number' ? `${v.toFixed(digits)} ${unit}` : String(v)) },
+    series: [
+      {
+        type: 'bar' as const,
+        barMaxWidth: 34,
+        label: { show: true, position: 'top' as const, fontSize: 10, formatter: (p: { value: unknown }) => (typeof p.value === 'number' ? p.value.toFixed(digits) : ''), color: ink2.value, textBorderWidth: 0 },
+        data: network.value.map((c, i) => ({ value: values[i] ?? Number.NaN, itemStyle: { color: color(c), opacity: c.custom ? 0.55 : 1 } })),
+      },
+    ],
+  }
+}
+const rxOption = computed(() => barOption(network.value.map((c) => c.network?.rx_power_dbm_median ?? null), 'dBm', 1))
+const sinrBarOption = computed(() => barOption(network.value.map((c) => c.network?.sinr_db_median ?? null), 'dB', 1))
 
 const generations = computed(() => run.data.value?.generations ?? [])
 const errorText = computed(() => {
@@ -198,10 +221,20 @@ const errorText = computed(() => {
           <figcaption class="an-sect">{{ t('analysis.charts.coverage') }}</figcaption>
           <Chart :option="coverageOption" height="250px" export-name="coverage-per-carrier" />
         </figure>
+        <figure class="fig tw:m-0">
+          <figcaption class="an-sect">{{ t('analysis.charts.rxMedian') }}</figcaption>
+          <Chart :option="rxOption" height="230px" export-name="rx-median-per-carrier" />
+        </figure>
+        <figure class="fig tw:m-0">
+          <figcaption class="an-sect">{{ t('analysis.charts.sinrMedian') }}</figcaption>
+          <Chart :option="sinrBarOption" height="230px" export-name="sinr-median-per-carrier" />
+        </figure>
         <p class="tw:col-span-full tw:px-4 tw:pb-2 tw:text-2xs" :class="cdfError ? 'tw:text-bad' : 'tw:text-ink-3'" role="status">
           {{ cdfError ? t('analysis.loadFailed', { message: cdfError }) : cdfLoading ? t('analysis.charts.loading') : t('analysis.notes.cdf') }}
         </p>
       </section>
+
+      <RunNetworkSection :run-id="runId" :colors="colors" />
 
       <!-- by generation -->
       <section aria-labelledby="an-gens">

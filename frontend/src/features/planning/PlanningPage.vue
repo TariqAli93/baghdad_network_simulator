@@ -24,10 +24,9 @@ import PhaseButton from '@/features/projects/PhaseButton.vue'
 import { ghz } from '@/features/projects/util'
 import PlanDrawer from '@/features/planning/PlanDrawer.vue'
 import PlanPanel from '@/features/planning/PlanPanel.vue'
-import { usePlanningData } from '@/features/planning/data'
+import { usePlanGrid, usePlanningData, type PlanGridSource } from '@/features/planning/data'
 import { usePlanningStore, type PlanLayer } from '@/features/planning/store'
 import MapLegend from '@/features/studio/MapLegend.vue'
-import { useGrid } from '@/features/studio/data'
 import { attributionFor, toFeatureCollection } from '@/features/study-area/data'
 import { useUiStore } from '@/stores/ui'
 
@@ -45,6 +44,8 @@ watch(
   (p) => {
     if (p && !p.bands.some((b) => b.scenario_id === store.band)) store.band = p.bands[0]?.scenario_id ?? null
     store.selectedSite = null
+    store.reevaluationId = null
+    store.showReevaluation = false
   },
   { immediate: true },
 )
@@ -57,11 +58,20 @@ const buildings = useListBuildings(mapArea, mapVariant, { query: { enabled: comp
 const featureCollection = computed(() => (buildings.data.value ? toFeatureCollection(buildings.data.value) : null))
 
 // ------------------------------------------------------------------ the run's planning grid
-const LAYERS: PlanLayer[] = ['covered', 'sinr_db', 'serving_site']
-const available = computed(() => LAYERS.filter((l) => d.runCarrier.value?.layers.includes(l)))
+// final maps of the plan (bns.app.planning.final_layer: uncovered as the core defines it), or a re-evaluation
+const LAYERS: PlanLayer[] = ['covered', 'uncovered', 'sinr_db', 'serving_site']
+const available = computed(() => LAYERS.filter((l) => d.runCarrier.value?.layers.includes(l === 'uncovered' ? 'covered' : l)))
 const layerName = computed(() => (store.layer !== 'none' && available.value.includes(store.layer) ? store.layer : null))
-const grid = useGrid(d.runId, computed(() => d.band.value?.scenario_id ?? null), layerName)
-const layerSpec = computed(() => d.presentation.data.value?.layers.find((l) => l.name === layerName.value))
+const showingReevaluation = computed(() => store.showReevaluation && !!store.reevaluationId)
+const gridSource = computed<PlanGridSource | null>(() => {
+  if (!layerName.value) return null
+  if (showingReevaluation.value) return { kind: 'reevaluation', id: store.reevaluationId!, layer: layerName.value }
+  const carrier = d.band.value?.scenario_id
+  return d.runId.value && carrier ? { kind: 'final', run: d.runId.value, carrier, layer: layerName.value } : null
+})
+const grid = usePlanGrid(gridSource)
+// uncovered is drawn as a binary layer like covered (1 = uncovered outdoor cell); its legend says so
+const layerSpec = computed(() => d.presentation.data.value?.layers.find((l) => l.name === (layerName.value === 'uncovered' ? 'covered' : layerName.value)))
 const scale = computed(() => (grid.data.value && d.presentation.data.value ? scaleFor(layerSpec.value, grid.data.value.meta, d.presentation.data.value) : null))
 const noPath = computed(() => d.presentation.data.value?.colormaps.sequential_bad ?? '#e9e8e3')
 const opacity = ref(0.8)
@@ -74,12 +84,19 @@ const rasterLayer = computed(() =>
 // selected sites are drawn as numbered markers, so their own candidate ring is left out
 const candidates = computed(() => {
   if (!store.showCandidates) return []
-  const selected = new Set(d.sites.value.map((s) => s.id))
+  const selected = new Set(showingReevaluation.value ? store.reevaluationSites : d.sites.value.map((s) => s.id))
   return d.roofs.value.filter((r) => !selected.has(r.id)).map((r) => ({ id: r.id, lon: r.lon, lat: r.lat }))
 })
 const markers = computed<StationMarker[]>(() => {
   const color = (d.band.value && d.colors.value[d.band.value.scenario_id]) || '#4146c8'
   // sector bearings are not drawn: plans before 2026-11-27 recorded scene yaw only (never reinterpreted)
+  if (showingReevaluation.value) {
+    // the sites of the re-evaluation shown on the map, in their order
+    return store.reevaluationSites.flatMap((id, i) => {
+      const r = d.roofs.value.find((x) => x.id === id)
+      return r ? [{ id, label: `${i + 1} · ${id}`, lon: r.lon, lat: r.lat, enabled: true, sectors: [], color }] : []
+    })
+  }
   return d.sites.value.flatMap((s) => (s.roof ? [{ id: s.id, label: `${s.order} · ${s.id}`, lon: s.roof.lon, lat: s.roof.lat, enabled: true, sectors: [], color }] : []))
 })
 
@@ -117,7 +134,7 @@ provideCommands(commands)
 
 const layerOptions = computed(() => [
   { value: 'none' as PlanLayer, title: t('planning.noGrid') },
-  ...available.value.map((l) => ({ value: l, title: t(`studio.layers.${l}`) })),
+  ...available.value.map((l) => ({ value: l, title: t(`planning.layers.${l}`) })),
 ])
 </script>
 
@@ -202,14 +219,19 @@ const layerOptions = computed(() => [
           <ClassificationBadge :result="d.classification.value.get(d.plan.value.run_id)?.result ?? d.plan.value.label" :label="d.plan.value.label" />
           <bdi dir="ltr" class="mono tw:text-ink-3">{{ d.plan.value.profile ?? '' }} · {{ d.plan.value.backend }}</bdi>
         </div>
-        <div v-if="d.plan.value" class="tw:pointer-events-auto tw:rounded-panel tw:border tw:border-line tw:bg-surface/95 tw:px-2 tw:py-1 tw:text-2xs tw:text-ink-2">
-          {{ t('planning.mapNote') }}
+        <div v-if="d.plan.value" class="tw:pointer-events-auto tw:rounded-panel tw:border tw:border-line tw:bg-surface/95 tw:px-2 tw:py-1 tw:text-2xs tw:text-ink-2" data-testid="plan-map-source">
+          {{ showingReevaluation ? t('planning.reeval.mapNote') : t('planning.mapNote') }}
         </div>
         <div v-if="grid.isFetching.value && layerName" class="tw:pointer-events-auto tw:rounded-panel tw:border tw:border-line tw:bg-surface/95 tw:px-2 tw:py-1 tw:text-2xs tw:text-ink-3" role="status">{{ t('common.loading') }}</div>
         <div v-else-if="grid.error.value" class="tw:pointer-events-auto tw:rounded-panel tw:border tw:border-bad/50 tw:bg-surface/95 tw:px-2 tw:py-1 tw:text-2xs tw:text-bad" role="alert">{{ t('planning.gridError') }}</div>
       </div>
       <div class="tw:pointer-events-none tw:absolute tw:bottom-3 tw:start-3 tw:grid tw:gap-2">
-        <MapLegend v-if="scale && layerName" :scale="scale" :layer="layerName" :no-path="noPath" :clamped="raster.clamped.value.low + raster.clamped.value.high > 0" />
+        <MapLegend v-if="scale && layerName && layerName !== 'uncovered'" :scale="scale" :layer="layerName" :no-path="noPath" :clamped="raster.clamped.value.low + raster.clamped.value.high > 0" />
+        <div v-else-if="scale && layerName === 'uncovered'" class="tw:pointer-events-auto tw:grid tw:gap-1 tw:rounded-panel tw:border tw:border-line tw:bg-surface/95 tw:p-2.5 tw:text-2xs" role="group" :aria-label="t('planning.layers.uncovered')" data-testid="uncovered-legend">
+          <span class="tw:font-semibold tw:text-ink">{{ t('planning.layers.uncovered') }}</span>
+          <span class="tw:flex tw:items-center tw:gap-1.5"><span class="unc" :style="{ background: scale.lut[1] }" />{{ t('planning.layers.uncoveredYes') }}</span>
+          <span class="tw:flex tw:items-center tw:gap-1.5"><span class="unc" :style="{ background: scale.lut[0] }" />{{ t('planning.layers.uncoveredNo') }}</span>
+        </div>
         <div v-if="d.plan.value" class="tw:pointer-events-auto tw:flex tw:flex-wrap tw:items-center tw:gap-x-3 tw:gap-y-1 tw:rounded-panel tw:border tw:border-line tw:bg-surface/95 tw:px-2.5 tw:py-1.5 tw:text-2xs tw:text-ink-2">
           <span class="tw:flex tw:items-center tw:gap-1.5"><span class="cand" aria-hidden="true" />{{ t('planning.legend.candidate') }}</span>
           <span class="tw:flex tw:items-center tw:gap-1.5"><span class="sel" :style="{ '--c': (d.band.value && d.colors.value[d.band.value.scenario_id]) || '#4146c8' }" aria-hidden="true" />{{ t('planning.legend.selected') }}</span>
@@ -240,6 +262,11 @@ const layerOptions = computed(() => [
   block-size: 8px;
   border-radius: 2px;
   background: var(--band);
+}
+.unc {
+  inline-size: 10px;
+  block-size: 10px;
+  border-radius: 2px;
 }
 .cand {
   inline-size: 9px;

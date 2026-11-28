@@ -1,25 +1,28 @@
 <script setup lang="ts">
 /**
- * Comparison › two runs A/B. First what differs (the recorded configuration and the grid metadata), then the two
- * recorded grids side by side on one colour scale, and — only when the backend metadata shows that both grids
- * describe the same cells — the display difference B − A on a symmetric diverging scale. The difference and its
- * The difference map is display only; statistics of a difference come from the scientific core (phase 4).
+ * Comparison › two runs A/B. First what differs (the core's comparability check, the recorded configuration and the
+ * grid metadata), then the two recorded grids side by side on one colour scale, and the difference layer B − A
+ * computed by the core (bns.app.results.difference_map: outdoor cells with a value in both, symmetric colour limit at
+ * the 99th percentile of |B − A|). The backend refuses the difference when the receiver grids differ (P4, A10).
  */
 import type { Map as MlMap } from 'maplibre-gl'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import { useCompareRuns } from '@/api/generated/analysis/analysis'
 import { useGetPresentation } from '@/api/generated/catalog/catalog'
 import type { GridMeta, NetworkSummary, RunCarrier, RunDetail } from '@/api/generated/model'
 import { useGetRun } from '@/api/generated/runs/runs'
 import { useListBuildings, useListStudyAreas } from '@/api/generated/study-areas/study-areas'
+import { ApiError } from '@/api/http'
 import ClassificationBadge from '@/components/ClassificationBadge.vue'
 import Qty from '@/components/Qty.vue'
 import ToolbarSelect from '@/components/ToolbarSelect.vue'
 import WorkspaceLayout from '@/components/WorkspaceLayout.vue'
 import AbMapPane from '@/features/analysis/AbMapPane.vue'
 import AnalysisLegend from '@/features/analysis/AnalysisLegend.vue'
-import { differenceGrid, diffStats, gridIssues, sharedRange, symmetricLimit, type GridField } from '@/features/analysis/compare'
+import { gridIssues, sharedRange, type GridField } from '@/features/analysis/compare'
+import { useDifference } from '@/features/analysis/data'
 import { configRows, ghz, mhz, stamp } from '@/features/analysis/runs'
 import { useAnalysisStore } from '@/features/analysis/store'
 import type { FeatureCollection } from '@/features/map/StudioMap.vue'
@@ -84,7 +87,25 @@ const gridError = computed(() => {
 })
 
 const issues = computed(() => (metaA.value && metaB.value ? gridIssues(metaA.value, metaB.value) : null))
-const compatible = computed(() => issues.value !== null && issues.value.length === 0)
+
+// the difference layer from the core; the backend decides whether the two grids can be compared cell by cell
+const DIFF_LAYERS = ['sinr_db', 'rx_power_dbm', 'path_gain_db', 'interference_dbm']
+const diffQuery = computed(() =>
+  layerName.value && DIFF_LAYERS.includes(layerName.value) && carrierA.value && carrierB.value
+    ? { a: props.runA, b: props.runB, carrier_a: carrierA.value.id, carrier_b: carrierB.value.id, layer: layerName.value }
+    : null,
+)
+const difference = useDifference(diffQuery)
+const refusal = computed(() => {
+  const e = difference.error.value
+  return e instanceof ApiError ? { code: e.code, message: e.message } : e ? { code: 'error', message: String(e) } : null
+})
+const compatible = computed(() => !!difference.data.value)
+const pair = useCompareRuns(
+  computed(() => ({ runs: `${props.runA},${props.runB}` })),
+  { query: { enabled: computed(() => !!props.runA && !!props.runB && props.runA !== props.runB), staleTime: 60_000, retry: false } },
+)
+const coreDifferences = computed(() => pair.data.value?.pairs[0]?.differences ?? null)
 const FIELDS: GridField[] = ['layer', 'unit', 'shape', 'cell', 'crs', 'corners', 'masked']
 const issueOf = (f: GridField) => issues.value?.find((i) => i.field === f) ?? null
 
@@ -98,23 +119,22 @@ const noPath = computed(() => presentation.data.value?.colormaps.sequential_bad 
 const imgA = useRasterImage(computed(() => gridA.data.value ?? null), shared, noPath, opacity)
 const imgB = useRasterImage(computed(() => gridB.data.value ?? null), shared, noPath, opacity)
 
-const diff = computed(() => (compatible.value && gridA.data.value && gridB.data.value ? differenceGrid(gridA.data.value.values, gridB.data.value.values) : null))
-const stats = computed(() => (diff.value ? diffStats(diff.value.values) : null))
+const info = computed(() => difference.data.value?.info ?? null)
 const diffScale = computed<Scale | null>(() => {
   const p = presentation.data.value
-  if (!diff.value || !p) return null
-  const lim = symmetricLimit(diff.value.values)
-  return { kind: 'seq', vmin: -lim, vmax: lim, scale: spec.value?.display_scale ?? 1, unit: spec.value?.unit ?? metaA.value?.unit ?? '', lut: p.colormaps.diverging, categories: [] }
+  const i = info.value
+  if (!i || !p) return null
+  return { kind: 'seq', vmin: -i.limit, vmax: i.limit, scale: spec.value?.display_scale ?? 1, unit: spec.value?.unit ?? metaA.value?.unit ?? '', lut: p.colormaps.diverging, categories: [] }
 })
 const diffNoPath = computed(() => presentation.data.value?.colormaps.diverging_bad ?? '#e9e8e3')
-const imgD = useRasterImage(computed(() => (diff.value && metaA.value ? { meta: metaA.value, values: diff.value.values } : null)), diffScale, diffNoPath, opacity)
+const imgD = useRasterImage(computed(() => (difference.data.value ? { meta: difference.data.value.meta, values: difference.data.value.values } : null)), diffScale, diffNoPath, opacity)
 
 function image(url: string | null, meta: GridMeta | null) {
   return url && meta ? { url, corners: meta.corners_wgs84 as [number, number][], opacity: 1 } : null
 }
 const rasterA = computed(() => image(imgA.url.value, metaA.value))
 const rasterB = computed(() => image(imgB.url.value, metaB.value))
-const rasterD = computed(() => image(imgD.url.value, metaA.value))
+const rasterD = computed(() => image(imgD.url.value, difference.data.value?.meta ?? null))
 
 // ------------------------------------------------------------------ map context (footprints, study area)
 function useFootprints(run: () => RunDetail | undefined) {
@@ -236,9 +256,9 @@ const loadError = computed(() => {
             <p v-if="gridError" class="tw:px-3 tw:text-bad" role="alert">{{ t('analysis.loadFailed', { message: gridError }) }}</p>
             <p v-else-if="!issues" class="tw:px-3 tw:text-ink-3" role="status">{{ layerName ? t('analysis.ab.grid.waiting') : t('analysis.ab.noLayer') }}</p>
             <template v-else>
-              <p class="tw:mx-3 tw:mb-2 tw:flex tw:items-start tw:gap-1.5" :class="compatible ? 'tw:text-ok' : 'tw:text-warn'" role="status">
+              <p class="tw:mx-3 tw:mb-2 tw:flex tw:items-start tw:gap-1.5" :class="compatible ? 'tw:text-ok' : 'tw:text-warn'" role="status" data-testid="ab-grid-state" :data-compatible="compatible">
                 <span aria-hidden="true">{{ compatible ? '✓' : '✕' }}</span>
-                <span>{{ compatible ? t('analysis.ab.grid.ok') : t('analysis.ab.grid.refused') }}</span>
+                <span>{{ compatible ? t('analysis.ab.grid.ok') : refusal ? t('analysis.ab.grid.refusedBy', { message: refusal.message }) : t('analysis.ab.grid.waiting') }}</span>
               </p>
               <ul class="tw:list-none tw:grid tw:gap-1 tw:px-3">
                 <li v-for="f in FIELDS" :key="f" class="tw:grid tw:grid-cols-[6.5rem_minmax(0,1fr)] tw:gap-2">
@@ -266,9 +286,9 @@ const loadError = computed(() => {
                 </span>
               </li>
             </ul>
-            <p class="tw:px-3 tw:pt-2 tw:text-2xs tw:text-ink-3">
-              {{ configDiffers.length ? t('analysis.ab.config.differ', { n: configDiffers.length }) : t('analysis.ab.config.allSame') }}
-              {{ t('analysis.ab.config.notCompared') }}
+            <p class="tw:px-3 tw:pt-2 tw:text-2xs" :class="coreDifferences?.length ? 'tw:text-warn' : 'tw:text-ink-3'" data-testid="ab-core-differences">
+              <template v-if="coreDifferences">{{ coreDifferences.length ? t('analysis.ab.config.coreDiffer', { items: coreDifferences.join(', ') }) : t('analysis.ab.config.coreSame') }}</template>
+              <template v-else>{{ configDiffers.length ? t('analysis.ab.config.differ', { n: configDiffers.length }) : t('analysis.ab.config.allSame') }}</template>
             </p>
           </section>
 
@@ -302,16 +322,20 @@ const loadError = computed(() => {
           <!-- difference statistic -->
           <section class="tw:pb-4" aria-labelledby="ab-diff">
             <h2 id="ab-diff" class="an-sect">{{ t('analysis.ab.diff.statistic') }}</h2>
-            <p v-if="!stats" class="tw:px-3 tw:text-ink-3">{{ issues && !compatible ? t('analysis.ab.diff.notDrawn') : t('analysis.ab.grid.waiting') }}</p>
-            <dl v-else class="an-kv tw:px-3">
+            <p v-if="!info" class="tw:px-3 tw:text-ink-3">{{ refusal ? t('analysis.ab.diff.notDrawn') : layerName && !DIFF_LAYERS.includes(layerName) ? t('analysis.ab.diff.notDb') : t('analysis.ab.grid.waiting') }}</p>
+            <dl v-else class="an-kv tw:px-3" data-testid="ab-diff-info">
               <dt>{{ t('analysis.ab.diff.cells') }}</dt>
-              <dd class="num">{{ stats.n }}</dd>
+              <dd class="num">{{ info.finite }}</dd>
               <dt>{{ t('analysis.ab.diff.noPath') }}</dt>
-              <dd class="num">{{ diff?.noPath ?? 0 }}</dd>
+              <dd class="num">{{ info.no_path }}</dd>
               <dt>{{ t('analysis.ab.diff.onlyOne') }}</dt>
-              <dd class="num">{{ diff?.onlyOne ?? 0 }}</dd>
+              <dd class="num">{{ info.only_one }}</dd>
+              <dt>{{ t('analysis.ab.diff.limit') }}</dt>
+              <dd><Qty :value="info.limit.toFixed(2)" unit="dB" /></dd>
+              <dt>{{ t('analysis.ab.diff.sites') }}</dt>
+              <dd>{{ info.same_sites ? t('analysis.ab.diff.sitesSame') : t('analysis.ab.diff.sitesDiffer') }}</dd>
             </dl>
-            <p v-if="stats" class="tw:px-3 tw:pt-2 tw:text-2xs tw:text-ink-3">{{ t('analysis.ab.diff.note') }}</p>
+            <p v-if="info" class="tw:px-3 tw:pt-2 tw:text-2xs tw:text-ink-3">{{ t('analysis.ab.diff.note') }}</p>
           </section>
         </div>
       </template>
@@ -405,10 +429,11 @@ const loadError = computed(() => {
         </AbMapPane>
         <section v-else class="tw:flex tw:min-w-0 tw:flex-col tw:justify-center tw:gap-2 tw:border-s tw:border-line tw:bg-surface-sunken tw:p-5 tw:text-xs" :aria-label="t('analysis.ab.diff.title')">
           <h2 class="tw:font-semibold tw:text-ink-2">{{ t('analysis.ab.diff.title') }}</h2>
-          <p v-if="!issues" class="tw:text-ink-3" role="status">{{ layerName ? t('analysis.ab.grid.waiting') : t('analysis.ab.noLayer') }}</p>
+          <p v-if="layerName && !DIFF_LAYERS.includes(layerName)" class="tw:text-ink-3">{{ t('analysis.ab.diff.notDb') }}</p>
+          <p v-else-if="!refusal" class="tw:text-ink-3" role="status">{{ layerName ? t('analysis.ab.grid.waiting') : t('analysis.ab.noLayer') }}</p>
           <template v-else>
-            <p class="tw:text-warn">{{ t('analysis.ab.grid.refused') }}</p>
-            <ul class="tw:m-0 tw:grid tw:list-none tw:gap-0.5 tw:p-0 tw:text-ink-2">
+            <p class="tw:text-warn" data-testid="ab-diff-refused">{{ refusal.message }}</p>
+            <ul v-if="issues?.length" class="tw:m-0 tw:grid tw:list-none tw:gap-0.5 tw:p-0 tw:text-ink-2">
               <li v-for="i in issues" :key="i.field">{{ t(`analysis.ab.grid.${i.field}`) }}</li>
             </ul>
             <p class="tw:text-2xs tw:text-ink-3">{{ t('analysis.ab.diff.refusedHint') }}</p>

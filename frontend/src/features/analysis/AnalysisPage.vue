@@ -1,9 +1,10 @@
 <script setup lang="ts">
 /**
- * Analysis (screen 5): Comparison (generations in one run; two runs A/B) and Scientific validation. Reads saved
- * runs and validation records only; it never edits stations or starts a simulation.
+ * Analysis (screen 5): Comparison (carriers of one run; across runs with the comparability check; two runs A/B with a
+ * difference layer; recorded analyses) and Scientific validation. Reads saved runs and validation records only; it
+ * never edits stations or starts a simulation. `?runs=id1,id2` (the Projects screen) opens the across-runs view.
  */
-import { Columns2, Layers, ShieldCheck } from '@lucide/vue'
+import { BookOpen, Columns2, GitCompareArrows, Layers, ShieldCheck } from '@lucide/vue'
 import { computed, onActivated, onDeactivated, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
@@ -14,9 +15,12 @@ import ToolbarSelect from '@/components/ToolbarSelect.vue'
 import { provideCommands } from '@/composables/commands'
 import ComparisonAB from '@/features/analysis/ComparisonAB.vue'
 import ComparisonGenerations from '@/features/analysis/ComparisonGenerations.vue'
+import ComparisonRuns from '@/features/analysis/ComparisonRuns.vue'
+import RecordedAnalyses from '@/features/analysis/RecordedAnalyses.vue'
+import { runsFromQuery } from '@/features/analysis/compare'
 import ScreenTabs from '@/features/analysis/ScreenTabs.vue'
 import ValidationTab from '@/features/analysis/ValidationTab.vue'
-import { classKind, defaultBandRun, networkRuns, stamp } from '@/features/analysis/runs'
+import { classKind, defaultBandRun, networkRuns, reportableRuns, stamp } from '@/features/analysis/runs'
 import { useAnalysisStore, type AnalysisTab, type ComparisonMode } from '@/features/analysis/store'
 import type { RunListItem } from '@/api/generated/model'
 
@@ -31,6 +35,8 @@ onDeactivated(() => (active.value = false))
 
 const runs = useListRuns({ query: { staleTime: 15_000 } })
 const list = computed(() => networkRuns(runs.data.value))
+/** every valid saved run (network runs, site plans, single-site runs), newest first: the across-runs choice */
+const allRuns = computed(() => reportableRuns(runs.data.value).filter((r) => !r.invalid))
 
 // ------------------------------------------------------------------ route ↔ selection (deep links: ?mode=ab&a=…&b=…, ?run=…)
 const str = (v: unknown) => (typeof v === 'string' && v ? v : null)
@@ -40,7 +46,14 @@ watch(
     if (route.name !== 'analysis') return
     const tab = route.params.tab
     if (tab === 'comparison' || tab === 'validation') store.tab = tab
-    if (route.query.mode === 'ab' || route.query.mode === 'single') store.mode = route.query.mode
+    const m = route.query.mode
+    if (m === 'ab' || m === 'single' || m === 'runs' || m === 'recorded') store.mode = m
+    const ids = runsFromQuery(route.query.runs)
+    if (ids.length) {
+      store.runIds = ids
+      store.mode = 'runs'
+      store.tab = 'comparison'
+    }
     store.runId = str(route.query.run) ?? store.runId
     store.runA = str(route.query.a) ?? store.runA
     store.runB = str(route.query.b) ?? store.runB
@@ -51,7 +64,9 @@ watch(
 function go(tab: AnalysisTab, mode: ComparisonMode): void {
   store.tab = tab
   store.mode = mode
-  void router.replace({ name: 'analysis', params: { tab }, query: tab === 'comparison' && mode === 'ab' ? { mode: 'ab' } : {} })
+  const query: Record<string, string> = tab === 'comparison' && mode !== 'single' ? { mode } : {}
+  if (tab === 'comparison' && mode === 'runs' && store.runIds.length) query.runs = store.runIds.join(',')
+  void router.replace({ name: 'analysis', params: { tab }, query })
 }
 
 /** a B run like A: same area and profile and at least one common carrier, else the next newest */
@@ -82,6 +97,16 @@ const options = computed(() =>
   })),
 )
 
+function setRunIds(ids: string[]): void {
+  store.runIds = ids
+  if (store.tab === 'comparison' && store.mode === 'runs') go('comparison', 'runs')
+}
+function openAb(a: string, b: string): void {
+  store.runA = a
+  store.runB = b
+  go('comparison', 'ab')
+}
+
 const tabs = computed(() => [
   { value: 'comparison' as const, label: t('analysis.tabs.comparison') },
   { value: 'validation' as const, label: t('analysis.tabs.validation') },
@@ -96,7 +121,9 @@ provideCommands(() =>
   active.value
     ? [
         { id: 'analysis-generations', label: `${t('analysis.tabs.comparison')}: ${t('analysis.mode.single')}`, icon: Layers, run: () => go('comparison', 'single') },
+        { id: 'analysis-runs', label: `${t('analysis.tabs.comparison')}: ${t('analysis.mode.runs')}`, icon: GitCompareArrows, run: () => go('comparison', 'runs') },
         { id: 'analysis-ab', label: `${t('analysis.tabs.comparison')}: ${t('analysis.mode.ab')}`, icon: Columns2, run: () => go('comparison', 'ab') },
+        { id: 'analysis-recorded', label: `${t('analysis.tabs.comparison')}: ${t('analysis.mode.recorded')}`, icon: BookOpen, run: () => go('comparison', 'recorded') },
         { id: 'analysis-validation', label: t('analysis.tabs.validation'), icon: ShieldCheck, run: () => go('validation', store.mode) },
       ]
     : [],
@@ -113,7 +140,9 @@ provideCommands(() =>
           <v-divider vertical class="tw:my-2" />
           <v-btn-toggle :model-value="store.mode" mandatory class="tw:shrink-0" :aria-label="t('analysis.mode.label')" @update:model-value="(v: ComparisonMode) => go('comparison', v)">
             <v-btn value="single" height="28" class="tw:text-xs" :title="t('analysis.mode.single')"><Layers :size="14" class="tw:me-1.5" />{{ t('analysis.mode.singleShort') }}</v-btn>
-            <v-btn value="ab" height="28" class="tw:text-xs" :title="t('analysis.mode.ab')"><Columns2 :size="14" class="tw:me-1.5" />{{ t('analysis.mode.abShort') }}</v-btn>
+            <v-btn value="runs" height="28" class="tw:text-xs" :title="t('analysis.mode.runs')" data-testid="mode-runs"><GitCompareArrows :size="14" class="tw:me-1.5" />{{ t('analysis.mode.runsShort') }}</v-btn>
+            <v-btn value="ab" height="28" class="tw:text-xs" :title="t('analysis.mode.ab')" data-testid="mode-ab"><Columns2 :size="14" class="tw:me-1.5" />{{ t('analysis.mode.abShort') }}</v-btn>
+            <v-btn value="recorded" height="28" class="tw:text-xs" :title="t('analysis.mode.recorded')" data-testid="mode-recorded"><BookOpen :size="14" class="tw:me-1.5" />{{ t('analysis.mode.recordedShort') }}</v-btn>
           </v-btn-toggle>
           <template v-if="list.length">
             <ToolbarSelect
@@ -124,7 +153,7 @@ provideCommands(() =>
               max-width="19rem"
               mono
             />
-            <template v-else>
+            <template v-else-if="store.mode === 'ab'">
               <ToolbarSelect v-model="store.runA" :options="options" :label="t('analysis.runA')" max-width="15rem" mono />
               <ToolbarSelect v-model="store.runB" :options="options" :label="t('analysis.runB')" max-width="15rem" mono />
             </template>
@@ -142,6 +171,8 @@ provideCommands(() =>
       <p v-else-if="runs.isPending.value" class="tw:p-6 tw:text-xs tw:text-ink-3" role="status">{{ t('common.loading') }}</p>
       <p v-else-if="!list.length" class="tw:p-6 tw:text-xs tw:text-ink-3">{{ t('analysis.noRuns') }}</p>
       <ComparisonGenerations v-else-if="store.mode === 'single'" :run-id="store.runId ?? ''" />
+      <ComparisonRuns v-else-if="store.mode === 'runs'" :runs="allRuns" @update:run-ids="setRunIds" @ab="openAb" />
+      <RecordedAnalyses v-else-if="store.mode === 'recorded'" />
       <ComparisonAB v-else :run-a="store.runA ?? ''" :run-b="store.runB ?? ''" />
     </template>
   </div>

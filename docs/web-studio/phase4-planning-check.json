@@ -1,0 +1,2722 @@
+{
+ "check": "phase4-planning-analysis",
+ "created_utc": "2026-11-28T11:29:38+00:00",
+ "commit": "861c6d4",
+ "python": "3.13.9",
+ "platform": "Windows-11-10.0.26300-SP0",
+ "read_only": "the real outputs/runs, data/cache and configs were read, never written; nothing traced",
+ "wall_seconds": 23.8,
+ "a_reevaluation": {
+  "plans": 7,
+  "invalidated_plans": 4,
+  "bands": 35,
+  "reevaluated": 35,
+  "refused": 0,
+  "exact_coverage_and_sinr": 35,
+  "all_recorded_numbers_exact": 35,
+  "greedy_reproduced": 35,
+  "rows": [
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_study-synthetic_urban_high-seed42+fp_3d_globfp-preview-33cand-gpu-20261127T012932Z",
+    "band": "lte_1800",
+    "refused": false,
+    "invalid": null,
+    "selected": [
+     "site-001"
+    ],
+    "load": 1.0,
+    "threshold_db": -10.0,
+    "target": 0.95,
+    "recorded_coverage": 1.0,
+    "reevaluated_coverage": 1.0,
+    "recorded_sinr_median_db": 17.727463768722856,
+    "reevaluated_sinr_median_db": 17.727463768722856,
+    "coverage_exact": true,
+    "sinr_exact": true,
+    "all_recorded_numbers_exact": true,
+    "numbers_compared": 17,
+    "greedy_same_as_recorded": true,
+    "sensitivity_label": false,
+    "parameter_changes": {
+     "values": [],
+     "states": []
+    },
+    "seconds": 0.783
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_study-synthetic_urban_high-seed42+fp_3d_globfp-preview-33cand-gpu-20261127T012932Z",
+    "band": "nr_3500",
+    "refused": false,
+    "invalid": null,
+    "selected": [
+     "site-001"
+    ],
+    "load": 1.0,
+    "threshold_db": -10.0,
+    "target": 0.95,
+    "recorded_coverage": 1.0,
+    "reevaluated_coverage": 1.0,
+    "recorded_sinr_median_db": 17.652666833241348,
+    "reevaluated_sinr_median_db": 17.652666833241348,
+    "coverage_exact": true,
+    "sinr_exact": true,
+    "all_recorded_numbers_exact": true,
+    "numbers_compared": 17,
+    "greedy_same_as_recorded": true,
+    "sensitivity_label": false,
+    "parameter_changes": {
+     "values": [],
+     "states": []
+    },
+    "seconds": 0.228
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_study-synthetic_urban_high-seed42+fp_3d_globfp-preview-33cand-gpu-20261127T012932Z",
+    "band": "c6g_8000",
+    "refused": false,
+    "invalid": null,
+    "selected": [
+     "site-001"
+    ],
+    "load": 1.0,
+    "threshold_db": -10.0,
+    "target": 0.95,
+    "recorded_coverage": 0.9975308641975309,
+    "reevaluated_coverage": 0.9975308641975309,
+    "recorded_sinr_median_db": 16.356421384409366,
+    "reevaluated_sinr_median_db": 16.356421384409366,
+    "coverage_exact": true,
+    "sinr_exact": true,
+    "all_recorded_numbers_exact": true,
+    "numbers_compared": 17,
+    "greedy_same_as_recorded": true,
+    "sensitivity_label": false,
+    "parameter_changes": {
+     "values": [],
+     "states": []
+    },
+    "seconds": 0.221
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_study-synthetic_urban_high-seed42+fp_3d_globfp-preview-33cand-gpu-20261127T012932Z",
+    "band": "c6g_15000",
+    "refused": false,
+    "invalid": null,
+    "selected": [
+     "site-001"
+    ],
+    "load": 1.0,
+    "threshold_db": -10.0,
+    "target": 0.95,
+    "recorded_coverage": 0.9925925925925926,
+    "reevaluated_coverage": 0.9925925925925926,
+    "recorded_sinr_median_db": 14.864967354132329,
+    "reevaluated_sinr_median_db": 14.864967354132329,
+    "coverage_exact": true,
+    "sinr_exact": true,
+    "all_recorded_numbers_exact": true,
+    "numbers_compared": 17,
+    "greedy_same_as_recorded": true,
+    "sensitivity_label": false,
+    "parameter_changes": {
+     "values": [],
+     "states": []
+    },
+    "seconds": 0.272
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_study-synthetic_urban_high-seed42+fp_3d_globfp-preview-33cand-gpu-20261127T012932Z",
+    "band": "nr_28000",
+    "refused": false,
+    "invalid": null,
+    "selected": [
+     "site-001"
+    ],
+    "load": 1.0,
+    "threshold_db": -10.0,
+    "target": 0.95,
+    "recorded_coverage": 0.9901234567901235,
+    "reevaluated_coverage": 0.9901234567901235,
+    "recorded_sinr_median_db": 12.384812611431592,
+    "reevaluated_sinr_median_db": 12.384812611431592,
+    "coverage_exact": true,
+    "sinr_exact": true,
+    "all_recorded_numbers_exact": true,
+    "numbers_compared": 17,
+    "greedy_same_as_recorded": true,
+    "sensitivity_label": false,
+    "parameter_changes": {
+     "values": [],
+     "states": []
+    },
+    "seconds": 0.255
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-30cand-gpu-20261127T012216Z",
+    "band": "lte_1800",
+    "refused": false,
+    "invalid": null,
+    "selected": [
+     "site-001"
+    ],
+    "load": 1.0,
+    "threshold_db": -10.0,
+    "target": 0.95,
+    "recorded_coverage": 1.0,
+    "reevaluated_coverage": 1.0,
+    "recorded_sinr_median_db": 17.944689039678398,
+    "reevaluated_sinr_median_db": 17.944689039678398,
+    "coverage_exact": true,
+    "sinr_exact": true,
+    "all_recorded_numbers_exact": true,
+    "numbers_compared": 17,
+    "greedy_same_as_recorded": true,
+    "sensitivity_label": false,
+    "parameter_changes": {
+     "values": [],
+     "states": []
+    },
+    "seconds": 0.21
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-30cand-gpu-20261127T012216Z",
+    "band": "nr_3500",
+    "refused": false,
+    "invalid": null,
+    "selected": [
+     "site-001"
+    ],
+    "load": 1.0,
+    "threshold_db": -10.0,
+    "target": 0.95,
+    "recorded_coverage": 1.0,
+    "reevaluated_coverage": 1.0,
+    "recorded_sinr_median_db": 17.930238571034742,
+    "reevaluated_sinr_median_db": 17.930238571034742,
+    "coverage_exact": true,
+    "sinr_exact": true,
+    "all_recorded_numbers_exact": true,
+    "numbers_compared": 17,
+    "greedy_same_as_recorded": true,
+    "sensitivity_label": false,
+    "parameter_changes": {
+     "values": [],
+     "states": []
+    },
+    "seconds": 0.218
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-30cand-gpu-20261127T012216Z",
+    "band": "c6g_8000",
+    "refused": false,
+    "invalid": null,
+    "selected": [
+     "site-001"
+    ],
+    "load": 1.0,
+    "threshold_db": -10.0,
+    "target": 0.95,
+    "recorded_coverage": 0.9975308641975309,
+    "reevaluated_coverage": 0.9975308641975309,
+    "recorded_sinr_median_db": 17.408337389791704,
+    "reevaluated_sinr_median_db": 17.408337389791704,
+    "coverage_exact": true,
+    "sinr_exact": true,
+    "all_recorded_numbers_exact": true,
+    "numbers_compared": 17,
+    "greedy_same_as_recorded": true,
+    "sensitivity_label": false,
+    "parameter_changes": {
+     "values": [],
+     "states": []
+    },
+    "seconds": 0.216
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-30cand-gpu-20261127T012216Z",
+    "band": "c6g_15000",
+    "refused": false,
+    "invalid": null,
+    "selected": [
+     "site-001"
+    ],
+    "load": 1.0,
+    "threshold_db": -10.0,
+    "target": 0.95,
+    "recorded_coverage": 0.9925925925925926,
+    "reevaluated_coverage": 0.9925925925925926,
+    "recorded_sinr_median_db": 15.879605403454848,
+    "reevaluated_sinr_median_db": 15.879605403454848,
+    "coverage_exact": true,
+    "sinr_exact": true,
+    "all_recorded_numbers_exact": true,
+    "numbers_compared": 17,
+    "greedy_same_as_recorded": true,
+    "sensitivity_label": false,
+    "parameter_changes": {
+     "values": [],
+     "states": []
+    },
+    "seconds": 0.276
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-30cand-gpu-20261127T012216Z",
+    "band": "nr_28000",
+    "refused": false,
+    "invalid": null,
+    "selected": [
+     "site-001"
+    ],
+    "load": 1.0,
+    "threshold_db": -10.0,
+    "target": 0.95,
+    "recorded_coverage": 0.9901234567901235,
+    "reevaluated_coverage": 0.9901234567901235,
+    "recorded_sinr_median_db": 12.996678086887767,
+    "reevaluated_sinr_median_db": 12.996678086887767,
+    "coverage_exact": true,
+    "sinr_exact": true,
+    "all_recorded_numbers_exact": true,
+    "numbers_compared": 17,
+    "greedy_same_as_recorded": true,
+    "sensitivity_label": false,
+    "parameter_changes": {
+     "values": [],
+     "states": []
+    },
+    "seconds": 0.248
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_study-synthetic_urban_low-seed42+fp_3d_globfp-preview-29cand-gpu-20261127T011533Z",
+    "band": "lte_1800",
+    "refused": false,
+    "invalid": null,
+    "selected": [
+     "site-001"
+    ],
+    "load": 1.0,
+    "threshold_db": -10.0,
+    "target": 0.95,
+    "recorded_coverage": 1.0,
+    "reevaluated_coverage": 1.0,
+    "recorded_sinr_median_db": 17.905607441427087,
+    "reevaluated_sinr_median_db": 17.905607441427087,
+    "coverage_exact": true,
+    "sinr_exact": true,
+    "all_recorded_numbers_exact": true,
+    "numbers_compared": 17,
+    "greedy_same_as_recorded": true,
+    "sensitivity_label": false,
+    "parameter_changes": {
+     "values": [],
+     "states": []
+    },
+    "seconds": 0.236
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_study-synthetic_urban_low-seed42+fp_3d_globfp-preview-29cand-gpu-20261127T011533Z",
+    "band": "nr_3500",
+    "refused": false,
+    "invalid": null,
+    "selected": [
+     "site-001"
+    ],
+    "load": 1.0,
+    "threshold_db": -10.0,
+    "target": 0.95,
+    "recorded_coverage": 1.0,
+    "reevaluated_coverage": 1.0,
+    "recorded_sinr_median_db": 18.08628052603339,
+    "reevaluated_sinr_median_db": 18.08628052603339,
+    "coverage_exact": true,
+    "sinr_exact": true,
+    "all_recorded_numbers_exact": true,
+    "numbers_compared": 17,
+    "greedy_same_as_recorded": true,
+    "sensitivity_label": false,
+    "parameter_changes": {
+     "values": [],
+     "states": []
+    },
+    "seconds": 0.217
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_study-synthetic_urban_low-seed42+fp_3d_globfp-preview-29cand-gpu-20261127T011533Z",
+    "band": "c6g_8000",
+    "refused": false,
+    "invalid": null,
+    "selected": [
+     "site-001"
+    ],
+    "load": 1.0,
+    "threshold_db": -10.0,
+    "target": 0.95,
+    "recorded_coverage": 1.0,
+    "reevaluated_coverage": 1.0,
+    "recorded_sinr_median_db": 17.716269252807468,
+    "reevaluated_sinr_median_db": 17.716269252807468,
+    "coverage_exact": true,
+    "sinr_exact": true,
+    "all_recorded_numbers_exact": true,
+    "numbers_compared": 17,
+    "greedy_same_as_recorded": true,
+    "sensitivity_label": false,
+    "parameter_changes": {
+     "values": [],
+     "states": []
+    },
+    "seconds": 0.219
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_study-synthetic_urban_low-seed42+fp_3d_globfp-preview-29cand-gpu-20261127T011533Z",
+    "band": "c6g_15000",
+    "refused": false,
+    "invalid": null,
+    "selected": [
+     "site-001"
+    ],
+    "load": 1.0,
+    "threshold_db": -10.0,
+    "target": 0.95,
+    "recorded_coverage": 0.9950617283950617,
+    "reevaluated_coverage": 0.9950617283950617,
+    "recorded_sinr_median_db": 15.937733700394281,
+    "reevaluated_sinr_median_db": 15.937733700394281,
+    "coverage_exact": true,
+    "sinr_exact": true,
+    "all_recorded_numbers_exact": true,
+    "numbers_compared": 17,
+    "greedy_same_as_recorded": true,
+    "sensitivity_label": false,
+    "parameter_changes": {
+     "values": [],
+     "states": []
+    },
+    "seconds": 0.365
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_study-synthetic_urban_low-seed42+fp_3d_globfp-preview-29cand-gpu-20261127T011533Z",
+    "band": "nr_28000",
+    "refused": false,
+    "invalid": null,
+    "selected": [
+     "site-001"
+    ],
+    "load": 1.0,
+    "threshold_db": -10.0,
+    "target": 0.95,
+    "recorded_coverage": 0.9901234567901235,
+    "reevaluated_coverage": 0.9901234567901235,
+    "recorded_sinr_median_db": 13.429346337958727,
+    "reevaluated_sinr_median_db": 13.429346337958727,
+    "coverage_exact": true,
+    "sinr_exact": true,
+    "all_recorded_numbers_exact": true,
+    "numbers_compared": 17,
+    "greedy_same_as_recorded": true,
+    "sensitivity_label": false,
+    "parameter_changes": {
+     "values": [],
+     "states": []
+    },
+    "seconds": 0.238
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120705Z",
+    "band": "lte_1800",
+    "refused": false,
+    "invalid": "Sites or candidates on monuments (Freedom Monument way/1154123513, Faeq Hassan mural way/939812415) mapped as buildings; invalid for research interpretation (defect confirmed 2026-11-27).",
+    "selected": [
+     "site-003"
+    ],
+    "load": 0.5,
+    "threshold_db": 3.0,
+    "target": 0.95,
+    "recorded_coverage": 1.0,
+    "reevaluated_coverage": 1.0,
+    "recorded_sinr_median_db": 20.99756620286936,
+    "reevaluated_sinr_median_db": 20.99756620286936,
+    "coverage_exact": true,
+    "sinr_exact": true,
+    "all_recorded_numbers_exact": true,
+    "numbers_compared": 17,
+    "greedy_same_as_recorded": true,
+    "sensitivity_label": false,
+    "parameter_changes": {
+     "values": [],
+     "states": [
+      "antenna_height_above_roof_m",
+      "coverage_target",
+      "coverage_threshold",
+      "frequency_reuse",
+      "interference_activity",
+      "mechanical_downtilt_deg",
+      "noise_figure_db",
+      "noise_temperature_k",
+      "rx_antenna_gain_dbi",
+      "sectors_per_site",
+      "tx_antenna_gain_dbi",
+      "tx_antenna_pattern",
+      "tx_power_dbm"
+     ]
+    },
+    "seconds": 0.169
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120705Z",
+    "band": "nr_3500",
+    "refused": false,
+    "invalid": "Sites or candidates on monuments (Freedom Monument way/1154123513, Faeq Hassan mural way/939812415) mapped as buildings; invalid for research interpretation (defect confirmed 2026-11-27).",
+    "selected": [
+     "site-001"
+    ],
+    "load": 0.5,
+    "threshold_db": 3.0,
+    "target": 0.95,
+    "recorded_coverage": 0.9987623762376238,
+    "reevaluated_coverage": 0.9987623762376238,
+    "recorded_sinr_median_db": 22.69870647650533,
+    "reevaluated_sinr_median_db": 22.69870647650533,
+    "coverage_exact": true,
+    "sinr_exact": true,
+    "all_recorded_numbers_exact": true,
+    "numbers_compared": 17,
+    "greedy_same_as_recorded": true,
+    "sensitivity_label": false,
+    "parameter_changes": {
+     "values": [],
+     "states": [
+      "antenna_height_above_roof_m",
+      "coverage_target",
+      "coverage_threshold",
+      "frequency_reuse",
+      "interference_activity",
+      "mechanical_downtilt_deg",
+      "noise_figure_db",
+      "noise_temperature_k",
+      "rx_antenna_gain_dbi",
+      "sectors_per_site",
+      "tx_antenna_gain_dbi",
+      "tx_antenna_pattern",
+      "tx_power_dbm"
+     ]
+    },
+    "seconds": 0.145
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120705Z",
+    "band": "c6g_8000",
+    "refused": false,
+    "invalid": "Sites or candidates on monuments (Freedom Monument way/1154123513, Faeq Hassan mural way/939812415) mapped as buildings; invalid for research interpretation (defect confirmed 2026-11-27).",
+    "selected": [
+     "site-001",
+     "site-002"
+    ],
+    "load": 0.5,
+    "threshold_db": 3.0,
+    "target": 0.95,
+    "recorded_coverage": 0.9702970297029703,
+    "reevaluated_coverage": 0.9702970297029703,
+    "recorded_sinr_median_db": 9.294148686735284,
+    "reevaluated_sinr_median_db": 9.294148686735284,
+    "coverage_exact": true,
+    "sinr_exact": true,
+    "all_recorded_numbers_exact": true,
+    "numbers_compared": 17,
+    "greedy_same_as_recorded": true,
+    "sensitivity_label": false,
+    "parameter_changes": {
+     "values": [],
+     "states": [
+      "antenna_height_above_roof_m",
+      "coverage_target",
+      "coverage_threshold",
+      "frequency_reuse",
+      "interference_activity",
+      "mechanical_downtilt_deg",
+      "noise_figure_db",
+      "noise_temperature_k",
+      "rx_antenna_gain_dbi",
+      "sectors_per_site",
+      "tx_antenna_gain_dbi",
+      "tx_antenna_pattern",
+      "tx_power_dbm"
+     ]
+    },
+    "seconds": 0.184
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120705Z",
+    "band": "c6g_15000",
+    "refused": false,
+    "invalid": "Sites or candidates on monuments (Freedom Monument way/1154123513, Faeq Hassan mural way/939812415) mapped as buildings; invalid for research interpretation (defect confirmed 2026-11-27).",
+    "selected": [
+     "site-008",
+     "site-001"
+    ],
+    "load": 0.5,
+    "threshold_db": 3.0,
+    "target": 0.95,
+    "recorded_coverage": 0.9331683168316832,
+    "reevaluated_coverage": 0.9331683168316832,
+    "recorded_sinr_median_db": 8.845292014986505,
+    "reevaluated_sinr_median_db": 8.845292014986505,
+    "coverage_exact": true,
+    "sinr_exact": true,
+    "all_recorded_numbers_exact": true,
+    "numbers_compared": 17,
+    "greedy_same_as_recorded": true,
+    "sensitivity_label": false,
+    "parameter_changes": {
+     "values": [],
+     "states": [
+      "antenna_height_above_roof_m",
+      "coverage_target",
+      "coverage_threshold",
+      "frequency_reuse",
+      "interference_activity",
+      "mechanical_downtilt_deg",
+      "noise_figure_db",
+      "noise_temperature_k",
+      "rx_antenna_gain_dbi",
+      "sectors_per_site",
+      "tx_antenna_gain_dbi",
+      "tx_antenna_pattern",
+      "tx_power_dbm"
+     ]
+    },
+    "seconds": 0.209
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120705Z",
+    "band": "nr_28000",
+    "refused": false,
+    "invalid": "Sites or candidates on monuments (Freedom Monument way/1154123513, Faeq Hassan mural way/939812415) mapped as buildings; invalid for research interpretation (defect confirmed 2026-11-27).",
+    "selected": [
+     "site-002",
+     "site-001",
+     "site-006"
+    ],
+    "load": 0.5,
+    "threshold_db": 3.0,
+    "target": 0.95,
+    "recorded_coverage": 0.9257425742574258,
+    "reevaluated_coverage": 0.9257425742574258,
+    "recorded_sinr_median_db": 8.348185175028497,
+    "reevaluated_sinr_median_db": 8.348185175028497,
+    "coverage_exact": true,
+    "sinr_exact": true,
+    "all_recorded_numbers_exact": true,
+    "numbers_compared": 17,
+    "greedy_same_as_recorded": true,
+    "sensitivity_label": false,
+    "parameter_changes": {
+     "values": [],
+     "states": [
+      "antenna_height_above_roof_m",
+      "coverage_target",
+      "coverage_threshold",
+      "frequency_reuse",
+      "interference_activity",
+      "mechanical_downtilt_deg",
+      "noise_figure_db",
+      "noise_temperature_k",
+      "rx_antenna_gain_dbi",
+      "sectors_per_site",
+      "tx_antenna_gain_dbi",
+      "tx_antenna_pattern",
+      "tx_power_dbm"
+     ]
+    },
+    "seconds": 0.223
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120657Z",
+    "band": "lte_1800",
+    "refused": false,
+    "invalid": "Sites or candidates on monuments (Freedom Monument way/1154123513, Faeq Hassan mural way/939812415) mapped as buildings; invalid for research interpretation (defect confirmed 2026-11-27).",
+    "selected": [
+     "site-001"
+    ],
+    "load": 0.5,
+    "threshold_db": 0.0,
+    "target": 0.95,
+    "recorded_coverage": 1.0,
+    "reevaluated_coverage": 1.0,
+    "recorded_sinr_median_db": 23.375782139365928,
+    "reevaluated_sinr_median_db": 23.375782139365928,
+    "coverage_exact": true,
+    "sinr_exact": true,
+    "all_recorded_numbers_exact": true,
+    "numbers_compared": 17,
+    "greedy_same_as_recorded": true,
+    "sensitivity_label": false,
+    "parameter_changes": {
+     "values": [],
+     "states": [
+      "antenna_height_above_roof_m",
+      "coverage_target",
+      "coverage_threshold",
+      "frequency_reuse",
+      "interference_activity",
+      "mechanical_downtilt_deg",
+      "noise_figure_db",
+      "noise_temperature_k",
+      "rx_antenna_gain_dbi",
+      "sectors_per_site",
+      "tx_antenna_gain_dbi",
+      "tx_antenna_pattern",
+      "tx_power_dbm"
+     ]
+    },
+    "seconds": 0.163
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120657Z",
+    "band": "nr_3500",
+    "refused": false,
+    "invalid": "Sites or candidates on monuments (Freedom Monument way/1154123513, Faeq Hassan mural way/939812415) mapped as buildings; invalid for research interpretation (defect confirmed 2026-11-27).",
+    "selected": [
+     "site-001"
+    ],
+    "load": 0.5,
+    "threshold_db": 0.0,
+    "target": 0.95,
+    "recorded_coverage": 1.0,
+    "reevaluated_coverage": 1.0,
+    "recorded_sinr_median_db": 22.69870647650533,
+    "reevaluated_sinr_median_db": 22.69870647650533,
+    "coverage_exact": true,
+    "sinr_exact": true,
+    "all_recorded_numbers_exact": true,
+    "numbers_compared": 17,
+    "greedy_same_as_recorded": true,
+    "sensitivity_label": false,
+    "parameter_changes": {
+     "values": [],
+     "states": [
+      "antenna_height_above_roof_m",
+      "coverage_target",
+      "coverage_threshold",
+      "frequency_reuse",
+      "interference_activity",
+      "mechanical_downtilt_deg",
+      "noise_figure_db",
+      "noise_temperature_k",
+      "rx_antenna_gain_dbi",
+      "sectors_per_site",
+      "tx_antenna_gain_dbi",
+      "tx_antenna_pattern",
+      "tx_power_dbm"
+     ]
+    },
+    "seconds": 0.166
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120657Z",
+    "band": "c6g_8000",
+    "refused": false,
+    "invalid": "Sites or candidates on monuments (Freedom Monument way/1154123513, Faeq Hassan mural way/939812415) mapped as buildings; invalid for research interpretation (defect confirmed 2026-11-27).",
+    "selected": [
+     "site-001"
+    ],
+    "load": 0.5,
+    "threshold_db": 0.0,
+    "target": 0.95,
+    "recorded_coverage": 0.9789603960396039,
+    "reevaluated_coverage": 0.9789603960396039,
+    "recorded_sinr_median_db": 18.216384321295752,
+    "reevaluated_sinr_median_db": 18.216384321295752,
+    "coverage_exact": true,
+    "sinr_exact": true,
+    "all_recorded_numbers_exact": true,
+    "numbers_compared": 17,
+    "greedy_same_as_recorded": true,
+    "sensitivity_label": false,
+    "parameter_changes": {
+     "values": [],
+     "states": [
+      "antenna_height_above_roof_m",
+      "coverage_target",
+      "coverage_threshold",
+      "frequency_reuse",
+      "interference_activity",
+      "mechanical_downtilt_deg",
+      "noise_figure_db",
+      "noise_temperature_k",
+      "rx_antenna_gain_dbi",
+      "sectors_per_site",
+      "tx_antenna_gain_dbi",
+      "tx_antenna_pattern",
+      "tx_power_dbm"
+     ]
+    },
+    "seconds": 0.155
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120657Z",
+    "band": "c6g_15000",
+    "refused": false,
+    "invalid": "Sites or candidates on monuments (Freedom Monument way/1154123513, Faeq Hassan mural way/939812415) mapped as buildings; invalid for research interpretation (defect confirmed 2026-11-27).",
+    "selected": [
+     "site-001",
+     "site-008"
+    ],
+    "load": 0.5,
+    "threshold_db": 0.0,
+    "target": 0.95,
+    "recorded_coverage": 0.9888613861386139,
+    "reevaluated_coverage": 0.9888613861386139,
+    "recorded_sinr_median_db": 8.845292014986505,
+    "reevaluated_sinr_median_db": 8.845292014986505,
+    "coverage_exact": true,
+    "sinr_exact": true,
+    "all_recorded_numbers_exact": true,
+    "numbers_compared": 17,
+    "greedy_same_as_recorded": true,
+    "sensitivity_label": false,
+    "parameter_changes": {
+     "values": [],
+     "states": [
+      "antenna_height_above_roof_m",
+      "coverage_target",
+      "coverage_threshold",
+      "frequency_reuse",
+      "interference_activity",
+      "mechanical_downtilt_deg",
+      "noise_figure_db",
+      "noise_temperature_k",
+      "rx_antenna_gain_dbi",
+      "sectors_per_site",
+      "tx_antenna_gain_dbi",
+      "tx_antenna_pattern",
+      "tx_power_dbm"
+     ]
+    },
+    "seconds": 0.196
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120657Z",
+    "band": "nr_28000",
+    "refused": false,
+    "invalid": "Sites or candidates on monuments (Freedom Monument way/1154123513, Faeq Hassan mural way/939812415) mapped as buildings; invalid for research interpretation (defect confirmed 2026-11-27).",
+    "selected": [
+     "site-008",
+     "site-001"
+    ],
+    "load": 0.5,
+    "threshold_db": 0.0,
+    "target": 0.95,
+    "recorded_coverage": 0.9616336633663366,
+    "reevaluated_coverage": 0.9616336633663366,
+    "recorded_sinr_median_db": 8.07415879162475,
+    "reevaluated_sinr_median_db": 8.07415879162475,
+    "coverage_exact": true,
+    "sinr_exact": true,
+    "all_recorded_numbers_exact": true,
+    "numbers_compared": 17,
+    "greedy_same_as_recorded": true,
+    "sensitivity_label": false,
+    "parameter_changes": {
+     "values": [],
+     "states": [
+      "antenna_height_above_roof_m",
+      "coverage_target",
+      "coverage_threshold",
+      "frequency_reuse",
+      "interference_activity",
+      "mechanical_downtilt_deg",
+      "noise_figure_db",
+      "noise_temperature_k",
+      "rx_antenna_gain_dbi",
+      "sectors_per_site",
+      "tx_antenna_gain_dbi",
+      "tx_antenna_pattern",
+      "tx_power_dbm"
+     ]
+    },
+    "seconds": 0.175
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120649Z",
+    "band": "lte_1800",
+    "refused": false,
+    "invalid": "Sites or candidates on monuments (Freedom Monument way/1154123513, Faeq Hassan mural way/939812415) mapped as buildings; invalid for research interpretation (defect confirmed 2026-11-27).",
+    "selected": [
+     "site-003"
+    ],
+    "load": 1.0,
+    "threshold_db": 0.0,
+    "target": 0.95,
+    "recorded_coverage": 1.0,
+    "reevaluated_coverage": 1.0,
+    "recorded_sinr_median_db": 18.0414696323298,
+    "reevaluated_sinr_median_db": 18.0414696323298,
+    "coverage_exact": true,
+    "sinr_exact": true,
+    "all_recorded_numbers_exact": true,
+    "numbers_compared": 17,
+    "greedy_same_as_recorded": true,
+    "sensitivity_label": false,
+    "parameter_changes": {
+     "values": [],
+     "states": [
+      "antenna_height_above_roof_m",
+      "coverage_target",
+      "coverage_threshold",
+      "frequency_reuse",
+      "interference_activity",
+      "mechanical_downtilt_deg",
+      "noise_figure_db",
+      "noise_temperature_k",
+      "rx_antenna_gain_dbi",
+      "sectors_per_site",
+      "tx_antenna_gain_dbi",
+      "tx_antenna_pattern",
+      "tx_power_dbm"
+     ]
+    },
+    "seconds": 0.158
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120649Z",
+    "band": "nr_3500",
+    "refused": false,
+    "invalid": "Sites or candidates on monuments (Freedom Monument way/1154123513, Faeq Hassan mural way/939812415) mapped as buildings; invalid for research interpretation (defect confirmed 2026-11-27).",
+    "selected": [
+     "site-001"
+    ],
+    "load": 1.0,
+    "threshold_db": 0.0,
+    "target": 0.95,
+    "recorded_coverage": 0.9987623762376238,
+    "reevaluated_coverage": 0.9987623762376238,
+    "recorded_sinr_median_db": 19.983638505452113,
+    "reevaluated_sinr_median_db": 19.983638505452113,
+    "coverage_exact": true,
+    "sinr_exact": true,
+    "all_recorded_numbers_exact": true,
+    "numbers_compared": 17,
+    "greedy_same_as_recorded": true,
+    "sensitivity_label": false,
+    "parameter_changes": {
+     "values": [],
+     "states": [
+      "antenna_height_above_roof_m",
+      "coverage_target",
+      "coverage_threshold",
+      "frequency_reuse",
+      "interference_activity",
+      "mechanical_downtilt_deg",
+      "noise_figure_db",
+      "noise_temperature_k",
+      "rx_antenna_gain_dbi",
+      "sectors_per_site",
+      "tx_antenna_gain_dbi",
+      "tx_antenna_pattern",
+      "tx_power_dbm"
+     ]
+    },
+    "seconds": 0.153
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120649Z",
+    "band": "c6g_8000",
+    "refused": false,
+    "invalid": "Sites or candidates on monuments (Freedom Monument way/1154123513, Faeq Hassan mural way/939812415) mapped as buildings; invalid for research interpretation (defect confirmed 2026-11-27).",
+    "selected": [
+     "site-001"
+    ],
+    "load": 1.0,
+    "threshold_db": 0.0,
+    "target": 0.95,
+    "recorded_coverage": 0.9641089108910891,
+    "reevaluated_coverage": 0.9641089108910891,
+    "recorded_sinr_median_db": 16.19504282990431,
+    "reevaluated_sinr_median_db": 16.19504282990431,
+    "coverage_exact": true,
+    "sinr_exact": true,
+    "all_recorded_numbers_exact": true,
+    "numbers_compared": 17,
+    "greedy_same_as_recorded": true,
+    "sensitivity_label": false,
+    "parameter_changes": {
+     "values": [],
+     "states": [
+      "antenna_height_above_roof_m",
+      "coverage_target",
+      "coverage_threshold",
+      "frequency_reuse",
+      "interference_activity",
+      "mechanical_downtilt_deg",
+      "noise_figure_db",
+      "noise_temperature_k",
+      "rx_antenna_gain_dbi",
+      "sectors_per_site",
+      "tx_antenna_gain_dbi",
+      "tx_antenna_pattern",
+      "tx_power_dbm"
+     ]
+    },
+    "seconds": 0.155
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120649Z",
+    "band": "c6g_15000",
+    "refused": false,
+    "invalid": "Sites or candidates on monuments (Freedom Monument way/1154123513, Faeq Hassan mural way/939812415) mapped as buildings; invalid for research interpretation (defect confirmed 2026-11-27).",
+    "selected": [
+     "site-001",
+     "site-002"
+    ],
+    "load": 1.0,
+    "threshold_db": 0.0,
+    "target": 0.95,
+    "recorded_coverage": 0.9628712871287128,
+    "reevaluated_coverage": 0.9628712871287128,
+    "recorded_sinr_median_db": 6.301131414032263,
+    "reevaluated_sinr_median_db": 6.301131414032263,
+    "coverage_exact": true,
+    "sinr_exact": true,
+    "all_recorded_numbers_exact": true,
+    "numbers_compared": 17,
+    "greedy_same_as_recorded": true,
+    "sensitivity_label": false,
+    "parameter_changes": {
+     "values": [],
+     "states": [
+      "antenna_height_above_roof_m",
+      "coverage_target",
+      "coverage_threshold",
+      "frequency_reuse",
+      "interference_activity",
+      "mechanical_downtilt_deg",
+      "noise_figure_db",
+      "noise_temperature_k",
+      "rx_antenna_gain_dbi",
+      "sectors_per_site",
+      "tx_antenna_gain_dbi",
+      "tx_antenna_pattern",
+      "tx_power_dbm"
+     ]
+    },
+    "seconds": 0.172
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120649Z",
+    "band": "nr_28000",
+    "refused": false,
+    "invalid": "Sites or candidates on monuments (Freedom Monument way/1154123513, Faeq Hassan mural way/939812415) mapped as buildings; invalid for research interpretation (defect confirmed 2026-11-27).",
+    "selected": [
+     "site-008",
+     "site-001",
+     "site-012"
+    ],
+    "load": 1.0,
+    "threshold_db": 0.0,
+    "target": 0.95,
+    "recorded_coverage": 0.9133663366336634,
+    "reevaluated_coverage": 0.9133663366336634,
+    "recorded_sinr_median_db": 5.532593878630358,
+    "reevaluated_sinr_median_db": 5.532593878630358,
+    "coverage_exact": true,
+    "sinr_exact": true,
+    "all_recorded_numbers_exact": true,
+    "numbers_compared": 17,
+    "greedy_same_as_recorded": true,
+    "sensitivity_label": false,
+    "parameter_changes": {
+     "values": [],
+     "states": [
+      "antenna_height_above_roof_m",
+      "coverage_target",
+      "coverage_threshold",
+      "frequency_reuse",
+      "interference_activity",
+      "mechanical_downtilt_deg",
+      "noise_figure_db",
+      "noise_temperature_k",
+      "rx_antenna_gain_dbi",
+      "sectors_per_site",
+      "tx_antenna_gain_dbi",
+      "tx_antenna_pattern",
+      "tx_power_dbm"
+     ]
+    },
+    "seconds": 0.228
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120641Z",
+    "band": "lte_1800",
+    "refused": false,
+    "invalid": "Sites or candidates on monuments (Freedom Monument way/1154123513, Faeq Hassan mural way/939812415) mapped as buildings; invalid for research interpretation (defect confirmed 2026-11-27).",
+    "selected": [
+     "site-001"
+    ],
+    "load": 1.0,
+    "threshold_db": -10.0,
+    "target": 0.95,
+    "recorded_coverage": 1.0,
+    "reevaluated_coverage": 1.0,
+    "recorded_sinr_median_db": 20.40648666170301,
+    "reevaluated_sinr_median_db": 20.40648666170301,
+    "coverage_exact": true,
+    "sinr_exact": true,
+    "all_recorded_numbers_exact": true,
+    "numbers_compared": 17,
+    "greedy_same_as_recorded": true,
+    "sensitivity_label": false,
+    "parameter_changes": {
+     "values": [],
+     "states": [
+      "antenna_height_above_roof_m",
+      "coverage_target",
+      "coverage_threshold",
+      "frequency_reuse",
+      "interference_activity",
+      "mechanical_downtilt_deg",
+      "noise_figure_db",
+      "noise_temperature_k",
+      "rx_antenna_gain_dbi",
+      "sectors_per_site",
+      "tx_antenna_gain_dbi",
+      "tx_antenna_pattern",
+      "tx_power_dbm"
+     ]
+    },
+    "seconds": 0.15
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120641Z",
+    "band": "nr_3500",
+    "refused": false,
+    "invalid": "Sites or candidates on monuments (Freedom Monument way/1154123513, Faeq Hassan mural way/939812415) mapped as buildings; invalid for research interpretation (defect confirmed 2026-11-27).",
+    "selected": [
+     "site-001"
+    ],
+    "load": 1.0,
+    "threshold_db": -10.0,
+    "target": 0.95,
+    "recorded_coverage": 1.0,
+    "reevaluated_coverage": 1.0,
+    "recorded_sinr_median_db": 19.983638505452113,
+    "reevaluated_sinr_median_db": 19.983638505452113,
+    "coverage_exact": true,
+    "sinr_exact": true,
+    "all_recorded_numbers_exact": true,
+    "numbers_compared": 17,
+    "greedy_same_as_recorded": true,
+    "sensitivity_label": false,
+    "parameter_changes": {
+     "values": [],
+     "states": [
+      "antenna_height_above_roof_m",
+      "coverage_target",
+      "coverage_threshold",
+      "frequency_reuse",
+      "interference_activity",
+      "mechanical_downtilt_deg",
+      "noise_figure_db",
+      "noise_temperature_k",
+      "rx_antenna_gain_dbi",
+      "sectors_per_site",
+      "tx_antenna_gain_dbi",
+      "tx_antenna_pattern",
+      "tx_power_dbm"
+     ]
+    },
+    "seconds": 0.147
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120641Z",
+    "band": "c6g_8000",
+    "refused": false,
+    "invalid": "Sites or candidates on monuments (Freedom Monument way/1154123513, Faeq Hassan mural way/939812415) mapped as buildings; invalid for research interpretation (defect confirmed 2026-11-27).",
+    "selected": [
+     "site-002"
+    ],
+    "load": 1.0,
+    "threshold_db": -10.0,
+    "target": 0.95,
+    "recorded_coverage": 1.0,
+    "reevaluated_coverage": 1.0,
+    "recorded_sinr_median_db": 16.565212238454173,
+    "reevaluated_sinr_median_db": 16.565212238454173,
+    "coverage_exact": true,
+    "sinr_exact": true,
+    "all_recorded_numbers_exact": true,
+    "numbers_compared": 17,
+    "greedy_same_as_recorded": true,
+    "sensitivity_label": false,
+    "parameter_changes": {
+     "values": [],
+     "states": [
+      "antenna_height_above_roof_m",
+      "coverage_target",
+      "coverage_threshold",
+      "frequency_reuse",
+      "interference_activity",
+      "mechanical_downtilt_deg",
+      "noise_figure_db",
+      "noise_temperature_k",
+      "rx_antenna_gain_dbi",
+      "sectors_per_site",
+      "tx_antenna_gain_dbi",
+      "tx_antenna_pattern",
+      "tx_power_dbm"
+     ]
+    },
+    "seconds": 0.157
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120641Z",
+    "band": "c6g_15000",
+    "refused": false,
+    "invalid": "Sites or candidates on monuments (Freedom Monument way/1154123513, Faeq Hassan mural way/939812415) mapped as buildings; invalid for research interpretation (defect confirmed 2026-11-27).",
+    "selected": [
+     "site-001"
+    ],
+    "load": 1.0,
+    "threshold_db": -10.0,
+    "target": 0.95,
+    "recorded_coverage": 0.9876237623762376,
+    "reevaluated_coverage": 0.9876237623762376,
+    "recorded_sinr_median_db": 13.909134703545753,
+    "reevaluated_sinr_median_db": 13.909134703545753,
+    "coverage_exact": true,
+    "sinr_exact": true,
+    "all_recorded_numbers_exact": true,
+    "numbers_compared": 17,
+    "greedy_same_as_recorded": true,
+    "sensitivity_label": false,
+    "parameter_changes": {
+     "values": [],
+     "states": [
+      "antenna_height_above_roof_m",
+      "coverage_target",
+      "coverage_threshold",
+      "frequency_reuse",
+      "interference_activity",
+      "mechanical_downtilt_deg",
+      "noise_figure_db",
+      "noise_temperature_k",
+      "rx_antenna_gain_dbi",
+      "sectors_per_site",
+      "tx_antenna_gain_dbi",
+      "tx_antenna_pattern",
+      "tx_power_dbm"
+     ]
+    },
+    "seconds": 0.147
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120641Z",
+    "band": "nr_28000",
+    "refused": false,
+    "invalid": "Sites or candidates on monuments (Freedom Monument way/1154123513, Faeq Hassan mural way/939812415) mapped as buildings; invalid for research interpretation (defect confirmed 2026-11-27).",
+    "selected": [
+     "site-001",
+     "site-011"
+    ],
+    "load": 1.0,
+    "threshold_db": -10.0,
+    "target": 0.95,
+    "recorded_coverage": 0.9975247524752475,
+    "reevaluated_coverage": 0.9975247524752475,
+    "recorded_sinr_median_db": 4.989204488488857,
+    "reevaluated_sinr_median_db": 4.989204488488857,
+    "coverage_exact": true,
+    "sinr_exact": true,
+    "all_recorded_numbers_exact": true,
+    "numbers_compared": 17,
+    "greedy_same_as_recorded": true,
+    "sensitivity_label": false,
+    "parameter_changes": {
+     "values": [],
+     "states": [
+      "antenna_height_above_roof_m",
+      "coverage_target",
+      "coverage_threshold",
+      "frequency_reuse",
+      "interference_activity",
+      "mechanical_downtilt_deg",
+      "noise_figure_db",
+      "noise_temperature_k",
+      "rx_antenna_gain_dbi",
+      "sectors_per_site",
+      "tx_antenna_gain_dbi",
+      "tx_antenna_pattern",
+      "tx_power_dbm"
+     ]
+    },
+    "seconds": 0.173
+   }
+  ]
+ },
+ "b_automatic_planning": {
+  "bands": 35,
+  "planned": 15,
+  "refused": 20,
+  "same_selection": 15,
+  "same_coverage_after": 15,
+  "same_stop_reason": 15,
+  "cli": "scripts/plan_sites.py not run: it always writes outputs/runs/<mode>/<run id> (lines 184-185); compared with the recorded plans (selection_history.csv, summary.json) instead",
+  "rows": [
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_study-synthetic_urban_high-seed42+fp_3d_globfp-preview-33cand-gpu-20261127T012932Z",
+    "band": "lte_1800",
+    "invalid": null,
+    "jobs_rebuilt_exactly": true,
+    "recorded_jobs": 495,
+    "traces": 99,
+    "missing": 0,
+    "target": 0.95,
+    "studio_selection": [
+     "site-001"
+    ],
+    "recorded_selection": [
+     "site-001"
+    ],
+    "history_selection": [
+     "site-001"
+    ],
+    "same_selection": true,
+    "same_coverage_after": true,
+    "same_coverage_as_history": true,
+    "same_stop_reason": true,
+    "stopped_because": "target reached",
+    "seconds": 1.368
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_study-synthetic_urban_high-seed42+fp_3d_globfp-preview-33cand-gpu-20261127T012932Z",
+    "band": "nr_3500",
+    "invalid": null,
+    "jobs_rebuilt_exactly": true,
+    "recorded_jobs": 495,
+    "traces": 99,
+    "missing": 0,
+    "target": 0.95,
+    "studio_selection": [
+     "site-001"
+    ],
+    "recorded_selection": [
+     "site-001"
+    ],
+    "history_selection": [
+     "site-001"
+    ],
+    "same_selection": true,
+    "same_coverage_after": true,
+    "same_coverage_as_history": true,
+    "same_stop_reason": true,
+    "stopped_because": "target reached",
+    "seconds": 0.315
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_study-synthetic_urban_high-seed42+fp_3d_globfp-preview-33cand-gpu-20261127T012932Z",
+    "band": "c6g_8000",
+    "invalid": null,
+    "jobs_rebuilt_exactly": true,
+    "recorded_jobs": 495,
+    "traces": 99,
+    "missing": 0,
+    "target": 0.95,
+    "studio_selection": [
+     "site-001"
+    ],
+    "recorded_selection": [
+     "site-001"
+    ],
+    "history_selection": [
+     "site-001"
+    ],
+    "same_selection": true,
+    "same_coverage_after": true,
+    "same_coverage_as_history": true,
+    "same_stop_reason": true,
+    "stopped_because": "target reached",
+    "seconds": 0.499
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_study-synthetic_urban_high-seed42+fp_3d_globfp-preview-33cand-gpu-20261127T012932Z",
+    "band": "c6g_15000",
+    "invalid": null,
+    "jobs_rebuilt_exactly": true,
+    "recorded_jobs": 495,
+    "traces": 99,
+    "missing": 0,
+    "target": 0.95,
+    "studio_selection": [
+     "site-001"
+    ],
+    "recorded_selection": [
+     "site-001"
+    ],
+    "history_selection": [
+     "site-001"
+    ],
+    "same_selection": true,
+    "same_coverage_after": true,
+    "same_coverage_as_history": true,
+    "same_stop_reason": true,
+    "stopped_because": "target reached",
+    "seconds": 0.394
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_study-synthetic_urban_high-seed42+fp_3d_globfp-preview-33cand-gpu-20261127T012932Z",
+    "band": "nr_28000",
+    "invalid": null,
+    "jobs_rebuilt_exactly": true,
+    "recorded_jobs": 495,
+    "traces": 99,
+    "missing": 0,
+    "target": 0.95,
+    "studio_selection": [
+     "site-001"
+    ],
+    "recorded_selection": [
+     "site-001"
+    ],
+    "history_selection": [
+     "site-001"
+    ],
+    "same_selection": true,
+    "same_coverage_after": true,
+    "same_coverage_as_history": true,
+    "same_stop_reason": true,
+    "stopped_because": "target reached",
+    "seconds": 0.324
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-30cand-gpu-20261127T012216Z",
+    "band": "lte_1800",
+    "invalid": null,
+    "jobs_rebuilt_exactly": true,
+    "recorded_jobs": 450,
+    "traces": 90,
+    "missing": 0,
+    "target": 0.95,
+    "studio_selection": [
+     "site-001"
+    ],
+    "recorded_selection": [
+     "site-001"
+    ],
+    "history_selection": [
+     "site-001"
+    ],
+    "same_selection": true,
+    "same_coverage_after": true,
+    "same_coverage_as_history": true,
+    "same_stop_reason": true,
+    "stopped_because": "target reached",
+    "seconds": 1.09
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-30cand-gpu-20261127T012216Z",
+    "band": "nr_3500",
+    "invalid": null,
+    "jobs_rebuilt_exactly": true,
+    "recorded_jobs": 450,
+    "traces": 90,
+    "missing": 0,
+    "target": 0.95,
+    "studio_selection": [
+     "site-001"
+    ],
+    "recorded_selection": [
+     "site-001"
+    ],
+    "history_selection": [
+     "site-001"
+    ],
+    "same_selection": true,
+    "same_coverage_after": true,
+    "same_coverage_as_history": true,
+    "same_stop_reason": true,
+    "stopped_because": "target reached",
+    "seconds": 0.312
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-30cand-gpu-20261127T012216Z",
+    "band": "c6g_8000",
+    "invalid": null,
+    "jobs_rebuilt_exactly": true,
+    "recorded_jobs": 450,
+    "traces": 90,
+    "missing": 0,
+    "target": 0.95,
+    "studio_selection": [
+     "site-001"
+    ],
+    "recorded_selection": [
+     "site-001"
+    ],
+    "history_selection": [
+     "site-001"
+    ],
+    "same_selection": true,
+    "same_coverage_after": true,
+    "same_coverage_as_history": true,
+    "same_stop_reason": true,
+    "stopped_because": "target reached",
+    "seconds": 0.314
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-30cand-gpu-20261127T012216Z",
+    "band": "c6g_15000",
+    "invalid": null,
+    "jobs_rebuilt_exactly": true,
+    "recorded_jobs": 450,
+    "traces": 90,
+    "missing": 0,
+    "target": 0.95,
+    "studio_selection": [
+     "site-001"
+    ],
+    "recorded_selection": [
+     "site-001"
+    ],
+    "history_selection": [
+     "site-001"
+    ],
+    "same_selection": true,
+    "same_coverage_after": true,
+    "same_coverage_as_history": true,
+    "same_stop_reason": true,
+    "stopped_because": "target reached",
+    "seconds": 0.323
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-30cand-gpu-20261127T012216Z",
+    "band": "nr_28000",
+    "invalid": null,
+    "jobs_rebuilt_exactly": true,
+    "recorded_jobs": 450,
+    "traces": 90,
+    "missing": 0,
+    "target": 0.95,
+    "studio_selection": [
+     "site-001"
+    ],
+    "recorded_selection": [
+     "site-001"
+    ],
+    "history_selection": [
+     "site-001"
+    ],
+    "same_selection": true,
+    "same_coverage_after": true,
+    "same_coverage_as_history": true,
+    "same_stop_reason": true,
+    "stopped_because": "target reached",
+    "seconds": 0.319
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_study-synthetic_urban_low-seed42+fp_3d_globfp-preview-29cand-gpu-20261127T011533Z",
+    "band": "lte_1800",
+    "invalid": null,
+    "jobs_rebuilt_exactly": true,
+    "recorded_jobs": 435,
+    "traces": 87,
+    "missing": 0,
+    "target": 0.95,
+    "studio_selection": [
+     "site-001"
+    ],
+    "recorded_selection": [
+     "site-001"
+    ],
+    "history_selection": [
+     "site-001"
+    ],
+    "same_selection": true,
+    "same_coverage_after": true,
+    "same_coverage_as_history": true,
+    "same_stop_reason": true,
+    "stopped_because": "target reached",
+    "seconds": 1.08
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_study-synthetic_urban_low-seed42+fp_3d_globfp-preview-29cand-gpu-20261127T011533Z",
+    "band": "nr_3500",
+    "invalid": null,
+    "jobs_rebuilt_exactly": true,
+    "recorded_jobs": 435,
+    "traces": 87,
+    "missing": 0,
+    "target": 0.95,
+    "studio_selection": [
+     "site-001"
+    ],
+    "recorded_selection": [
+     "site-001"
+    ],
+    "history_selection": [
+     "site-001"
+    ],
+    "same_selection": true,
+    "same_coverage_after": true,
+    "same_coverage_as_history": true,
+    "same_stop_reason": true,
+    "stopped_because": "target reached",
+    "seconds": 0.299
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_study-synthetic_urban_low-seed42+fp_3d_globfp-preview-29cand-gpu-20261127T011533Z",
+    "band": "c6g_8000",
+    "invalid": null,
+    "jobs_rebuilt_exactly": true,
+    "recorded_jobs": 435,
+    "traces": 87,
+    "missing": 0,
+    "target": 0.95,
+    "studio_selection": [
+     "site-001"
+    ],
+    "recorded_selection": [
+     "site-001"
+    ],
+    "history_selection": [
+     "site-001"
+    ],
+    "same_selection": true,
+    "same_coverage_after": true,
+    "same_coverage_as_history": true,
+    "same_stop_reason": true,
+    "stopped_because": "target reached",
+    "seconds": 0.299
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_study-synthetic_urban_low-seed42+fp_3d_globfp-preview-29cand-gpu-20261127T011533Z",
+    "band": "c6g_15000",
+    "invalid": null,
+    "jobs_rebuilt_exactly": true,
+    "recorded_jobs": 435,
+    "traces": 87,
+    "missing": 0,
+    "target": 0.95,
+    "studio_selection": [
+     "site-001"
+    ],
+    "recorded_selection": [
+     "site-001"
+    ],
+    "history_selection": [
+     "site-001"
+    ],
+    "same_selection": true,
+    "same_coverage_after": true,
+    "same_coverage_as_history": true,
+    "same_stop_reason": true,
+    "stopped_because": "target reached",
+    "seconds": 0.3
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_study-synthetic_urban_low-seed42+fp_3d_globfp-preview-29cand-gpu-20261127T011533Z",
+    "band": "nr_28000",
+    "invalid": null,
+    "jobs_rebuilt_exactly": true,
+    "recorded_jobs": 435,
+    "traces": 87,
+    "missing": 0,
+    "target": 0.95,
+    "studio_selection": [
+     "site-001"
+    ],
+    "recorded_selection": [
+     "site-001"
+    ],
+    "history_selection": [
+     "site-001"
+    ],
+    "same_selection": true,
+    "same_coverage_after": true,
+    "same_coverage_as_history": true,
+    "same_stop_reason": true,
+    "stopped_because": "target reached",
+    "seconds": 0.368
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120705Z",
+    "band": "lte_1800",
+    "invalid": "Sites or candidates on monuments (Freedom Monument way/1154123513, Faeq Hassan mural way/939812415) mapped as buildings; invalid for research interpretation (defect confirmed 2026-11-27).",
+    "jobs_rebuilt_exactly": true,
+    "recorded_jobs": 300,
+    "refused": true,
+    "reason": "invalid_configuration: station_on_monument",
+    "seconds": 0.83
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120705Z",
+    "band": "nr_3500",
+    "invalid": "Sites or candidates on monuments (Freedom Monument way/1154123513, Faeq Hassan mural way/939812415) mapped as buildings; invalid for research interpretation (defect confirmed 2026-11-27).",
+    "jobs_rebuilt_exactly": true,
+    "recorded_jobs": 300,
+    "refused": true,
+    "reason": "invalid_configuration: station_on_monument",
+    "seconds": 0.123
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120705Z",
+    "band": "c6g_8000",
+    "invalid": "Sites or candidates on monuments (Freedom Monument way/1154123513, Faeq Hassan mural way/939812415) mapped as buildings; invalid for research interpretation (defect confirmed 2026-11-27).",
+    "jobs_rebuilt_exactly": true,
+    "recorded_jobs": 300,
+    "refused": true,
+    "reason": "invalid_configuration: station_on_monument",
+    "seconds": 0.121
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120705Z",
+    "band": "c6g_15000",
+    "invalid": "Sites or candidates on monuments (Freedom Monument way/1154123513, Faeq Hassan mural way/939812415) mapped as buildings; invalid for research interpretation (defect confirmed 2026-11-27).",
+    "jobs_rebuilt_exactly": true,
+    "recorded_jobs": 300,
+    "refused": true,
+    "reason": "invalid_configuration: station_on_monument",
+    "seconds": 0.119
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120705Z",
+    "band": "nr_28000",
+    "invalid": "Sites or candidates on monuments (Freedom Monument way/1154123513, Faeq Hassan mural way/939812415) mapped as buildings; invalid for research interpretation (defect confirmed 2026-11-27).",
+    "jobs_rebuilt_exactly": true,
+    "recorded_jobs": 300,
+    "refused": true,
+    "reason": "invalid_configuration: station_on_monument",
+    "seconds": 0.12
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120657Z",
+    "band": "lte_1800",
+    "invalid": "Sites or candidates on monuments (Freedom Monument way/1154123513, Faeq Hassan mural way/939812415) mapped as buildings; invalid for research interpretation (defect confirmed 2026-11-27).",
+    "jobs_rebuilt_exactly": true,
+    "recorded_jobs": 300,
+    "refused": true,
+    "reason": "invalid_configuration: station_on_monument",
+    "seconds": 0.131
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120657Z",
+    "band": "nr_3500",
+    "invalid": "Sites or candidates on monuments (Freedom Monument way/1154123513, Faeq Hassan mural way/939812415) mapped as buildings; invalid for research interpretation (defect confirmed 2026-11-27).",
+    "jobs_rebuilt_exactly": true,
+    "recorded_jobs": 300,
+    "refused": true,
+    "reason": "invalid_configuration: station_on_monument",
+    "seconds": 0.128
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120657Z",
+    "band": "c6g_8000",
+    "invalid": "Sites or candidates on monuments (Freedom Monument way/1154123513, Faeq Hassan mural way/939812415) mapped as buildings; invalid for research interpretation (defect confirmed 2026-11-27).",
+    "jobs_rebuilt_exactly": true,
+    "recorded_jobs": 300,
+    "refused": true,
+    "reason": "invalid_configuration: station_on_monument",
+    "seconds": 0.132
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120657Z",
+    "band": "c6g_15000",
+    "invalid": "Sites or candidates on monuments (Freedom Monument way/1154123513, Faeq Hassan mural way/939812415) mapped as buildings; invalid for research interpretation (defect confirmed 2026-11-27).",
+    "jobs_rebuilt_exactly": true,
+    "recorded_jobs": 300,
+    "refused": true,
+    "reason": "invalid_configuration: station_on_monument",
+    "seconds": 0.135
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120657Z",
+    "band": "nr_28000",
+    "invalid": "Sites or candidates on monuments (Freedom Monument way/1154123513, Faeq Hassan mural way/939812415) mapped as buildings; invalid for research interpretation (defect confirmed 2026-11-27).",
+    "jobs_rebuilt_exactly": true,
+    "recorded_jobs": 300,
+    "refused": true,
+    "reason": "invalid_configuration: station_on_monument",
+    "seconds": 0.133
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120649Z",
+    "band": "lte_1800",
+    "invalid": "Sites or candidates on monuments (Freedom Monument way/1154123513, Faeq Hassan mural way/939812415) mapped as buildings; invalid for research interpretation (defect confirmed 2026-11-27).",
+    "jobs_rebuilt_exactly": true,
+    "recorded_jobs": 300,
+    "refused": true,
+    "reason": "invalid_configuration: station_on_monument",
+    "seconds": 0.125
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120649Z",
+    "band": "nr_3500",
+    "invalid": "Sites or candidates on monuments (Freedom Monument way/1154123513, Faeq Hassan mural way/939812415) mapped as buildings; invalid for research interpretation (defect confirmed 2026-11-27).",
+    "jobs_rebuilt_exactly": true,
+    "recorded_jobs": 300,
+    "refused": true,
+    "reason": "invalid_configuration: station_on_monument",
+    "seconds": 0.122
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120649Z",
+    "band": "c6g_8000",
+    "invalid": "Sites or candidates on monuments (Freedom Monument way/1154123513, Faeq Hassan mural way/939812415) mapped as buildings; invalid for research interpretation (defect confirmed 2026-11-27).",
+    "jobs_rebuilt_exactly": true,
+    "recorded_jobs": 300,
+    "refused": true,
+    "reason": "invalid_configuration: station_on_monument",
+    "seconds": 0.122
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120649Z",
+    "band": "c6g_15000",
+    "invalid": "Sites or candidates on monuments (Freedom Monument way/1154123513, Faeq Hassan mural way/939812415) mapped as buildings; invalid for research interpretation (defect confirmed 2026-11-27).",
+    "jobs_rebuilt_exactly": true,
+    "recorded_jobs": 300,
+    "refused": true,
+    "reason": "invalid_configuration: station_on_monument",
+    "seconds": 0.124
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120649Z",
+    "band": "nr_28000",
+    "invalid": "Sites or candidates on monuments (Freedom Monument way/1154123513, Faeq Hassan mural way/939812415) mapped as buildings; invalid for research interpretation (defect confirmed 2026-11-27).",
+    "jobs_rebuilt_exactly": true,
+    "recorded_jobs": 300,
+    "refused": true,
+    "reason": "invalid_configuration: station_on_monument",
+    "seconds": 0.122
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120641Z",
+    "band": "lte_1800",
+    "invalid": "Sites or candidates on monuments (Freedom Monument way/1154123513, Faeq Hassan mural way/939812415) mapped as buildings; invalid for research interpretation (defect confirmed 2026-11-27).",
+    "jobs_rebuilt_exactly": true,
+    "recorded_jobs": 300,
+    "refused": true,
+    "reason": "invalid_configuration: station_on_monument",
+    "seconds": 0.129
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120641Z",
+    "band": "nr_3500",
+    "invalid": "Sites or candidates on monuments (Freedom Monument way/1154123513, Faeq Hassan mural way/939812415) mapped as buildings; invalid for research interpretation (defect confirmed 2026-11-27).",
+    "jobs_rebuilt_exactly": true,
+    "recorded_jobs": 300,
+    "refused": true,
+    "reason": "invalid_configuration: station_on_monument",
+    "seconds": 0.12
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120641Z",
+    "band": "c6g_8000",
+    "invalid": "Sites or candidates on monuments (Freedom Monument way/1154123513, Faeq Hassan mural way/939812415) mapped as buildings; invalid for research interpretation (defect confirmed 2026-11-27).",
+    "jobs_rebuilt_exactly": true,
+    "recorded_jobs": 300,
+    "refused": true,
+    "reason": "invalid_configuration: station_on_monument",
+    "seconds": 0.12
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120641Z",
+    "band": "c6g_15000",
+    "invalid": "Sites or candidates on monuments (Freedom Monument way/1154123513, Faeq Hassan mural way/939812415) mapped as buildings; invalid for research interpretation (defect confirmed 2026-11-27).",
+    "jobs_rebuilt_exactly": true,
+    "recorded_jobs": 300,
+    "refused": true,
+    "reason": "invalid_configuration: station_on_monument",
+    "seconds": 0.119
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120641Z",
+    "band": "nr_28000",
+    "invalid": "Sites or candidates on monuments (Freedom Monument way/1154123513, Faeq Hassan mural way/939812415) mapped as buildings; invalid for research interpretation (defect confirmed 2026-11-27).",
+    "jobs_rebuilt_exactly": true,
+    "recorded_jobs": 300,
+    "refused": true,
+    "reason": "invalid_configuration: station_on_monument",
+    "seconds": 0.149
+   }
+  ]
+ },
+ "b2_invalidated_plans_core": {
+  "note": "the API refuses designs with stations on monuments (why these plans are invalidated); the core function the endpoint calls (bns.app.planning.plan_design) on the same stations and cache, compared with the recorded selection: greedy equivalence only, never a result",
+  "bands": 20,
+  "same_selection": 20,
+  "same_coverage_after": 20,
+  "multi_step": 8,
+  "rows": [
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120705Z",
+    "band": "lte_1800",
+    "invalid": true,
+    "through": "bns.app.planning.plan_design",
+    "studio_selection": [
+     "site-003"
+    ],
+    "recorded_selection": [
+     "site-003"
+    ],
+    "same_selection": true,
+    "same_coverage_after": true,
+    "same_stop_reason": true,
+    "steps": 1
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120705Z",
+    "band": "nr_3500",
+    "invalid": true,
+    "through": "bns.app.planning.plan_design",
+    "studio_selection": [
+     "site-001"
+    ],
+    "recorded_selection": [
+     "site-001"
+    ],
+    "same_selection": true,
+    "same_coverage_after": true,
+    "same_stop_reason": true,
+    "steps": 1
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120705Z",
+    "band": "c6g_8000",
+    "invalid": true,
+    "through": "bns.app.planning.plan_design",
+    "studio_selection": [
+     "site-001",
+     "site-002"
+    ],
+    "recorded_selection": [
+     "site-001",
+     "site-002"
+    ],
+    "same_selection": true,
+    "same_coverage_after": true,
+    "same_stop_reason": true,
+    "steps": 2
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120705Z",
+    "band": "c6g_15000",
+    "invalid": true,
+    "through": "bns.app.planning.plan_design",
+    "studio_selection": [
+     "site-008",
+     "site-001"
+    ],
+    "recorded_selection": [
+     "site-008",
+     "site-001"
+    ],
+    "same_selection": true,
+    "same_coverage_after": true,
+    "same_stop_reason": true,
+    "steps": 2
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120705Z",
+    "band": "nr_28000",
+    "invalid": true,
+    "through": "bns.app.planning.plan_design",
+    "studio_selection": [
+     "site-002",
+     "site-001",
+     "site-006"
+    ],
+    "recorded_selection": [
+     "site-002",
+     "site-001",
+     "site-006"
+    ],
+    "same_selection": true,
+    "same_coverage_after": true,
+    "same_stop_reason": true,
+    "steps": 3
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120657Z",
+    "band": "lte_1800",
+    "invalid": true,
+    "through": "bns.app.planning.plan_design",
+    "studio_selection": [
+     "site-001"
+    ],
+    "recorded_selection": [
+     "site-001"
+    ],
+    "same_selection": true,
+    "same_coverage_after": true,
+    "same_stop_reason": true,
+    "steps": 1
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120657Z",
+    "band": "nr_3500",
+    "invalid": true,
+    "through": "bns.app.planning.plan_design",
+    "studio_selection": [
+     "site-001"
+    ],
+    "recorded_selection": [
+     "site-001"
+    ],
+    "same_selection": true,
+    "same_coverage_after": true,
+    "same_stop_reason": true,
+    "steps": 1
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120657Z",
+    "band": "c6g_8000",
+    "invalid": true,
+    "through": "bns.app.planning.plan_design",
+    "studio_selection": [
+     "site-001"
+    ],
+    "recorded_selection": [
+     "site-001"
+    ],
+    "same_selection": true,
+    "same_coverage_after": true,
+    "same_stop_reason": true,
+    "steps": 1
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120657Z",
+    "band": "c6g_15000",
+    "invalid": true,
+    "through": "bns.app.planning.plan_design",
+    "studio_selection": [
+     "site-001",
+     "site-008"
+    ],
+    "recorded_selection": [
+     "site-001",
+     "site-008"
+    ],
+    "same_selection": true,
+    "same_coverage_after": true,
+    "same_stop_reason": true,
+    "steps": 2
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120657Z",
+    "band": "nr_28000",
+    "invalid": true,
+    "through": "bns.app.planning.plan_design",
+    "studio_selection": [
+     "site-008",
+     "site-001"
+    ],
+    "recorded_selection": [
+     "site-008",
+     "site-001"
+    ],
+    "same_selection": true,
+    "same_coverage_after": true,
+    "same_stop_reason": true,
+    "steps": 2
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120649Z",
+    "band": "lte_1800",
+    "invalid": true,
+    "through": "bns.app.planning.plan_design",
+    "studio_selection": [
+     "site-003"
+    ],
+    "recorded_selection": [
+     "site-003"
+    ],
+    "same_selection": true,
+    "same_coverage_after": true,
+    "same_stop_reason": true,
+    "steps": 1
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120649Z",
+    "band": "nr_3500",
+    "invalid": true,
+    "through": "bns.app.planning.plan_design",
+    "studio_selection": [
+     "site-001"
+    ],
+    "recorded_selection": [
+     "site-001"
+    ],
+    "same_selection": true,
+    "same_coverage_after": true,
+    "same_stop_reason": true,
+    "steps": 1
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120649Z",
+    "band": "c6g_8000",
+    "invalid": true,
+    "through": "bns.app.planning.plan_design",
+    "studio_selection": [
+     "site-001"
+    ],
+    "recorded_selection": [
+     "site-001"
+    ],
+    "same_selection": true,
+    "same_coverage_after": true,
+    "same_stop_reason": true,
+    "steps": 1
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120649Z",
+    "band": "c6g_15000",
+    "invalid": true,
+    "through": "bns.app.planning.plan_design",
+    "studio_selection": [
+     "site-001",
+     "site-002"
+    ],
+    "recorded_selection": [
+     "site-001",
+     "site-002"
+    ],
+    "same_selection": true,
+    "same_coverage_after": true,
+    "same_stop_reason": true,
+    "steps": 2
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120649Z",
+    "band": "nr_28000",
+    "invalid": true,
+    "through": "bns.app.planning.plan_design",
+    "studio_selection": [
+     "site-008",
+     "site-001",
+     "site-012"
+    ],
+    "recorded_selection": [
+     "site-008",
+     "site-001",
+     "site-012"
+    ],
+    "same_selection": true,
+    "same_coverage_after": true,
+    "same_stop_reason": true,
+    "steps": 3
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120641Z",
+    "band": "lte_1800",
+    "invalid": true,
+    "through": "bns.app.planning.plan_design",
+    "studio_selection": [
+     "site-001"
+    ],
+    "recorded_selection": [
+     "site-001"
+    ],
+    "same_selection": true,
+    "same_coverage_after": true,
+    "same_stop_reason": true,
+    "steps": 1
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120641Z",
+    "band": "nr_3500",
+    "invalid": true,
+    "through": "bns.app.planning.plan_design",
+    "studio_selection": [
+     "site-001"
+    ],
+    "recorded_selection": [
+     "site-001"
+    ],
+    "same_selection": true,
+    "same_coverage_after": true,
+    "same_stop_reason": true,
+    "steps": 1
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120641Z",
+    "band": "c6g_8000",
+    "invalid": true,
+    "through": "bns.app.planning.plan_design",
+    "studio_selection": [
+     "site-002"
+    ],
+    "recorded_selection": [
+     "site-002"
+    ],
+    "same_selection": true,
+    "same_coverage_after": true,
+    "same_stop_reason": true,
+    "steps": 1
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120641Z",
+    "band": "c6g_15000",
+    "invalid": true,
+    "through": "bns.app.planning.plan_design",
+    "studio_selection": [
+     "site-001"
+    ],
+    "recorded_selection": [
+     "site-001"
+    ],
+    "same_selection": true,
+    "same_coverage_after": true,
+    "same_stop_reason": true,
+    "steps": 1
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120641Z",
+    "band": "nr_28000",
+    "invalid": true,
+    "through": "bns.app.planning.plan_design",
+    "studio_selection": [
+     "site-001",
+     "site-011"
+    ],
+    "recorded_selection": [
+     "site-001",
+     "site-011"
+    ],
+    "same_selection": true,
+    "same_coverage_after": true,
+    "same_stop_reason": true,
+    "steps": 2
+   }
+  ]
+ },
+ "b3_target_one": {
+  "note": "target 1.0 (a sensitivity value) on the valid plans: POST /planning/auto (workspace greedy over the design) against POST /planning/reevaluate (bns.app.planning.greedy over the run's cached stacks, plan_sites.py's evaluation)",
+  "bands": 15,
+  "same_selection": 15,
+  "same_coverage_after": 15,
+  "multi_step": 8,
+  "rows": [
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_study-synthetic_urban_high-seed42+fp_3d_globfp-preview-33cand-gpu-20261127T012932Z",
+    "band": "lte_1800",
+    "target": 1.0,
+    "studio_selection": [
+     "site-001"
+    ],
+    "reevaluation_selection": [
+     "site-001"
+    ],
+    "same_selection": true,
+    "same_coverage_after": true,
+    "steps": 1,
+    "stopped_because": "target reached"
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_study-synthetic_urban_high-seed42+fp_3d_globfp-preview-33cand-gpu-20261127T012932Z",
+    "band": "nr_3500",
+    "target": 1.0,
+    "studio_selection": [
+     "site-001"
+    ],
+    "reevaluation_selection": [
+     "site-001"
+    ],
+    "same_selection": true,
+    "same_coverage_after": true,
+    "steps": 1,
+    "stopped_because": "target reached"
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_study-synthetic_urban_high-seed42+fp_3d_globfp-preview-33cand-gpu-20261127T012932Z",
+    "band": "c6g_8000",
+    "target": 1.0,
+    "studio_selection": [
+     "site-001",
+     "site-003"
+    ],
+    "reevaluation_selection": [
+     "site-001",
+     "site-003"
+    ],
+    "same_selection": true,
+    "same_coverage_after": true,
+    "steps": 2,
+    "stopped_because": "target reached"
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_study-synthetic_urban_high-seed42+fp_3d_globfp-preview-33cand-gpu-20261127T012932Z",
+    "band": "c6g_15000",
+    "target": 1.0,
+    "studio_selection": [
+     "site-001",
+     "site-007"
+    ],
+    "reevaluation_selection": [
+     "site-001",
+     "site-007"
+    ],
+    "same_selection": true,
+    "same_coverage_after": true,
+    "steps": 2,
+    "stopped_because": "target reached"
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_study-synthetic_urban_high-seed42+fp_3d_globfp-preview-33cand-gpu-20261127T012932Z",
+    "band": "nr_28000",
+    "target": 1.0,
+    "studio_selection": [
+     "site-001",
+     "site-028"
+    ],
+    "reevaluation_selection": [
+     "site-001",
+     "site-028"
+    ],
+    "same_selection": true,
+    "same_coverage_after": true,
+    "steps": 2,
+    "stopped_because": "target reached"
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-30cand-gpu-20261127T012216Z",
+    "band": "lte_1800",
+    "target": 1.0,
+    "studio_selection": [
+     "site-001"
+    ],
+    "reevaluation_selection": [
+     "site-001"
+    ],
+    "same_selection": true,
+    "same_coverage_after": true,
+    "steps": 1,
+    "stopped_because": "target reached"
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-30cand-gpu-20261127T012216Z",
+    "band": "nr_3500",
+    "target": 1.0,
+    "studio_selection": [
+     "site-001"
+    ],
+    "reevaluation_selection": [
+     "site-001"
+    ],
+    "same_selection": true,
+    "same_coverage_after": true,
+    "steps": 1,
+    "stopped_because": "target reached"
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-30cand-gpu-20261127T012216Z",
+    "band": "c6g_8000",
+    "target": 1.0,
+    "studio_selection": [
+     "site-001",
+     "site-003"
+    ],
+    "reevaluation_selection": [
+     "site-001",
+     "site-003"
+    ],
+    "same_selection": true,
+    "same_coverage_after": true,
+    "steps": 2,
+    "stopped_because": "target reached"
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-30cand-gpu-20261127T012216Z",
+    "band": "c6g_15000",
+    "target": 1.0,
+    "studio_selection": [
+     "site-001",
+     "site-003"
+    ],
+    "reevaluation_selection": [
+     "site-001",
+     "site-003"
+    ],
+    "same_selection": true,
+    "same_coverage_after": true,
+    "steps": 2,
+    "stopped_because": "target reached"
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-30cand-gpu-20261127T012216Z",
+    "band": "nr_28000",
+    "target": 1.0,
+    "studio_selection": [
+     "site-001",
+     "site-010"
+    ],
+    "reevaluation_selection": [
+     "site-001",
+     "site-010"
+    ],
+    "same_selection": true,
+    "same_coverage_after": true,
+    "steps": 2,
+    "stopped_because": "target reached"
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_study-synthetic_urban_low-seed42+fp_3d_globfp-preview-29cand-gpu-20261127T011533Z",
+    "band": "lte_1800",
+    "target": 1.0,
+    "studio_selection": [
+     "site-001"
+    ],
+    "reevaluation_selection": [
+     "site-001"
+    ],
+    "same_selection": true,
+    "same_coverage_after": true,
+    "steps": 1,
+    "stopped_because": "target reached"
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_study-synthetic_urban_low-seed42+fp_3d_globfp-preview-29cand-gpu-20261127T011533Z",
+    "band": "nr_3500",
+    "target": 1.0,
+    "studio_selection": [
+     "site-001"
+    ],
+    "reevaluation_selection": [
+     "site-001"
+    ],
+    "same_selection": true,
+    "same_coverage_after": true,
+    "steps": 1,
+    "stopped_because": "target reached"
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_study-synthetic_urban_low-seed42+fp_3d_globfp-preview-29cand-gpu-20261127T011533Z",
+    "band": "c6g_8000",
+    "target": 1.0,
+    "studio_selection": [
+     "site-001"
+    ],
+    "reevaluation_selection": [
+     "site-001"
+    ],
+    "same_selection": true,
+    "same_coverage_after": true,
+    "steps": 1,
+    "stopped_because": "target reached"
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_study-synthetic_urban_low-seed42+fp_3d_globfp-preview-29cand-gpu-20261127T011533Z",
+    "band": "c6g_15000",
+    "target": 1.0,
+    "studio_selection": [
+     "site-001",
+     "site-002"
+    ],
+    "reevaluation_selection": [
+     "site-001",
+     "site-002"
+    ],
+    "same_selection": true,
+    "same_coverage_after": true,
+    "steps": 2,
+    "stopped_because": "target reached"
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_study-synthetic_urban_low-seed42+fp_3d_globfp-preview-29cand-gpu-20261127T011533Z",
+    "band": "nr_28000",
+    "target": 1.0,
+    "studio_selection": [
+     "site-001",
+     "site-007"
+    ],
+    "reevaluation_selection": [
+     "site-001",
+     "site-007"
+    ],
+    "same_selection": true,
+    "same_coverage_after": true,
+    "steps": 2,
+    "stopped_because": "target reached"
+   }
+  ]
+ },
+ "c_comparison_metrics": {
+  "runs": 39,
+  "values": 816,
+  "runs_with_mismatches": 0,
+  "rows": [
+   {
+    "run": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T054056Z",
+    "kind": "multi_site",
+    "carriers": 1,
+    "values": 8,
+    "mismatches": []
+   },
+   {
+    "run": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T054042Z",
+    "kind": "multi_site",
+    "carriers": 1,
+    "values": 8,
+    "mismatches": []
+   },
+   {
+    "run": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T053744Z",
+    "kind": "multi_site",
+    "carriers": 1,
+    "values": 8,
+    "mismatches": []
+   },
+   {
+    "run": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T053533Z",
+    "kind": "multi_site",
+    "carriers": 1,
+    "values": 8,
+    "mismatches": []
+   },
+   {
+    "run": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T053525Z",
+    "kind": "multi_site",
+    "carriers": 1,
+    "values": 8,
+    "mismatches": []
+   },
+   {
+    "run": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T052814Z",
+    "kind": "multi_site",
+    "carriers": 1,
+    "values": 8,
+    "mismatches": []
+   },
+   {
+    "run": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T052610Z",
+    "kind": "multi_site",
+    "carriers": 1,
+    "values": 8,
+    "mismatches": []
+   },
+   {
+    "run": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T052539Z",
+    "kind": "multi_site",
+    "carriers": 1,
+    "values": 8,
+    "mismatches": []
+   },
+   {
+    "run": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T031824Z",
+    "kind": "multi_site",
+    "carriers": 1,
+    "values": 8,
+    "mismatches": []
+   },
+   {
+    "run": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T025131Z",
+    "kind": "multi_site",
+    "carriers": 1,
+    "values": 8,
+    "mismatches": []
+   },
+   {
+    "run": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T024928Z",
+    "kind": "multi_site",
+    "carriers": 1,
+    "values": 8,
+    "mismatches": []
+   },
+   {
+    "run": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T024818Z",
+    "kind": "multi_site",
+    "carriers": 2,
+    "values": 16,
+    "mismatches": []
+   },
+   {
+    "run": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T024708Z",
+    "kind": "multi_site",
+    "carriers": 1,
+    "values": 8,
+    "mismatches": []
+   },
+   {
+    "run": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T024429Z",
+    "kind": "multi_site",
+    "carriers": 1,
+    "values": 8,
+    "mismatches": []
+   },
+   {
+    "run": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T024031Z",
+    "kind": "multi_site",
+    "carriers": 1,
+    "values": 8,
+    "mismatches": []
+   },
+   {
+    "run": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T023905Z",
+    "kind": "multi_site",
+    "carriers": 1,
+    "values": 8,
+    "mismatches": []
+   },
+   {
+    "run": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T023757Z",
+    "kind": "multi_site",
+    "carriers": 2,
+    "values": 16,
+    "mismatches": []
+   },
+   {
+    "run": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T023610Z",
+    "kind": "multi_site",
+    "carriers": 1,
+    "values": 8,
+    "mismatches": []
+   },
+   {
+    "run": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261127T230617Z",
+    "kind": "multi_site",
+    "carriers": 1,
+    "values": 8,
+    "mismatches": []
+   },
+   {
+    "run": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261127T230616Z",
+    "kind": "multi_site",
+    "carriers": 1,
+    "values": 8,
+    "mismatches": []
+   },
+   {
+    "run": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-4sites-ws-20261127T205522Z",
+    "kind": "multi_site",
+    "carriers": 5,
+    "values": 40,
+    "mismatches": []
+   },
+   {
+    "run": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-standard-1sites-ws-20261127T162816Z",
+    "kind": "multi_site",
+    "carriers": 5,
+    "values": 40,
+    "mismatches": []
+   },
+   {
+    "run": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-standard-1sites-ws-20261127T152310Z",
+    "kind": "multi_site",
+    "carriers": 1,
+    "values": 8,
+    "mismatches": []
+   },
+   {
+    "run": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-2sites-ws-20261127T150920Z",
+    "kind": "multi_site",
+    "carriers": 1,
+    "values": 8,
+    "mismatches": []
+   },
+   {
+    "run": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-2sites-ws-20261127T150723Z",
+    "kind": "multi_site",
+    "carriers": 2,
+    "values": 16,
+    "mismatches": []
+   },
+   {
+    "run": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-standard-2sites-ws-20261127T150254Z",
+    "kind": "multi_site",
+    "carriers": 1,
+    "values": 8,
+    "mismatches": []
+   },
+   {
+    "run": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-standard-1sites-20261127T121824Z",
+    "kind": "multi_site",
+    "carriers": 5,
+    "values": 40,
+    "mismatches": []
+   },
+   {
+    "run": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-20261127T013103Z",
+    "kind": "multi_site",
+    "carriers": 5,
+    "values": 40,
+    "mismatches": []
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_study-synthetic_urban_high-seed42+fp_3d_globfp-preview-33cand-gpu-20261127T012932Z",
+    "kind": "site_plan",
+    "carriers": 5,
+    "values": 40,
+    "mismatches": []
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-30cand-gpu-20261127T012216Z",
+    "kind": "site_plan",
+    "carriers": 5,
+    "values": 40,
+    "mismatches": []
+   },
+   {
+    "run": "site_plan-tahrir_bab_al_sharqi_study-synthetic_urban_low-seed42+fp_3d_globfp-preview-29cand-gpu-20261127T011533Z",
+    "kind": "site_plan",
+    "carriers": 5,
+    "values": 40,
+    "mismatches": []
+   },
+   {
+    "run": "multi_site-tahrir_bab_al_sharqi_v2-osm-preview-1sites-20261127T001247Z",
+    "kind": "multi_site",
+    "carriers": 5,
+    "values": 40,
+    "mismatches": []
+   },
+   {
+    "run": "multi_site-tahrir_bab_al_sharqi_study-osm+fp_3d_globfp-standard-1sites-20261126T235539Z",
+    "kind": "multi_site",
+    "carriers": 5,
+    "values": 40,
+    "mismatches": []
+   },
+   {
+    "run": "multi_site-tahrir_bab_al_sharqi_study-osm+fp_3d_globfp-preview-1sites-20261126T235306Z",
+    "kind": "multi_site",
+    "carriers": 5,
+    "values": 40,
+    "mismatches": []
+   },
+   {
+    "run": "multi_site-tahrir_bab_al_sharqi_v2-osm-preview-1sites-20261126T235144Z",
+    "kind": "multi_site",
+    "carriers": 5,
+    "values": 40,
+    "mismatches": []
+   },
+   {
+    "run": "multi_site-tahrir_bab_al_sharqi_v2-osm-preview-1sites-20261126T142806Z",
+    "kind": "multi_site",
+    "carriers": 5,
+    "values": 40,
+    "mismatches": []
+   },
+   {
+    "run": "multi_site-tahrir_bab_al_sharqi_v2-osm-preview-1sites-20261126T142746Z",
+    "kind": "multi_site",
+    "carriers": 5,
+    "values": 40,
+    "mismatches": []
+   },
+   {
+    "run": "multi_site-tahrir_bab_al_sharqi_v2-osm-preview-1sites-20261126T113843Z",
+    "kind": "multi_site",
+    "carriers": 5,
+    "values": 40,
+    "mismatches": []
+   },
+   {
+    "run": "single_site-tahrir_bab_al_sharqi_v2-osm-standard-20261126T105044Z",
+    "kind": "single_site",
+    "carriers": 5,
+    "values": 40,
+    "mismatches": []
+   }
+  ]
+ },
+ "passed": true
+}

@@ -268,6 +268,16 @@ def _validation(root: Path) -> Indicator:
     return Indicator("validation", title, PENDING, "no TR 38.901 comparison saved (scripts/validate_tr38901.py)")
 
 
+def b1_check(rows: dict, tolerance_db: float) -> tuple[bool, list[str]]:
+    """The B1 criterion on one MATLAB comparison (comparison.json rows): |median (MATLAB - Sionna)| in the LOS cells
+    of every band within the tolerance. (passes, failing rows); NLOS and RMSE are reported, not judged."""
+    los = {k: v for k, v in rows.items() if k.endswith("_LOS")}
+    failing = [k for k, v in los.items() if v.get("median_db") is None or abs(float(v["median_db"])) > tolerance_db]
+    if not los:
+        failing.append("no LOS cells")
+    return not failing, failing
+
+
 def matlab_evidence(root: Path) -> list[dict]:
     """Every saved MATLAB comparison: whether it meets the B1 criterion (|median (MATLAB - Sionna)| in
     LOS cells within the configured tolerance, in every band; NLOS and RMSE reported, not judged) and
@@ -280,10 +290,7 @@ def matlab_evidence(root: Path) -> list[dict]:
     for path in sorted(p for base in ("validation", "outputs/validation")
                        for p in (Path(root) / base).glob("**/comparison.json")):
         rows = json.loads(path.read_text(encoding="utf-8"))
-        los = {k: v for k, v in rows.items() if k.endswith("_LOS")}
-        failing = [k for k, v in los.items() if v.get("median_db") is None or abs(float(v["median_db"])) > tol]
-        if not los:
-            failing.append("no LOS cells")
+        _, failing = b1_check(rows, tol)
         scope = None
         case = path.parent / "case.json"
         if case.exists():

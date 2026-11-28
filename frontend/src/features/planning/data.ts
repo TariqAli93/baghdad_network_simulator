@@ -2,9 +2,12 @@
  * Server data of the Network Planning screen (shared by its panels through the Vue Query cache): the recorded
  * site plans of the active project, the chosen plan and band, its run detail (grid layers) and classification.
  */
-import { computed } from 'vue'
+import { useQuery } from '@tanstack/vue-query'
+import { computed, type Ref } from 'vue'
 
 import { useListSitePlans } from '@/api/generated/analysis/analysis'
+import type { GridMeta } from '@/api/generated/model'
+import { api } from '@/api/http'
 import { useGetPresentation } from '@/api/generated/catalog/catalog'
 import { useGetRun, useListRuns } from '@/api/generated/runs/runs'
 import { useListStudyAreas } from '@/api/generated/study-areas/study-areas'
@@ -45,4 +48,31 @@ export function usePlanningData() {
   const colors = computed(() => (presentation.data.value?.scenario_colors ?? {}) as Record<string, string>)
 
   return { plans, areas, area, areaPlans, otherPlans, otherAreas, plan, band, roofs, sites, criterion, runs, classification, runId, run, runCarrier, presentation, colors }
+}
+
+/**
+ * A planning grid: a plan's final map (bns.app.planning.final_layer: the recorded arrays, uncovered as the core
+ * defines it) or a re-evaluation from the cache, as metadata plus the Float32 cells (indoor cells NaN).
+ */
+export type PlanGridSource = { kind: 'final'; run: string; carrier: string; layer: string } | { kind: 'reevaluation'; id: string; layer: string }
+
+export function planGridUrl(s: PlanGridSource): string {
+  return s.kind === 'final'
+    ? `/api/v1/planning/plans/${encodeURIComponent(s.run)}/final/${encodeURIComponent(s.carrier)}/${encodeURIComponent(s.layer)}`
+    : `/api/v1/planning/reevaluations/${encodeURIComponent(s.id)}/grids/${encodeURIComponent(s.layer)}`
+}
+
+export function usePlanGrid(source: Ref<PlanGridSource | null>) {
+  return useQuery({
+    queryKey: ['plan-grid', computed(() => (source.value ? planGridUrl(source.value) : null))],
+    enabled: computed(() => !!source.value),
+    ...FOREVER,
+    retry: false,
+    queryFn: async ({ signal }) => {
+      const base = planGridUrl(source.value!)
+      const [meta, bin] = await Promise.all([api.get<GridMeta>(`${base}/meta`, { masked: true }, signal), api.binary(`${base}?masked=true`, signal)])
+      if (bin.data.byteLength !== meta.bytes) throw new Error(`grid size ${bin.data.byteLength} ≠ ${meta.bytes}`)
+      return { meta, values: new Float32Array(bin.data) }
+    },
+  })
 }

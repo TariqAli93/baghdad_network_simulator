@@ -121,18 +121,25 @@ def validation_class(root: Path, scope: dict | None, *, profile: str | None) -> 
     the same profile (cell size, rays), scene and backend. Anything else: Validation Pending."""
     from bns.analysis import readiness
     from bns.analysis import validation_scope as vs
-    from bns.propagation.engine_settings import backend_of
 
     if not scope:
         return PENDING
     k = vs.key(scope)
     matlab = any(e["passes"] and e["scope_key"] == k for e in readiness.matlab_evidence(root))
-    conv = readiness.convergence_record(root, profile)
-    converged = bool(conv) and conv.get("scene_fingerprint") == scope["scene_fingerprint"] \
+    converged = convergence_matches(readiness.convergence_record(root, profile), scope)
+    return VALIDATED if matlab and converged else PENDING
+
+
+def convergence_matches(conv: dict | None, scope: dict | None) -> bool:
+    """An accepted convergence record covers this propagation scope: same scene, backend, cell size and rays."""
+    from bns.propagation.engine_settings import backend_of
+
+    if not conv or not scope:
+        return False
+    return conv.get("scene_fingerprint") == scope["scene_fingerprint"] \
         and conv.get("backend", "cpu") == backend_of(scope["engine"]) \
         and float(conv.get("cell_size_m") or -1) == scope["grid"]["cell_size_m"] \
         and int(float(conv.get("rays_per_site") or -1)) == scope["rays_per_site"]
-    return VALIDATED if matlab and converged else PENDING
 
 
 def classify(root: Path, overrides: dict | None, quality: dict | None, *, study_district: bool,

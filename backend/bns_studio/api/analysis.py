@@ -1,23 +1,42 @@
-"""Evidence pages: saved site plans and validation records (no new calculation).
+"""Network Planning and Analysis (Comparison, Scientific Validation): saved site plans, their re-evaluation from the
+path-gain cache, automatic planning of a Studio design, comparison of runs and the validation records.
 
-Site plans are the SINR greedy over physical sites (scripts/plan_sites.py): a greedy selection, never a
-claimed minimum site count. Validation categories stay separate: model-to-model (TR 38.901, executed),
-MATLAB (case packages prepared; compared only where a comparison file exists), field measurements (none).
+Every value is recorded by a run or computed by a `bns` function (services/planning.py, services/analysis.py); nothing
+is traced. Site plans are the SINR greedy over physical sites (scripts/plan_sites.py): a greedy selection, never a
+claimed minimum site count. Threshold, load and target overrides are labelled sensitivity cases. Validation categories
+stay separate: model-to-model (TR 38.901, executed), engine experiments, MATLAB (case packages prepared; compared
+only where a comparison file exists; an import marks nothing validated by itself), field measurements (none).
 """
 
 from __future__ import annotations
 
-import csv
 from pathlib import Path
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, File, Form, Query, Request, Response, UploadFile
 from pydantic import BaseModel, Field
 
 from bns import i18n
 from bns.analysis import readiness
 from bns.app import evidence, results
-from bns_studio.api.common import as_text, finite, read_json, read_yaml, root
+from bns_studio.api import runs as runs_api
+from bns_studio.api.common import (
+    CARRIER_ID,
+    LAYER_ID,
+    RUN_ID,
+    ClassificationOut,
+    as_text,
+    checked,
+    classification_out,
+    etagged,
+    finite,
+    read_json,
+    read_yaml,
+    root,
+)
+from bns_studio.errors import ApiError
+from bns_studio.services import analysis as an
+from bns_studio.services import planning as pl
 
 # recorded English status texts are translated by the core's catalogue, never re-translated in the browser
 _AR = i18n.translator("ar")
@@ -32,6 +51,8 @@ class SitePlanRow(BaseModel):
     run: str
     scenario_id: str
     scenario: str
+    area: str | None = None
+    variant: str | None = None
     frequency_ghz: float
     threshold_db: float | None
     load: float | None
@@ -73,6 +94,8 @@ class PlanBand(BaseModel):
     evaluations: int | None
     degrading_additions: list[Any]
     all_candidates_reference: dict[str, Any] | None
+    uncovered_outdoor_cells: int | None = None
+    final: dict[str, Any] | None = Field(None, description="the recorded radio summary of the final selection")
 
 
 class SitePlan(BaseModel):
@@ -87,12 +110,317 @@ class SitePlan(BaseModel):
     bands: list[PlanBand]
     candidate_roofs: dict[str, Any] | None = Field(description="candidates.geojson (WGS84 points) when present")
     history_label: str | None = Field(description="the label line selection_history.csv recorded")
+    candidate_rule: dict[str, Any] | None = None
+    objective: str | None = None
+    overrides_for_sensitivity: dict[str, Any] = Field(default_factory=dict)
+    threshold_db: float | None = None
+    load: float | None = None
+    timing: dict[str, Any] | None = None
+    classification: ClassificationOut | None = None
 
 
 class PlanningOut(BaseModel):
     rows: list[SitePlanRow]
     plans: list[SitePlan]
     note: str
+
+
+class HistoryRow(BaseModel):
+    scenario: str
+    step: int
+    candidate: str
+    coverage_if_added: float
+    coverage_before: float
+    change: float
+    selected: bool
+
+
+class PlanHistory(BaseModel):
+    run_id: str
+    recorded_label: str | None
+    rows: list[HistoryRow] = Field(description="every candidate evaluated at every step (selection_history.csv)")
+    file: str | None
+
+
+class FrequencyPoint(BaseModel):
+    scenario_id: str
+    frequency_ghz: float
+    sites: int
+    coverage: float | None
+    target: float | None
+    stopped_because: str | None
+    stopped_because_ar: str | None
+    site_density_per_km2: float | None
+
+
+class FrequencySeries(BaseModel):
+    run: str
+    area: str | None
+    variant: str | None
+    threshold_db: float | None
+    load: float | None
+    sensitivity: bool = Field(description="the plan overrode threshold, target or load (a sensitivity case)")
+    candidates: int
+    profile: str
+    backend: str
+    label: str
+    method: str
+    points: list[FrequencyPoint]
+
+
+class SitesVsFrequency(BaseModel):
+    series: list[FrequencySeries]
+    method: str = Field(description="greedy, not a minimum")
+    note: str
+
+
+class Candidate(BaseModel):
+    candidate_id: str
+    building_id: str | None
+    roof_height_m: float | None
+    height_category: str | None
+    x: float | None
+    y: float | None
+    z: float | None
+
+
+class Reproduction(BaseModel):
+    exact: bool = Field(description="the recorded selection re-evaluated with the recorded values gives every recorded "
+                                    "number of the final network exactly")
+    differing: list[str]
+    compared: list[str]
+    error: str | None
+
+
+class ReevaluationDefaults(BaseModel):
+    run_id: str
+    kind: str
+    scenario: str
+    candidates: list[Candidate]
+    selected: list[str] = Field(description="the recorded selection (a network run: every site)")
+    target: float
+    interference_activity: float
+    coverage_threshold: float
+    coverage_after: list[float]
+    stopped_because: str | None
+    stopped_because_ar: str | None
+    recorded_overrides: dict[str, Any]
+    parameter_changes: dict[str, list[str]] = Field(description="values: changed since the run; states: approval "
+                                                                "state only")
+    ranges: dict[str, list[float]] = Field(description="the core's technical range of each value")
+    reproduction: Reproduction
+    classification: ClassificationOut
+    method: str
+
+
+class ReevaluateIn(BaseModel):
+    run_id: str
+    scenario: str
+    sites: list[str] = Field(description="candidate ids that transmit")
+    interference_activity: float
+    coverage_threshold: float
+    target: float
+
+
+class GreedySteps(BaseModel):
+    target: float
+    selected: list[str]
+    coverage_after: list[float]
+    target_reached: bool
+    stopped_because: str
+    stopped_because_ar: str | None
+    steps: list[dict[str, Any]]
+    degrading_additions: list[dict[str, Any]]
+    method: str
+
+
+class Reevaluation(BaseModel):
+    evaluation_id: str = Field(description="grids: /planning/reevaluations/{id}/grids/{layer}")
+    run_id: str
+    scenario: str
+    label: str
+    sites: list[str]
+    overrides: dict[str, float] = Field(description="values other than the recorded ones (a sensitivity case)")
+    sensitivity: bool
+    classification: ClassificationOut
+    network: dict[str, Any]
+    layers: list[str]
+    greedy: GreedySteps
+    config_changed: list[str]
+    method: str
+
+
+class DesignCarrierIn(BaseModel):
+    config: dict[str, Any] = Field(description="a Studio design (bns.app.experiments fields), saved or not")
+    carrier: str
+
+
+class AutoPlanIn(DesignCarrierIn):
+    target: float = Field(description="coverage target (share of outdoor cells)")
+    max_sites: int | None = Field(None, ge=1)
+
+
+class AutoPlanStatus(BaseModel):
+    carrier: str
+    available: bool = Field(description="more than one station transmits on the carrier (all switched on)")
+    candidates: list[str]
+    jobs: int
+    cached: int
+    missing: int
+    complete: bool
+    baseline_target: float | None = Field(description="the research-baseline coverage target")
+    ranges: dict[str, list[float]]
+    method: str
+
+
+class AutoPlan(BaseModel):
+    carrier_id: str
+    candidates: list[str]
+    selected: list[str] = Field(description="station ids in selection order")
+    coverage_after: list[float]
+    target: float
+    target_reached: bool
+    stopped_because: str
+    stopped_because_ar: str | None
+    steps: list[dict[str, Any]]
+    degrading_additions: list[dict[str, Any]]
+    traces: int
+    method: str
+    label: str
+    radio: dict[str, Any]
+    kept_stations: list[dict[str, Any]] = Field(description="the design's stations with exactly the plan switched on "
+                                                            "(bns.app.planning.keep_plan): what 'keep plan' stores")
+    note: str
+
+
+# ---------------------------------------------------------------- comparison models
+class BandRow(BaseModel):
+    scenario_id: str
+    scenario: str
+    frequency_ghz: float
+    bandwidth_mhz: float
+    status: str
+    coverage: float | None
+    rx_power_median_dbm: float | None
+    sinr_median_db: float | None
+    sinr_p5_db: float | None
+    rate_p5_mbps: float | None
+    rate_median_mbps: float | None
+    rate_3gpp_p5_mbps: float | None
+    rate_3gpp_median_mbps: float | None
+    run: str
+    label: str
+    generation: str | None
+    candidate_6g: bool
+    custom: bool
+    preset: str
+
+
+class RunBands(BaseModel):
+    run_id: str
+    kind: str
+    rows: list[BandRow]
+    candidate_6g: bool
+    classification: ClassificationOut
+    note: str
+
+
+class ComparisonCdf(BaseModel):
+    run_id: str
+    carrier: str
+    metric: str
+    unit: str
+    x: list[float]
+    f: list[float]
+    outdoor_cells: int
+    points: int
+    floored: int = Field(description="cells without a value put at the SINR floor")
+    dropped: int = Field(description="cells left out (rates of zero, for a logarithmic axis)")
+    non_finite: int
+    subsampled: bool
+    rule: str
+    method: str
+
+
+class NetworkCarrier(BaseModel):
+    carrier: str
+    label: str | None
+    frequency_hz: float
+    network_coverage: float | None
+    sites_alone: list[dict[str, Any]]
+    additions_that_lowered_coverage: list[Any]
+    growth: list[dict[str, Any]]
+
+
+class RunNetwork(BaseModel):
+    run_id: str
+    kind: str
+    available: bool = Field(description="a multi-site run with more than one site")
+    sites: list[str]
+    carriers: list[NetworkCarrier]
+    note: str | None = None
+
+
+class ComparePair(BaseModel):
+    reference: str
+    other: str
+    differences: list[str] = Field(description="bns.app.results.differences (COMPARABLE fields)")
+    comparable: bool
+    same_sites: bool
+    same_grid: bool
+
+
+class CompareRun(BaseModel):
+    run_id: str
+    kind: str
+    created_utc: str | None
+    classification: ClassificationOut
+    invalid: str | None
+    bands: list[BandRow]
+
+
+class Comparison(BaseModel):
+    reference: str
+    fields: list[str]
+    pairs: list[ComparePair]
+    comparable: bool
+    runs: list[CompareRun]
+    note: str
+
+
+class DifferenceInfo(BaseModel):
+    a: str
+    b: str
+    carrier_a: str
+    carrier_b: str
+    layer: str
+    limit: float = Field(description="symmetric colour limit: the 99th percentile of |B - A|, at least 0.1")
+    finite: int
+    no_path: int
+    only_one: int
+    differences: list[str]
+    same_sites: bool
+    percentile: int
+    min_limit: float
+    method: str
+
+
+class DifferenceMeta(BaseModel):
+    meta: runs_api.GridMeta
+    info: DifferenceInfo
+
+
+class SensitivityAnalyses(BaseModel):
+    analyses: list[dict[str, Any]]
+    method: str
+
+
+class HeightSensitivity(BaseModel):
+    analyses: list[dict[str, Any]]
+
+
+class Limitations(BaseModel):
+    items: list[dict[str, str]]
 
 
 # ---------------------------------------------------------------- validation models
@@ -160,34 +488,118 @@ class ValidationOut(BaseModel):
     field_measurements: str = "none"
 
 
-# ---------------------------------------------------------------- planning
-def _steps(path: Path) -> tuple[dict[str, list[SelectionStep]], str | None]:
-    if not path.is_file():
-        return {}, None
-    with open(path, newline="", encoding="utf-8") as f:
-        lines = f.read().splitlines()
-    label = next((ln.lstrip("# ").strip() for ln in lines if ln.startswith("#")), None)
+class EngineExperiment(BaseModel):
+    id: str
+    experiment: str
+    recorded: bool
+    passed: bool | None
+    note: str
+    path: str
+
+
+class EngineExperiments(BaseModel):
+    experiments: list[EngineExperiment]
+    note: str
+
+
+class RecordedNote(BaseModel):
+    path: str
+    folder: str
+    file: str
+    blocks: list[dict[str, Any]] = Field(description="the recorded Markdown as blocks (heading, paragraph, list, "
+                                                     "table)")
+
+
+class ValidationRecords(BaseModel):
+    near_site: list[RecordedNote]
+    antenna_placement: list[RecordedNote]
+    backend_agreement: list[RecordedNote]
+    convergence: list[RecordedNote]
+
+
+class Tr38901Cells(BaseModel):
+    folder: str
+    groups: list[dict[str, Any]]
+    note: str
+
+
+class ScopeRow(BaseModel):
+    run_id: str
+    kind: str
+    created_utc: str | None
+    key: str = Field(description="bns.analysis.validation_scope.key of the run's propagation scope ('' when none)")
+    has_scope: bool
+    validation: str = Field(description="what the evidence gives now (classification.validation_class)")
+    recorded_validation: str
+    validated: bool = Field(description="the run's recorded result is Validated Research Results")
+    result: str
+    missing: list[str]
+    matlab_same_scope: list[str]
+    convergence_same_scope: bool
+    profile: str | None
+
+
+class Scopes(BaseModel):
+    runs: list[ScopeRow]
+    note: str
+
+
+class RunScope(BaseModel):
+    run_id: str
+    scope: dict[str, Any] | None
+    key: str
+    matlab: list[dict[str, Any]]
+    convergence: dict[str, Any]
+    validation: str
+    recorded_validation: str
+    validated: bool
+    missing: list[str]
+    result: str
+    classification: ClassificationOut
+
+
+class MatlabExportIn(BaseModel):
+    folder: str = Field(description="a TR 38.901 comparison folder (outputs/validation/tr38901-*)")
+    scenario: Literal["UMa", "UMi"] = "UMa"
+    per_class: int = Field(100, ge=1, le=1000)
+
+
+class MatlabComparison(BaseModel):
+    case: str
+    rows: int
+    comparison: dict[str, Any]
+    markdown: list[dict[str, Any]]
+    b1: dict[str, Any]
+    source_run: str | None
+    scope_key: str
+    has_scope: bool
+    recorded: bool
+    statement: str
+
+
+# ---------------------------------------------------------------- planning: saved plans
+def _steps(rows: list[dict]) -> dict[str, list[SelectionStep]]:
     out: dict[str, list[SelectionStep]] = {}
-    for row in csv.DictReader(ln for ln in lines if not ln.startswith("#")):
-        if str(row.get("selected", "")).strip() != "1":
-            continue
-        out.setdefault(row["scenario"], []).append(SelectionStep(
-            step=int(row["step"]), candidate=row["candidate"], coverage_before=float(row["coverage_before"]),
-            coverage_after=float(row["coverage_if_added"]), change=float(row["change"])))
+    for r in rows:
+        if r["selected"]:
+            out.setdefault(r["scenario"], []).append(SelectionStep(
+                step=r["step"], candidate=r["candidate"], coverage_before=r["coverage_before"],
+                coverage_after=r["coverage_if_added"], change=r["change"]))
     for steps in out.values():
         steps.sort(key=lambda s: s.step)
-    return out, label
+    return out
 
 
 @router.get("/planning/plans", response_model=PlanningOut)
 def list_site_plans(request: Request) -> PlanningOut:
     base = root(request)
-    rows = [SitePlanRow(**r) for r in evidence.site_plans(base)]
+    rows = evidence.site_plans(base)
     plans = []
     for run in evidence.valid_runs(base):
         if run.kind != "site_plan":
             continue
-        steps, label = _steps(run.path / "selection_history.csv")
+        history, label = pl.history_rows(run.path / "selection_history.csv")
+        steps = _steps(history)
         bands = []
         for sc in run.scenarios:
             r = (run.summary.get("results") or {}).get(sc["id"]) or {}
@@ -201,16 +613,208 @@ def list_site_plans(request: Request) -> PlanningOut:
                 site_density_per_km2=r.get("site_density_per_km2"), selected=list(r.get("selected") or []),
                 coverage_after=[float(v) for v in r.get("coverage_after") or []], steps=steps.get(sc["id"], []),
                 evaluations=r.get("evaluations"), degrading_additions=list(r.get("degrading_additions") or []),
-                all_candidates_reference=r.get("all_candidates_reference")))
+                all_candidates_reference=r.get("all_candidates_reference"),
+                uncovered_outdoor_cells=r.get("uncovered_outdoor_cells"),
+                final=finite(r.get("final"))[0] if r.get("final") else None))
         geo = run.path / "candidates.geojson"
-        area = run.manifest.get("area") or {}
+        m = run.manifest
+        area = m.get("area") or {}
+        own = next((x for x in rows if x["run"] == run.run_id), None)
         plans.append(SitePlan(run_id=run.path.name, label=run.label, area=area.get("name"), variant=area.get("variant"),
-                              profile=(run.manifest.get("profile") or {}).get("name"), backend=run.backend,
-                              candidates=len(run.sites), created_utc=run.manifest.get("created_utc"), bands=bands,
+                              profile=(m.get("profile") or {}).get("name"), backend=run.backend,
+                              candidates=len(run.sites), created_utc=m.get("created_utc"), bands=bands,
                               candidate_roofs=finite(read_json(geo))[0] if geo.is_file() else None,
-                              history_label=label))
-    return PlanningOut(rows=rows, plans=plans,
+                              history_label=label, candidate_rule=m.get("candidate_rule"), objective=m.get("objective"),
+                              overrides_for_sensitivity=m.get("overrides_for_sensitivity") or {},
+                              threshold_db=own["threshold_db"] if own else None, load=own["load"] if own else None,
+                              timing=m.get("timing"),
+                              classification=classification_out(run.classification)))
+    return PlanningOut(rows=[SitePlanRow(**r) for r in rows], plans=plans,
                        note="greedy SINR selection over the candidate roofs: a sufficient set, never a minimum")
+
+
+@router.get("/planning/plans/{run_id}/history", response_model=PlanHistory)
+def get_plan_history(run_id: str, request: Request) -> PlanHistory:
+    """Every candidate the greedy evaluated at every step (selection_history.csv), as recorded."""
+    return PlanHistory(**pl.history(root(request), run_id))
+
+
+@router.get("/planning/plans/{run_id}/history.csv", response_class=Response,
+            responses={200: {"content": {"text/csv": {"schema": {"type": "string", "format": "binary"}}},
+                             "description": "selection_history.csv exactly as recorded"}})
+def get_plan_history_file(run_id: str, request: Request) -> Response:
+    body = pl.history_file(root(request), run_id)
+    return Response(content=body, media_type="text/csv; charset=utf-8",
+                    headers={"Content-Disposition": 'attachment; filename="selection_history.csv"'})
+
+
+@router.get("/planning/sites-vs-frequency", response_model=SitesVsFrequency)
+def get_sites_vs_frequency(request: Request) -> SitesVsFrequency:
+    """Sites the SINR greedy selected against frequency, one series per saved plan (threshold, load, variant)."""
+    return SitesVsFrequency(**pl.sites_vs_frequency(root(request)))
+
+
+def _grid_response(request: Request, g: dict) -> Response:
+    meta: runs_api.GridMeta = g["meta"]
+    return etagged(request, g["payload"], media_type="application/octet-stream", cache_control="private, max-age=3600",
+                   headers={"X-Grid-Shape": f"{meta.shape[0]},{meta.shape[1]}", "X-Grid-Sha256": meta.sha256,
+                            "X-Grid-Dtype": "float32", "X-Grid-Row-Order": "south_to_north"})
+
+
+_BINARY = runs_api._binary("raw float32 little-endian, [ny, nx], rows south to north", "X-Grid-Dtype",
+                           "X-Grid-Row-Order")
+
+
+def _final(request: Request, run_id: str, carrier: str, layer: str, masked: bool) -> dict:
+    checked(run_id, RUN_ID, "run")
+    checked(carrier, CARRIER_ID, "carrier")
+    checked(layer, LAYER_ID, "layer")
+    return pl.final_grid(root(request), run_id, carrier, layer, masked)
+
+
+@router.get("/planning/plans/{run_id}/final/{carrier}/{layer}/meta", response_model=runs_api.GridMeta)
+def get_plan_final_grid_meta(run_id: str, carrier: str, layer: str, request: Request,
+                             masked: bool = runs_api.MASKED) -> runs_api.GridMeta:
+    """A final map of a plan or network run: covered, uncovered (bns.app.planning.final_layer), sinr_db,
+    serving_site (index into the selected sites in selection order)."""
+    return _final(request, run_id, carrier, layer, masked)["meta"]
+
+
+@router.get("/planning/plans/{run_id}/final/{carrier}/{layer}", response_class=Response, responses={200: _BINARY})
+def get_plan_final_grid(run_id: str, carrier: str, layer: str, request: Request,
+                        masked: bool = runs_api.MASKED) -> Response:
+    return _grid_response(request, _final(request, run_id, carrier, layer, masked))
+
+
+# ---------------------------------------------------------------- planning: re-evaluation from the cache
+@router.get("/planning/runs/{run_id}/reevaluation/{carrier}", response_model=ReevaluationDefaults)
+def get_reevaluation_defaults(run_id: str, carrier: str, request: Request) -> ReevaluationDefaults:
+    """Where a re-evaluation starts (bns.app.planning.defaults: the recorded selection, target, load, threshold;
+    nothing assumed), the candidates, parameter changes since the run, and whether the recorded selection reproduces
+    the recorded final network exactly from the cache. 409 not_reevaluable when a trace is missing."""
+    checked(carrier, CARRIER_ID, "carrier")
+    return ReevaluationDefaults(**pl.reevaluation_defaults(root(request), run_id, carrier))
+
+
+@router.post("/planning/reevaluate", response_model=Reevaluation)
+def reevaluate_plan(body: ReevaluateIn, request: Request) -> Reevaluation:
+    """The network of the chosen sites and the SINR greedy with these values (bns.app.planning.evaluate, greedy),
+    from the cached path gain only. Values other than the recorded ones are a labelled sensitivity case."""
+    checked(body.scenario, CARRIER_ID, "carrier")
+    return Reevaluation(**pl.reevaluate(root(request), body.run_id, body.scenario, body.sites,
+                                        interference_activity=body.interference_activity,
+                                        coverage_threshold=body.coverage_threshold, target=body.target))
+
+
+def _reevaluation(request: Request, evaluation_id: str, layer: str, masked: bool) -> dict:
+    if not evaluation_id.isalnum() or len(evaluation_id) != 64:
+        raise ApiError(404, "not_found", f"No re-evaluation {evaluation_id!r}")
+    checked(layer, LAYER_ID, "layer")
+    return pl.reevaluation_grid(root(request), evaluation_id, layer, masked)
+
+
+@router.get("/planning/reevaluations/{evaluation_id}/grids/{layer}/meta", response_model=runs_api.GridMeta)
+def get_reevaluation_grid_meta(evaluation_id: str, layer: str, request: Request,
+                               masked: bool = runs_api.MASKED) -> runs_api.GridMeta:
+    return _reevaluation(request, evaluation_id, layer, masked)["meta"]
+
+
+@router.get("/planning/reevaluations/{evaluation_id}/grids/{layer}", response_class=Response,
+            responses={200: _BINARY})
+def get_reevaluation_grid(evaluation_id: str, layer: str, request: Request,
+                          masked: bool = runs_api.MASKED) -> Response:
+    return _grid_response(request, _reevaluation(request, evaluation_id, layer, masked))
+
+
+# ---------------------------------------------------------------- planning: automatic planning of a design
+@router.post("/planning/auto/status", response_model=AutoPlanStatus)
+def get_auto_plan_status(body: DesignCarrierIn, request: Request) -> AutoPlanStatus:
+    """Whether the design can be planned on the carrier from the cache (more than one transmitter; every trace of
+    every station, overlapping carriers included, cached) and the research-baseline coverage target."""
+    checked(body.carrier, CARRIER_ID, "carrier")
+    return AutoPlanStatus(**pl.auto_status(root(request), body.config, body.carrier))
+
+
+@router.post("/planning/auto", response_model=AutoPlan)
+def auto_plan_design(body: AutoPlanIn, request: Request) -> AutoPlan:
+    """The workspace's automatic planning: the interference-aware SINR greedy over every station of the design
+    (bns.app.planning.plan_design), from the path-gain cache only; 409 traces_missing with the counts otherwise (no
+    tracing). kept_stations is the design with exactly the plan switched on. Nothing is saved."""
+    checked(body.carrier, CARRIER_ID, "carrier")
+    return AutoPlan(**pl.auto_plan(root(request), body.config, body.carrier, body.target, body.max_sites))
+
+
+# ---------------------------------------------------------------- comparison
+@router.get("/analysis/runs/{run_id}/bands", response_model=RunBands)
+def get_run_bands(run_id: str, request: Request) -> RunBands:
+    """The band table of a run (bns.app.evidence.band_table: recorded summaries, never recomputed)."""
+    return RunBands(**an.bands(root(request), run_id))
+
+
+@router.get("/analysis/runs/{run_id}/cdf/{carrier}/{metric}", response_model=ComparisonCdf)
+def get_comparison_cdf(run_id: str, carrier: str, metric: str, request: Request) -> ComparisonCdf:
+    """The comparison CDF over the outdoor cells (bns.app.results.comparison_cdf): SINR with unreached cells at the
+    floor, rates positive only for a logarithmic axis; at most 512 points at evenly spaced ranks."""
+    return ComparisonCdf(**an.cdf(root(request), run_id, carrier, metric))
+
+
+@router.get("/analysis/runs/{run_id}/network", response_model=RunNetwork)
+def get_run_network(run_id: str, request: Request) -> RunNetwork:
+    """The network against each site alone, the additions that lowered coverage and the coverage growth in the
+    given order, as the multi-site run recorded them."""
+    return RunNetwork(**an.network(root(request), run_id))
+
+
+@router.get("/analysis/compare", response_model=Comparison)
+def compare_runs(request: Request, runs: str = Query(..., description="comma-separated run ids; the first is the "
+                                                                       "reference")) -> Comparison:
+    """Whether runs are the same experiment (bns.app.results.differences over COMPARABLE), same sites and grid, and
+    each run's band table for metric vs frequency."""
+    ids = [r.strip() for r in runs.split(",") if r.strip()]
+    for r in ids:
+        checked(r, RUN_ID, "run")
+    return Comparison(**an.compare(root(request), ids))
+
+
+def _diff(request: Request, a: str, b: str, carrier_a: str, carrier_b: str, layer: str) -> dict:
+    for c in (carrier_a, carrier_b):
+        checked(c, CARRIER_ID, "carrier")
+    checked(layer, LAYER_ID, "layer")
+    return an.difference(root(request), a, carrier_a, b, carrier_b, layer)
+
+
+@router.get("/analysis/difference/meta", response_model=DifferenceMeta)
+def get_difference_meta(request: Request, a: str, b: str, carrier_a: str, carrier_b: str,
+                        layer: str = "sinr_db") -> DifferenceMeta:
+    """How to read the A/B difference grid B - A (bns.app.results.difference_map) and its symmetric colour limit;
+    409 grids_differ when the receiver grids are not recorded identically, 422 for a layer that is not in dB."""
+    g = _diff(request, a, b, carrier_a, carrier_b, layer)
+    return DifferenceMeta(meta=g["meta"], info=DifferenceInfo(**g["info"]))
+
+
+@router.get("/analysis/difference", response_class=Response, responses={200: _BINARY})
+def get_difference_grid(request: Request, a: str, b: str, carrier_a: str, carrier_b: str,
+                        layer: str = "sinr_db") -> Response:
+    return _grid_response(request, _diff(request, a, b, carrier_a, carrier_b, layer))
+
+
+@router.get("/analysis/sensitivity", response_model=SensitivityAnalyses)
+def get_sensitivity(request: Request) -> SensitivityAnalyses:
+    """Recorded threshold x load sweeps (scripts/run_sensitivity.py): coverage vs threshold per load, all sites and
+    site 1 alone, the reference threshold from the record."""
+    return SensitivityAnalyses(**finite(an.sensitivity(root(request)))[0])
+
+
+@router.get("/analysis/height-sensitivity", response_model=HeightSensitivity)
+def get_height_sensitivity(request: Request) -> HeightSensitivity:
+    """Recorded height-model comparisons (scripts/run_height_sensitivity.py), with their own (path-loss) criterion."""
+    return HeightSensitivity(**an.height_sensitivity(root(request)))
+
+
+@router.get("/analysis/limitations", response_model=Limitations)
+def get_limitations() -> Limitations:
+    """The general limitations every comparison is read with (bns.i18n limitations.general, Arabic and English)."""
+    return Limitations(**an.limitations())
 
 
 # ---------------------------------------------------------------- validation
@@ -265,3 +869,63 @@ def get_validation(request: Request) -> ValidationOut:
         b1=B1Criterion(decision=" ".join(str(b1.get("decision", "")).split()),
                        los_median_abs_tolerance_db=float(tol) if tol is not None else None, status=b1.get("status"),
                        approved_on=[as_text(d) for d in approved]))
+
+
+@router.get("/validation/engine", response_model=EngineExperiments)
+def get_engine_experiments(request: Request) -> EngineExperiments:
+    """The Phase 0 engine experiments E1-E5 as recorded (a missing record says so)."""
+    return EngineExperiments(**an.engine(root(request)))
+
+
+@router.get("/validation/records", response_model=ValidationRecords)
+def get_validation_records(request: Request) -> ValidationRecords:
+    """Recorded notes: near-site diagnosis, antenna placement, CPU/GPU agreement and ray-count convergence."""
+    return ValidationRecords(**an.records(root(request)))
+
+
+@router.get("/validation/tr38901/{folder}/cells", response_model=Tr38901Cells)
+def get_tr38901_cells(folder: str, request: Request) -> Tr38901Cells:
+    """Traced and TR 38.901 path loss against distance (cells.csv of a saved comparison): its figures' data."""
+    checked(folder, RUN_ID, "comparison")
+    return Tr38901Cells(**finite(an.tr38901_cells(root(request), folder))[0])
+
+
+@router.get("/validation/scopes", response_model=Scopes)
+def list_validation_scopes(request: Request) -> Scopes:
+    """The propagation scope and validation evidence of every saved run (bns.analysis.validation_scope)."""
+    return Scopes(**an.scopes(root(request)))
+
+
+@router.get("/validation/scopes/{run_id}", response_model=RunScope)
+def get_validation_scope(run_id: str, request: Request) -> RunScope:
+    return RunScope(**an.scope(root(request), run_id))
+
+
+@router.post("/validation/matlab/export", response_class=Response,
+             responses={200: {"content": {"application/zip": {"schema": {"type": "string", "format": "binary"}}},
+                              "description": "the case package (scene.stl, case.json, receivers.csv, run_case.m, "
+                                             "README.md), built in a temporary folder"}})
+def export_matlab_case(body: MatlabExportIn, request: Request) -> Response:
+    """The MATLAB cross-check package of a TR 38.901 comparison (bns.validation.matlab_case.export_case), as a ZIP
+    download built in a temporary folder: nothing is written into the repository, MATLAB is not run here."""
+    checked(body.folder, RUN_ID, "comparison")
+    name, data = an.matlab_export(root(request), body.folder, body.scenario, body.per_class)
+    return Response(content=data, media_type="application/zip",
+                    headers={"Content-Disposition": f'attachment; filename="{name}.zip"'})
+
+
+@router.post("/validation/matlab/{case}/compare", response_model=MatlabComparison)
+async def compare_matlab_results(case: str, request: Request, file: Annotated[UploadFile, File()],
+                                 record: Annotated[bool, Form()] = False) -> MatlabComparison:
+    """MATLAB results (matlab_results.csv from run_case.m) compared with the case's Sionna values
+    (bns.validation.matlab_case.compare), the B1 check and the source run's scope. record=true writes the comparison
+    into the case folder as scripts/compare_matlab.py does (409 when one exists). Marks nothing validated by itself."""
+    limit = request.app.state.settings.max_upload_bytes
+    data = await file.read(limit + 1)
+    if len(data) > limit:
+        raise ApiError(413, "too_large", "The results file is too large.", {"limit_bytes": limit})
+    try:
+        text = data.decode("utf-8-sig")
+    except UnicodeDecodeError as exc:
+        raise ApiError(422, "results_invalid", "The results file is not UTF-8 text.") from exc
+    return MatlabComparison(**an.matlab_compare(root(request), case, text, record))

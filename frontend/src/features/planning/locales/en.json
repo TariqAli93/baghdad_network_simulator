@@ -1,6 +1,6 @@
 {
   "plans": "Site-plan runs",
-  "noPlans": "No site-plan run for this project. Plans are recorded by scripts/plan_sites.py; planning from the studio arrives in phase 3.",
+  "noPlans": "No site-plan run for this project. Plans are recorded by scripts/plan_sites.py (the SINR greedy over rooftop candidates).",
   "otherAreas": "Plans in other projects: {n}",
   "noPlanSelected": "Choose a plan run.",
   "candidates": "Candidate roofs: {n}",
@@ -62,5 +62,99 @@
     "degradingItem": "step {step}:",
     "noneLowered": "No evaluated addition lowered coverage in this band."
   },
-  "switchProject": "Show this project"
+  "switchProject": "Show this project",
+  "drawer": {
+    "label": "Planning results",
+    "curve": "Greedy curve and steps",
+    "history": "Selection history",
+    "frequency": "Sites vs frequency",
+    "reevaluate": "Re-evaluate from the cache"
+  },
+  "rule": {
+    "title": "Candidate rule",
+    "minHeight": "Minimum roof height",
+    "spacing": "Minimum spacing",
+    "categories": "Height categories",
+    "mast": "Mast above roof",
+    "position": "Antenna position",
+    "maxCandidates": "At most",
+    "objective": "Objective",
+    "overrides": "Sensitivity overrides",
+    "none": "none",
+    "timing": "Trace / selection time"
+  },
+  "history": {
+    "title": "Every candidate evaluated at every step",
+    "evaluated": "Coverage with each candidate (chosen one framed)",
+    "note": "As recorded in selection_history.csv: the coverage the whole network would have with each candidate added; red values lowered coverage."
+  },
+  "freq": {
+    "title": "Sites selected vs frequency",
+    "method": "greedy, not a minimum",
+    "case": "threshold {threshold} dB, load {load}",
+    "sensitivity": "sensitivity case",
+    "plan": "Plan",
+    "note": "Greedy over each plan's saved candidates (a heuristic, never a minimum site count). “no candidate raises coverage” is a local stall, not proof that the target is unreachable."
+  },
+  "reeval": {
+    "title": "Re-evaluation settings",
+    "result": "Re-evaluation result",
+    "refused": "Re-evaluation refused: {message}",
+    "reproduced": "The recorded selection reproduces all {n} recorded numbers of the final network exactly from the cache.",
+    "notReproduced": "The recorded selection does not reproduce the recorded network: {items}",
+    "valuesChanged": "Radio values changed since the run: {items}. Results may differ from the recorded ones.",
+    "statesChanged": "{n} parameters changed approval state only since the run (values unchanged).",
+    "sites": "Transmitting sites",
+    "load": "Load (interference activity)",
+    "threshold": "SINR threshold",
+    "target": "Coverage target",
+    "ranges": "Ranges of the core: load {load}, threshold {threshold} dB, target {target}.",
+    "sensitivityNote": "A value other than the recorded one: the result is a sensitivity case.",
+    "run": "Re-evaluate",
+    "reset": "Recorded values",
+    "invalid": "Choose at least one site and values inside the ranges.",
+    "none": "Re-evaluate to see the network of the chosen sites and the greedy with these values.",
+    "cacheLabel": "evaluated from the cache (not a saved run)",
+    "isSensitivity": "Sensitivity case: {items}",
+    "coverage": "Coverage",
+    "sinr": "Median SINR",
+    "rateP5": "5th-pct rate",
+    "interference": "Interference-limited",
+    "onMap": "Show this re-evaluation on the map",
+    "greedy": "SINR greedy with these values",
+    "mapNote": "Re-evaluation from the cache (not a saved run)"
+  },
+  "auto": {
+    "title": "Automatic planning",
+    "fromCache": "from the cache",
+    "heuristic": "SINR greedy over the design's stations (every station a candidate, every other sector interferes): a heuristic, never a minimum site count.",
+    "noDesign": "No design or carrier.",
+    "statusFailed": "The planning state could not be read: {message}",
+    "needsTwo": "Needs more than one station transmitting on this carrier.",
+    "missing": "{missing} of {jobs} traces are not in the cache: simulate the stations first. Automatic planning reads the cache only and never traces.",
+    "target": "Coverage target",
+    "targetRange": "Between {min} and {max}",
+    "run": "Plan from the cache",
+    "candidates": "Candidates: {n}",
+    "cached": "traces cached: {n}",
+    "baselineTarget": "research baseline target",
+    "selected": "Selected (in order)",
+    "coverageAfter": "Coverage after each addition",
+    "reached": "target reached",
+    "notReached": "target not reached",
+    "degrading": "Evaluated additions that would have lowered coverage: {n}",
+    "steps": "Selection steps ({n})",
+    "withEach": "Coverage with each station",
+    "keep": "Keep plan",
+    "keepNote": "switches on exactly these stations in the design",
+    "label": "evaluated from the cache (not a saved run)"
+  },
+  "layers": {
+    "covered": "Covered (final)",
+    "uncovered": "Uncovered outdoor cells",
+    "uncoveredYes": "uncovered outdoor cell",
+    "uncoveredNo": "covered",
+    "sinr_db": "SINR (final)",
+    "serving_site": "Serving site"
+  }
 }

@@ -222,3 +222,61 @@ def cdf(values: np.ndarray, floor: float | None = None) -> tuple[np.ndarray, np.
         v = np.where(np.isfinite(v), v, floor)
     v = np.sort(v[np.isfinite(v)])
     return v, np.arange(1, v.size + 1) / max(v.size, 1)
+
+
+# ---------------------------------------------------------------- comparison of runs (Analysis screen)
+SINR_CDF_FLOOR_DB = -40.0          # unreached outdoor cells enter the SINR curve here (app/views/comparison.py:57)
+RATE_METRICS = ("rate_bps", "rate_3gpp_bps")
+DIFFERENCE_LAYERS = ("rx_power_dbm", "sinr_db", "interference_dbm", "path_gain_db")   # dB layers: B - A is a ratio
+DIFF_PERCENTILE = 99               # colour range of a difference map: this percentile of |B - A| ...
+DIFF_MIN_LIMIT = 0.1               # ... and never narrower than this (dB); 1 dB when no cell has a value
+
+
+def comparison_cdf(values: np.ndarray, metric: str) -> dict:
+    """The CDF the comparison draws over a run's outdoor cells (app/views/comparison.py:51-65): SINR with unreached
+    cells at SINR_CDF_FLOOR_DB; rates for a logarithmic axis, positive rates only, each point keeping its share of all
+    finite cells (so the curve starts at the share of cells without a rate); any other metric as recorded."""
+    v = np.asarray(values, dtype=float).ravel()
+    non_finite = int((~np.isfinite(v)).sum())
+    if metric == "sinr_db":
+        x, f = cdf(v, floor=SINR_CDF_FLOOR_DB)
+        return {"x": x, "f": f, "floored": non_finite, "dropped": 0, "non_finite": non_finite,
+                "rule": f"cells without a value at {SINR_CDF_FLOOR_DB:g} dB"}
+    x, f = cdf(v, floor=None)
+    if metric in RATE_METRICS:
+        keep = x > 0
+        return {"x": x[keep], "f": f[keep], "floored": 0, "dropped": int((~keep).sum()), "non_finite": non_finite,
+                "rule": "positive rates only (logarithmic axis); shares of all cells with a value"}
+    return {"x": x, "f": f, "floored": 0, "dropped": 0, "non_finite": non_finite,
+            "rule": "cells with a value (others left out)"}
+
+
+def site_positions(run: Run, scenario_id: str | None = None) -> list[tuple[float, float, float]]:
+    """Transmitting site positions of a run's carrier (default: its first), rounded to 0.1 m and sorted."""
+    sid = scenario_id or run.scenarios[0]["id"]
+    return sorted((round(float(s["x"]), 1), round(float(s["y"]), 1), round(float(s["z"]), 1)) for s in run.sites_for(sid))
+
+
+def same_sites(a: Run, b: Run) -> bool:
+    """Two runs use identical station locations (app/views/comparison.py:127-130)."""
+    return site_positions(a) == site_positions(b)
+
+
+def grids_comparable(a: Run, b: Run) -> bool:
+    """The receiver grids are recorded identically: only then are maps compared cell by cell."""
+    return json.dumps(a.manifest.get("grid"), sort_keys=True) == json.dumps(b.manifest.get("grid"), sort_keys=True)
+
+
+def difference_map(a: np.ndarray, b: np.ndarray, outdoor: np.ndarray) -> dict:
+    """B - A on the outdoor cells where both have a value (NaN elsewhere) and its symmetric colour limit
+    (app/views/workspace.py:1128-1134): the DIFF_PERCENTILE of |B - A|, at least DIFF_MIN_LIMIT, 1.0 when empty."""
+    a, b = np.asarray(a, dtype=float), np.asarray(b, dtype=float)
+    if a.shape != b.shape:
+        raise ValueError(f"The grids differ in shape: {a.shape} and {b.shape}.")
+    outdoor = np.asarray(outdoor, dtype=bool)
+    both = outdoor & np.isfinite(a) & np.isfinite(b)
+    with np.errstate(invalid="ignore"):             # -inf - -inf outside `both` is never used
+        diff = np.where(both, b - a, np.nan)
+    lim = float(np.nanpercentile(np.abs(diff), DIFF_PERCENTILE)) if both.any() else 1.0
+    return {"values": diff, "limit": max(lim, DIFF_MIN_LIMIT), "finite": int(both.sum()),
+            "no_path": int((outdoor & ~both).sum())}

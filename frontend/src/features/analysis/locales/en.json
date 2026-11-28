@@ -9,7 +9,11 @@
     "single": "Generations in one run",
     "ab": "Two runs, A and B",
     "singleShort": "One run",
-    "abShort": "A / B"
+    "abShort": "A / B",
+    "runs": "Across runs (comparability check)",
+    "runsShort": "Runs",
+    "recorded": "Recorded analyses",
+    "recordedShort": "Recorded"
   },
   "run": "Run",
   "runA": "A",
@@ -53,14 +57,16 @@
   "notes": {
     "candidate6g": "Candidate 6G carriers (8 and 15 GHz) are research assumptions, not 6G specifications.",
     "shannon": "Shannon rates are theoretical upper bounds for one user with the whole carrier, not throughput; the 3GPP mapping is shown beside them, never instead.",
-    "cdf": "Distributions computed by the backend over the run's outdoor cells; cells without a path are left out and counted there."
+    "cdf": "Distributions computed by the core over the run's outdoor cells: unreached cells enter the SINR curve at the floor (−40 dB); the rate curve shows positive rates on a logarithmic axis, each point keeping its share of all cells with a value."
   },
   "charts": {
     "title": "Distributions and coverage",
     "cdfSinr": "CDF of SINR, outdoor cells",
     "cdfRate": "CDF of Shannon rate, outdoor cells",
     "coverage": "Coverage per carrier",
-    "loading": "Loading distributions…"
+    "loading": "Loading distributions…",
+    "rxMedian": "Median received power per carrier",
+    "sinrMedian": "Median SINR per carrier"
   },
   "generations": {
     "title": "By generation",
@@ -107,7 +113,8 @@
       "cell": "Cell size",
       "crs": "Projection",
       "corners": "Corners",
-      "masked": "Outdoor mask"
+      "masked": "Outdoor mask",
+      "refusedBy": "Difference refused by the core: {message}"
     },
     "config": {
       "title": "Recorded configuration",
@@ -121,7 +128,9 @@
       "stations": "Stations in run",
       "differ": "Recorded fields that differ: {n}. The runs are not one experiment.",
       "allSame": "These recorded fields are identical.",
-      "notCompared": "Propagation mechanisms, antennas and radio parameters are not exposed by the interface yet and are not compared here."
+      "notCompared": "Propagation mechanisms, antennas and radio parameters are not exposed by the interface yet and are not compared here.",
+      "coreDiffer": "The core finds these differences: {items}. The runs are not one experiment.",
+      "coreSame": "The core finds no material difference (one experiment)."
     },
     "summary": {
       "title": "Network summaries",
@@ -145,10 +154,15 @@
       "cells": "Cells",
       "noPath": "No path in A or B",
       "onlyOne": "Outdoor in one run only",
-      "note": "The difference map shows B − A cell by cell for display only. Statistics of a difference are computed by the scientific core in phase 4, not in the browser.",
+      "note": "B − A computed by the core (bns.app.results.difference_map) on outdoor cells with a value in both runs.",
       "noPathLegend": "no path in A or B",
       "range": "Symmetric range: 99th percentile of {'|'}B − A{'|'}.",
-      "refusedHint": "Side-by-side maps stay available; choose runs on the same receiver grid to see a difference."
+      "refusedHint": "Side-by-side maps stay available; choose runs on the same receiver grid to see a difference.",
+      "notDb": "A difference map is drawn for dB layers only (SINR, received power, path gain, interference).",
+      "limit": "Colour limit",
+      "sites": "Station locations",
+      "sitesSame": "identical: differences come from carriers and radio values",
+      "sitesDiffer": "different: differences mix placement and carrier effects"
     },
     "map": {
       "a": "Run A map",
@@ -224,11 +238,146 @@
       "folder": "Folder",
       "meets": "Meets B1",
       "notEvaluated": "Not evaluated",
-      "noComparison": "No MATLAB result exists: nothing here is verified by MATLAB."
+      "noComparison": "No MATLAB result exists: nothing here is verified by MATLAB.",
+      "exportTitle": "Export a case package",
+      "perClass": "Receivers per class",
+      "exported": "Downloaded {name} (built in a temporary folder; nothing written into the project).",
+      "exportNote": "Run run_case.m in MATLAB on the laptop; then import matlab_results.csv here.",
+      "importTitle": "Import MATLAB results",
+      "case": "Case",
+      "file": "matlab_results.csv",
+      "record": "Record the comparison in the case folder (never overwritten)",
+      "recordedAlready": "This case already has a recorded comparison: compared only, not recorded",
+      "compare": "Compare",
+      "b1Met": "B1 met: the LOS median of MATLAB − Sionna is within ±{tol} dB in every band.",
+      "b1NotMet": "B1 not met (tolerance ±{tol} dB): {items}",
+      "scope": "Evidence for the propagation scope",
+      "scopeOf": "of {run}",
+      "noScope": "the source run records no complete scope",
+      "wasRecorded": "Recorded in the case folder.",
+      "notRecorded": "Not recorded: compared only.",
+      "statement": "A MATLAB comparison is model-to-model evidence for the source run's propagation scope only. It marks nothing validated by itself: Validated Research Results also need the research baseline, a complete dataset and an accepted final-scene convergence for the same scope."
     },
     "scope": {
       "title": "Scope of validation evidence",
       "text": "Evidence counts only for runs with the same scene, receiver grid, ray count, engine, transmit antennas and mechanisms; changes to radio parameters keep it. A run outside that scope is never marked validated (docs/validation.md, section 11)."
+    },
+    "engine": {
+      "title": "Engine experiments E1–E5 (Phase 0)",
+      "experiment": "Experiment",
+      "passed": "Passed",
+      "note": "Recorded note",
+      "notRecorded": "not recorded",
+      "note2": "Analytical references (free space, ground reflection, knife-edge diffraction), a city block and the ray-count convergence of the engine itself (outputs/runs/phase0)."
+    },
+    "records": {
+      "near_site": "Near-site diagnosis",
+      "antenna_placement": "Antenna placement experiment",
+      "backend_agreement": "Backend agreement (CPU / GPU)",
+      "convergence": "Ray-count convergence",
+      "none": "Not recorded on this computer."
+    },
+    "pathloss": {
+      "title": "Path loss vs distance, {model}",
+      "distance": "2D distance [m]",
+      "traced": "traced",
+      "none": "This comparison has no recorded cell data.",
+      "note": "Each point is one outdoor cell of the recorded comparison (cells.csv); model-to-model, not measurements."
+    },
+    "scopes": {
+      "title": "Validation scope of each run",
+      "summary": "{runs} runs in {scopes} propagation scopes.",
+      "key": "Scope",
+      "validation": "Validation (from the evidence)",
+      "missing": "Missing for this scope",
+      "fewer": "Show fewer",
+      "all": "Show all {n}",
+      "note": "Computed by the core (bns.analysis.validation_scope.run_evidence); the recorded classification of a run is never improved here."
+    }
+  },
+  "runs": {
+    "select": "Runs to compare (the first is the reference)",
+    "selectNote": "Every saved run that is not invalidated; the Projects screen opens this view with its selection.",
+    "needTwo": "Select at least two runs.",
+    "check": "Comparability check",
+    "comparable": "The runs share area, grid, profile, mechanisms, antennas, radio parameters, sensitivity overrides, backend and mode: one experiment.",
+    "notComparable": "The runs differ in recorded fields: they are not the same experiment, and a difference between them is the combined effect of every differing field.",
+    "run": "Run",
+    "class": "Classification",
+    "differs": "Differs from the reference in",
+    "sites": "Station locations",
+    "grid": "Receiver grid",
+    "reference": "reference",
+    "isReference": "The reference of the comparison.",
+    "none": "nothing",
+    "same": "identical",
+    "different": "different",
+    "toAb": "A/B maps",
+    "checkNote": "Checked by the core (bns.app.results.differences over the COMPARABLE fields); station locations agree to 10 cm.",
+    "vsFrequency": "Metric vs frequency",
+    "metric": "Metric",
+    "metrics": {
+      "coverage": "coverage [%]",
+      "sinr_median_db": "median SINR [dB]",
+      "rate_p5_mbps": "5th-percentile Shannon rate [Mbit/s]",
+      "rate_median_mbps": "median Shannon rate [Mbit/s]"
+    },
+    "chartNote": "Recorded band tables of each run; Shannon rate = one user with the whole carrier (an upper bound).",
+    "notRecorded": "not recorded",
+    "fields": {
+      "area": "area",
+      "receiver_grid": "receiver grid",
+      "profile": "profile",
+      "propagation_mechanisms": "propagation mechanisms",
+      "antennas": "antennas",
+      "radio_parameters": "radio parameters",
+      "sensitivity_overrides": "sensitivity overrides",
+      "backend": "backend",
+      "mode": "mode"
+    }
+  },
+  "network": {
+    "title": "Network vs each site alone",
+    "network": "Network",
+    "alone": "alone",
+    "lowered": "Additions that lowered coverage",
+    "noneLowered": "none",
+    "sitesAxis": "sites (given order)",
+    "growth": "Coverage vs number of sites (given order)",
+    "note": "As the run recorded them. Every non-serving sector interferes (reuse 1): an added site is never assumed to help."
+  },
+  "recorded": {
+    "english": "Recorded notes are English documents, shown as recorded.",
+    "limitations": "Limitations",
+    "tr": {
+      "title": "TR 38.901 RMSE (model-to-model, category 2)",
+      "caption": "Latest comparison {folder}: traced path loss against the 3GPP UMa and UMi models, not a validation against measurements.",
+      "class": "Class"
+    },
+    "sens": {
+      "title": "Sensitivity analysis: coverage vs SINR threshold",
+      "load": "Load",
+      "loadN": "load {load}",
+      "none": "No sensitivity analysis is recorded (scripts/run_sensitivity.py RUN_DIR writes one into a run folder).",
+      "caption": "From {run}. Reference threshold of the record: {threshold} dB; other points are sweep values.",
+      "thresholdAxis": "SINR threshold [dB]",
+      "allSites": "all sites",
+      "site1": "site 1 alone (dotted)",
+      "reference": "reference",
+      "table": "The recorded table"
+    },
+    "heights": {
+      "title": "Height sensitivity (recorded)",
+      "none": "No height-model comparison is recorded (scripts/run_height_sensitivity.py).",
+      "criterion": "Its criterion is path loss to the best site at most a threshold: a geometry comparison, not the SINR coverage of the radio system.",
+      "sites": "{n} rooftop sites",
+      "model": "Height model",
+      "meanHeight": "Mean height",
+      "los": "LOS to a site",
+      "diffraction": "Diffraction only",
+      "unapproved": "unapproved",
+      "sitesFor": "{n} sites for the target",
+      "notReached": "target not reached with {n}"
     }
   }
 }

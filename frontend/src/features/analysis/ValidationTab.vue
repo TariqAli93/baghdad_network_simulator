@@ -2,9 +2,11 @@
 /**
  * Analysis › Scientific validation. Four categories kept apart: analytical verification, model-to-model
  * (ray tracing vs 3GPP TR 38.901), the MATLAB cross-check (prepared, not executed until a comparison exists) and
- * field measurements (none). States come from /validation; a result is never called validated here.
+ * field measurements (none); then the engine experiments E1–E5, the near-site diagnosis, antenna placement, CPU/GPU
+ * agreement and convergence records, and the validation scope of every run. States come from the backend (bns); a
+ * result is never called validated here.
  */
-import { CircleCheck, CircleDashed, CircleMinus, Download, FileUp } from '@lucide/vue'
+import { CircleCheck, CircleDashed, CircleMinus } from '@lucide/vue'
 import { computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -17,7 +19,11 @@ import { ApiError } from '@/api/http'
 import Chart, { type ChartOption } from '@/components/Chart.vue'
 import Qty from '@/components/Qty.vue'
 import ToolbarSelect from '@/components/ToolbarSelect.vue'
+import MatlabCases from '@/features/analysis/MatlabCases.vue'
 import { db, ghz, stamp } from '@/features/analysis/runs'
+import ValidationPathLoss from '@/features/analysis/ValidationPathLoss.vue'
+import ValidationRecords from '@/features/analysis/ValidationRecords.vue'
+import ValidationScopes from '@/features/analysis/ValidationScopes.vue'
 import { useAnalysisStore } from '@/features/analysis/store'
 import '@/features/analysis/sheet.css'
 
@@ -153,7 +159,6 @@ const stat = (s: ErrorStats, k: 'mean_db' | 'rmse_db' | 'median_db') => db(s[k])
 
 // ------------------------------------------------------------------ MATLAB and B1
 const matlab = computed(() => v.value?.matlab ?? [])
-const receivers = (r: Record<string, unknown> | null) => (r ?? {}) as { count?: number; height_m?: number; antenna?: string; selection?: string }
 const errorText = computed(() => {
   const e = validation.error.value
   if (!e) return null
@@ -280,6 +285,7 @@ const errorText = computed(() => {
               </div>
               <Chart :option="rmseOption" height="240px" :export-name="`tr38901-rmse-${store.trModel}`" />
             </figure>
+            <ValidationPathLoss :folder="folder.folder" :band-label="bandLabel" />
 
             <div class="tw:border-t tw:border-line tw:pb-3">
               <h3 class="an-sect">{{ t('analysis.validation.tr.reasons') }}</h3>
@@ -314,58 +320,13 @@ const errorText = computed(() => {
           </section>
 
           <section class="tw:border-b tw:border-line tw:pb-3" aria-labelledby="val-matlab">
-            <div class="tw:flex tw:items-center tw:justify-between tw:gap-2 tw:pe-3">
-              <h2 id="val-matlab" class="an-sect">{{ t('analysis.validation.matlab.title') }}</h2>
-              <div class="tw:flex tw:gap-1">
-                <v-tooltip :text="t('common.comingInPhase', { phase: 4 })" location="bottom">
-                  <template #activator="{ props: tip }">
-                    <span v-bind="tip"><v-btn size="small" variant="outlined" disabled :prepend-icon="Download">{{ t('analysis.validation.matlab.export') }}</v-btn></span>
-                  </template>
-                </v-tooltip>
-                <v-tooltip :text="t('common.comingInPhase', { phase: 4 })" location="bottom">
-                  <template #activator="{ props: tip }">
-                    <span v-bind="tip"><v-btn size="small" variant="outlined" disabled :prepend-icon="FileUp">{{ t('analysis.validation.matlab.import') }}</v-btn></span>
-                  </template>
-                </v-tooltip>
-              </div>
-            </div>
-            <p v-if="!matlab.length" class="tw:px-4 tw:text-xs tw:text-ink-3">{{ t('analysis.validation.matlab.none') }}</p>
-            <article v-for="c in matlab" :key="c.folder" class="tw:mx-4 tw:mt-1 tw:grid tw:gap-2 tw:border-t tw:border-line tw:pt-2 tw:text-xs">
-              <div class="tw:flex tw:flex-wrap tw:items-center tw:gap-2">
-                <bdi dir="ltr" class="mono tw:font-medium">{{ c.case }}</bdi>
-                <span class="an-tag" :class="c.status === 'compared' ? (c.meets_b1 ? 'an-tag--ok' : 'an-tag--bad') : 'an-tag--warn'">
-                  {{ c.status === 'compared' ? t('analysis.validation.categories.matlabCompared') : t('analysis.validation.categories.matlabPrepared') }}
-                </span>
-              </div>
-              <dl class="an-kv">
-                <dt>{{ t('analysis.validation.matlab.bands') }}</dt>
-                <dd><Qty v-for="f in c.frequencies_hz" :key="f" class="tw:me-2" :value="ghz(f)" unit="GHz" /></dd>
-                <dt>{{ t('analysis.validation.matlab.receivers') }}</dt>
-                <dd>
-                  <span class="num">{{ receivers(c.receivers).count ?? '—' }}</span>
-                  · <Qty :value="receivers(c.receivers).height_m ?? null" unit="m" />
-                  · <bdi dir="ltr" lang="en">{{ receivers(c.receivers).antenna ?? '—' }}</bdi>
-                  <div class="tw:text-2xs tw:text-ink-3"><bdi dir="ltr" lang="en">{{ receivers(c.receivers).selection }}</bdi></div>
-                </dd>
-                <dt>{{ t('analysis.validation.matlab.source') }}</dt>
-                <dd><bdi dir="ltr" class="mono tw:text-2xs">{{ c.source_run ?? '—' }}</bdi></dd>
-                <dt>{{ t('analysis.validation.matlab.folder') }}</dt>
-                <dd><bdi dir="ltr" class="mono tw:text-2xs">{{ c.folder }}</bdi></dd>
-                <dt>{{ t('analysis.validation.matlab.meets') }}</dt>
-                <dd :class="c.meets_b1 == null ? 'tw:text-ink-3' : c.meets_b1 ? 'tw:text-ok' : 'tw:text-bad'">
-                  {{ c.meets_b1 == null ? t('analysis.validation.matlab.notEvaluated') : c.meets_b1 ? t('common.yes') : t('common.no') }}
-                </dd>
-              </dl>
-              <p v-if="c.status !== 'compared'" class="tw:text-2xs tw:text-warn">{{ t('analysis.validation.matlab.noComparison') }}</p>
-            </article>
-          </section>
-
-          <section class="tw:pb-4" aria-labelledby="val-scope">
-            <h2 id="val-scope" class="an-sect">{{ t('analysis.validation.scope.title') }}</h2>
-            <p class="tw:px-4 tw:text-xs tw:leading-relaxed tw:text-ink-2">{{ t('analysis.validation.scope.text') }}</p>
+            <h2 id="val-matlab" class="an-sect">{{ t('analysis.validation.matlab.title') }}</h2>
+            <MatlabCases :cases="matlab" :folders="folders" @recorded="validation.refetch()" />
           </section>
         </aside>
       </div>
+      <ValidationRecords />
+      <ValidationScopes />
     </template>
   </div>
 </template>

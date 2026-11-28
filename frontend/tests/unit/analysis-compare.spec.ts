@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { GridMeta } from '@/api/generated/model'
-import { differenceGrid, diffStats, gridIssues, sharedRange, symmetricLimit } from '@/features/analysis/compare'
+import { cdfPoints, gridIssues, metricValue, runsFromQuery, sharedRange } from '@/features/analysis/compare'
 
 function meta(over: Partial<GridMeta> = {}): GridMeta {
   return {
@@ -56,57 +56,30 @@ describe('gridIssues', () => {
   })
 })
 
-describe('differenceGrid', () => {
-  it('subtracts A from B cell by cell', () => {
-    const d = differenceGrid(new Float32Array([1, 2, 3, 4]), new Float32Array([2, 2, 1, 10]))
-    expect(Array.from(d.values)).toEqual([1, 0, -2, 6])
-    expect(d.finite).toBe(4)
-  })
-
-  it('leaves cells outside either outdoor mask out (NaN) and counts them', () => {
-    const d = differenceGrid(new Float32Array([Number.NaN, 2, 3, Number.NaN]), new Float32Array([1, Number.NaN, 3, Number.NaN]))
-    expect(Number.isNaN(d.values[0]!)).toBe(true)
-    expect(Number.isNaN(d.values[1]!)).toBe(true)
-    expect(d.values[2]).toBe(0)
-    expect(d.onlyOne).toBe(2)
-    expect(d.finite).toBe(1)
-  })
-
-  it('marks outdoor cells without a path in A or B as no path (-Infinity), never as a number', () => {
-    const d = differenceGrid(new Float32Array([-Infinity, 5, -Infinity]), new Float32Array([3, -Infinity, -Infinity]))
-    expect(Array.from(d.values)).toEqual([-Infinity, -Infinity, -Infinity])
-    expect(d.noPath).toBe(3)
-    expect(d.finite).toBe(0)
-  })
-
-  it('refuses arrays of different length', () => {
-    expect(() => differenceGrid(new Float32Array(2), new Float32Array(3))).toThrow()
-  })
-})
-
-describe('display statistics', () => {
-  it('give median and mean over the finite cells only', () => {
-    const s = diffStats(new Float32Array([1, 3, Number.NaN, -Infinity, 2, 10]))
-    expect(s.n).toBe(4)
-    expect(s.median).toBe(2.5)
-    expect(s.mean).toBe(4)
-  })
-
-  it('give null for an empty grid', () => {
-    expect(diffStats(new Float32Array([Number.NaN]))).toEqual({ n: 0, median: null, mean: null })
-  })
-
-  it('use a symmetric colour limit at the 99th percentile of |difference|, never below the floor', () => {
-    const values = new Float32Array(Array.from({ length: 100 }, (_, i) => (i % 2 ? -1 : 1) * (i + 1)))
-    // linear interpolation between ranks, as numpy.percentile (the legacy workspace's difference map)
-    expect(symmetricLimit(values)).toBeCloseTo(99.01, 6)
-    expect(symmetricLimit(new Float32Array([0, 0, 0]))).toBe(0.1)
-    expect(symmetricLimit(new Float32Array([Number.NaN]))).toBe(0.1)
-  })
-
+describe('display helpers (the difference itself and its range are computed by bns.app.results)', () => {
   it('merge two value ranges into one shared range', () => {
     expect(sharedRange({ min: -3, max: 20 }, { min: 1, max: 40 })).toEqual({ min: -3, max: 40 })
     expect(sharedRange(null, { min: 1, max: 4 })).toEqual({ min: 1, max: 4 })
     expect(sharedRange(null, null)).toBeNull()
+  })
+})
+
+describe('across runs', () => {
+  it('reads ?runs=id1,id2 from the route without blanks or repeats', () => {
+    expect(runsFromQuery('a, b,,a')).toEqual(['a', 'b'])
+    expect(runsFromQuery(['a,b', 'c'])).toEqual(['a', 'b', 'c'])
+    expect(runsFromQuery(undefined)).toEqual([])
+  })
+
+  it('shows coverage in percent and leaves missing metrics out', () => {
+    expect(metricValue({ coverage: 0.912 }, 'coverage')).toBeCloseTo(91.2, 9)
+    expect(metricValue({ sinr_median_db: 12.5 }, 'sinr_median_db')).toBe(12.5)
+    expect(metricValue({ rate_p5_mbps: null }, 'rate_p5_mbps')).toBeNull()
+  })
+
+  it('scales CDF points for display and keeps positive values on a logarithmic axis', () => {
+    const s = { x: [0, 2e6, 1e7], f: [0.2, 0.6, 1] }
+    expect(cdfPoints(s, 1e-6, true)).toEqual([[2, 0.6], [10, 1]])
+    expect(cdfPoints({ x: [-40, 3], f: [0.5, 1] }, 1, false)).toEqual([[-40, 0.5], [3, 1]])
   })
 })

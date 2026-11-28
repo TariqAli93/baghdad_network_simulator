@@ -41,6 +41,36 @@ def key(s: dict | None) -> str:
     return hashlib.sha256(json.dumps(s, sort_keys=True, separators=(",", ":")).encode()).hexdigest()[:16]
 
 
+def run_evidence(root, manifest: dict) -> dict:
+    """The validation evidence of one saved run: its propagation scope, every MATLAB comparison (B1 met, same scope),
+    the convergence record of its profile (same scope), the validation state the evidence gives now
+    (classification.validation_class) and the state the run recorded. Evidence of another scope never applies."""
+    from bns.analysis import classification as cl
+    from bns.analysis import readiness
+
+    s = from_manifest(manifest)
+    k = key(s)
+    profile = (manifest.get("profile") or {}).get("name")
+    profile = profile.removesuffix("-custom") if isinstance(profile, str) else None
+    matlab = [{"case": e["case"], "passes": e["passes"], "failing": list(e["failing"]),
+               "same_scope": bool(k) and e["scope_key"] == k} for e in readiness.matlab_evidence(root)]
+    conv = readiness.convergence_record(root, profile) if s else {}
+    convergence = {"profile": profile, "recorded": bool(conv), "same_scope": cl.convergence_matches(conv, s),
+                   "scene_fingerprint": (conv or {}).get("scene_fingerprint")}
+    now = cl.validation_class(root, s, profile=profile)
+    recorded = cl.from_manifest(manifest)
+    missing = []
+    if not s:
+        missing.append("the run records no complete propagation scope")
+    else:
+        if not any(m["passes"] and m["same_scope"] for m in matlab):
+            missing.append("a MATLAB comparison meeting B1 for this scope")
+        if not convergence["same_scope"]:
+            missing.append("an accepted final-scene convergence record for this scope")
+    return {"scope": s, "key": k, "matlab": matlab, "convergence": convergence, "validation": now,
+            "recorded_validation": recorded.validation, "validated": recorded.validated, "missing": missing}
+
+
 def from_manifest(m: dict) -> dict | None:
     """The scope of a saved run, or None when its record lacks a propagation input."""
     try:

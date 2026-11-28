@@ -5,6 +5,7 @@
  * sites of the chosen band in selection order. Recorded stop reasons are shown as recorded (English).
  */
 import { MapPin } from '@lucide/vue'
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import ClassificationBadge from '@/components/ClassificationBadge.vue'
@@ -22,6 +23,8 @@ const ui = useUiStore()
 const d = usePlanningData()
 
 const pct = (v: number | null | undefined, digits = 1) => (v == null ? null : (v * 100).toFixed(digits))
+const rule = computed(() => (d.plan.value?.candidate_rule ?? {}) as Record<string, unknown>)
+const timing = computed(() => (d.plan.value?.timing ?? {}) as Record<string, unknown>)
 const cat = (c: string | null) => (c && te(`studyArea.category.${c}`) ? t(`studyArea.category.${c}`) : (c ?? '—'))
 
 function onPlanKey(e: KeyboardEvent, i: number): void {
@@ -84,6 +87,32 @@ function onPlanKey(e: KeyboardEvent, i: number): void {
         </ul>
 
         <template v-if="d.plan.value">
+          <section v-if="d.plan.value.candidate_rule" class="tw:border-t tw:border-line tw:px-3 tw:py-2.5 tw:text-2xs" aria-labelledby="pl-rule" data-testid="plan-rule">
+            <h3 id="pl-rule" class="tw:mb-1 tw:text-xs tw:font-semibold tw:text-ink">{{ t('planning.rule.title') }}</h3>
+            <dl class="rule">
+              <dt>{{ t('planning.rule.minHeight') }}</dt>
+              <dd><Qty :value="rule.min_height_m as number" unit="m" /></dd>
+              <dt>{{ t('planning.rule.spacing') }}</dt>
+              <dd><Qty :value="rule.min_spacing_m as number" unit="m" /></dd>
+              <dt>{{ t('planning.rule.categories') }}</dt>
+              <dd>{{ ((rule.height_categories as string[]) ?? []).map(cat).join(', ') || '—' }}</dd>
+              <dt>{{ t('planning.rule.mast') }}</dt>
+              <dd><Qty :value="rule.mast_height_m as number" unit="m" /></dd>
+              <dt>{{ t('planning.rule.position') }}</dt>
+              <dd><bdi dir="ltr" lang="en">{{ rule.antenna_position ?? '—' }}</bdi></dd>
+              <dt>{{ t('planning.rule.maxCandidates') }}</dt>
+              <dd class="num">{{ rule.max_candidates ?? '—' }}</dd>
+              <dt>{{ t('planning.rule.objective') }}</dt>
+              <dd><bdi dir="ltr" lang="en">{{ d.plan.value.objective ?? '—' }}</bdi></dd>
+              <dt>{{ t('planning.rule.overrides') }}</dt>
+              <dd>
+                <bdi v-if="Object.keys(d.plan.value.overrides_for_sensitivity ?? {}).length" dir="ltr" class="mono tw:text-class-sensitivity">{{ JSON.stringify(d.plan.value.overrides_for_sensitivity) }}</bdi>
+                <span v-else>{{ t('planning.rule.none') }}</span>
+              </dd>
+              <dt>{{ t('planning.rule.timing') }}</dt>
+              <dd><Qty :value="timing.trace_wall_seconds as number" unit="s" /> / <Qty :value="timing.selection_seconds as number" unit="s" /></dd>
+            </dl>
+          </section>
           <section class="tw:border-t tw:border-line tw:pt-2.5" aria-labelledby="pl-bands">
             <div class="tw:flex tw:items-baseline tw:justify-between tw:gap-2 tw:px-3">
               <h3 id="pl-bands" class="tw:text-xs tw:font-semibold tw:text-ink">{{ t('planning.bands') }}</h3>
@@ -177,6 +206,19 @@ function onPlanKey(e: KeyboardEvent, i: number): void {
 </template>
 
 <style scoped>
+.rule {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 2px 10px;
+}
+.rule dt {
+  color: rgb(var(--v-theme-ink-3));
+}
+.rule dd {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: rgb(var(--v-theme-ink-2));
+}
 .plan {
   border: 1px solid transparent;
 }
