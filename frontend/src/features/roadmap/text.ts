@@ -1,0 +1,48 @@
+/**
+ * Roadmap texts. configs/roadmap.yaml is the English source; the Arabic catalogue translates it item by item
+ * (keys `roadmap.items.<stage>.i<n>`, the legacy page's translations). A translation is shown only while the
+ * English catalogue still holds exactly the text the backend sends: an edited item is never shown with a stale
+ * translation, it falls back to its recorded English text (marked lang="en").
+ */
+import en from './locales/en.json'
+import ar from './locales/ar.json'
+
+type Catalogue = Record<string, Record<string, string>>
+
+const EN_ITEMS = en.items as Catalogue
+const AR_ITEMS = ar.items as Catalogue
+
+function norm(s: string): string {
+  return s.replace(/\s+/g, ' ').trim()
+}
+
+export interface Localized {
+  text: string
+  /** language of the returned text */
+  lang: 'ar' | 'en'
+}
+
+/** Text of a roadmap item in the interface language, or the recorded English text when no current translation exists. */
+export function itemText(stage: string, index: number, recorded: string, lang: 'ar' | 'en'): Localized {
+  if (lang === 'en') return { text: recorded, lang: 'en' }
+  const key = `i${index}`
+  const source = EN_ITEMS[stage]?.[key]
+  const translated = AR_ITEMS[stage]?.[key]
+  return source && translated && norm(source) === norm(recorded) ? { text: translated, lang: 'ar' } : { text: recorded, lang: 'en' }
+}
+
+/** Stage title or purpose: translated when the English catalogue matches the recorded text, else as recorded. */
+export function stageText(stage: string, field: 'title' | 'purpose', recorded: string, lang: 'ar' | 'en'): Localized {
+  if (lang === 'en') return { text: recorded, lang: 'en' }
+  const stages = en.stages as Record<string, Record<string, string>>
+  const arStages = ar.stages as Record<string, Record<string, string>>
+  const source = stages[stage]?.[field]
+  const translated = arStages[stage]?.[field]
+  return source && translated && norm(source) === norm(recorded) ? { text: translated, lang: 'ar' } : { text: recorded, lang: 'en' }
+}
+
+/** The backend's roadmap note, translated when it is the known sentence. */
+export function noteText(recorded: string, lang: 'ar' | 'en'): Localized {
+  if (lang === 'en' || norm(recorded) !== norm(en.recordedNote)) return { text: recorded, lang: 'en' }
+  return { text: ar.recordedNote, lang: 'ar' }
+}

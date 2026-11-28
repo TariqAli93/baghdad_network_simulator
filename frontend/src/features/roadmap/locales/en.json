@@ -1,0 +1,115 @@
+{
+  "stepper": "Roadmap stages",
+  "stageN": "Stage {n}",
+  "itemsOf": "Items of this stage",
+  "recordedNote": "No date in the roadmap is a confirmed deployment date; conclusions are the student's.",
+  "candidateNote": "Candidate 6G bands (8 and 15 GHz) are research assumptions from the WRC-27 studies, not 6G specifications.",
+  "noStages": "The roadmap has no stages (configs/roadmap.yaml).",
+  "loadFailed": "Could not load the roadmap: {message}",
+  "recordedEnglish": "Shown as recorded (English): no current translation.",
+  "kinds": {
+    "verified": "Verified evidence",
+    "result": "Provisional experimental result",
+    "question": "Open question"
+  },
+  "kindHints": {
+    "verified": "A fact from a registered source (docs/references.md).",
+    "result": "Filled from saved runs, with their classification; preliminary, not validated.",
+    "question": "An open question the evidence raises; no answer is implied."
+  },
+  "counts": {
+    "verified": "verified: {n}",
+    "result": "results: {n}",
+    "question": "questions: {n}"
+  },
+  "sources": "Sources",
+  "metric": "Linked result",
+  "metrics": {
+    "band_comparison": "Band comparison",
+    "site_density": "Site density",
+    "validation": "Agreement with 3GPP TR 38.901",
+    "capacity_tradeoff": "Coverage and capacity trade-off"
+  },
+  "evidenceRun": "Evidence run",
+  "result": {
+    "band": "Band",
+    "status": "Status",
+    "coverage": "Coverage",
+    "sinrMedian": "SINR median",
+    "rateMedian": "Shannon median",
+    "rateP5": "Shannon p5",
+    "bandwidth": "Bandwidth",
+    "sitesIn": "Sites, {plan}",
+    "plans": "Greedy SINR selection over the candidate roofs: a sufficient set, never a minimum. Threshold {threshold} dB, load {load}, target {target} %.",
+    "sensitivity": "Rows marked * are sensitivity cases (threshold or load other than the research baseline).",
+    "fromRun": "From run",
+    "fromValidation": "From the latest TR 38.901 comparison (model against model, not measurements):",
+    "noRun": "No saved network run yet.",
+    "noPlan": "No saved site plan yet.",
+    "noValidation": "No TR 38.901 comparison saved yet.",
+    "needsBoth": "Needs a saved network run and a saved site plan.",
+    "unknownMetric": "This result block ({metric}) is not shown in the prototype.",
+    "rmse": "RMSE {model} {cls}"
+  },
+  "notes": {
+    "title": "Student recommendation",
+    "empty": "No recommendation written for this stage yet.",
+    "saved": "Last saved {date} UTC",
+    "edit": "Edit",
+    "readonly": "The student's own text (outputs/roadmap/student_recommendations.json), shown read-only."
+  },
+  "reuse": {
+    "title": "5G site reuse at the upper mid-band",
+    "status": "Not computed",
+    "body": "The share of 5G mid-band sites that could also carry an 8 GHz candidate 6G carrier. The simulation core has no such indicator yet (traceability gap P13); it will be computed from recorded runs, never estimated in the interface.",
+    "gap": "Traceability P13: partial"
+  },
+  "stages": {
+    "preparation": {
+      "title": "Preparation and infrastructure assessment",
+      "purpose": "What exists today and what a 6G-capable network would build on."
+    },
+    "spectrum": {
+      "title": "Spectrum planning",
+      "purpose": "Which bands the regulator could plan for, on the basis of international studies."
+    },
+    "trials": {
+      "title": "Experimental trials",
+      "purpose": "What a trial would need to measure to replace this study's assumptions with evidence."
+    },
+    "commercial": {
+      "title": "Potential commercial introduction",
+      "purpose": "Conditions under which commercial 6G could follow; no date is implied."
+    }
+  },
+  "items": {
+    "preparation": {
+      "i0": "All three operators launched LTE on 1800 MHz in January 2021; 2G on 900/1800 MHz, 3G on 2100 MHz.",
+      "i1": "4G population coverage 96.6 % (ITU figure for 2022, quoted by the CMC).",
+      "i2": "As of November 2026 no operator had launched commercial 5G in Iraq; operators were running trials and the regulator was reported to plan a 5G auction for 2027 (single, one-day-old press source; confirm).",
+      "i3": "Sites needed per km² in the development district, per band (greedy, not a minimum).",
+      "i4": "Which existing rooftops and masts could host mid-band and upper-mid-band sectors, and at what height? (Depends on decisions A1 and A4 and on field observation of tall buildings.)"
+    },
+    "spectrum": {
+      "i0": "The regulator's 5G plan names 700 MHz and 2.6/2.3 GHz first and 3.4-3.8 GHz as the key capacity band, with contiguous 100 MHz blocks per licence holder to be evaluated. No 5G spectrum has been assigned.",
+      "i1": "WRC-27 agenda item 1.7 studies 4 400-4 800 MHz, 7 125-8 400 MHz and 14.8-15.35 GHz for IMT; in Region 1 (Iraq) 7 125-7 250 MHz, 7 750-8 400 MHz and 14.8-15.35 GHz.",
+      "i2": "The Arab Spectrum Management Group would consider identifying 7 125-7 250, 7 750-8 400 MHz and 14.8-15.35 GHz on the study results, provided incumbent services are protected.",
+      "i3": "14.8-15.3 GHz is used today in Iraq for fixed links and defence systems; 3.3-3.4 GHz for military radiolocation.",
+      "i4": "WRC-27 takes place 18 October - 12 November 2027 (Shanghai).",
+      "i5": "Coverage, median SINR and 5th-percentile Shannon rate per candidate band in the development runs.",
+      "i6": "How would sharing with incumbent fixed and defence links at 15 GHz be handled in Baghdad?"
+    },
+    "trials": {
+      "i0": "3GPP Release 21 holds the first 6G specifications: content approved March 2027, Stage 3 frozen December 2028, ASN.1/OpenAPI frozen March 2029 (planning dates of the standards body, not deployment dates).",
+      "i1": "A 5G lab for educational purposes opened at Al-Nahrain University with Asiacell (press releases).",
+      "i2": "Agreement of the ray tracer with 3GPP TR 38.901 path-loss models (model-to-model, not measurements).",
+      "i3": "Which measurements (rooftop heights, drive tests at 3.5 GHz, a short 8 or 15 GHz link) would most reduce the uncertainty of the results? (The height sensitivity and the near-site roof shadow are candidates.)"
+    },
+    "commercial": {
+      "i0": "3GPP's 6G dense-urban evaluation target is a 5th-percentile user data rate of 300 Mbit/s downlink with a macro inter-site distance of 200 m.",
+      "i1": "6G evaluation bandwidths: 400 MHz aggregated at 7 GHz and at 15 GHz; 1 GHz at 30 GHz.",
+      "i2": "Coverage-capacity trade-off: wider candidate carriers raise the Shannon bound but need more sites for the same coverage (development results; Shannon bound, not throughput).",
+      "i3": "Would the candidate bands meet the 300 Mbit/s 5th-percentile target at a realistic site density once load, scheduling and real building data are included? (Not answerable from the current model.)"
+    }
+  }
+}

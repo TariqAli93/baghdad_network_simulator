@@ -1,0 +1,236 @@
+{
+  "tabs": {
+    "label": "Analysis views",
+    "comparison": "Comparison",
+    "validation": "Scientific validation"
+  },
+  "mode": {
+    "label": "Comparison type",
+    "single": "Generations in one run",
+    "ab": "Two runs, A and B",
+    "singleShort": "One run",
+    "abShort": "A / B"
+  },
+  "run": "Run",
+  "runA": "A",
+  "runB": "B",
+  "carriersN": "carriers: {n}",
+  "stationsN": "stations: {n}",
+  "noRuns": "No completed multi-site run yet. Run a network in the Simulation studio, then compare it here.",
+  "loadFailed": "Could not load the data: {message}",
+  "context": {
+    "dataset": "Dataset",
+    "profile": "Profile",
+    "stations": "Stations",
+    "backend": "Backend",
+    "created": "Created",
+    "invalid": "Invalidated run, not to be interpreted:",
+    "deviations": "Differs from the research baseline:",
+    "notFit": "The dataset is not yet fit for research (field observations missing): these are simulation results under stated assumptions, not measurements."
+  },
+  "bands": {
+    "title": "Carriers in this run",
+    "carrier": "Carrier",
+    "bandwidth": "Bandwidth",
+    "status": "Status",
+    "coverage": "Coverage",
+    "criterion": "Criterion",
+    "sinrMedian": "SINR median",
+    "sinrP5": "SINR p5",
+    "rxMedian": "Rx power median",
+    "rateMedian": "Shannon median",
+    "rateP5": "Shannon p5",
+    "rate3gppP5": "3GPP-mapped p5",
+    "custom": "custom",
+    "approx": "NR-based approximation for candidate 6G (labelled, not a 6G specification)",
+    "noNetwork": "No network summary recorded for this carrier"
+  },
+  "status": {
+    "deployed": "Deployed in Iraq",
+    "assumed": "Assumed for Iraq",
+    "candidate": "Candidate 6G"
+  },
+  "notes": {
+    "candidate6g": "Candidate 6G carriers (8 and 15 GHz) are research assumptions, not 6G specifications.",
+    "shannon": "Shannon rates are theoretical upper bounds for one user with the whole carrier, not throughput; the 3GPP mapping is shown beside them, never instead.",
+    "cdf": "Distributions computed by the backend over the run's outdoor cells; cells without a path are left out and counted there."
+  },
+  "charts": {
+    "title": "Distributions and coverage",
+    "cdfSinr": "CDF of SINR, outdoor cells",
+    "cdfRate": "CDF of Shannon rate, outdoor cells",
+    "coverage": "Coverage per carrier",
+    "loading": "Loading distributions…"
+  },
+  "generations": {
+    "title": "By generation",
+    "generation": "Generation",
+    "servedShare": "Share served by each carrier",
+    "none": "This run recorded no by-generation summary (only mixed networks with several carriers per generation have one).",
+    "note": "Each cell takes the carrier with the best SINR in its generation, as the run recorded it."
+  },
+  "layers": {
+    "sinr_db": "SINR",
+    "rx_power_dbm": "Received power",
+    "rate_bps": "Shannon rate",
+    "rate_3gpp_bps": "Rate (3GPP mapping)",
+    "path_gain_db": "Path gain",
+    "interference_dbm": "Interference"
+  },
+  "legend": {
+    "noPath": "no path",
+    "indoor": "indoor (transparent)",
+    "clamped": "Values beyond the range take the end colours."
+  },
+  "roles": {
+    "study": "study district",
+    "provisional": "provisional study area",
+    "fixture": "development fixture"
+  },
+  "ab": {
+    "selection": "What is compared",
+    "carrierA": "Carrier of run A",
+    "carrierB": "Carrier of run B",
+    "layer": "Layer",
+    "noLayer": "The two carriers share no result layer.",
+    "pickTwo": "Choose run A and run B in the toolbar.",
+    "sameRun": "A and B show the same grid of the same run.",
+    "same": "same",
+    "grid": {
+      "title": "Grid compatibility",
+      "waiting": "Loading the two grids…",
+      "ok": "Same cells: the difference map is drawn.",
+      "refused": "Difference map refused: the two grids do not describe the same cells.",
+      "layer": "Layer",
+      "unit": "Unit",
+      "shape": "Cells",
+      "cell": "Cell size",
+      "crs": "Projection",
+      "corners": "Corners",
+      "masked": "Outdoor mask"
+    },
+    "config": {
+      "title": "Recorded configuration",
+      "area": "Study area",
+      "variant": "Dataset variant",
+      "scene": "Scene fingerprint",
+      "grid": "Receiver grid",
+      "profile": "Profile",
+      "backend": "Backend",
+      "mode": "Mode",
+      "stations": "Stations in run",
+      "differ": "Recorded fields that differ: {n}. The runs are not one experiment.",
+      "allSame": "These recorded fields are identical.",
+      "notCompared": "Propagation mechanisms, antennas and radio parameters are not exposed by the interface yet and are not compared here."
+    },
+    "summary": {
+      "title": "Network summaries",
+      "metric": "Metric",
+      "delta": "Δ B − A",
+      "coverage": "Coverage",
+      "sinrMedian": "SINR median",
+      "sinrP5": "SINR p5",
+      "rxMedian": "Rx power median",
+      "rateMedian": "Shannon median",
+      "rateP5": "Shannon p5",
+      "rate3gppP5": "3GPP-mapped p5",
+      "criterionDiffers": "The two runs recorded different coverage criteria: their coverage values are not comparable.",
+      "note": "Values as each run recorded them; Δ is their difference, for display."
+    },
+    "diff": {
+      "title": "Difference B − A",
+      "legend": "B − A",
+      "statistic": "Display statistic of the difference grid",
+      "notDrawn": "Not available: the difference map was refused.",
+      "median": "Median",
+      "mean": "Mean",
+      "cells": "Cells",
+      "noPath": "No path in A or B",
+      "onlyOne": "Outdoor in one run only",
+      "note": "Over the cells that are outdoor and reached in both runs. A display statistic, not a result of either run.",
+      "noPathLegend": "no path in A or B",
+      "range": "Symmetric range: 99th percentile of {'|'}B − A{'|'}.",
+      "refusedHint": "Side-by-side maps stay available; choose runs on the same receiver grid to see a difference."
+    },
+    "map": {
+      "a": "Run A map",
+      "b": "Run B map",
+      "shared": "One colour scale for A and B.",
+      "sameScale": "Same colour scale as A."
+    }
+  },
+  "validation": {
+    "categories": {
+      "title": "Validation categories",
+      "category": "Category",
+      "state": "State",
+      "evidence": "Evidence",
+      "analytical": "Analytical verification",
+      "model": "Model-to-model: 3GPP TR 38.901",
+      "matlab": "MATLAB cross-check",
+      "field": "Field measurements",
+      "analyticalState": "Recorded in the documentation",
+      "analyticalEvidence": "Engine against closed-form results (Phase 0 experiments E1 to E3) and unit tests with analytical cases, in docs/validation.md sections 1 and 2. Not yet served by this interface.",
+      "modelExecuted": "Executed",
+      "modelNone": "Not run",
+      "modelEvidence": "Comparison folders saved: {n}. Model against model, not against measurements.",
+      "matlabPrepared": "Prepared, not executed",
+      "matlabCompared": "Compared",
+      "matlabNone": "No package",
+      "matlabEvidence": "Case packages: {n}; compared: {compared}. Nothing is verified by MATLAB until a comparison exists.",
+      "fieldNone": "None",
+      "fieldEvidence": "This project has no field measurements."
+    },
+    "tr": {
+      "title": "Ray tracing against 3GPP TR 38.901",
+      "folder": "Comparison",
+      "none": "No TR 38.901 comparison saved yet.",
+      "datasetStudy": "Run on the study district at the {profile} profile:",
+      "datasetOther": "Run on the {role} at the {profile} profile, not on the study district's research dataset:",
+      "placeholder": "{pct} % of buildings have placeholder heights",
+      "profile": "Profile",
+      "created": "Created",
+      "category": "Category",
+      "bsHeight": "base station",
+      "losShare": "traced LOS share",
+      "model": "Model",
+      "band": "Band",
+      "cells": "Cells",
+      "los": "LOS",
+      "nlos": "NLOS",
+      "all": "All",
+      "mean": "Mean error",
+      "meanNote": "Error = traced path loss − 3GPP path loss, in dB, over the outdoor cells. A model-to-model comparison, not a comparison with measurements.",
+      "rmseChart": "RMSE by band, {model}; dashed: the model's shadow-fading σ",
+      "sigma": "σ SF",
+      "reasons": "Applicability of the models",
+      "noReasons": "No applicability reason recorded"
+    },
+    "b1": {
+      "title": "Agreement criterion B1",
+      "tolerance": "LOS median {'|'}difference{'|'}",
+      "status": "Status",
+      "approvedOn": "Approved on",
+      "source": "Source",
+      "decision": "Decision, as recorded",
+      "applies": "B1 is judged only on a MATLAB comparison; none has been executed, so it is not evaluated."
+    },
+    "matlab": {
+      "title": "MATLAB case packages",
+      "export": "Export case",
+      "import": "Import results",
+      "none": "No case package prepared.",
+      "bands": "Bands",
+      "receivers": "Receivers",
+      "source": "Exported from",
+      "folder": "Folder",
+      "meets": "Meets B1",
+      "notEvaluated": "Not evaluated",
+      "noComparison": "No MATLAB result exists: nothing here is verified by MATLAB."
+    },
+    "scope": {
+      "title": "Scope of validation evidence",
+      "text": "Evidence counts only for runs with the same scene, receiver grid, ray count, engine, transmit antennas and mechanisms; changes to radio parameters keep it. A run outside that scope is never marked validated (docs/validation.md, section 11)."
+    }
+  }
+}

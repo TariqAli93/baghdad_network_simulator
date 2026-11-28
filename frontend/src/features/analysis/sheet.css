@@ -1,0 +1,109 @@
+/*
+ * Shared sheet styles of the Analysis, Roadmap and Reports screens (dense tables, section captions, tags).
+ * In the studio-base layer: below Tailwind's utilities, so a `tw:` utility on the same element always wins.
+ */
+@layer studio-base {
+  .an-sect {
+    padding: 0.75rem 1rem 0.375rem;
+    font-size: 0.75rem;
+    line-height: 1rem;
+    font-weight: 600;
+    color: rgb(var(--v-theme-ink-2));
+  }
+
+  .an-table {
+    inline-size: 100%;
+    border-collapse: collapse;
+    font-size: 0.75rem;
+  }
+  .an-table th {
+    padding: 0.375rem 0.5rem;
+    font-weight: 500;
+    color: rgb(var(--v-theme-ink-2));
+    background: rgb(var(--v-theme-surface-variant));
+    white-space: nowrap;
+    text-align: start;
+  }
+  .an-table td {
+    padding: 0.3125rem 0.5rem;
+    border-block-start: 1px solid rgb(var(--v-theme-border));
+    white-space: nowrap;
+    vertical-align: middle;
+  }
+  .an-table th:first-child,
+  .an-table td:first-child {
+    padding-inline-start: 1rem;
+  }
+  .an-table th:last-child,
+  .an-table td:last-child {
+    padding-inline-end: 1rem;
+  }
+  .an-table tbody tr:hover {
+    background: rgb(var(--v-theme-surface-variant));
+  }
+  .an-table .an-num {
+    text-align: end;
+  }
+
+  .an-swatch {
+    display: inline-block;
+    inline-size: 10px;
+    block-size: 10px;
+    border-radius: 2px;
+    flex: none;
+    background: var(--sw);
+  }
+  .an-swatch--custom {
+    background: transparent;
+    border: 1.5px dashed var(--sw);
+  }
+
+  .an-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0 0.3rem;
+    border-radius: 3px;
+    font-size: 0.6875rem;
+    line-height: 1rem;
+    white-space: nowrap;
+    color: rgb(var(--v-theme-ink-2));
+    border: 1px solid rgb(var(--v-theme-border));
+  }
+  .an-tag--warn {
+    color: rgb(var(--v-theme-warning));
+    border-color: rgb(var(--v-theme-warning) / 0.45);
+  }
+  .an-tag--ok {
+    color: rgb(var(--v-theme-success));
+    border-color: rgb(var(--v-theme-success) / 0.45);
+  }
+  .an-tag--bad {
+    color: rgb(var(--v-theme-error));
+    border-color: rgb(var(--v-theme-error) / 0.45);
+  }
+  .an-tag--note {
+    color: rgb(var(--v-theme-info));
+    border-color: rgb(var(--v-theme-info) / 0.45);
+  }
+
+  /* key/value list: label column and value column */
+  .an-kv {
+    display: grid;
+    grid-template-columns: minmax(7rem, max-content) minmax(0, 1fr);
+    column-gap: 0.75rem;
+    row-gap: 0.25rem;
+    font-size: 0.75rem;
+  }
+  .an-kv dt {
+    color: rgb(var(--v-theme-ink-3));
+  }
+  .an-kv dd {
+    margin: 0;
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+  .an-facts dd {
+    margin: 0;
+  }
+}

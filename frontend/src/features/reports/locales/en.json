@@ -1,0 +1,55 @@
+{
+  "run": "Run",
+  "language": "Report language",
+  "invalidated": "Invalidated",
+  "loadFailed": "Could not load the runs: {message}",
+  "noRuns": "No saved run with a report yet (single-site, multi-site or site-plan runs).",
+  "classification": "Classification of this run",
+  "invalid": "Invalidated run, kept but not to be interpreted:",
+  "deviations": "Differs from the research baseline:",
+  "gba": "This run uses GlobalBuildingAtlas heights (CC BY-NC 4.0, non-commercial): check the licence before sharing its exports (docs/licensing.md).",
+  "facts": {
+    "kind": "Kind",
+    "dataset": "Dataset",
+    "profile": "Profile",
+    "created": "Created",
+    "research": "Research data",
+    "notFit": "Not yet fit for research: field observations missing."
+  },
+  "limitations": {
+    "title": "Scientific limitations",
+    "none": "The report's limitations section could not be read here; it is at the end of the report.",
+    "source": "As the rendered report states them, in the report's language; every report includes them."
+  },
+  "sections": {
+    "title": "Report sections",
+    "configuration": "Configuration",
+    "provenance": "Dataset provenance",
+    "radio": "Radio parameters and their sources",
+    "statistics": "Coverage statistics",
+    "plans": "Site plans (site-plan runs)",
+    "validation": "Validation summary (latest TR 38.901 comparison)",
+    "limitations": "Scientific limitations",
+    "note": "Shown for information: the backend report builder renders every section the run has data for. Choosing sections arrives in phase 4.",
+    "rendered": "In the rendered report"
+  },
+  "export": {
+    "title": "Export",
+    "open": "Open printable HTML",
+    "pdf": "PDF",
+    "csv": "Tables (CSV)",
+    "json": "Run record (JSON)",
+    "geojson": "Stations and roofs (GeoJSON)",
+    "geotiff": "Result grids (GeoTIFF)",
+    "figures": "Figures (SVG, PNG)",
+    "zip": "Whole run (ZIP)",
+    "note": "The printable HTML is self-contained: print it to PDF from the browser. Data files keep their English field names in both languages."
+  },
+  "preview": {
+    "title": "Preview",
+    "loading": "Rendering the report…",
+    "frame": "Printable report preview",
+    "unreadable": "The report opened but could not be shown here.",
+    "failed": "The report could not be shown: {message}"
+  }
+}
