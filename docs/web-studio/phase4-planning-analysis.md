@@ -35,8 +35,10 @@ for `scene.stl` and `run_case.m`, and for every receiver row and every `case.jso
 it names the run's current classification, never the historical approval label. `compare_matlab.py` writes the
 same `comparison.json` and `.md`.
 
-**Legacy defect found.** The legacy "uncovered" map inverted the recorded `uncovered` mask, so it showed the
-covered cells again. `final_layer` serves the recorded mask, or `outdoor & ~covered` when a run did not record one.
+**Legacy difference (checked by the lead).** The legacy page's "uncovered" view inverts the recorded `uncovered`
+mask and draws it in the binary covered/not-covered style, whose legend labels both states correctly: it shows the
+same map as its "covered" view (redundant, not wrong), so the Streamlit page is left unchanged. The studio's
+`final_layer` serves the recorded uncovered mask itself, or `outdoor & ~covered` when a run did not record one.
 
 ## 2. Endpoints (`backend/bns_studio/api/analysis.py`, one `router`)
 

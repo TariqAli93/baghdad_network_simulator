@@ -1375,3 +1375,20 @@ preview: `docs/web-studio/phase3-preview.md`; assumptions sections 12 (preview) 
   perf alone), ruff clean, frontend typecheck/lint clean, `pnpm test` 106, Playwright 29 passed / 2 skipped.
 - Test runs left in `outputs/runs`: eight gate runs on 2026-11-28 05:25–05:41 UTC (listed in `phase3-studio.md`).
 - Next: independent review of Phase 3, then Phase 4 (full functional and scientific parity).
+
+## Local Web Studio — Phase 4: full functional and scientific parity (2026-11-28)
+
+Gate record: `docs/web-studio/phase4-parity.md`; parts: `phase4-studio-projects.md`, `phase4-planning-analysis.md`,
+`phase4-reports-roadmap.md`; assumptions section 14 (5G site-reuse indicator, provisional).
+
+- Projects and Studio parity: history, background processes, research status; runs opened as experiments (38 of 48
+  exact, 10 refused with the reason, none approximated); dataset rebinding, rule roofs, template, resets, candidate 6G.
+- Network Planning and Analysis: saved plans re-evaluated from the cache exactly (35/35 bands), automatic planning =
+  the recorded greedy, comparisons with comparability checks and A/B difference layers, validation categories kept
+  separate, MATLAB package export and import (never validates outside its scope).
+- Reports and Export, Roadmap, sources: reports with the fixed limitations, ZIP/CSV/GeoJSON/GeoTIFF/figures, no
+  GlobalBuildingAtlas per-building value in any export, the site-reuse indicator from recorded runs only, parameter
+  sources; Study Area statistics.
+- History preserved (4,951 legacy files unchanged), every workspace run reproduced bit for bit today (637 arrays),
+  engine 7 passed, Streamlit 66 passed; `uv run pytest` 1,196 passed, `pnpm test` 143, Playwright 50 + 7.
+- Next: independent review of Phase 4, then Phase 5 (approved advanced features).
