@@ -79,5 +79,47 @@
     "state": "State",
     "missingManifest": "Manifest missing: listed, never restored",
     "empty": "No incomplete run folder."
+  },
+  "databaseNote": "Projects come from the studio database: one per study area with data, created by the legacy import. Creating, duplicating, importing and exporting projects arrive in phase 5.",
+  "areaNotConfigured": "This project's study area is no longer in configs/study_area.yaml; its experiments and runs stay in the database.",
+  "lastActivity": "Last activity (UTC)",
+  "migration": {
+    "title": "Legacy data import",
+    "scope": "Every project: the legacy files of this computer.",
+    "run": "Import legacy data",
+    "running": "Importing…",
+    "none": "No import has run yet. The import reads the legacy files (experiments, runs, built scenes, the path-gain cache) and never changes them. It can be repeated: files imported before are skipped.",
+    "phase": "Step",
+    "started": "Started (UTC)",
+    "seconds": "{s} s",
+    "dryRun": "Dry run: nothing kept",
+    "state": {
+      "running": "Running",
+      "completed": "Completed",
+      "failed": "Failed",
+      "interrupted": "Interrupted"
+    },
+    "counts": {
+      "imported": "Imported",
+      "updated": "Updated",
+      "skipped": "Already imported",
+      "conflicts": "Conflicts",
+      "unsupported": "Unsupported",
+      "errors": "Errors",
+      "missing": "Missing files",
+      "warnings": "Warnings"
+    },
+    "entities": "Imported by type",
+    "entity": "Entity",
+    "conflictsTitle": "Conflicts: changed files left alone",
+    "unsupportedTitle": "Unsupported records: nothing imported",
+    "errorsTitle": "Errors",
+    "missingTitle": "Missing files and incomplete run folders",
+    "warningsTitle": "Warnings",
+    "notesTitle": "Notes",
+    "report": "Report",
+    "alreadyRunning": "An import is already running; its progress is shown.",
+    "failedToStart": "The import could not be started",
+    "recordedEnglish": "Messages are shown as the import recorded them (English)."
   }
 }

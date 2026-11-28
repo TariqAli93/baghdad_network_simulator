@@ -2,9 +2,11 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import { eventStreamState } from '@/api/events'
 import { useGetHealth } from '@/api/generated/system/system'
 
 const { t } = useI18n()
+const streamLost = computed(() => eventStreamState.value === 'lost')
 const health = useGetHealth({ query: { refetchInterval: 15_000, retry: false } })
 const engine = computed(() => health.data.value?.engine)
 const online = computed(() => !health.isError.value && health.data.value?.status === 'ok')
@@ -15,6 +17,10 @@ const online = computed(() => !health.isError.value && health.data.value?.status
     <span class="tw:flex tw:items-center tw:gap-1.5" :title="online ? t('settings.server') : t('common.offline')">
       <span class="status__dot" :class="online ? 'status__dot--ok' : 'status__dot--bad'" />
       <span>{{ online ? '127.0.0.1' : t('common.offline') }}</span>
+    </span>
+    <span v-if="streamLost && online" class="status__lost tw:flex tw:items-center tw:gap-1.5" role="status" :title="t('events.lost')" data-testid="events-lost">
+      <span class="status__dot status__dot--warn" />
+      <span>{{ t('events.lostShort') }}</span>
     </span>
     <bdi v-if="engine" dir="ltr" class="num">Sionna RT {{ engine['sionna-rt'] }} · Dr.Jit {{ engine.drjit }} · CPU</bdi>
     <!-- screens teleport cursor coordinates and map facts here -->
@@ -38,6 +44,12 @@ const online = computed(() => !health.isError.value && health.data.value?.status
 }
 .status__dot--bad {
   background: rgb(var(--v-theme-error));
+}
+.status__dot--warn {
+  background: rgb(var(--v-theme-warning));
+}
+.status__lost {
+  color: rgb(var(--v-theme-warning));
 }
 .status__proto {
   color: rgb(var(--v-theme-warning));

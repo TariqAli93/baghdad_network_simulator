@@ -36,8 +36,12 @@ test('the studio shows the recorded results of a saved run on the map', async ({
 test('keyboard: Ctrl+K opens the command palette and Alt+5 opens Analysis', async ({ page }) => {
   await page.goto('/studio')
   await page.keyboard.press('Control+k')
-  await expect(page.getByRole('listbox')).toBeVisible()
+  // the palette's list (the Network panel's station list is a listbox too)
+  const palette = page.locator('#palette-list')
+  await expect(palette).toBeVisible()
   await page.keyboard.press('Escape')
+  // keys are ignored while focus is still in the closing palette's input (shortcuts.ts: typing)
+  await expect(palette).toBeHidden()
   await page.keyboard.press('Alt+5')
   await expect(page).toHaveURL(/\/analysis/)
 })
@@ -45,4 +49,33 @@ test('keyboard: Ctrl+K opens the command palette and Alt+5 opens Analysis', asyn
 test('state-changing requests without the session token are refused', async ({ request }) => {
   const r = await request.post('/api/v1/jobs', { data: { experiment_id: 'x', carriers: ['lte_1800'] } })
   expect(r.status()).toBe(403)
+})
+
+test('one server-sent event stream is open and the status bar shows no lost indicator', async ({ page }) => {
+  const stream = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/v1/events')
+  await page.goto('/projects')
+  const r = await stream
+  expect(r.status()).toBe(200)
+  expect(r.headers()['content-type']).toContain('text/event-stream')
+  expect(r.headers()['content-encoding']).toBeUndefined()
+  await expect(page.locator('main')).toBeVisible()
+  await expect(page.getByTestId('events-lost')).toHaveCount(0)
+})
+
+test('the status bar says so when the event stream is lost', async ({ page }) => {
+  await page.route('**/api/v1/events*', (route) => route.fulfill({ status: 503, body: '' }))
+  await page.goto('/projects')
+  await expect(page.getByTestId('events-lost')).toBeVisible()
+})
+
+test('the job menu lists jobs with their states and the run log shows a job of the experiment', async ({ page, request }) => {
+  const jobs = (await (await request.get('/api/v1/jobs?limit=20')).json()) as { state: string }[]
+  test.skip(!jobs.length, 'no jobs on this computer')
+  await page.addInitScript(() => localStorage.setItem('bns-studio.ui.v1', JSON.stringify({ lang: 'en' })))
+  await page.goto('/studio')
+  await page.locator('header button.job').click()
+  await expect(page.locator('.v-overlay__content li').first()).toBeVisible()
+  await page.keyboard.press('Escape')
+  await page.getByRole('tab', { name: 'Run log' }).click()
+  await expect(page.getByTestId('run-log')).toBeVisible()
 })

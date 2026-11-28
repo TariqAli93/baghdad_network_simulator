@@ -4,10 +4,13 @@
  * Baghdad Network Simulator — Local Web Studio
  * OpenAPI spec version: 0.1.0
  */
+import type { HealthDatabase } from './healthDatabase';
 import type { HealthEngine } from './healthEngine';
 
 export interface Health {
   data_dir_writable: boolean;
+  /** schema revision and journal mode */
+  database?: HealthDatabase;
   engine: HealthEngine;
   gpu: string | null;
   llvm_found: boolean;

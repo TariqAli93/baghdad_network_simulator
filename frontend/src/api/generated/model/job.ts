@@ -5,24 +5,54 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { JobAttemptsItem } from './jobAttemptsItem';
+import type { JobCheckpoint } from './jobCheckpoint';
 import type { JobCurrent } from './jobCurrent';
 import type { JobExperiment } from './jobExperiment';
+import type { JobState } from './jobState';
 
 export interface Job {
+  /** worker attempts: batch, jobs, attempt, exit_code (0 = committed), seconds */
   attempts: JobAttemptsItem[];
+  cancel_requested_at: string | null;
   carriers: string[];
+  checkpoints: JobCheckpoint[];
   committed: number;
+  coverage_target?: number | null;
+  created_at: string;
   current: JobCurrent;
   done: number;
-  elapsed_seconds: number;
+  elapsed_seconds: number | null;
   error: string | null;
   evaluating: boolean;
+  /** the state's display name: Queued, Running, Cancelling, Completed, Failed, Cancelled, Interrupted */
   execution: string;
+  /** {id, name} of the experiment */
   experiment: JobExperiment;
+  finished_at: string | null;
+  heartbeat_at: string | null;
+  /** SHA-256 of the canonical JSON of the effective input */
+  input_hash: string;
+  /** UUIDv7 */
   job_id: string;
+  kind: string;
+  /** the run's state folder (outputs/app_runs/workspace/<id>) */
+  legacy_folder: string | null;
   log_tail: string[];
+  /** the run folder written by a completed job */
   output_run: string | null;
+  /** the server instance supervising the job */
+  owner: string | null;
+  pid: number | null;
   remaining_seconds: number | null;
+  resumable: boolean;
+  /** the job that resumed this one, if any */
+  resumed_by: string | null;
+  resumed_from: string | null;
   retries: number;
+  revision: number;
+  /** the imported run (studio database), when imported */
+  run_id: string | null;
+  started_at: string | null;
+  state: JobState;
   total: number;
 }

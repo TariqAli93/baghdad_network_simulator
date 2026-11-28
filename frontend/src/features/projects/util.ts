@@ -2,7 +2,7 @@
  * Display helpers shared by the Projects, Study Area and Network Planning screens. Formatting and grouping of
  * what the backend returned; nothing here computes a scientific quantity.
  */
-import type { ExperimentSummary, RunListItem, StudyAreaOut } from '@/api/generated/model'
+import type { ExperimentSummary, MigrationListItem, MigrationReport, ProjectSummary, RunListItem, StudyAreaOut } from '@/api/generated/model'
 import { ApiError } from '@/api/http'
 
 export type SortDir = 'asc' | 'desc'
@@ -89,4 +89,114 @@ export function errorInfo(e: unknown): ErrorInfo {
 /** a known value as an i18n key segment ("study district" → "study_district") */
 export function keyOf(value: string): string {
   return value.trim().toLowerCase().replace(/[^a-z0-9]+/g, '_')
+}
+
+/**
+ * One line of the project list, from the studio database (GET /api/v1/projects) or, before any legacy import,
+ * from the configured study areas. `key` is the study area name the other screens use (ui.activeProject).
+ */
+export interface ProjectRow {
+  key: string
+  name: string
+  role: string | null
+  approved: boolean | null
+  km2: number | null
+  experiments: number
+  runs: number
+  invalidRuns: number
+  variants: number | null
+  lastActivity: string | null
+  projectId: string | null
+}
+
+/** database projects as list rows (the project's study area names the row; counts as the database holds them) */
+export function rowsFromProjects(projects: readonly ProjectSummary[]): ProjectRow[] {
+  return projects.map((p) => {
+    const a = p.study_areas[0]
+    return {
+      key: p.legacy_area ?? a?.name ?? p.id,
+      name: p.name,
+      role: a?.role ?? null,
+      approved: a?.approved ?? null,
+      km2: a ? a.area_m2 / 1e6 : null,
+      experiments: p.counts.experiments,
+      runs: p.counts.runs,
+      invalidRuns: p.counts.invalid_runs,
+      variants: p.counts.scene_builds,
+      lastActivity: p.last_activity,
+      projectId: p.id,
+    }
+  })
+}
+
+/** configured study areas as list rows (the fallback while the database holds no project) */
+export function rowsFromAreas(areas: readonly StudyAreaOut[], counts: Map<string, AreaCounts>): ProjectRow[] {
+  return areas.map((a) => ({
+    key: a.name,
+    name: a.name,
+    role: a.role,
+    approved: a.approved,
+    km2: receiverKm2(a),
+    experiments: counts.get(a.name)?.experiments ?? 0,
+    runs: counts.get(a.name)?.runs ?? 0,
+    invalidRuns: counts.get(a.name)?.invalidRuns ?? 0,
+    variants: a.variants.length,
+    lastActivity: null,
+    projectId: null,
+  }))
+}
+
+/** the row the screen opens on: the active project, else the study district, else the first */
+export function defaultRow(rows: readonly ProjectRow[], active: string | null): ProjectRow | null {
+  return rows.find((r) => r.key === active) ?? rows.find((r) => r.role === 'study district') ?? rows[0] ?? null
+}
+
+export interface MigrationTotals {
+  imported: number
+  updated: number
+  skipped: number
+  conflicts: number
+  unsupported: number
+  errors: number
+  missing: number
+  warnings: number
+}
+
+function total(counts: Record<string, number> | number): number {
+  return typeof counts === 'number' ? counts : Object.values(counts).reduce((s, n) => s + n, 0)
+}
+
+/** the outcome counts of a legacy import, from its list item or its full report (entity counts summed) */
+export function migrationTotals(r: MigrationListItem | MigrationReport): MigrationTotals {
+  const lists = 'missing_artifacts' in r && Array.isArray(r.missing_artifacts)
+  const rep = r as MigrationReport
+  const item = r as MigrationListItem
+  return {
+    imported: total(r.imported),
+    updated: total(r.updated),
+    skipped: total(r.skipped),
+    conflicts: lists ? rep.conflicts.length : item.conflicts,
+    unsupported: lists ? rep.unsupported.length : item.unsupported,
+    errors: lists ? rep.errors.length : item.errors,
+    missing: lists ? rep.missing_artifacts.length : item.missing_artifacts,
+    warnings: lists ? rep.warnings.length : item.warnings,
+  }
+}
+
+export interface EntityOutcome {
+  entity: string
+  imported: number
+  updated: number
+  skipped: number
+}
+
+/** per-entity outcome rows of a report, sorted by entity name (identifiers: never translated) */
+export function entityOutcomes(r: Pick<MigrationReport, 'imported' | 'updated' | 'skipped'>): EntityOutcome[] {
+  const names = new Set([...Object.keys(r.imported), ...Object.keys(r.updated), ...Object.keys(r.skipped)])
+  return [...names].sort().map((entity) => ({
+    entity,
+    imported: r.imported[entity] ?? 0,
+    updated: r.updated[entity] ?? 0,
+    skipped: r.skipped[entity] ?? 0,
+  }))
 }

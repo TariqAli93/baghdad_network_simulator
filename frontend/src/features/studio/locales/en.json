@@ -51,7 +51,9 @@
     "confirm": "Start a real simulation of “{name}” for {carriers}? Traces already in the cache are reused.",
     "start": "Start",
     "started": "Simulation started",
-    "running": "A simulation is already running"
+    "running": "A simulation is already running",
+    "queued": "Queued: it starts when the simulation in progress ends",
+    "already": "This configuration is already queued or running"
   },
   "panel": {
     "network": "Network",

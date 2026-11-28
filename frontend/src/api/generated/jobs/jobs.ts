@@ -32,7 +32,9 @@ import type {
 import type {
   HTTPValidationError,
   Job,
+  JobEventPage,
   JobRequest,
+  ListJobEventsParams,
   ListJobsParams
 } from '../model';
 
@@ -42,6 +44,7 @@ import { request } from '../../http';
 
 
 /**
+ * Newest first.
  * @summary List Jobs
  */
 export const listJobs = (
@@ -89,7 +92,10 @@ export type ListJobsQueryResult = NonNullable<Awaited<ReturnType<typeof listJobs
 export type ListJobsQueryError = HTTPValidationError
 
 
-/** @summary List Jobs */
+/**
+ * Newest first.
+ * @summary List Jobs
+ */
 export function useListJobs<TData = Awaited<ReturnType<typeof listJobs>>, TError = HTTPValidationError>(
  params?: MaybeRefOrGetter<ListJobsParams>, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listJobs>>, TError, TData>>, }
  , queryClient?: QueryClient
@@ -110,6 +116,9 @@ export function useListJobs<TData = Awaited<ReturnType<typeof listJobs>>, TError
 
 
 /**
+ * Queue a simulation (202). The same Idempotency-Key returns the job it created (a different body under that
+ * key is refused, 409); a queued or running job with the same input is returned instead of a duplicate. Jobs run
+ * one at a time, oldest first.
  * @summary Create Job
  */
 export const createJob = (
@@ -163,7 +172,12 @@ const {mutation: mutationOptions} = options ?
     export type CreateJobMutationError = HTTPValidationError
     export type CreateJobMutationVariables = {data: JobRequest}
 
-    /** @summary Create Job */
+    /**
+ * Queue a simulation (202). The same Idempotency-Key returns the job it created (a different body under that
+ * key is refused, 409); a queued or running job with the same input is returned instead of a duplicate. Jobs run
+ * one at a time, oldest first.
+ * @summary Create Job
+ */
 export const useCreateJob = <TError = HTTPValidationError,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createJob>>, TError,CreateJobMutationVariables, TContext>, }
  , queryClient?: QueryClient): UseMutationReturnType<
@@ -175,6 +189,7 @@ export const useCreateJob = <TError = HTTPValidationError,
       return useMutation(getCreateJobMutationOptions(options), queryClient);
     }
     /**
+ * A job by its id (or by the legacy run id, the state folder's name).
  * @summary Get Job
  */
 export const getJob = (
@@ -221,7 +236,10 @@ export type GetJobQueryResult = NonNullable<Awaited<ReturnType<typeof getJob>>>
 export type GetJobQueryError = HTTPValidationError
 
 
-/** @summary Get Job */
+/**
+ * A job by its id (or by the legacy run id, the state folder's name).
+ * @summary Get Job
+ */
 export function useGetJob<TData = Awaited<ReturnType<typeof getJob>>, TError = HTTPValidationError>(
  jobId: MaybeRefOrGetter<string>, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getJob>>, TError, TData>>, }
  , queryClient?: QueryClient
@@ -242,7 +260,11 @@ export function useGetJob<TData = Awaited<ReturnType<typeof getJob>>, TError = H
 
 
 /**
- * Idempotent: asks the run to stop; committed traces stay in the cache.
+ * Idempotent. A queued job is cancelled at once. A running job becomes `cancelling` and the run's cancel file
+ * is written: the worker in progress is stopped (its traces are discarded) and the run ends as `cancelled`; every
+ * trace committed before stays in the path-gain cache, so a resumed job skips it. The cancel file is honoured
+ * only while a worker traces: evaluation (after the last trace) is not interruptible, and a job cancelled then
+ * completes.
  * @summary Cancel Job
  */
 export const cancelJob = (
@@ -295,7 +317,11 @@ const {mutation: mutationOptions} = options ?
     export type CancelJobMutationVariables = {jobId: string}
 
     /**
- * Idempotent: asks the run to stop; committed traces stay in the cache.
+ * Idempotent. A queued job is cancelled at once. A running job becomes `cancelling` and the run's cancel file
+ * is written: the worker in progress is stopped (its traces are discarded) and the run ends as `cancelled`; every
+ * trace committed before stays in the path-gain cache, so a resumed job skips it. The cancel file is honoured
+ * only while a worker traces: evaluation (after the last trace) is not interruptible, and a job cancelled then
+ * completes.
  * @summary Cancel Job
  */
 export const useCancelJob = <TError = HTTPValidationError,
@@ -307,4 +333,152 @@ export const useCancelJob = <TError = HTTPValidationError,
         TContext
       > => {
       return useMutation(getCancelJobMutationOptions(options), queryClient);
+    }
+    /**
+ * The job's own record, oldest first: state changes, every log line of the run (attempts with exit codes,
+ * progress, errors) and notes.
+ * @summary List Job Events
+ */
+export const listJobEvents = (
+    jobId: MaybeRefOrGetter<string>,
+    params?: MaybeRefOrGetter<ListJobEventsParams>,
+ signal?: AbortSignal
+) => {
+      jobId = toValue(jobId);
+params = toValue(params);
+
+      return request<JobEventPage>(
+      {url: `/api/v1/jobs/${jobId}/events`, method: 'GET',
+        params, signal
+    },
+      );
+    }
+
+
+
+
+export const getListJobEventsQueryKey = (jobId: MaybeRefOrGetter<string>,
+    params?: MaybeRefOrGetter<ListJobEventsParams>,) => {
+    return [
+    'api','v1','jobs',jobId,'events', ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListJobEventsQueryOptions = <TData = Awaited<ReturnType<typeof listJobEvents>>, TError = HTTPValidationError>(jobId: MaybeRefOrGetter<string>,
+    params?: MaybeRefOrGetter<ListJobEventsParams>, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listJobEvents>>, TError, TData>>, }
+) => {
+
+const {query: queryOptions} = options ?? {};
+
+  const queryKey =  getListJobEventsQueryKey(jobId,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listJobEvents>>> = ({ signal }) => listJobEvents(jobId,params, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: computed(() => toValue(jobId) !== null && toValue(jobId) !== undefined), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listJobEvents>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListJobEventsQueryResult = NonNullable<Awaited<ReturnType<typeof listJobEvents>>>
+export type ListJobEventsQueryError = HTTPValidationError
+
+
+/**
+ * The job's own record, oldest first: state changes, every log line of the run (attempts with exit codes,
+ * progress, errors) and notes.
+ * @summary List Job Events
+ */
+export function useListJobEvents<TData = Awaited<ReturnType<typeof listJobEvents>>, TError = HTTPValidationError>(
+ jobId: MaybeRefOrGetter<string>,
+    params?: MaybeRefOrGetter<ListJobEventsParams>, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listJobEvents>>, TError, TData>>, }
+ , queryClient?: QueryClient
+ ): UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListJobEventsQueryOptions(jobId,params,options)
+
+  const query = useQuery(queryOptions as UseQueryOptions<Awaited<ReturnType<typeof listJobEvents>>, TError, TData>, queryClient) as UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = unref(queryOptions).queryKey as DataTag<QueryKey, TData, TError>;
+
+  return query;
+}
+
+
+
+
+
+
+/**
+ * A new queued job with the same request as a failed, cancelled or interrupted one (`resumed_from`). The run
+ * traces only what is not cached yet: its first checkpoint reports `cached` and `to_trace`.
+ * @summary Resume Job
+ */
+export const resumeJob = (
+    jobId: MaybeRefOrGetter<string>,
+ signal?: AbortSignal
+) => {
+      jobId = toValue(jobId);
+
+      return request<Job>(
+      {url: `/api/v1/jobs/${jobId}/resume`, method: 'POST', signal
+    },
+      );
+    }
+
+
+
+
+export const getResumeJobMutationKey = () => ['resumeJob'] as const;
+
+export const getResumeJobMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resumeJob>>, TError,ResumeJobMutationVariables, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof resumeJob>>, TError,ResumeJobMutationVariables, TContext> => {
+
+const mutationKey = getResumeJobMutationKey();
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof resumeJob>>, ResumeJobMutationVariables> = (props) => {
+          const {jobId} = props ?? {};
+
+          return  resumeJob(jobId,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ResumeJobMutationResult = NonNullable<Awaited<ReturnType<typeof resumeJob>>>
+
+    export type ResumeJobMutationError = HTTPValidationError
+    export type ResumeJobMutationVariables = {jobId: string}
+
+    /**
+ * A new queued job with the same request as a failed, cancelled or interrupted one (`resumed_from`). The run
+ * traces only what is not cached yet: its first checkpoint reports `cached` and `to_trace`.
+ * @summary Resume Job
+ */
+export const useResumeJob = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resumeJob>>, TError,ResumeJobMutationVariables, TContext>, }
+ , queryClient?: QueryClient): UseMutationReturnType<
+        Awaited<ReturnType<typeof resumeJob>>,
+        TError,
+        ResumeJobMutationVariables,
+        TContext
+      > => {
+      return useMutation(getResumeJobMutationOptions(options), queryClient);
     }

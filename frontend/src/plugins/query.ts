@@ -4,7 +4,8 @@ import { ApiError } from '@/api/http'
 
 /**
  * Server state. Runs and their artifacts are immutable, so their queries never go stale (staleTime Infinity on
- * those queries); lists refresh when the window regains focus and, in Phase 2, on server events (SSE).
+ * those queries); lists refresh when the window regains focus and on the server's events (src/api/events.ts:
+ * one EventSource, started by App.vue, invalidates the keys of each changed topic).
  */
 export const queryClient = new QueryClient({
   defaultOptions: {

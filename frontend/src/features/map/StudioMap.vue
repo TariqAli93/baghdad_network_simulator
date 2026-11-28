@@ -1,8 +1,10 @@
 <script setup lang="ts">
 /**
- * The studio's map (MapLibre GL). Offline: no basemap tiles yet (PMTiles arrive in Phase 2); the map shows the
- * study area's real building footprints with their recorded heights, the receiver and clip boxes, a run's result
- * grid as an image layer, stations with their sector bearings, and candidate roofs.
+ * The studio's map (MapLibre GL), offline. A muted vector basemap is drawn underneath when the studio has a
+ * prepared PMTiles archive (GET /api/v1/tiles; read by HTTP ranges from this origin, see features/map/basemap.ts);
+ * without one the map shows only the studio's own data. On top: the study area's real building footprints with
+ * their recorded heights (the authoritative buildings; the basemap's own buildings are hidden), the receiver and
+ * clip boxes, a run's result grid as an image layer, stations with their sector bearings, and candidate roofs.
  *
  * The map keeps its position, zoom and pitch when data changes; it fits the area only the first time a view key
  * is seen. Geographic orientation is never mirrored for right-to-left languages.
@@ -13,12 +15,23 @@ import * as maplibregl from 'maplibre-gl'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
 import type { GeoJSONSource, ImageSource, LngLatLike, Map as MlMap } from 'maplibre-gl'
 import { Compass, Maximize2, Minus, Plus } from '@lucide/vue'
-import { onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useTheme } from 'vuetify'
 
+import { useListTileArchives } from '@/api/generated/tiles/tiles'
+import {
+  BASEMAP_SOURCE,
+  basemapLayers,
+  escapeHtml,
+  mergeAttribution,
+  pickBasemap,
+  registerPmtiles,
+  sourceUrl,
+} from '@/features/map/basemap'
 import { distance, wedge } from '@/features/map/geo'
 import { useUiStore } from '@/stores/ui'
+import { palettes } from '@/styles/tokens'
 
 export interface StationMarker {
   id: string
@@ -112,6 +125,14 @@ function color(name: string): string {
 }
 
 maplibregl.setWorkerUrl(workerUrl)
+registerPmtiles()
+
+// the offline basemap, when the studio has one (the list changes only when an archive is prepared)
+const tileCatalog = useListTileArchives({ query: { staleTime: Infinity, gcTime: Infinity, retry: false } })
+const basemap = computed(() => pickBasemap(tileCatalog.data.value?.archives))
+const attributionHtml = computed(() => escapeHtml(mergeAttribution(props.attribution, basemap.value?.attribution)))
+let basemapUrl: string | null = null
+let basemapIds: string[] = []
 
 const EMPTY: FeatureCollection = { type: 'FeatureCollection', features: [] }
 
@@ -177,6 +198,34 @@ function cellFeatures(): FeatureCollection {
 
 function setData(id: string, data: FeatureCollection): void {
   ;(map.value?.getSource(id) as GeoJSONSource | undefined)?.setData(data as never)
+}
+
+/** adds, replaces or removes the basemap source; its layers follow the theme (below every studio layer) */
+function setBasemap(): void {
+  const m = map.value
+  if (!m || !loaded) return
+  const archive = basemap.value
+  const url = archive ? sourceUrl(archive.url) : null
+  if (url !== basemapUrl) {
+    removeBasemapLayers()
+    if (m.getSource(BASEMAP_SOURCE)) m.removeSource(BASEMAP_SOURCE)
+    basemapUrl = null
+    if (!url) return
+    m.addSource(BASEMAP_SOURCE, { type: 'vector', url })
+    basemapUrl = url
+  }
+  if (!basemapUrl) return
+  removeBasemapLayers()
+  for (const layer of basemapLayers(palettes[theme.current.value.dark ? 'dark' : 'light'])) {
+    m.addLayer(layer, 'area-fill')
+    basemapIds.push(layer.id)
+  }
+}
+
+function removeBasemapLayers(): void {
+  const m = map.value
+  for (const id of basemapIds) if (m?.getLayer(id)) m.removeLayer(id)
+  basemapIds = []
 }
 
 function applyTheme(): void {
@@ -274,7 +323,7 @@ function placeControls(): void {
   if (attribControl) m.removeControl(attribControl)
   const end = document.documentElement.dir === 'rtl' ? 'left' : 'right'
   scaleControl = new maplibregl.ScaleControl({ unit: 'metric', maxWidth: 110 })
-  attribControl = new maplibregl.AttributionControl({ compact: true, customAttribution: props.attribution })
+  attribControl = new maplibregl.AttributionControl({ compact: true, customAttribution: attributionHtml.value })
   m.addControl(scaleControl, `bottom-${end}`)
   m.addControl(attribControl, `bottom-${end}`)
   // compact attribution starts folded (the (i) button shows it); it would otherwise cover the map's edge
@@ -335,6 +384,7 @@ onMounted(() => {
     m.addLayer({ id: 'measure-line', type: 'line', source: 'measure', paint: { 'line-color': color('primary'), 'line-width': 2, 'line-dasharray': [2, 1.5] } })
     m.addLayer({ id: 'measure-points', type: 'circle', source: 'measure', filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-radius': 4, 'circle-color': color('primary') } })
     loaded = true
+    setBasemap()
     setRaster()
     syncMarkers()
     if (!saved) fitArea()
@@ -378,10 +428,12 @@ watch(() => [props.receiverBox, props.clipBox], () => {
   setData('area', areaFeatures())
   if (!fitted) fitArea()
 })
-watch(() => [ui.lang, props.attribution], placeControls)
+watch(() => [ui.lang, attributionHtml.value], placeControls)
+watch(basemap, setBasemap)
 watch(() => [props.fill, props.categoryColors, props.heightRange, props.heightLut], applyTheme, { deep: true })
 watch(() => theme.current.value.dark, () => {
   applyTheme()
+  if (basemapUrl) setBasemap()
   syncMarkers()
 })
 watch(() => props.view3d, (on) => {

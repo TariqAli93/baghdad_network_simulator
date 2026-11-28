@@ -4,7 +4,13 @@
  * Baghdad Network Simulator — Local Web Studio
  * OpenAPI spec version: 0.1.0
  */
+import type { ListJobsState } from './listJobsState';
 
 export type ListJobsParams = {
+  /**
+   * @minimum 1
+   * @maximum 200
+   */
   limit?: number;
+  state?: ListJobsState;
 };

@@ -154,6 +154,95 @@
         "title": "AreaRef",
         "type": "object"
       },
+      "ArtifactList": {
+        "properties": {
+          "artifacts": {
+            "items": {
+              "$ref": "#/components/schemas/ArtifactOut"
+            },
+            "title": "Artifacts",
+            "type": "array"
+          },
+          "reconcile": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReconcileOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "the start-up check of this server process"
+          }
+        },
+        "required": [
+          "artifacts"
+        ],
+        "title": "ArtifactList",
+        "type": "object"
+      },
+      "ArtifactOut": {
+        "properties": {
+          "available": {
+            "description": "the file is present with its recorded size",
+            "title": "Available",
+            "type": "boolean"
+          },
+          "bytes": {
+            "title": "Bytes",
+            "type": "integer"
+          },
+          "created": {
+            "title": "Created",
+            "type": "string"
+          },
+          "filename": {
+            "title": "Filename",
+            "type": "string"
+          },
+          "id": {
+            "description": "<kind>-<sha256>",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "media_type": {
+            "title": "Media Type",
+            "type": "string"
+          },
+          "meta": {
+            "additionalProperties": true,
+            "title": "Meta",
+            "type": "object"
+          },
+          "sha256": {
+            "title": "Sha256",
+            "type": "string"
+          },
+          "url": {
+            "description": "same-origin download URL (HTTP range requests)",
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "sha256",
+          "bytes",
+          "filename",
+          "media_type",
+          "created",
+          "meta",
+          "url",
+          "available"
+        ],
+        "title": "ArtifactOut",
+        "type": "object"
+      },
       "B1Criterion": {
         "properties": {
           "approved_on": {
@@ -745,6 +834,105 @@
         "title": "ErrorStats",
         "type": "object"
       },
+      "EventItem": {
+        "properties": {
+          "entity_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entity Id"
+          },
+          "payload": {
+            "additionalProperties": true,
+            "title": "Payload",
+            "type": "object"
+          },
+          "revision": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision"
+          },
+          "seq": {
+            "title": "Seq",
+            "type": "integer"
+          },
+          "topic": {
+            "title": "Topic",
+            "type": "string"
+          },
+          "ts": {
+            "title": "Ts",
+            "type": "string"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "seq",
+          "topic",
+          "type",
+          "entity_id",
+          "revision",
+          "payload",
+          "ts"
+        ],
+        "title": "EventItem",
+        "type": "object"
+      },
+      "EventPage": {
+        "properties": {
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/EventItem"
+            },
+            "title": "Events",
+            "type": "array"
+          },
+          "last_seq": {
+            "description": "the newest event's sequence number (0: none)",
+            "title": "Last Seq",
+            "type": "integer"
+          },
+          "oldest_seq": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "the oldest event still kept",
+            "title": "Oldest Seq"
+          },
+          "reset": {
+            "description": "`after` is older than the oldest kept event or unknown: refetch through REST",
+            "title": "Reset",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "events",
+          "last_seq",
+          "oldest_seq",
+          "reset"
+        ],
+        "title": "EventPage",
+        "type": "object"
+      },
       "ExperimentDetail": {
         "properties": {
           "carriers": {
@@ -904,6 +1092,48 @@
           "run_ids"
         ],
         "title": "ExperimentSummary",
+        "type": "object"
+      },
+      "FileChecksum": {
+        "properties": {
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "sha256": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sha256"
+          },
+          "status": {
+            "enum": [
+              "imported",
+              "skipped",
+              "conflict",
+              "unsupported",
+              "error"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "sha256",
+          "kind",
+          "status"
+        ],
+        "title": "FileChecksum",
         "type": "object"
       },
       "FolderSize": {
@@ -1483,6 +1713,12 @@
             "title": "Data Dir Writable",
             "type": "boolean"
           },
+          "database": {
+            "additionalProperties": true,
+            "description": "schema revision and journal mode",
+            "title": "Database",
+            "type": "object"
+          },
           "engine": {
             "additionalProperties": {
               "type": "string"
@@ -1559,12 +1795,24 @@
       "Job": {
         "properties": {
           "attempts": {
+            "description": "worker attempts: batch, jobs, attempt, exit_code (0 = committed), seconds",
             "items": {
               "additionalProperties": true,
               "type": "object"
             },
             "title": "Attempts",
             "type": "array"
+          },
+          "cancel_requested_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cancel Requested At"
           },
           "carriers": {
             "items": {
@@ -1573,9 +1821,31 @@
             "title": "Carriers",
             "type": "array"
           },
+          "checkpoints": {
+            "items": {
+              "$ref": "#/components/schemas/JobCheckpoint"
+            },
+            "title": "Checkpoints",
+            "type": "array"
+          },
           "committed": {
             "title": "Committed",
             "type": "integer"
+          },
+          "coverage_target": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coverage Target"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
           },
           "current": {
             "anyOf": [
@@ -1594,8 +1864,15 @@
             "type": "integer"
           },
           "elapsed_seconds": {
-            "title": "Elapsed Seconds",
-            "type": "number"
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Elapsed Seconds"
           },
           "error": {
             "anyOf": [
@@ -1613,17 +1890,63 @@
             "type": "boolean"
           },
           "execution": {
+            "description": "the state's display name: Queued, Running, Cancelling, Completed, Failed, Cancelled, Interrupted",
             "title": "Execution",
             "type": "string"
           },
           "experiment": {
             "additionalProperties": true,
+            "description": "{id, name} of the experiment",
             "title": "Experiment",
             "type": "object"
           },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "heartbeat_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Heartbeat At"
+          },
+          "input_hash": {
+            "description": "SHA-256 of the canonical JSON of the effective input",
+            "title": "Input Hash",
+            "type": "string"
+          },
           "job_id": {
+            "description": "UUIDv7",
             "title": "Job Id",
             "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "legacy_folder": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "the run's state folder (outputs/app_runs/workspace/<id>)",
+            "title": "Legacy Folder"
           },
           "log_tail": {
             "items": {
@@ -1641,7 +1964,31 @@
                 "type": "null"
               }
             ],
+            "description": "the run folder written by a completed job",
             "title": "Output Run"
+          },
+          "owner": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "the server instance supervising the job",
+            "title": "Owner"
+          },
+          "pid": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pid"
           },
           "remaining_seconds": {
             "anyOf": [
@@ -1654,9 +2001,76 @@
             ],
             "title": "Remaining Seconds"
           },
+          "resumable": {
+            "title": "Resumable",
+            "type": "boolean"
+          },
+          "resumed_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "the job that resumed this one, if any",
+            "title": "Resumed By"
+          },
+          "resumed_from": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resumed From"
+          },
           "retries": {
             "title": "Retries",
             "type": "integer"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "run_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "the imported run (studio database), when imported",
+            "title": "Run Id"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "state": {
+            "enum": [
+              "queued",
+              "running",
+              "cancelling",
+              "completed",
+              "failed",
+              "cancelled",
+              "interrupted"
+            ],
+            "title": "State",
+            "type": "string"
           },
           "total": {
             "title": "Total",
@@ -1665,6 +2079,8 @@
         },
         "required": [
           "job_id",
+          "kind",
+          "state",
           "execution",
           "experiment",
           "carriers",
@@ -1678,10 +2094,113 @@
           "elapsed_seconds",
           "remaining_seconds",
           "output_run",
+          "run_id",
           "error",
-          "log_tail"
+          "log_tail",
+          "input_hash",
+          "resumed_from",
+          "resumed_by",
+          "resumable",
+          "legacy_folder",
+          "pid",
+          "owner",
+          "created_at",
+          "started_at",
+          "finished_at",
+          "heartbeat_at",
+          "cancel_requested_at",
+          "revision",
+          "checkpoints"
         ],
         "title": "Job",
+        "type": "object"
+      },
+      "JobCheckpoint": {
+        "properties": {
+          "cached": {
+            "description": "traces of the run that were already cached when it started (WORKLOAD)",
+            "title": "Cached",
+            "type": "integer"
+          },
+          "to_trace": {
+            "description": "traces the run had to compute when it started (WORKLOAD)",
+            "title": "To Trace",
+            "type": "integer"
+          },
+          "traces_committed": {
+            "description": "traces this run committed to the path-gain cache so far",
+            "title": "Traces Committed",
+            "type": "integer"
+          },
+          "ts": {
+            "title": "Ts",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ts",
+          "traces_committed",
+          "cached",
+          "to_trace"
+        ],
+        "title": "JobCheckpoint",
+        "type": "object"
+      },
+      "JobEventItem": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "payload": {
+            "additionalProperties": true,
+            "title": "Payload",
+            "type": "object"
+          },
+          "ts": {
+            "title": "Ts",
+            "type": "string"
+          },
+          "type": {
+            "description": "state, started, log, progress, attempt, error, note, adopted, reattached, run_linked",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "ts",
+          "type",
+          "payload"
+        ],
+        "title": "JobEventItem",
+        "type": "object"
+      },
+      "JobEventPage": {
+        "properties": {
+          "has_more": {
+            "title": "Has More",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/JobEventItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_after": {
+            "description": "pass as `after` for the next page",
+            "title": "Next After",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "next_after",
+          "has_more"
+        ],
+        "title": "JobEventPage",
         "type": "object"
       },
       "JobRequest": {
@@ -1904,6 +2423,451 @@
           "failing"
         ],
         "title": "MatlabCase",
+        "type": "object"
+      },
+      "MigrationIssue": {
+        "properties": {
+          "entity": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entity"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "the legacy file, relative to the project root",
+            "title": "Path"
+          }
+        },
+        "required": [
+          "path",
+          "entity",
+          "message"
+        ],
+        "title": "MigrationIssue",
+        "type": "object"
+      },
+      "MigrationListItem": {
+        "properties": {
+          "conflicts": {
+            "title": "Conflicts",
+            "type": "integer"
+          },
+          "dry_run": {
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "errors": {
+            "title": "Errors",
+            "type": "integer"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "imported": {
+            "title": "Imported",
+            "type": "integer"
+          },
+          "migration_id": {
+            "title": "Migration Id",
+            "type": "string"
+          },
+          "missing_artifacts": {
+            "title": "Missing Artifacts",
+            "type": "integer"
+          },
+          "phase": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phase"
+          },
+          "seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seconds"
+          },
+          "skipped": {
+            "title": "Skipped",
+            "type": "integer"
+          },
+          "started_at": {
+            "title": "Started At",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "running",
+              "completed",
+              "failed",
+              "interrupted"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "unsupported": {
+            "title": "Unsupported",
+            "type": "integer"
+          },
+          "updated": {
+            "title": "Updated",
+            "type": "integer"
+          },
+          "warnings": {
+            "title": "Warnings",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "migration_id",
+          "state",
+          "dry_run",
+          "phase",
+          "started_at",
+          "finished_at",
+          "seconds",
+          "imported",
+          "updated",
+          "skipped",
+          "conflicts",
+          "unsupported",
+          "errors",
+          "missing_artifacts",
+          "warnings"
+        ],
+        "title": "MigrationListItem",
+        "type": "object"
+      },
+      "MigrationReport": {
+        "properties": {
+          "backup": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "the database copy made before the import, when the database held data",
+            "title": "Backup"
+          },
+          "checksum_count": {
+            "title": "Checksum Count",
+            "type": "integer"
+          },
+          "checksums": {
+            "description": "every file read, with its SHA-256 (empty unless requested)",
+            "items": {
+              "$ref": "#/components/schemas/FileChecksum"
+            },
+            "title": "Checksums",
+            "type": "array"
+          },
+          "conflicts": {
+            "description": "changed files left alone (immutable records, or experiments edited in the studio since their import)",
+            "items": {
+              "$ref": "#/components/schemas/MigrationIssue"
+            },
+            "title": "Conflicts",
+            "type": "array"
+          },
+          "database": {
+            "title": "Database",
+            "type": "string"
+          },
+          "discovered": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Discovered",
+            "type": "object"
+          },
+          "dry_run": {
+            "description": "imported into a temporary copy of the database; nothing was kept",
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "errors": {
+            "items": {
+              "$ref": "#/components/schemas/MigrationIssue"
+            },
+            "title": "Errors",
+            "type": "array"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "imported": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "entities imported, by type",
+            "title": "Imported",
+            "type": "object"
+          },
+          "migration_id": {
+            "title": "Migration Id",
+            "type": "string"
+          },
+          "missing_artifacts": {
+            "description": "run folders without a manifest, missing arrays, cache metadata without data, ...",
+            "items": {
+              "$ref": "#/components/schemas/MissingArtifact"
+            },
+            "title": "Missing Artifacts",
+            "type": "array"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "phase": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "while running: the current step",
+            "title": "Phase"
+          },
+          "report_files": {
+            "description": "the written report (Markdown and JSON), once finished",
+            "items": {
+              "type": "string"
+            },
+            "title": "Report Files",
+            "type": "array"
+          },
+          "root": {
+            "title": "Root",
+            "type": "string"
+          },
+          "rows": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "row counts of the database tables after the import",
+            "title": "Rows",
+            "type": "object"
+          },
+          "seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seconds"
+          },
+          "skipped": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "entities already imported from the same files (same SHA-256)",
+            "title": "Skipped",
+            "type": "object"
+          },
+          "started_at": {
+            "title": "Started At",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "running",
+              "completed",
+              "failed",
+              "interrupted"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "timings": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "title": "Timings",
+            "type": "object"
+          },
+          "unsupported": {
+            "description": "records the database cannot hold: nothing imported",
+            "items": {
+              "$ref": "#/components/schemas/MigrationIssue"
+            },
+            "title": "Unsupported",
+            "type": "array"
+          },
+          "updated": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "entities imported again (a changed experiment the studio had not edited, configuration mirrors that followed their file)",
+            "title": "Updated",
+            "type": "object"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "migration_id",
+          "state",
+          "dry_run",
+          "phase",
+          "started_at",
+          "finished_at",
+          "seconds",
+          "root",
+          "database",
+          "backup",
+          "discovered",
+          "imported",
+          "updated",
+          "skipped",
+          "conflicts",
+          "unsupported",
+          "errors",
+          "missing_artifacts",
+          "warnings",
+          "notes",
+          "checksum_count",
+          "checksums",
+          "timings",
+          "rows",
+          "error",
+          "report_files"
+        ],
+        "title": "MigrationReport",
+        "type": "object"
+      },
+      "MigrationRequest": {
+        "properties": {
+          "dry_run": {
+            "default": false,
+            "description": "import into a temporary copy of the database and keep only the report",
+            "title": "Dry Run",
+            "type": "boolean"
+          }
+        },
+        "title": "MigrationRequest",
+        "type": "object"
+      },
+      "MigrationStarted": {
+        "properties": {
+          "migration_id": {
+            "title": "Migration Id",
+            "type": "string"
+          },
+          "report_url": {
+            "title": "Report Url",
+            "type": "string"
+          },
+          "state": {
+            "const": "running",
+            "default": "running",
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "migration_id",
+          "report_url"
+        ],
+        "title": "MigrationStarted",
+        "type": "object"
+      },
+      "MissingArtifact": {
+        "properties": {
+          "files_present": {
+            "description": "files found in the folder (run folders without a manifest)",
+            "items": {
+              "type": "string"
+            },
+            "title": "Files Present",
+            "type": "array"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "what": {
+            "description": "what is missing (a run folder's manifest, a run's array file, ...)",
+            "title": "What",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "what",
+          "files_present"
+        ],
+        "title": "MissingArtifact",
         "type": "object"
       },
       "ModelBand": {
@@ -2569,6 +3533,686 @@
         "title": "Presentation",
         "type": "object"
       },
+      "ProjectCounts": {
+        "properties": {
+          "buildings": {
+            "title": "Buildings",
+            "type": "integer"
+          },
+          "deleted_experiments": {
+            "title": "Deleted Experiments",
+            "type": "integer"
+          },
+          "experiments": {
+            "description": "saved experiments (deleted ones not counted)",
+            "title": "Experiments",
+            "type": "integer"
+          },
+          "invalid_runs": {
+            "title": "Invalid Runs",
+            "type": "integer"
+          },
+          "runs": {
+            "title": "Runs",
+            "type": "integer"
+          },
+          "scene_builds": {
+            "title": "Scene Builds",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "experiments",
+          "deleted_experiments",
+          "runs",
+          "invalid_runs",
+          "scene_builds",
+          "buildings"
+        ],
+        "title": "ProjectCounts",
+        "type": "object"
+      },
+      "ProjectDetail": {
+        "properties": {
+          "counts": {
+            "$ref": "#/components/schemas/ProjectCounts"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "experiments": {
+            "items": {
+              "$ref": "#/components/schemas/ProjectExperiment"
+            },
+            "title": "Experiments",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "last_activity": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Activity"
+          },
+          "legacy_area": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Legacy Area"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "runs": {
+            "description": "newest first",
+            "items": {
+              "$ref": "#/components/schemas/ProjectRun"
+            },
+            "title": "Runs",
+            "type": "array"
+          },
+          "scene_builds": {
+            "items": {
+              "$ref": "#/components/schemas/ProjectSceneBuild"
+            },
+            "title": "Scene Builds",
+            "type": "array"
+          },
+          "study_areas": {
+            "items": {
+              "$ref": "#/components/schemas/ProjectStudyAreaDetail"
+            },
+            "title": "Study Areas",
+            "type": "array"
+          },
+          "updated_at": {
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "description",
+          "legacy_area",
+          "created_at",
+          "updated_at",
+          "revision",
+          "study_areas",
+          "counts",
+          "last_activity",
+          "scene_builds",
+          "experiments",
+          "runs"
+        ],
+        "title": "ProjectDetail",
+        "type": "object"
+      },
+      "ProjectExperiment": {
+        "properties": {
+          "backend": {
+            "title": "Backend",
+            "type": "string"
+          },
+          "deleted": {
+            "title": "Deleted",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "legacy_id": {
+            "title": "Legacy Id",
+            "type": "string"
+          },
+          "legacy_modified_utc": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Legacy Modified Utc"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "profile": {
+            "title": "Profile",
+            "type": "string"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "stations": {
+            "title": "Stations",
+            "type": "integer"
+          },
+          "variant": {
+            "title": "Variant",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "legacy_id",
+          "name",
+          "variant",
+          "profile",
+          "backend",
+          "stations",
+          "deleted",
+          "legacy_modified_utc",
+          "revision"
+        ],
+        "title": "ProjectExperiment",
+        "type": "object"
+      },
+      "ProjectRun": {
+        "properties": {
+          "backend": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Backend"
+          },
+          "classification_result": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Classification Result"
+          },
+          "created_utc": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created Utc"
+          },
+          "experiment_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Experiment Id"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "invalid_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invalid Reason"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "legacy_experiment_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Legacy Experiment Id"
+          },
+          "manifest_generation": {
+            "title": "Manifest Generation",
+            "type": "string"
+          },
+          "profile": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profile"
+          },
+          "run_key": {
+            "title": "Run Key",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "variant": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Variant"
+          }
+        },
+        "required": [
+          "id",
+          "run_key",
+          "kind",
+          "source",
+          "manifest_generation",
+          "created_utc",
+          "variant",
+          "profile",
+          "backend",
+          "classification_result",
+          "status",
+          "invalid_reason",
+          "experiment_id",
+          "legacy_experiment_id"
+        ],
+        "title": "ProjectRun",
+        "type": "object"
+      },
+      "ProjectSceneBuild": {
+        "properties": {
+          "building_count": {
+            "description": "footprints in the scene's buildings.geojson",
+            "title": "Building Count",
+            "type": "integer"
+          },
+          "buildings_indexed": {
+            "description": "footprints in the database (see the import report for the rest)",
+            "title": "Buildings Indexed",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "scene_fingerprint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scene Fingerprint"
+          },
+          "scene_path": {
+            "title": "Scene Path",
+            "type": "string"
+          },
+          "study_area": {
+            "title": "Study Area",
+            "type": "string"
+          },
+          "variant": {
+            "title": "Variant",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "study_area",
+          "variant",
+          "scene_path",
+          "scene_fingerprint",
+          "building_count",
+          "buildings_indexed"
+        ],
+        "title": "ProjectSceneBuild",
+        "type": "object"
+      },
+      "ProjectStudyArea": {
+        "properties": {
+          "approved": {
+            "title": "Approved",
+            "type": "boolean"
+          },
+          "area_m2": {
+            "description": "receiver area",
+            "title": "Area M2",
+            "type": "number"
+          },
+          "center_lat": {
+            "title": "Center Lat",
+            "type": "number"
+          },
+          "center_lon": {
+            "title": "Center Lon",
+            "type": "number"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "margin_m": {
+            "title": "Margin M",
+            "type": "number"
+          },
+          "name": {
+            "description": "configs/study_area.yaml key",
+            "title": "Name",
+            "type": "string"
+          },
+          "primary_variant": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Primary Variant"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          },
+          "snapshot": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Snapshot"
+          },
+          "source": {
+            "description": "config | drawn",
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "role",
+          "approved",
+          "source",
+          "snapshot",
+          "primary_variant",
+          "center_lat",
+          "center_lon",
+          "area_m2",
+          "margin_m"
+        ],
+        "title": "ProjectStudyArea",
+        "type": "object"
+      },
+      "ProjectStudyAreaDetail": {
+        "properties": {
+          "approved": {
+            "title": "Approved",
+            "type": "boolean"
+          },
+          "area_m2": {
+            "description": "receiver area",
+            "title": "Area M2",
+            "type": "number"
+          },
+          "center_lat": {
+            "title": "Center Lat",
+            "type": "number"
+          },
+          "center_lon": {
+            "title": "Center Lon",
+            "type": "number"
+          },
+          "clip_geojson": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "receiver area plus the building margin, WGS84",
+            "title": "Clip Geojson"
+          },
+          "config_sha256": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Config Sha256"
+          },
+          "geometry_geojson": {
+            "additionalProperties": true,
+            "description": "receiver area, WGS84 polygon",
+            "title": "Geometry Geojson",
+            "type": "object"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "local_crs": {
+            "description": "PROJ string of the scene frame (local transverse Mercator)",
+            "title": "Local Crs",
+            "type": "string"
+          },
+          "margin_m": {
+            "title": "Margin M",
+            "type": "number"
+          },
+          "name": {
+            "description": "configs/study_area.yaml key",
+            "title": "Name",
+            "type": "string"
+          },
+          "primary_variant": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Primary Variant"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          },
+          "shape_kind": {
+            "title": "Shape Kind",
+            "type": "string"
+          },
+          "shape_params": {
+            "additionalProperties": true,
+            "title": "Shape Params",
+            "type": "object"
+          },
+          "snapshot": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Snapshot"
+          },
+          "source": {
+            "description": "config | drawn",
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "role",
+          "approved",
+          "source",
+          "snapshot",
+          "primary_variant",
+          "center_lat",
+          "center_lon",
+          "area_m2",
+          "margin_m",
+          "geometry_geojson",
+          "clip_geojson",
+          "shape_kind",
+          "shape_params",
+          "local_crs",
+          "config_sha256",
+          "revision"
+        ],
+        "title": "ProjectStudyAreaDetail",
+        "type": "object"
+      },
+      "ProjectSummary": {
+        "properties": {
+          "counts": {
+            "$ref": "#/components/schemas/ProjectCounts"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "last_activity": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "newest experiment modification or run creation (recorded times)",
+            "title": "Last Activity"
+          },
+          "legacy_area": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "the study area the project was imported from",
+            "title": "Legacy Area"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "study_areas": {
+            "items": {
+              "$ref": "#/components/schemas/ProjectStudyArea"
+            },
+            "title": "Study Areas",
+            "type": "array"
+          },
+          "updated_at": {
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "description",
+          "legacy_area",
+          "created_at",
+          "updated_at",
+          "revision",
+          "study_areas",
+          "counts",
+          "last_activity"
+        ],
+        "title": "ProjectSummary",
+        "type": "object"
+      },
       "QualityOut": {
         "properties": {
           "area": {
@@ -2614,6 +4258,67 @@
           "display_category_counts"
         ],
         "title": "QualityOut",
+        "type": "object"
+      },
+      "ReconcileOut": {
+        "properties": {
+          "checked_at": {
+            "title": "Checked At",
+            "type": "string"
+          },
+          "damaged": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Damaged",
+            "type": "array"
+          },
+          "in_progress": {
+            "items": {
+              "type": "string"
+            },
+            "title": "In Progress",
+            "type": "array"
+          },
+          "missing": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing",
+            "type": "array"
+          },
+          "orphaned": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Orphaned",
+            "type": "array"
+          },
+          "reindexed": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Reindexed",
+            "type": "array"
+          },
+          "unrecognised": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Unrecognised",
+            "type": "array"
+          }
+        },
+        "required": [
+          "checked_at",
+          "orphaned",
+          "in_progress",
+          "missing",
+          "damaged",
+          "reindexed",
+          "unrecognised"
+        ],
+        "title": "ReconcileOut",
         "type": "object"
       },
       "RectangleInput": {
@@ -4193,6 +5898,204 @@
         "title": "Technology",
         "type": "object"
       },
+      "TileArchive": {
+        "properties": {
+          "attribution": {
+            "description": "plain text, never HTML",
+            "title": "Attribution",
+            "type": "string"
+          },
+          "basemap_schema": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "'protomaps-basemap' for a Protomaps basemap archive",
+            "title": "Basemap Schema"
+          },
+          "bytes": {
+            "title": "Bytes",
+            "type": "integer"
+          },
+          "header": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TileHeader"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "modified": {
+            "title": "Modified",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem"
+          },
+          "record": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "the preparation record (<name>.pmtiles.json)",
+            "title": "Record"
+          },
+          "record_matches": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "the recorded SHA-256 equals the archive's",
+            "title": "Record Matches"
+          },
+          "schema_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Schema Version"
+          },
+          "sha256": {
+            "title": "Sha256",
+            "type": "string"
+          },
+          "url": {
+            "description": "same-origin URL of the archive (HTTP range requests)",
+            "title": "Url",
+            "type": "string"
+          },
+          "valid": {
+            "title": "Valid",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "url",
+          "bytes",
+          "modified",
+          "sha256",
+          "valid",
+          "attribution"
+        ],
+        "title": "TileArchive",
+        "type": "object"
+      },
+      "TileCatalog": {
+        "properties": {
+          "archives": {
+            "items": {
+              "$ref": "#/components/schemas/TileArchive"
+            },
+            "title": "Archives",
+            "type": "array"
+          },
+          "attribution": {
+            "description": "attribution of every listed archive, plain text",
+            "title": "Attribution",
+            "type": "string"
+          }
+        },
+        "required": [
+          "archives",
+          "attribution"
+        ],
+        "title": "TileCatalog",
+        "type": "object"
+      },
+      "TileHeader": {
+        "properties": {
+          "addressed_tiles": {
+            "title": "Addressed Tiles",
+            "type": "integer"
+          },
+          "bounds": {
+            "description": "W, S, E, N in degrees",
+            "items": {
+              "type": "number"
+            },
+            "title": "Bounds",
+            "type": "array"
+          },
+          "center": {
+            "description": "longitude, latitude, zoom",
+            "items": {
+              "type": "number"
+            },
+            "title": "Center",
+            "type": "array"
+          },
+          "clustered": {
+            "title": "Clustered",
+            "type": "boolean"
+          },
+          "max_zoom": {
+            "title": "Max Zoom",
+            "type": "integer"
+          },
+          "min_zoom": {
+            "title": "Min Zoom",
+            "type": "integer"
+          },
+          "tile_compression": {
+            "title": "Tile Compression",
+            "type": "string"
+          },
+          "tile_contents": {
+            "title": "Tile Contents",
+            "type": "integer"
+          },
+          "tile_type": {
+            "description": "mvt, png, jpeg, webp, avif, mlt",
+            "title": "Tile Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tile_type",
+          "tile_compression",
+          "min_zoom",
+          "max_zoom",
+          "bounds",
+          "center",
+          "addressed_tiles",
+          "tile_contents",
+          "clustered"
+        ],
+        "title": "TileHeader",
+        "type": "object"
+      },
       "Tr38901Folder": {
         "properties": {
           "applicability_reasons": {
@@ -4442,6 +6345,214 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/artifacts": {
+      "get": {
+        "operationId": "list_artifacts",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArtifactList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Artifacts",
+        "tags": [
+          "artifacts"
+        ]
+      }
+    },
+    "/api/v1/artifacts/{artifact_id}": {
+      "get": {
+        "operationId": "get_artifact",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "artifact_id",
+            "required": true,
+            "schema": {
+              "title": "Artifact Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "the whole file (attachment)"
+          },
+          "206": {
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "one byte range (Range: bytes=...)"
+          },
+          "404": {
+            "description": "unknown or invalid id"
+          },
+          "410": {
+            "description": "file missing"
+          },
+          "416": {
+            "description": "range not satisfiable"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Artifact",
+        "tags": [
+          "artifacts"
+        ]
+      }
+    },
+    "/api/v1/events": {
+      "get": {
+        "description": "Server-sent events of every committed change; replays from Last-Event-ID (or `after`).",
+        "operationId": "stream_events",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "After"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Last-Event-ID",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Last-Event-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "the event stream (see the module description)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Stream Events",
+        "tags": [
+          "events"
+        ]
+      }
+    },
+    "/api/v1/events/since": {
+      "get": {
+        "description": "The same events as JSON, for reconciliation through REST (oldest first).",
+        "operationId": "list_events_since",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "After",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "maximum": 1000,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Events Since",
+        "tags": [
+          "events"
+        ]
+      }
+    },
     "/api/v1/experiments": {
       "get": {
         "operationId": "list_experiments",
@@ -4638,6 +6749,7 @@
     },
     "/api/v1/jobs": {
       "get": {
+        "description": "Newest first.",
         "operationId": "list_jobs",
         "parameters": [
           {
@@ -4646,8 +6758,35 @@
             "required": false,
             "schema": {
               "default": 20,
+              "maximum": 200,
+              "minimum": 1,
               "title": "Limit",
               "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "state",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "queued",
+                    "running",
+                    "cancelling",
+                    "completed",
+                    "failed",
+                    "cancelled",
+                    "interrupted"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "State"
             }
           }
         ],
@@ -4683,7 +6822,28 @@
         ]
       },
       "post": {
+        "description": "Queue a simulation (202). The same Idempotency-Key returns the job it created (a different body under that\nkey is refused, 409); a queued or running job with the same input is returned instead of a duplicate. Jobs run\none at a time, oldest first.",
         "operationId": "create_job",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 128,
+                  "pattern": "^[\\x21-\\x7e]+$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -4724,6 +6884,7 @@
     },
     "/api/v1/jobs/{job_id}": {
       "get": {
+        "description": "A job by its id (or by the legacy run id, the state folder's name).",
         "operationId": "get_job",
         "parameters": [
           {
@@ -4766,7 +6927,7 @@
     },
     "/api/v1/jobs/{job_id}/cancel": {
       "post": {
-        "description": "Idempotent: asks the run to stop; committed traces stay in the cache.",
+        "description": "Idempotent. A queued job is cancelled at once. A running job becomes `cancelling` and the run's cancel file\nis written: the worker in progress is stopped (its traces are discarded) and the run ends as `cancelled`; every\ntrace committed before stays in the path-gain cache, so a resumed job skips it. The cancel file is honoured\nonly while a worker traces: evaluation (after the last trace) is not interruptible, and a job cancelled then\ncompletes.",
         "operationId": "cancel_job",
         "parameters": [
           {
@@ -4804,6 +6965,286 @@
         "summary": "Cancel Job",
         "tags": [
           "jobs"
+        ]
+      }
+    },
+    "/api/v1/jobs/{job_id}/events": {
+      "get": {
+        "description": "The job's own record, oldest first: state changes, every log line of the run (attempts with exit codes,\nprogress, errors) and notes.",
+        "operationId": "list_job_events",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "After",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 200,
+              "maximum": 1000,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobEventPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Job Events",
+        "tags": [
+          "jobs"
+        ]
+      }
+    },
+    "/api/v1/jobs/{job_id}/resume": {
+      "post": {
+        "description": "A new queued job with the same request as a failed, cancelled or interrupted one (`resumed_from`). The run\ntraces only what is not cached yet: its first checkpoint reports `cached` and `to_trace`.",
+        "operationId": "resume_job",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 128,
+                  "pattern": "^[\\x21-\\x7e]+$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Job"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Resume Job",
+        "tags": [
+          "jobs"
+        ]
+      }
+    },
+    "/api/v1/migration/import": {
+      "post": {
+        "description": "Start a legacy import in the background (idempotent: files imported before are skipped). 409 while one\nruns; follow it with GET /imports/{migration_id}.",
+        "operationId": "start_import",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/MigrationRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MigrationStarted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start Import",
+        "tags": [
+          "migration"
+        ]
+      }
+    },
+    "/api/v1/migration/imports": {
+      "get": {
+        "description": "Reports, newest first; a running import first, with its live counts.",
+        "operationId": "list_imports",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/MigrationListItem"
+                  },
+                  "title": "Response List Imports",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Imports",
+        "tags": [
+          "migration"
+        ]
+      }
+    },
+    "/api/v1/migration/imports/{migration_id}": {
+      "get": {
+        "operationId": "get_import",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "migration_id",
+            "required": true,
+            "schema": {
+              "title": "Migration Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "include every file's checksum (large)",
+            "in": "query",
+            "name": "checksums",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "include every file's checksum (large)",
+              "title": "Checksums",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MigrationReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Import",
+        "tags": [
+          "migration"
         ]
       }
     },
@@ -4846,6 +7287,74 @@
         "summary": "Get Presentation",
         "tags": [
           "catalog"
+        ]
+      }
+    },
+    "/api/v1/projects": {
+      "get": {
+        "description": "Every project of the database, in the order they were created (the import follows configs/study_area.yaml).",
+        "operationId": "list_projects",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ProjectSummary"
+                  },
+                  "title": "Response List Projects",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Projects",
+        "tags": [
+          "projects"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}": {
+      "get": {
+        "operationId": "get_project",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Project",
+        "tags": [
+          "projects"
         ]
       }
     },
@@ -5593,6 +8102,27 @@
         "summary": "List Technologies",
         "tags": [
           "catalog"
+        ]
+      }
+    },
+    "/api/v1/tiles": {
+      "get": {
+        "operationId": "list_tile_archives",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TileCatalog"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Tile Archives",
+        "tags": [
+          "tiles"
         ]
       }
     },

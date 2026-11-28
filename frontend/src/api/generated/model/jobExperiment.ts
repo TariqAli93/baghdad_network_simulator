@@ -5,4 +5,7 @@
  * OpenAPI spec version: 0.1.0
  */
 
+/**
+ * {id, name} of the experiment
+ */
 export type JobExperiment = { [key: string]: unknown };

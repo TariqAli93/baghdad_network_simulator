@@ -1,8 +1,9 @@
 <script setup lang="ts">
 /**
- * Projects (spec v2.1 §2, screen 1). Prototype: a project is a study area — the project register (create,
- * duplicate, import, export) arrives in phase 2/5. Experiments and runs are read from their own files through
- * the API; nothing here is computed or restored.
+ * Projects (spec v2.1 §2, screen 1). The list comes from the studio database (GET /api/v1/projects: one project
+ * per study area with data, created by the legacy import); while the database holds none, from the configured
+ * study areas. Experiments and runs are still read from their own files through the API; the legacy import panel
+ * shows the last import's report and runs it again. Nothing here is computed or restored.
  */
 import { CircleCheck, Download, ExternalLink, FolderInput, FolderPlus, MapPinned, Plus, RadioTower } from '@lucide/vue'
 import { computed, ref, watch } from 'vue'
@@ -13,6 +14,7 @@ import { useGetPresentation } from '@/api/generated/catalog/catalog'
 import { useListExperiments } from '@/api/generated/experiments/experiments'
 import { useListJobs } from '@/api/generated/jobs/jobs'
 import type { RunListItem } from '@/api/generated/model'
+import { useListProjects } from '@/api/generated/projects/projects'
 import { useListIncompleteRuns, useListRuns } from '@/api/generated/runs/runs'
 import { useListStudyAreas } from '@/api/generated/study-areas/study-areas'
 import Qty from '@/components/Qty.vue'
@@ -22,11 +24,12 @@ import { useScreenActive } from '@/composables/screen'
 import { useShortcuts, type Shortcut } from '@/composables/shortcuts'
 import ExperimentTable from '@/features/projects/ExperimentTable.vue'
 import IncompleteRuns from '@/features/projects/IncompleteRuns.vue'
+import MigrationPanel from '@/features/projects/MigrationPanel.vue'
 import PhaseButton from '@/features/projects/PhaseButton.vue'
 import ProjectList from '@/features/projects/ProjectList.vue'
 import QueryState from '@/features/projects/QueryState.vue'
 import RunTable from '@/features/projects/RunTable.vue'
-import { countsByArea, defaultArea, keyOf, receiverKm2 } from '@/features/projects/util'
+import { countsByArea, defaultRow, keyOf, receiverKm2, rowsFromAreas, rowsFromProjects } from '@/features/projects/util'
 import { useStudioStore } from '@/features/studio/store'
 import { useUiStore } from '@/stores/ui'
 
@@ -43,16 +46,24 @@ const incomplete = useListIncompleteRuns({ query: { staleTime: 60_000 } })
 const presentation = useGetPresentation({ query: { staleTime: Infinity } })
 const jobs = useListJobs({ limit: 20 }, { query: { refetchInterval: (q) => (q.state.data?.some((j) => j.execution === 'Running') ? 2000 : 10_000) } })
 
+const projects = useListProjects({ query: { staleTime: 15_000 } })
+
 const areaList = computed(() => areas.data.value ?? [])
 const counts = computed(() => countsByArea(areaList.value, experiments.data.value ?? [], runs.data.value ?? []))
+// the database's projects once a legacy import created them; the configured study areas before
+const fromDatabase = computed(() => (projects.data.value?.length ?? 0) > 0)
+const rows = computed(() => (fromDatabase.value ? rowsFromProjects(projects.data.value ?? []) : rowsFromAreas(areaList.value, counts.value)))
+const listLoading = computed(() => projects.isLoading.value || (!fromDatabase.value && areas.isLoading.value))
+const listError = computed(() => (fromDatabase.value ? null : (areas.error.value ?? null)))
 const selectedName = ref<string | null>(null)
 watch(
-  areaList,
+  rows,
   (list) => {
-    if (!selectedName.value || !list.some((a) => a.name === selectedName.value)) selectedName.value = defaultArea(list, ui.activeProject)?.name ?? null
+    if (!selectedName.value || !list.some((r) => r.key === selectedName.value)) selectedName.value = defaultRow(list, ui.activeProject)?.key ?? null
   },
   { immediate: true },
 )
+const selectedRow = computed(() => rows.value.find((r) => r.key === selectedName.value) ?? null)
 const area = computed(() => areaList.value.find((a) => a.name === selectedName.value) ?? null)
 const areaExperiments = computed(() => (experiments.data.value ?? []).filter((e) => e.area === area.value?.name))
 const areaRuns = computed(() => (runs.data.value ?? []).filter((r) => r.area === area.value?.name))
@@ -108,7 +119,7 @@ provideCommands(commands)
     </Teleport>
 
     <Teleport v-if="shown" to="#status-slot" defer>
-      <span>{{ t('projects.count', { n: areaList.length }) }}</span>
+      <span>{{ t('projects.count', { n: rows.length }) }}</span>
       <span v-if="ui.activeProject" class="tw:truncate">
         {{ t('projects.isActive') }}: <bdi dir="ltr" class="mono">{{ ui.activeProject }}</bdi>
       </span>
@@ -119,19 +130,25 @@ provideCommands(commands)
         <div class="tw:flex tw:h-full tw:min-h-0 tw:flex-col">
           <div class="tw:flex tw:h-[34px] tw:shrink-0 tw:items-center tw:justify-between tw:border-b tw:border-line tw:px-3">
             <h2 class="tw:text-xs tw:font-semibold tw:text-ink-2">{{ t('nav.projects') }}</h2>
-            <span class="num tw:text-2xs tw:text-ink-3">{{ areaList.length }}</span>
+            <span class="num tw:text-2xs tw:text-ink-3">{{ rows.length }}</span>
           </div>
           <div class="tw:min-h-0 tw:flex-1 tw:overflow-auto">
-            <QueryState :loading="areas.isLoading.value" :error="areas.error.value" :empty="!areaList.length" :empty-text="t('projects.noProjects')" compact @retry="areas.refetch()">
-              <ProjectList :areas="areaList" :counts="counts" :selected="selectedName" :active="ui.activeProject" @select="(n) => (selectedName = n)" />
+            <QueryState :loading="listLoading" :error="listError" :empty="!rows.length" :empty-text="t('projects.noProjects')" compact @retry="areas.refetch()">
+              <ProjectList :rows="rows" :selected="selectedName" :active="ui.activeProject" @select="(n) => (selectedName = n)" />
             </QueryState>
           </div>
-          <p class="tw:shrink-0 tw:border-t tw:border-line tw:px-3 tw:py-2 tw:text-2xs tw:text-ink-3">{{ t('projects.prototypeNote') }}</p>
+          <p class="tw:shrink-0 tw:border-t tw:border-line tw:px-3 tw:py-2 tw:text-2xs tw:text-ink-3">
+            {{ fromDatabase ? t('projects.databaseNote') : t('projects.prototypeNote') }}
+          </p>
         </div>
       </template>
 
       <div class="tw:absolute tw:inset-0 tw:overflow-auto tw:bg-surface">
-        <QueryState v-if="!area" :loading="areas.isLoading.value" :error="areas.error.value" :empty="true" :empty-text="t('projects.chooseProject')" @retry="areas.refetch()" />
+        <header v-if="!area && selectedRow && !areas.isLoading.value" class="tw:border-b tw:border-line tw:px-4 tw:pt-3 tw:pb-3">
+          <h2 class="tw:text-sm tw:font-semibold tw:text-ink"><bdi dir="ltr" class="mono">{{ selectedRow.name }}</bdi></h2>
+          <p class="tw:mt-1.5 tw:text-2xs tw:text-warn">{{ t('projects.areaNotConfigured') }}</p>
+        </header>
+        <QueryState v-else-if="!area" :loading="areas.isLoading.value" :error="areas.error.value" :empty="true" :empty-text="t('projects.chooseProject')" @retry="areas.refetch()" />
         <template v-else>
           <header class="tw:border-b tw:border-line tw:px-4 tw:pt-3 tw:pb-3">
             <div class="tw:flex tw:flex-wrap tw:items-start tw:gap-x-6 tw:gap-y-3">
@@ -200,18 +217,26 @@ provideCommands(commands)
               <RunTable :runs="areaRuns" :colors="colors" :experiments="experiments.data.value ?? []" @open="openRun" />
             </QueryState>
           </section>
-
-          <section class="tw:pb-6" aria-labelledby="prj-incomplete">
-            <div class="tw:flex tw:flex-wrap tw:items-baseline tw:gap-x-2 tw:px-4 tw:pt-4 tw:pb-1.5">
-              <h3 id="prj-incomplete" class="tw:text-xs tw:font-semibold tw:text-ink-2">{{ t('projects.incomplete.title') }}</h3>
-              <span v-if="incomplete.data.value" class="num tw:text-2xs tw:text-ink-3">{{ incomplete.data.value.length }}</span>
-              <span class="tw:text-2xs tw:text-ink-3">{{ t('projects.incomplete.scope') }}</span>
-            </div>
-            <QueryState :loading="incomplete.isLoading.value" :error="incomplete.error.value" :empty="!incomplete.data.value?.length" :empty-text="t('projects.incomplete.empty')" compact @retry="incomplete.refetch()">
-              <IncompleteRuns :folders="incomplete.data.value ?? []" />
-            </QueryState>
-          </section>
         </template>
+
+        <section class="tw:pb-2" aria-labelledby="prj-migration">
+          <div class="tw:flex tw:flex-wrap tw:items-baseline tw:gap-x-2 tw:px-4 tw:pt-4 tw:pb-1.5">
+            <h3 id="prj-migration" class="tw:text-xs tw:font-semibold tw:text-ink-2">{{ t('projects.migration.title') }}</h3>
+            <span class="tw:text-2xs tw:text-ink-3">{{ t('projects.migration.scope') }}</span>
+          </div>
+          <MigrationPanel />
+        </section>
+
+        <section class="tw:pb-6" aria-labelledby="prj-incomplete">
+          <div class="tw:flex tw:flex-wrap tw:items-baseline tw:gap-x-2 tw:px-4 tw:pt-4 tw:pb-1.5">
+            <h3 id="prj-incomplete" class="tw:text-xs tw:font-semibold tw:text-ink-2">{{ t('projects.incomplete.title') }}</h3>
+            <span v-if="incomplete.data.value" class="num tw:text-2xs tw:text-ink-3">{{ incomplete.data.value.length }}</span>
+            <span class="tw:text-2xs tw:text-ink-3">{{ t('projects.incomplete.scope') }}</span>
+          </div>
+          <QueryState :loading="incomplete.isLoading.value" :error="incomplete.error.value" :empty="!incomplete.data.value?.length" :empty-text="t('projects.incomplete.empty')" compact @retry="incomplete.refetch()">
+            <IncompleteRuns :folders="incomplete.data.value ?? []" />
+          </QueryState>
+        </section>
       </div>
     </WorkspaceLayout>
   </div>

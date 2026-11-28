@@ -16,7 +16,8 @@ import {
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { useCreateJob } from '@/api/generated/jobs/jobs'
+import { getListJobsQueryKey, useCreateJob } from '@/api/generated/jobs/jobs'
+import type { Job } from '@/api/generated/model'
 import { ApiError } from '@/api/http'
 import ClassificationBadge from '@/components/ClassificationBadge.vue'
 import Qty from '@/components/Qty.vue'
@@ -131,17 +132,20 @@ const createJob = useCreateJob()
 function startRun(): void {
   const carriers = d.selectedCarriers.value.map((c) => c.id)
   if (!studio.experimentId || !carriers.length) return
+  const before = new Set((queryClient.getQueryData<Job[]>(getListJobsQueryKey({ limit: 20 })) ?? []).map((j) => j.job_id))
   createJob.mutate(
     { data: { experiment_id: studio.experimentId, carriers, kind: 'workspace_run' } },
     {
-      onSuccess: () => {
+      // the job is queued (202); its progress and the new run arrive through the server's events
+      onSuccess: (job) => {
         runDialog.value = false
-        snack.value = { text: t('studio.run.started') }
-        void queryClient.invalidateQueries({ queryKey: ['/api/v1/jobs'] })
+        const known = before.has(job.job_id) // the same configuration is already queued or running
+        snack.value = { text: known ? t('studio.run.already') : job.state === 'queued' ? t('studio.run.queued') : t('studio.run.started') }
+        void queryClient.invalidateQueries({ queryKey: getListJobsQueryKey() })
       },
       onError: (e) => {
         runDialog.value = false
-        snack.value = { text: e instanceof ApiError && e.code === 'job_running' ? t('studio.run.running') : String((e as Error).message), error: true }
+        snack.value = { text: e instanceof ApiError ? e.message : String((e as Error).message), error: true }
       },
     },
   )

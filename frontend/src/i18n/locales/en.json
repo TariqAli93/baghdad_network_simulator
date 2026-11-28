@@ -61,7 +61,22 @@
     "evaluating": "Evaluating results",
     "retries": "{n} worker retries",
     "cancel": "Cancel simulation",
-    "open": "Open job"
+    "open": "Open job",
+    "queued": "Queued",
+    "resume": "Resume",
+    "cancelRunning": "Cancel",
+    "cancelHint": "Stops the trace in progress; committed traces stay in the cache. Evaluation cannot be interrupted.",
+    "resumeHint": "Queues the same request again; traces already in the cache are skipped.",
+    "queuedCount": "{n} queued",
+    "attempts": "Worker attempts",
+    "attempt": "Attempt {n}",
+    "exitCode": "Exit code",
+    "committedNote": "committed",
+    "log": "Run log",
+    "checkpoint": "{cached} cached, {toTrace} to trace, {committed} committed",
+    "resumedFrom": "resumes {id}",
+    "output": "Run",
+    "none": "No job yet for this experiment"
   },
   "classification": {
     "preliminary": "Preliminary simulation",
@@ -134,5 +149,10 @@
     "north": "Reset north and tilt",
     "fit": "Fit the study area",
     "label": "Map"
+  },
+  "events": {
+    "lost": "Live updates interrupted — reconnecting",
+    "lostShort": "Live updates lost",
+    "connecting": "Connecting live updates"
   }
 }

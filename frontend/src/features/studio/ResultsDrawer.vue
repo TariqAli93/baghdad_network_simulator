@@ -3,8 +3,8 @@ import { useQueries } from '@tanstack/vue-query'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { useListJobs } from '@/api/generated/jobs/jobs'
-import type { Distribution, RunCarrier } from '@/api/generated/model'
+import { useListJobEvents, useListJobs } from '@/api/generated/jobs/jobs'
+import type { Distribution, JobEventItem, RunCarrier } from '@/api/generated/model'
 import { api } from '@/api/http'
 import Chart, { type ChartOption } from '@/components/Chart.vue'
 import ClassificationBadge from '@/components/ClassificationBadge.vue'
@@ -69,8 +69,21 @@ const sinrOption = computed(() => cdfOption(sinr.value, 1, 'dB', false))
 const rateOption = computed(() => cdfOption(rate.value, 1e-6, 'Mbit/s', true))
 
 const generations = computed(() => d.run.data.value?.generations ?? [])
+// the newest job of this experiment (the job list is refreshed by the server's events) and its own record
 const jobs = useListJobs({ limit: 20 })
-const job = computed(() => (jobs.data.value ?? []).find((j) => (j.experiment as Record<string, unknown>)?.id === studio.experimentId))
+const job = computed(() => (jobs.data.value ?? []).find((j) => j.experiment?.id === studio.experimentId))
+const jobEvents = useListJobEvents(() => job.value?.job_id ?? '', { limit: 1000 }, { query: { enabled: computed(() => tab.value === 'log' && !!job.value) } })
+const checkpoint = computed(() => job.value?.checkpoints.at(-1) ?? null)
+type Attempt = { batch?: number; jobs?: number; attempt?: number; exit_code?: number; seconds?: number }
+const attempts = computed(() => (job.value?.attempts ?? []) as Attempt[])
+/** Windows exit codes of crashed workers are NTSTATUS values: shown in hexadecimal (0xC0000409) */
+const exitCode = (c: number | undefined) => (c == null ? '–' : c > 255 ? `0x${c.toString(16).toUpperCase()}` : String(c))
+function logLine(e: JobEventItem): string {
+  const p = e.payload as { text?: string; from?: string | null; to?: string; reason?: string }
+  if (e.type === 'state') return `── ${p.from ?? '·'} → ${p.to}${p.reason ? ` (${p.reason})` : ''}`
+  return typeof p.text === 'string' ? p.text : `── ${e.type}`
+}
+const logText = computed(() => (jobEvents.data.value?.items ?? []).map(logLine).join('\n'))
 </script>
 
 <template>
@@ -193,16 +206,41 @@ const job = computed(() => (jobs.data.value ?? []).find((j) => (j.experiment as 
       </table>
     </div>
 
-    <div v-else class="tw:min-h-0 tw:flex-1 tw:overflow-auto tw:p-2">
-      <p v-if="!job" class="tw:p-2 tw:text-xs tw:text-ink-3">{{ t('job.idle') }}</p>
+    <div v-else class="tw:min-h-0 tw:flex-1 tw:overflow-auto tw:p-2" data-testid="run-log">
+      <p v-if="!job" class="tw:p-2 tw:text-xs tw:text-ink-3">{{ t('job.none') }}</p>
       <template v-else>
-        <div class="tw:mb-1 tw:flex tw:gap-3 tw:px-1 tw:text-2xs tw:text-ink-2">
-          <bdi dir="ltr" class="mono">{{ job.job_id }}</bdi>
-          <span>{{ t(`job.${job.execution.toLowerCase()}`) }}</span>
+        <div class="tw:mb-1 tw:flex tw:flex-wrap tw:items-center tw:gap-x-3 tw:gap-y-1 tw:px-1 tw:text-2xs tw:text-ink-2">
+          <span class="tw:font-semibold" :class="{ 'tw:text-ok': job.state === 'completed', 'tw:text-bad': job.state === 'failed' || job.state === 'interrupted', 'tw:text-accent': job.state === 'running' || job.state === 'cancelling' }">{{ t(`job.${job.state}`) }}</span>
           <span class="num">{{ t('job.traces', { done: job.done, total: job.total }) }}</span>
+          <span v-if="job.evaluating">{{ t('job.evaluating') }}</span>
           <span v-if="job.retries" class="num">{{ t('job.retries', { n: job.retries }) }}</span>
+          <span v-if="checkpoint" class="num">{{ t('job.checkpoint', { cached: checkpoint.cached, toTrace: checkpoint.to_trace, committed: checkpoint.traces_committed }) }}</span>
+          <span v-if="job.resumed_from" class="tw:text-ink-3">{{ t('job.resumedFrom', { id: job.resumed_from.slice(-12) }) }}</span>
+          <span v-if="job.output_run" class="tw:truncate tw:text-ink-3">{{ t('job.output') }}: <bdi dir="ltr" class="mono">{{ job.output_run }}</bdi></span>
+          <bdi dir="ltr" class="mono tw:text-ink-3">{{ job.job_id }}</bdi>
         </div>
-        <pre class="log mono tw:overflow-auto tw:rounded-control tw:bg-surface-sunken tw:p-2 tw:text-2xs" dir="ltr">{{ job.log_tail.join('\n') }}</pre>
+        <p v-if="job.error" class="tw:px-1 tw:pb-1 tw:text-2xs tw:text-bad" dir="ltr">{{ job.error }}</p>
+        <table v-if="attempts.length" class="metrics tw:mb-2 tw:text-2xs">
+          <thead class="tw:text-ink-2">
+            <tr>
+              <th class="tw:px-2 tw:py-1 tw:text-start tw:font-medium">{{ t('job.attempts') }}</th>
+              <th class="tw:px-2 tw:text-end tw:font-medium"><bdi dir="ltr">batch</bdi></th>
+              <th class="tw:px-2 tw:text-end tw:font-medium"><bdi dir="ltr">jobs</bdi></th>
+              <th class="tw:px-2 tw:text-end tw:font-medium">{{ t('job.exitCode') }}</th>
+              <th class="tw:px-2 tw:text-end tw:font-medium"><bdi dir="ltr">s</bdi></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="(a, i) in attempts" :key="i">
+              <td class="tw:px-2 tw:py-0.5">{{ t('job.attempt', { n: a.attempt ?? i + 1 }) }}</td>
+              <td class="num tw:px-2 tw:text-end">{{ a.batch ?? '–' }}</td>
+              <td class="num tw:px-2 tw:text-end">{{ a.jobs ?? '–' }}</td>
+              <td class="tw:px-2 tw:text-end" :class="a.exit_code === 0 ? 'tw:text-ok' : 'tw:text-bad'"><bdi dir="ltr" class="mono">{{ exitCode(a.exit_code) }}</bdi><span v-if="a.exit_code === 0"> · {{ t('job.committedNote') }}</span></td>
+              <td class="num tw:px-2 tw:text-end">{{ a.seconds ?? '–' }}</td>
+            </tr>
+          </tbody>
+        </table>
+        <pre class="log mono tw:overflow-auto tw:rounded-control tw:bg-surface-sunken tw:p-2 tw:text-2xs" dir="ltr" :aria-label="t('job.log')">{{ logText || job.log_tail.join('\n') }}</pre>
       </template>
     </div>
   </div>
