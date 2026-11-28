@@ -1,0 +1,116 @@
+<script setup lang="ts">
+/**
+ * The experiment part of the Studio toolbar: which experiment, saved or unsaved (a real comparison with the saved
+ * configuration), Save (Ctrl+S), the experiment menu (New, Save as, Rename, Duplicate, Delete) and undo/redo.
+ * Every action is a backend write through bns.app.experiments (lifecycle.ts).
+ */
+import { ChevronDown, Redo2, RotateCcw, Save, Undo2 } from '@lucide/vue'
+import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+
+import ToolbarSelect from '@/components/ToolbarSelect.vue'
+import { changedElsewhere } from '@/features/studio/data'
+import { useDesign } from '@/features/studio/design'
+import { useLifecycle } from '@/features/studio/lifecycle'
+import NameDialog from '@/features/studio/NameDialog.vue'
+import { useStudioStore } from '@/features/studio/store'
+
+const props = defineProps<{ experiments: { experiment_id: string; name: string; profile: string; enabled_stations: number; runs: number }[] }>()
+const { t } = useI18n()
+const studio = useStudioStore()
+const life = useLifecycle()
+const design = useDesign()
+
+type Ask = 'new' | 'saveAs' | 'rename' | 'duplicate' | null
+const ask = ref<Ask>(null)
+const deleting = ref(false)
+const name = computed(() => studio.config?.name ?? '')
+const blocked = computed(() => design.errors.value.length > 0)
+const dialog = computed(() => {
+  switch (ask.value) {
+    case 'new':
+      return { title: t('studio.lifecycle.newTitle'), note: t('studio.lifecycle.newNote'), initial: t('studio.lifecycle.new'), action: t('studio.lifecycle.create') }
+    case 'saveAs':
+      return { title: t('studio.lifecycle.saveAsTitle'), note: t('studio.lifecycle.saveAsNote'), initial: t('studio.lifecycle.copyOf', { name: name.value }), action: t('studio.lifecycle.save') }
+    case 'rename':
+      return { title: t('studio.lifecycle.renameTitle'), note: '', initial: name.value, action: t('studio.lifecycle.ok') }
+    case 'duplicate':
+      return { title: t('studio.lifecycle.duplicateTitle'), note: t('studio.lifecycle.duplicateNote'), initial: t('studio.lifecycle.copyOf', { name: name.value }), action: t('studio.lifecycle.create') }
+    default:
+      return { title: '', note: '', initial: '', action: '' }
+  }
+})
+
+async function submit(value: string): Promise<void> {
+  const what = ask.value
+  const ok = what === 'new' ? await life.create(value) : what === 'saveAs' ? await life.saveAs(value) : what === 'rename' ? await life.rename(value) : what === 'duplicate' ? await life.duplicate(value) : false
+  if (ok) ask.value = null
+}
+
+async function remove(): Promise<void> {
+  if (await life.remove()) deleting.value = false
+}
+
+const options = computed(() => props.experiments.map((e) => ({ value: e.experiment_id, title: e.name, subtitle: `${e.enabled_stations} · ${e.profile} · ${e.runs}` })))
+</script>
+
+<template>
+  <div class="tw:flex tw:min-w-0 tw:items-center tw:gap-1.5">
+    <ToolbarSelect v-model="studio.experimentId" :options="options" :label="t('studio.experiment')" :placeholder="t('studio.noExperiment')" max-width="15rem" compact />
+    <v-tooltip :text="studio.dirty ? t('studio.editedNote') : t('studio.lifecycle.savedState')" max-width="360">
+      <template #activator="{ props: tip }">
+        <v-chip v-bind="tip" :color="studio.dirty ? 'warning' : undefined" size="small" class="tw:shrink-0" data-testid="dirty-state" :data-dirty="studio.dirty">
+          {{ studio.dirty ? t('studio.lifecycle.unsaved') : t('studio.lifecycle.savedState') }}
+        </v-chip>
+      </template>
+    </v-tooltip>
+    <v-tooltip v-if="changedElsewhere" :text="t('studio.lifecycle.changedElsewhere')" max-width="360">
+      <template #activator="{ props: tip }">
+        <v-chip v-bind="tip" color="error" size="small" class="tw:shrink-0">!</v-chip>
+      </template>
+    </v-tooltip>
+    <v-btn
+      size="small"
+      :variant="studio.dirty ? 'flat' : 'text'"
+      :color="studio.dirty ? 'primary' : undefined"
+      :prepend-icon="Save"
+      :disabled="!studio.config || blocked || life.busy.value"
+      :title="blocked ? t('studio.lifecycle.blocked') : `${t('studio.lifecycle.save')} (Ctrl+S)`"
+      :loading="life.busy.value"
+      data-testid="save"
+      @click="life.save()"
+    >
+      {{ t('studio.lifecycle.save') }}
+    </v-btn>
+    <v-menu location="bottom start">
+      <template #activator="{ props: menu }">
+        <v-btn v-bind="menu" icon size="small" variant="text" :aria-label="t('studio.lifecycle.menu')" :title="t('studio.lifecycle.menu')" data-testid="experiment-menu"><ChevronDown :size="16" /></v-btn>
+      </template>
+      <v-list density="compact" class="tw:border tw:border-line tw:py-1" min-width="200">
+        <v-list-item min-height="30" :title="t('studio.lifecycle.new')" data-testid="menu-new" @click="ask = 'new'" />
+        <v-list-item min-height="30" :title="t('studio.lifecycle.saveAs')" :disabled="!studio.config || blocked" data-testid="menu-save-as" @click="ask = 'saveAs'" />
+        <v-list-item min-height="30" :title="t('studio.lifecycle.rename')" :disabled="!studio.saved" data-testid="menu-rename" @click="ask = 'rename'" />
+        <v-list-item min-height="30" :title="t('studio.lifecycle.duplicate')" :disabled="!studio.saved" data-testid="menu-duplicate" @click="ask = 'duplicate'" />
+        <v-divider class="tw:my-1" />
+        <v-list-item min-height="30" :title="t('studio.lifecycle.delete')" :disabled="!studio.saved" base-color="error" data-testid="menu-delete" @click="deleting = true" />
+      </v-list>
+    </v-menu>
+    <div class="tw:flex tw:shrink-0 tw:items-center">
+      <v-btn icon size="small" variant="text" :disabled="!studio.past.length" :aria-label="t('studio.undo')" :title="`${t('studio.undo')} (Ctrl+Z)`" @click="studio.undo()"><Undo2 :size="16" /></v-btn>
+      <v-btn icon size="small" variant="text" :disabled="!studio.future.length" :aria-label="t('studio.redo')" :title="`${t('studio.redo')} (Ctrl+Y)`" @click="studio.redo()"><Redo2 :size="16" /></v-btn>
+      <v-btn v-if="studio.dirty" icon size="small" variant="text" :aria-label="t('studio.revert')" :title="t('studio.revert')" @click="studio.revert()"><RotateCcw :size="15" /></v-btn>
+    </div>
+
+    <NameDialog :open="ask !== null" :title="dialog.title" :note="dialog.note" :initial="dialog.initial" :action="dialog.action" :busy="life.busy.value" @update:open="(v) => !v && (ask = null)" @submit="submit" />
+    <v-dialog v-model="deleting" max-width="440">
+      <v-card class="tw:border tw:border-line" data-testid="delete-dialog">
+        <div class="tw:border-b tw:border-line tw:px-4 tw:py-2.5 tw:text-sm tw:font-semibold">{{ t('studio.lifecycle.deleteTitle') }}</div>
+        <v-card-text class="tw:text-xs">{{ t('studio.lifecycle.deleteText', { name }) }}</v-card-text>
+        <v-card-actions class="tw:justify-end tw:gap-2 tw:px-4 tw:pb-3">
+          <v-btn variant="text" @click="deleting = false">{{ t('common.cancel') }}</v-btn>
+          <v-btn color="error" :loading="life.busy.value" data-testid="delete-confirm" @click="remove">{{ t('studio.lifecycle.deleteConfirm') }}</v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
+  </div>
+</template>

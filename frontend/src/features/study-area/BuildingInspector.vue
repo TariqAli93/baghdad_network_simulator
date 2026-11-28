@@ -1,8 +1,9 @@
 <script setup lang="ts">
 /**
  * Full height provenance of the selected building (GET .../buildings/{id}): the record as buildings.geojson
- * holds it — value, category, source, method, reference, uncertainty, alternatives and warnings. A synthetic or
- * placeholder height is labelled as such, never presented as a measurement.
+ * holds it — value, category, source, method, reference, uncertainty, alternatives and warnings, the original OSM
+ * values. A synthetic or placeholder height is labelled as such, never presented as a measurement. Below it the
+ * building's observation (A12): recorded apart from the scene, never changing its recorded height.
  */
 import { Building2, ClipboardList, LocateFixed } from '@lucide/vue'
 import { computed } from 'vue'
@@ -13,6 +14,8 @@ import { ApiError } from '@/api/http'
 import Qty from '@/components/Qty.vue'
 import QueryState from '@/features/projects/QueryState.vue'
 import { useStudyAreaData } from '@/features/study-area/data'
+import { useAreaObservations } from '@/features/study-area/observationData'
+import ObservationEditor from '@/features/study-area/ObservationEditor.vue'
 import { useStudyAreaStore } from '@/features/study-area/store'
 
 const emit = defineEmits<{ focus: [id: string] }>()
@@ -27,6 +30,9 @@ const p = computed(() => (q.data.value?.properties ?? {}) as Record<string, unkn
 const category = computed(() => q.data.value?.display_category ?? '')
 const color = computed(() => ((d.presentation.data.value?.height_category_colors ?? {}) as Record<string, string>)[category.value] ?? 'transparent')
 const onWorklist = computed(() => !!d.facts.value.worklist?.missing.includes(id.value))
+const obs = useAreaObservations()
+/** the building on the configured worklist (priority, accepted method classes), if it is listed */
+const listed = computed(() => obs.worklist.data.value?.items.find((i) => i.building_id === id.value) ?? null)
 
 function text(v: unknown): string | null {
   if (v === null || v === undefined || v === '') return null
@@ -135,6 +141,8 @@ const catLabel = (c: string) => (te(`studyArea.category.${c}`) ? t(`studyArea.ca
               <li v-for="w in warnings" :key="w" class="rec tw:text-2xs tw:text-warn tw:text-start" dir="ltr" lang="en">{{ w }}</li>
             </ul>
           </template>
+
+          <ObservationEditor :building-id="id" :current="obs.byBuilding.value.get(id) ?? null" :worklist-priority="listed?.priority ?? null" :accepted="listed?.accepted ?? null" />
         </div>
       </QueryState>
     </div>

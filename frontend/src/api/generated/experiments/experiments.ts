@@ -30,11 +30,30 @@ import type {
 } from 'vue';
 
 import type {
+  CarrierEditIn,
+  CarrierEditOut,
+  DeleteExperimentParams,
+  DesignIn,
+  DraftIn,
+  DraftOut,
+  EvaluateIn,
+  Evaluation,
+  ExperimentCreate,
+  ExperimentDeleted,
   ExperimentDetail,
+  ExperimentRename,
+  ExperimentSave,
+  ExperimentSaveAs,
   ExperimentSummary,
+  ExperimentWritten,
+  GetEvaluationGridMetaParams,
+  GetEvaluationGridParams,
+  GridMeta,
   HTTPValidationError,
   Placement,
-  PlacementRequest
+  PlacementRequest,
+  TraceStatusOut,
+  Validation
 } from '../model';
 
 import { request } from '../../http';
@@ -110,6 +129,608 @@ export function useListExperiments<TData = Awaited<ReturnType<typeof listExperim
 
 
 /**
+ * A new experiment from the research baseline: StationTemplate.baseline, RadioSettings.baseline, the five preset
+ * carriers, the area's primary variant and the preview profile; or a copy of a saved one (duplicate_of). Saved at
+ * once (bns.app.experiments.save / duplicate) and mirrored into the database.
+ * @summary Create Experiment
+ */
+export const createExperiment = (
+    experimentCreate: MaybeRefOrGetter<ExperimentCreate>,
+ signal?: AbortSignal
+) => {
+      experimentCreate = toValue(experimentCreate);
+
+      return request<ExperimentWritten>(
+      {url: `/api/v1/experiments`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: experimentCreate, signal
+    },
+      );
+    }
+
+
+
+
+export const getCreateExperimentMutationKey = () => ['createExperiment'] as const;
+
+export const getCreateExperimentMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createExperiment>>, TError,CreateExperimentMutationVariables, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof createExperiment>>, TError,CreateExperimentMutationVariables, TContext> => {
+
+const mutationKey = getCreateExperimentMutationKey();
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createExperiment>>, CreateExperimentMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createExperiment(data,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateExperimentMutationResult = NonNullable<Awaited<ReturnType<typeof createExperiment>>>
+    export type CreateExperimentMutationBody = ExperimentCreate
+    export type CreateExperimentMutationError = HTTPValidationError
+    export type CreateExperimentMutationVariables = {data: ExperimentCreate}
+
+    /**
+ * A new experiment from the research baseline: StationTemplate.baseline, RadioSettings.baseline, the five preset
+ * carriers, the area's primary variant and the preview profile; or a copy of a saved one (duplicate_of). Saved at
+ * once (bns.app.experiments.save / duplicate) and mirrored into the database.
+ * @summary Create Experiment
+ */
+export const useCreateExperiment = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createExperiment>>, TError,CreateExperimentMutationVariables, TContext>, }
+ , queryClient?: QueryClient): UseMutationReturnType<
+        Awaited<ReturnType<typeof createExperiment>>,
+        TError,
+        CreateExperimentMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateExperimentMutationOptions(options), queryClient);
+    }
+    /**
+ * The workspace's carrier actions by the core's rules (refusals 422 carrier_frequency_range,
+ * carrier_bandwidth_range, carrier_gas_unavailable, carrier_duplicate, carrier_not_added): customize, equal
+ * bandwidth, add (a second carrier of a generation), remove an added carrier, reset to the presets.
+ * @summary Edit Carriers
+ */
+export const editCarriers = (
+    carrierEditIn: MaybeRefOrGetter<CarrierEditIn>,
+ signal?: AbortSignal
+) => {
+      carrierEditIn = toValue(carrierEditIn);
+
+      return request<CarrierEditOut>(
+      {url: `/api/v1/experiments/carriers`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: carrierEditIn, signal
+    },
+      );
+    }
+
+
+
+
+export const getEditCarriersMutationKey = () => ['editCarriers'] as const;
+
+export const getEditCarriersMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof editCarriers>>, TError,EditCarriersMutationVariables, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof editCarriers>>, TError,EditCarriersMutationVariables, TContext> => {
+
+const mutationKey = getEditCarriersMutationKey();
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof editCarriers>>, EditCarriersMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  editCarriers(data,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type EditCarriersMutationResult = NonNullable<Awaited<ReturnType<typeof editCarriers>>>
+    export type EditCarriersMutationBody = CarrierEditIn
+    export type EditCarriersMutationError = HTTPValidationError
+    export type EditCarriersMutationVariables = {data: CarrierEditIn}
+
+    /**
+ * The workspace's carrier actions by the core's rules (refusals 422 carrier_frequency_range,
+ * carrier_bandwidth_range, carrier_gas_unavailable, carrier_duplicate, carrier_not_added): customize, equal
+ * bandwidth, add (a second carrier of a generation), remove an added carrier, reset to the presets.
+ * @summary Edit Carriers
+ */
+export const useEditCarriers = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof editCarriers>>, TError,EditCarriersMutationVariables, TContext>, }
+ , queryClient?: QueryClient): UseMutationReturnType<
+        Awaited<ReturnType<typeof editCarriers>>,
+        TError,
+        EditCarriersMutationVariables,
+        TContext
+      > => {
+      return useMutation(getEditCarriersMutationOptions(options), queryClient);
+    }
+    /**
+ * Results of the design on one carrier without tracing: ws.evaluate from cached path gain when every trace
+ * exists (network: the selected carriers and this one, as scripts/run_workspace.py), else a saved run of this
+ * experiment that computed exactly this design (ws.evaluation_from_run). 409 traces_missing (with counts) or
+ * no_transmitter otherwise. Labelled "evaluated from the cache (not a saved run)".
+ * @summary Evaluate Design
+ */
+export const evaluateDesign = (
+    evaluateIn: MaybeRefOrGetter<EvaluateIn>,
+ signal?: AbortSignal
+) => {
+      evaluateIn = toValue(evaluateIn);
+
+      return request<Evaluation>(
+      {url: `/api/v1/experiments/evaluate`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: evaluateIn, signal
+    },
+      );
+    }
+
+
+
+
+export const getEvaluateDesignMutationKey = () => ['evaluateDesign'] as const;
+
+export const getEvaluateDesignMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof evaluateDesign>>, TError,EvaluateDesignMutationVariables, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof evaluateDesign>>, TError,EvaluateDesignMutationVariables, TContext> => {
+
+const mutationKey = getEvaluateDesignMutationKey();
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof evaluateDesign>>, EvaluateDesignMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  evaluateDesign(data,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type EvaluateDesignMutationResult = NonNullable<Awaited<ReturnType<typeof evaluateDesign>>>
+    export type EvaluateDesignMutationBody = EvaluateIn
+    export type EvaluateDesignMutationError = HTTPValidationError
+    export type EvaluateDesignMutationVariables = {data: EvaluateIn}
+
+    /**
+ * Results of the design on one carrier without tracing: ws.evaluate from cached path gain when every trace
+ * exists (network: the selected carriers and this one, as scripts/run_workspace.py), else a saved run of this
+ * experiment that computed exactly this design (ws.evaluation_from_run). 409 traces_missing (with counts) or
+ * no_transmitter otherwise. Labelled "evaluated from the cache (not a saved run)".
+ * @summary Evaluate Design
+ */
+export const useEvaluateDesign = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof evaluateDesign>>, TError,EvaluateDesignMutationVariables, TContext>, }
+ , queryClient?: QueryClient): UseMutationReturnType<
+        Awaited<ReturnType<typeof evaluateDesign>>,
+        TError,
+        EvaluateDesignMutationVariables,
+        TContext
+      > => {
+      return useMutation(getEvaluateDesignMutationOptions(options), queryClient);
+    }
+    /**
+ * An evaluation's layer in exactly the binary format of run grids; 404 evaluation_expired when it left memory.
+ * @summary Get Evaluation Grid
+ */
+export const getEvaluationGrid = (
+    evaluationId: MaybeRefOrGetter<string>,
+    layer: MaybeRefOrGetter<string>,
+    params?: MaybeRefOrGetter<GetEvaluationGridParams>,
+ signal?: AbortSignal
+) => {
+      evaluationId = toValue(evaluationId);
+layer = toValue(layer);
+params = toValue(params);
+
+      return request<Blob>(
+      {url: `/api/v1/experiments/evaluations/${evaluationId}/grids/${layer}`, method: 'GET',
+        params,
+        responseType: 'blob', signal
+    },
+      );
+    }
+
+
+
+
+export const getGetEvaluationGridQueryKey = (evaluationId: MaybeRefOrGetter<string>,
+    layer: MaybeRefOrGetter<string>,
+    params?: MaybeRefOrGetter<GetEvaluationGridParams>,) => {
+    return [
+    'api','v1','experiments','evaluations',evaluationId,'grids',layer, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetEvaluationGridQueryOptions = <TData = Awaited<ReturnType<typeof getEvaluationGrid>>, TError = HTTPValidationError>(evaluationId: MaybeRefOrGetter<string>,
+    layer: MaybeRefOrGetter<string>,
+    params?: MaybeRefOrGetter<GetEvaluationGridParams>, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getEvaluationGrid>>, TError, TData>>, }
+) => {
+
+const {query: queryOptions} = options ?? {};
+
+  const queryKey =  getGetEvaluationGridQueryKey(evaluationId,layer,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getEvaluationGrid>>> = ({ signal }) => getEvaluationGrid(evaluationId,layer,params, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: computed(() => toValue(evaluationId) !== null && toValue(evaluationId) !== undefined && toValue(layer) !== null && toValue(layer) !== undefined), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getEvaluationGrid>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetEvaluationGridQueryResult = NonNullable<Awaited<ReturnType<typeof getEvaluationGrid>>>
+export type GetEvaluationGridQueryError = HTTPValidationError
+
+
+/**
+ * An evaluation's layer in exactly the binary format of run grids; 404 evaluation_expired when it left memory.
+ * @summary Get Evaluation Grid
+ */
+export function useGetEvaluationGrid<TData = Awaited<ReturnType<typeof getEvaluationGrid>>, TError = HTTPValidationError>(
+ evaluationId: MaybeRefOrGetter<string>,
+    layer: MaybeRefOrGetter<string>,
+    params?: MaybeRefOrGetter<GetEvaluationGridParams>, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getEvaluationGrid>>, TError, TData>>, }
+ , queryClient?: QueryClient
+ ): UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetEvaluationGridQueryOptions(evaluationId,layer,params,options)
+
+  const query = useQuery(queryOptions as UseQueryOptions<Awaited<ReturnType<typeof getEvaluationGrid>>, TError, TData>, queryClient) as UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = unref(queryOptions).queryKey as DataTag<QueryKey, TData, TError>;
+
+  return query;
+}
+
+
+
+
+
+
+/**
+ * How to read an evaluation's grid: the format of run grids (run_id = "evaluation:<id>").
+ * @summary Get Evaluation Grid Meta
+ */
+export const getEvaluationGridMeta = (
+    evaluationId: MaybeRefOrGetter<string>,
+    layer: MaybeRefOrGetter<string>,
+    params?: MaybeRefOrGetter<GetEvaluationGridMetaParams>,
+ signal?: AbortSignal
+) => {
+      evaluationId = toValue(evaluationId);
+layer = toValue(layer);
+params = toValue(params);
+
+      return request<GridMeta>(
+      {url: `/api/v1/experiments/evaluations/${evaluationId}/grids/${layer}/meta`, method: 'GET',
+        params, signal
+    },
+      );
+    }
+
+
+
+
+export const getGetEvaluationGridMetaQueryKey = (evaluationId: MaybeRefOrGetter<string>,
+    layer: MaybeRefOrGetter<string>,
+    params?: MaybeRefOrGetter<GetEvaluationGridMetaParams>,) => {
+    return [
+    'api','v1','experiments','evaluations',evaluationId,'grids',layer,'meta', ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetEvaluationGridMetaQueryOptions = <TData = Awaited<ReturnType<typeof getEvaluationGridMeta>>, TError = HTTPValidationError>(evaluationId: MaybeRefOrGetter<string>,
+    layer: MaybeRefOrGetter<string>,
+    params?: MaybeRefOrGetter<GetEvaluationGridMetaParams>, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getEvaluationGridMeta>>, TError, TData>>, }
+) => {
+
+const {query: queryOptions} = options ?? {};
+
+  const queryKey =  getGetEvaluationGridMetaQueryKey(evaluationId,layer,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getEvaluationGridMeta>>> = ({ signal }) => getEvaluationGridMeta(evaluationId,layer,params, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: computed(() => toValue(evaluationId) !== null && toValue(evaluationId) !== undefined && toValue(layer) !== null && toValue(layer) !== undefined), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getEvaluationGridMeta>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetEvaluationGridMetaQueryResult = NonNullable<Awaited<ReturnType<typeof getEvaluationGridMeta>>>
+export type GetEvaluationGridMetaQueryError = HTTPValidationError
+
+
+/**
+ * How to read an evaluation's grid: the format of run grids (run_id = "evaluation:<id>").
+ * @summary Get Evaluation Grid Meta
+ */
+export function useGetEvaluationGridMeta<TData = Awaited<ReturnType<typeof getEvaluationGridMeta>>, TError = HTTPValidationError>(
+ evaluationId: MaybeRefOrGetter<string>,
+    layer: MaybeRefOrGetter<string>,
+    params?: MaybeRefOrGetter<GetEvaluationGridMetaParams>, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getEvaluationGridMeta>>, TError, TData>>, }
+ , queryClient?: QueryClient
+ ): UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetEvaluationGridMetaQueryOptions(evaluationId,layer,params,options)
+
+  const query = useQuery(queryOptions as UseQueryOptions<Awaited<ReturnType<typeof getEvaluationGridMeta>>, TError, TData>, queryClient) as UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = unref(queryOptions).queryKey as DataTag<QueryKey, TData, TError>;
+
+  return query;
+}
+
+
+
+
+
+
+/**
+ * Per selected carrier: the propagation jobs a run would trace (ws.jobs, ws.evaluation_jobs), how many are in the
+ * path-gain cache, and the expected trace time.
+ * @summary Get Trace Status
+ */
+export const getTraceStatus = (
+    designIn: MaybeRefOrGetter<DesignIn>,
+ signal?: AbortSignal
+) => {
+      designIn = toValue(designIn);
+
+      return request<TraceStatusOut>(
+      {url: `/api/v1/experiments/trace-status`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: designIn, signal
+    },
+      );
+    }
+
+
+
+
+export const getGetTraceStatusMutationKey = () => ['getTraceStatus'] as const;
+
+export const getGetTraceStatusMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof getTraceStatus>>, TError,GetTraceStatusMutationVariables, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof getTraceStatus>>, TError,GetTraceStatusMutationVariables, TContext> => {
+
+const mutationKey = getGetTraceStatusMutationKey();
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof getTraceStatus>>, GetTraceStatusMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  getTraceStatus(data,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type GetTraceStatusMutationResult = NonNullable<Awaited<ReturnType<typeof getTraceStatus>>>
+    export type GetTraceStatusMutationBody = DesignIn
+    export type GetTraceStatusMutationError = HTTPValidationError
+    export type GetTraceStatusMutationVariables = {data: DesignIn}
+
+    /**
+ * Per selected carrier: the propagation jobs a run would trace (ws.jobs, ws.evaluation_jobs), how many are in the
+ * path-gain cache, and the expected trace time.
+ * @summary Get Trace Status
+ */
+export const useGetTraceStatus = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof getTraceStatus>>, TError,GetTraceStatusMutationVariables, TContext>, }
+ , queryClient?: QueryClient): UseMutationReturnType<
+        Awaited<ReturnType<typeof getTraceStatus>>,
+        TError,
+        GetTraceStatusMutationVariables,
+        TContext
+      > => {
+      return useMutation(getGetTraceStatusMutationOptions(options), queryClient);
+    }
+    /**
+ * Live validation (A6) by the core's functions: Experiment.from_dict, Station.from_dict, the core's value
+ * ranges, bns.app.carriers rules (errors); placement, site rule (meets_rule), spacing (nearest_station_m), deviations
+ * and the classification (warnings).
+ * @summary Validate Design
+ */
+export const validateDesign = (
+    designIn: MaybeRefOrGetter<DesignIn>,
+ signal?: AbortSignal
+) => {
+      designIn = toValue(designIn);
+
+      return request<Validation>(
+      {url: `/api/v1/experiments/validate`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: designIn, signal
+    },
+      );
+    }
+
+
+
+
+export const getValidateDesignMutationKey = () => ['validateDesign'] as const;
+
+export const getValidateDesignMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof validateDesign>>, TError,ValidateDesignMutationVariables, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof validateDesign>>, TError,ValidateDesignMutationVariables, TContext> => {
+
+const mutationKey = getValidateDesignMutationKey();
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof validateDesign>>, ValidateDesignMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  validateDesign(data,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ValidateDesignMutationResult = NonNullable<Awaited<ReturnType<typeof validateDesign>>>
+    export type ValidateDesignMutationBody = DesignIn
+    export type ValidateDesignMutationError = HTTPValidationError
+    export type ValidateDesignMutationVariables = {data: DesignIn}
+
+    /**
+ * Live validation (A6) by the core's functions: Experiment.from_dict, Station.from_dict, the core's value
+ * ranges, bns.app.carriers rules (errors); placement, site rule (meets_rule), spacing (nearest_station_m), deviations
+ * and the classification (warnings).
+ * @summary Validate Design
+ */
+export const useValidateDesign = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof validateDesign>>, TError,ValidateDesignMutationVariables, TContext>, }
+ , queryClient?: QueryClient): UseMutationReturnType<
+        Awaited<ReturnType<typeof validateDesign>>,
+        TError,
+        ValidateDesignMutationVariables,
+        TContext
+      > => {
+      return useMutation(getValidateDesignMutationOptions(options), queryClient);
+    }
+    /**
+ * Move the file to outputs/experiments/.deleted/ (bns.app.experiments.delete, recoverable); the database row is
+ * marked deleted; runs made from it stay in the history.
+ * @summary Delete Experiment
+ */
+export const deleteExperiment = (
+    experimentId: MaybeRefOrGetter<string>,
+    params?: MaybeRefOrGetter<DeleteExperimentParams>,
+ signal?: AbortSignal
+) => {
+      experimentId = toValue(experimentId);
+params = toValue(params);
+
+      return request<ExperimentDeleted>(
+      {url: `/api/v1/experiments/${experimentId}`, method: 'DELETE',
+        params, signal
+    },
+      );
+    }
+
+
+
+
+export const getDeleteExperimentMutationKey = () => ['deleteExperiment'] as const;
+
+export const getDeleteExperimentMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteExperiment>>, TError,DeleteExperimentMutationVariables, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof deleteExperiment>>, TError,DeleteExperimentMutationVariables, TContext> => {
+
+const mutationKey = getDeleteExperimentMutationKey();
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteExperiment>>, DeleteExperimentMutationVariables> = (props) => {
+          const {experimentId,params} = props ?? {};
+
+          return  deleteExperiment(experimentId,params,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteExperimentMutationResult = NonNullable<Awaited<ReturnType<typeof deleteExperiment>>>
+
+    export type DeleteExperimentMutationError = HTTPValidationError
+    export type DeleteExperimentMutationVariables = {experimentId: string;params?: DeleteExperimentParams}
+
+    /**
+ * Move the file to outputs/experiments/.deleted/ (bns.app.experiments.delete, recoverable); the database row is
+ * marked deleted; runs made from it stay in the history.
+ * @summary Delete Experiment
+ */
+export const useDeleteExperiment = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteExperiment>>, TError,DeleteExperimentMutationVariables, TContext>, }
+ , queryClient?: QueryClient): UseMutationReturnType<
+        Awaited<ReturnType<typeof deleteExperiment>>,
+        TError,
+        DeleteExperimentMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteExperimentMutationOptions(options), queryClient);
+    }
+    /**
  * @summary Get Experiment
  */
 export const getExperiment = (
@@ -177,6 +798,286 @@ export function useGetExperiment<TData = Awaited<ReturnType<typeof getExperiment
 
 
 /**
+ * Save the full configuration (bns.app.experiments.save) when the file is still the version it was based on:
+ * 409 experiment_conflict otherwise, with the current configuration and the difference (nothing written); 422
+ * invalid_configuration with the core's error codes. The experiment's draft is dropped.
+ * @summary Save Experiment
+ */
+export const saveExperiment = (
+    experimentId: MaybeRefOrGetter<string>,
+    experimentSave: MaybeRefOrGetter<ExperimentSave>,
+ signal?: AbortSignal
+) => {
+      experimentId = toValue(experimentId);
+experimentSave = toValue(experimentSave);
+
+      return request<ExperimentWritten>(
+      {url: `/api/v1/experiments/${experimentId}`, method: 'PUT',
+      headers: {'Content-Type': 'application/json', },
+      data: experimentSave, signal
+    },
+      );
+    }
+
+
+
+
+export const getSaveExperimentMutationKey = () => ['saveExperiment'] as const;
+
+export const getSaveExperimentMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveExperiment>>, TError,SaveExperimentMutationVariables, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof saveExperiment>>, TError,SaveExperimentMutationVariables, TContext> => {
+
+const mutationKey = getSaveExperimentMutationKey();
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof saveExperiment>>, SaveExperimentMutationVariables> = (props) => {
+          const {experimentId,data} = props ?? {};
+
+          return  saveExperiment(experimentId,data,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SaveExperimentMutationResult = NonNullable<Awaited<ReturnType<typeof saveExperiment>>>
+    export type SaveExperimentMutationBody = ExperimentSave
+    export type SaveExperimentMutationError = HTTPValidationError
+    export type SaveExperimentMutationVariables = {experimentId: string;data: ExperimentSave}
+
+    /**
+ * Save the full configuration (bns.app.experiments.save) when the file is still the version it was based on:
+ * 409 experiment_conflict otherwise, with the current configuration and the difference (nothing written); 422
+ * invalid_configuration with the core's error codes. The experiment's draft is dropped.
+ * @summary Save Experiment
+ */
+export const useSaveExperiment = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveExperiment>>, TError,SaveExperimentMutationVariables, TContext>, }
+ , queryClient?: QueryClient): UseMutationReturnType<
+        Awaited<ReturnType<typeof saveExperiment>>,
+        TError,
+        SaveExperimentMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSaveExperimentMutationOptions(options), queryClient);
+    }
+    /**
+ * @summary Delete Experiment Draft
+ */
+export const deleteExperimentDraft = (
+    experimentId: MaybeRefOrGetter<string>,
+ signal?: AbortSignal
+) => {
+      experimentId = toValue(experimentId);
+
+      return request<void>(
+      {url: `/api/v1/experiments/${experimentId}/draft`, method: 'DELETE', signal
+    },
+      );
+    }
+
+
+
+
+export const getDeleteExperimentDraftMutationKey = () => ['deleteExperimentDraft'] as const;
+
+export const getDeleteExperimentDraftMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteExperimentDraft>>, TError,DeleteExperimentDraftMutationVariables, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof deleteExperimentDraft>>, TError,DeleteExperimentDraftMutationVariables, TContext> => {
+
+const mutationKey = getDeleteExperimentDraftMutationKey();
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteExperimentDraft>>, DeleteExperimentDraftMutationVariables> = (props) => {
+          const {experimentId} = props ?? {};
+
+          return  deleteExperimentDraft(experimentId,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteExperimentDraftMutationResult = NonNullable<Awaited<ReturnType<typeof deleteExperimentDraft>>>
+
+    export type DeleteExperimentDraftMutationError = HTTPValidationError
+    export type DeleteExperimentDraftMutationVariables = {experimentId: string}
+
+    /** @summary Delete Experiment Draft */
+export const useDeleteExperimentDraft = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteExperimentDraft>>, TError,DeleteExperimentDraftMutationVariables, TContext>, }
+ , queryClient?: QueryClient): UseMutationReturnType<
+        Awaited<ReturnType<typeof deleteExperimentDraft>>,
+        TError,
+        DeleteExperimentDraftMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteExperimentDraftMutationOptions(options), queryClient);
+    }
+    /**
+ * The kept unsaved edits, or null when there are none (a normal state, not an error).
+ * @summary Get Experiment Draft
+ */
+export const getExperimentDraft = (
+    experimentId: MaybeRefOrGetter<string>,
+ signal?: AbortSignal
+) => {
+      experimentId = toValue(experimentId);
+
+      return request<DraftOut | null>(
+      {url: `/api/v1/experiments/${experimentId}/draft`, method: 'GET', signal
+    },
+      );
+    }
+
+
+
+
+export const getGetExperimentDraftQueryKey = (experimentId: MaybeRefOrGetter<string>,) => {
+    return [
+    'api','v1','experiments',experimentId,'draft'
+    ] as const;
+    }
+
+
+export const getGetExperimentDraftQueryOptions = <TData = Awaited<ReturnType<typeof getExperimentDraft>>, TError = HTTPValidationError>(experimentId: MaybeRefOrGetter<string>, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getExperimentDraft>>, TError, TData>>, }
+) => {
+
+const {query: queryOptions} = options ?? {};
+
+  const queryKey =  getGetExperimentDraftQueryKey(experimentId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getExperimentDraft>>> = ({ signal }) => getExperimentDraft(experimentId, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: computed(() => toValue(experimentId) !== null && toValue(experimentId) !== undefined), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getExperimentDraft>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetExperimentDraftQueryResult = NonNullable<Awaited<ReturnType<typeof getExperimentDraft>>>
+export type GetExperimentDraftQueryError = HTTPValidationError
+
+
+/**
+ * The kept unsaved edits, or null when there are none (a normal state, not an error).
+ * @summary Get Experiment Draft
+ */
+export function useGetExperimentDraft<TData = Awaited<ReturnType<typeof getExperimentDraft>>, TError = HTTPValidationError>(
+ experimentId: MaybeRefOrGetter<string>, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getExperimentDraft>>, TError, TData>>, }
+ , queryClient?: QueryClient
+ ): UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetExperimentDraftQueryOptions(experimentId,options)
+
+  const query = useQuery(queryOptions as UseQueryOptions<Awaited<ReturnType<typeof getExperimentDraft>>, TError, TData>, queryClient) as UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = unref(queryOptions).queryKey as DataTag<QueryKey, TData, TError>;
+
+  return query;
+}
+
+
+
+
+
+
+/**
+ * Keep the unsaved edits (autosave). A draft never affects a run: runs use saved experiments only.
+ * @summary Put Experiment Draft
+ */
+export const putExperimentDraft = (
+    experimentId: MaybeRefOrGetter<string>,
+    draftIn: MaybeRefOrGetter<DraftIn>,
+ signal?: AbortSignal
+) => {
+      experimentId = toValue(experimentId);
+draftIn = toValue(draftIn);
+
+      return request<DraftOut>(
+      {url: `/api/v1/experiments/${experimentId}/draft`, method: 'PUT',
+      headers: {'Content-Type': 'application/json', },
+      data: draftIn, signal
+    },
+      );
+    }
+
+
+
+
+export const getPutExperimentDraftMutationKey = () => ['putExperimentDraft'] as const;
+
+export const getPutExperimentDraftMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putExperimentDraft>>, TError,PutExperimentDraftMutationVariables, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof putExperimentDraft>>, TError,PutExperimentDraftMutationVariables, TContext> => {
+
+const mutationKey = getPutExperimentDraftMutationKey();
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof putExperimentDraft>>, PutExperimentDraftMutationVariables> = (props) => {
+          const {experimentId,data} = props ?? {};
+
+          return  putExperimentDraft(experimentId,data,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PutExperimentDraftMutationResult = NonNullable<Awaited<ReturnType<typeof putExperimentDraft>>>
+    export type PutExperimentDraftMutationBody = DraftIn
+    export type PutExperimentDraftMutationError = HTTPValidationError
+    export type PutExperimentDraftMutationVariables = {experimentId: string;data: DraftIn}
+
+    /**
+ * Keep the unsaved edits (autosave). A draft never affects a run: runs use saved experiments only.
+ * @summary Put Experiment Draft
+ */
+export const usePutExperimentDraft = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putExperimentDraft>>, TError,PutExperimentDraftMutationVariables, TContext>, }
+ , queryClient?: QueryClient): UseMutationReturnType<
+        Awaited<ReturnType<typeof putExperimentDraft>>,
+        TError,
+        PutExperimentDraftMutationVariables,
+        TContext
+      > => {
+      return useMutation(getPutExperimentDraftMutationOptions(options), queryClient);
+    }
+    /**
  * Where bns.app.workspace puts a station at a map point: on a roof at its rooftop point (antenna = roof +
  * mast), on open ground a hypothetical station when the template allows it; refusals are the core's own
  * (outside, monument, rooftop_only, height_needed). Nothing is saved.
@@ -250,4 +1151,146 @@ export const usePlaceStation = <TError = HTTPValidationError,
         TContext
       > => {
       return useMutation(getPlaceStationMutationOptions(options), queryClient);
+    }
+    /**
+ * bns.app.experiments.rename (the saved file), with the same version check as a save.
+ * @summary Rename Experiment
+ */
+export const renameExperiment = (
+    experimentId: MaybeRefOrGetter<string>,
+    experimentRename: MaybeRefOrGetter<ExperimentRename>,
+ signal?: AbortSignal
+) => {
+      experimentId = toValue(experimentId);
+experimentRename = toValue(experimentRename);
+
+      return request<ExperimentWritten>(
+      {url: `/api/v1/experiments/${experimentId}/rename`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: experimentRename, signal
+    },
+      );
+    }
+
+
+
+
+export const getRenameExperimentMutationKey = () => ['renameExperiment'] as const;
+
+export const getRenameExperimentMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof renameExperiment>>, TError,RenameExperimentMutationVariables, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof renameExperiment>>, TError,RenameExperimentMutationVariables, TContext> => {
+
+const mutationKey = getRenameExperimentMutationKey();
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof renameExperiment>>, RenameExperimentMutationVariables> = (props) => {
+          const {experimentId,data} = props ?? {};
+
+          return  renameExperiment(experimentId,data,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RenameExperimentMutationResult = NonNullable<Awaited<ReturnType<typeof renameExperiment>>>
+    export type RenameExperimentMutationBody = ExperimentRename
+    export type RenameExperimentMutationError = HTTPValidationError
+    export type RenameExperimentMutationVariables = {experimentId: string;data: ExperimentRename}
+
+    /**
+ * bns.app.experiments.rename (the saved file), with the same version check as a save.
+ * @summary Rename Experiment
+ */
+export const useRenameExperiment = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof renameExperiment>>, TError,RenameExperimentMutationVariables, TContext>, }
+ , queryClient?: QueryClient): UseMutationReturnType<
+        Awaited<ReturnType<typeof renameExperiment>>,
+        TError,
+        RenameExperimentMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRenameExperimentMutationOptions(options), queryClient);
+    }
+    /**
+ * The working configuration as a new experiment (bns.app.experiments.save_as; origin saved_as_from).
+ * @summary Save Experiment As
+ */
+export const saveExperimentAs = (
+    experimentId: MaybeRefOrGetter<string>,
+    experimentSaveAs: MaybeRefOrGetter<ExperimentSaveAs>,
+ signal?: AbortSignal
+) => {
+      experimentId = toValue(experimentId);
+experimentSaveAs = toValue(experimentSaveAs);
+
+      return request<ExperimentWritten>(
+      {url: `/api/v1/experiments/${experimentId}/save-as`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: experimentSaveAs, signal
+    },
+      );
+    }
+
+
+
+
+export const getSaveExperimentAsMutationKey = () => ['saveExperimentAs'] as const;
+
+export const getSaveExperimentAsMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveExperimentAs>>, TError,SaveExperimentAsMutationVariables, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof saveExperimentAs>>, TError,SaveExperimentAsMutationVariables, TContext> => {
+
+const mutationKey = getSaveExperimentAsMutationKey();
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof saveExperimentAs>>, SaveExperimentAsMutationVariables> = (props) => {
+          const {experimentId,data} = props ?? {};
+
+          return  saveExperimentAs(experimentId,data,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SaveExperimentAsMutationResult = NonNullable<Awaited<ReturnType<typeof saveExperimentAs>>>
+    export type SaveExperimentAsMutationBody = ExperimentSaveAs
+    export type SaveExperimentAsMutationError = HTTPValidationError
+    export type SaveExperimentAsMutationVariables = {experimentId: string;data: ExperimentSaveAs}
+
+    /**
+ * The working configuration as a new experiment (bns.app.experiments.save_as; origin saved_as_from).
+ * @summary Save Experiment As
+ */
+export const useSaveExperimentAs = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveExperimentAs>>, TError,SaveExperimentAsMutationVariables, TContext>, }
+ , queryClient?: QueryClient): UseMutationReturnType<
+        Awaited<ReturnType<typeof saveExperimentAs>>,
+        TError,
+        SaveExperimentAsMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSaveExperimentAsMutationOptions(options), queryClient);
     }

@@ -1,20 +1,54 @@
 /**
  * Server data of the Simulation Studio, shared by its panels through the Vue Query cache (one request per
- * resource however many panels read it). Runs and their grids are immutable: never refetched.
+ * resource however many panels read it). Runs and their grids are immutable: never refetched. An evaluation's grids
+ * are named by the SHA-256 of their inputs: immutable as well.
  */
 import { useQuery } from '@tanstack/vue-query'
-import { computed, watch, type Ref } from 'vue'
+import { computed, ref, watch, type Ref } from 'vue'
 
-import { useListBuildings, useListStudyAreas } from '@/api/generated/study-areas/study-areas'
-import { useGetExperiment, useListExperiments } from '@/api/generated/experiments/experiments'
 import { useGetPresentation, useListTechnologies } from '@/api/generated/catalog/catalog'
+import { useGetExperiment, useListExperiments } from '@/api/generated/experiments/experiments'
+import type { ExperimentDetail, GridMeta } from '@/api/generated/model'
 import { useGetRun, useListRuns } from '@/api/generated/runs/runs'
-import type { GridMeta, StationDerived } from '@/api/generated/model'
-import { api } from '@/api/http'
-import { clone, useStudioStore, type WorkingStation } from '@/features/studio/store'
+import { useListBuildings, useListStudyAreas } from '@/api/generated/study-areas/study-areas'
+import { api, ApiError } from '@/api/http'
+import { signature, useStudioStore, type ExperimentConfig } from '@/features/studio/store'
 import { useUiStore } from '@/stores/ui'
 
 const FOREVER = { staleTime: Infinity, gcTime: 30 * 60_000 }
+
+/** the saved version changed elsewhere (another tab, the Streamlit workspace) while this copy has unsaved edits */
+export const changedElsewhere = ref<ExperimentDetail | null>(null)
+
+/** what the open experiment's detail means for the working copy (pure: unit-tested) */
+export function onDetail(
+  current: { experimentId: string | null; sha256: string | null; dirty: boolean; working: ExperimentConfig | null },
+  detail: { experiment_id: string; sha256: string; config: ExperimentConfig },
+): 'load' | 'none' | 'refresh' | 'conflict' {
+  if (current.experimentId !== detail.experiment_id || !current.working) return 'load'
+  if (current.sha256 === detail.sha256) return 'none'
+  if (!current.dirty) return 'refresh'
+  return signature(current.working) === signature(detail.config) ? 'refresh' : 'conflict'
+}
+
+const LAST = 'bns-studio.experiment'
+
+/** the experiment open in this tab, kept across a reload (a convenience: never required) */
+function remembered(): string | null {
+  try {
+    return sessionStorage.getItem(LAST)
+  } catch {
+    return null
+  }
+}
+
+function remember(id: string): void {
+  try {
+    sessionStorage.setItem(LAST, id)
+  } catch {
+    /* storage unavailable: the default experiment opens */
+  }
+}
 
 export function useStudioData() {
   const ui = useUiStore()
@@ -23,25 +57,63 @@ export function useStudioData() {
   const areas = useListStudyAreas({ query: { staleTime: 5 * 60_000 } })
   const area = computed(() => {
     const list = areas.data.value ?? []
-    return list.find((a) => a.name === ui.activeProject) ?? list.find((a) => a.role === 'study district') ?? list[0] ?? null
+    const name = studio.config?.area
+    return list.find((a) => a.name === name) ?? list.find((a) => a.name === ui.activeProject) ?? list.find((a) => a.role === 'study district') ?? list[0] ?? null
   })
 
   const experiments = useListExperiments()
   const areaExperiments = computed(() => (experiments.data.value ?? []).filter((e) => e.area === area.value?.name))
+  // an experiment is chosen only when none is open (a list fetched before a new experiment was saved must not
+  // replace it); one deleted elsewhere is noticed by its detail answering 404 below
   watch(
-    areaExperiments,
-    (list) => {
-      if (!list.length) return
-      if (!studio.experimentId || !list.some((e) => e.experiment_id === studio.experimentId)) {
-        studio.experimentId = (list.find((e) => e.experiment_id === 'demo-research-baseline-network') ?? list[0]!).experiment_id
+    [() => experiments.data.value, () => studio.experimentId],
+    ([list]) => {
+      if (!list?.length) return
+      if (!studio.experimentId) {
+        const last = remembered()
+        const mine = list.filter((e) => e.area === area.value?.name)
+        const pick = list.find((e) => e.experiment_id === last) ?? mine.find((e) => e.experiment_id === 'demo-research-baseline-network') ?? mine[0] ?? list[0]!
+        studio.experimentId = pick.experiment_id
       }
     },
     { immediate: true },
   )
+  watch(() => studio.experimentId, (id) => id && remember(id))
   const experimentId = computed(() => studio.experimentId ?? '')
-  const experiment = useGetExperiment(experimentId, { query: { enabled: computed(() => !!studio.experimentId) } })
-  const config = computed(() => (experiment.data.value?.config ?? {}) as Record<string, unknown>)
-  const variant = computed(() => String(config.value.variant ?? area.value?.primary_variant ?? ''))
+  const experiment = useGetExperiment(experimentId, { query: { enabled: computed(() => !!studio.experimentId), retry: false } })
+  watch(
+    () => experiment.error.value,
+    (e) => {
+      if (e instanceof ApiError && e.status === 404 && studio.experimentId === experimentId.value) {
+        studio.experimentId = null
+        studio.saved = null
+        studio.config = null
+      }
+    },
+  )
+  const config = computed(() => studio.config)
+  const variant = computed(() => String(studio.config?.variant ?? area.value?.primary_variant ?? ''))
+
+  // the saved experiment becomes the working copy; a version saved elsewhere replaces an unedited copy and is
+  // reported over an edited one (the save then answers 409 with the difference)
+  watch(
+    () => experiment.data.value,
+    (detail) => {
+      if (!detail || detail.experiment_id !== studio.experimentId) return
+      const cfg = detail.config as unknown as ExperimentConfig
+      const raw = cfg.stations ?? []
+      studio.remember(detail.stations.map((s) => ({ x: raw.find((r) => r.station_id === s.station_id)?.x ?? Number.NaN, y: raw.find((r) => r.station_id === s.station_id)?.y ?? Number.NaN, lon: s.lon, lat: s.lat })))
+      const what = onDetail({ experimentId: studio.saved ? studio.saved.config.experiment_id : null, sha256: studio.saved?.sha256 ?? null, dirty: studio.dirty, working: studio.config }, { experiment_id: detail.experiment_id, sha256: detail.sha256, config: cfg })
+      if (what === 'load') {
+        changedElsewhere.value = null
+        studio.load({ config: cfg, sha256: detail.sha256 })
+      } else if (what === 'refresh') {
+        changedElsewhere.value = null
+        studio.markSaved({ config: cfg, sha256: detail.sha256 }, studio.dirty ? cfg : (studio.config as ExperimentConfig))
+      } else if (what === 'conflict') changedElsewhere.value = detail
+    },
+    { immediate: true },
+  )
 
   const buildings = useListBuildings(
     computed(() => area.value?.name ?? ''),
@@ -56,25 +128,13 @@ export function useStudioData() {
     const ids = new Set(experiment.data.value?.run_ids ?? [])
     return (runs.data.value ?? []).filter((r) => ids.has(r.run_id) && !r.invalid)
   })
-  const runId = computed(() => studio.runId && experimentRuns.value.some((r) => r.run_id === studio.runId) ? studio.runId : experimentRuns.value[0]?.run_id ?? '')
+  const runId = computed(() => (studio.runId && experimentRuns.value.some((r) => r.run_id === studio.runId) ? studio.runId : (experimentRuns.value[0]?.run_id ?? '')))
   const run = useGetRun(runId, { query: { enabled: computed(() => !!runId.value), ...FOREVER } })
 
-  // the experiment's stations become the working copy the map edits
+  const carriers = computed(() => studio.config?.carriers ?? [])
+  const selectedCarriers = computed(() => studio.selectedCarriers)
   watch(
-    () => experiment.data.value,
-    (detail) => {
-      if (!detail) return
-      const raw = (detail.config.stations ?? []) as Record<string, unknown>[]
-      // a station without a position (its area is no longer configured) cannot be drawn: left out of the map
-      studio.load(detail.experiment_id, detail.stations.filter((s) => s.lon !== null && s.lat !== null).map((s) => working(s, raw.find((r) => r.station_id === s.station_id) ?? {})))
-    },
-    { immediate: true },
-  )
-
-  const carriers = computed(() => experiment.data.value?.carriers ?? [])
-  const selectedCarriers = computed(() => carriers.value.filter((c) => c.selected))
-  watch(
-    [selectedCarriers, () => run.data.value],
+    selectedCarriers,
     () => {
       const ids = selectedCarriers.value.map((c) => c.id)
       if (!studio.carrier || !ids.includes(studio.carrier)) studio.carrier = ids[0] ?? null
@@ -104,56 +164,30 @@ export function useStudioData() {
   }
 }
 
-/** a recorded number; NaN (shown as "—") when the record lacks it: never a made-up value */
-function num(v: unknown, fallback = Number.NaN): number {
-  return typeof v === 'number' && Number.isFinite(v) ? v : fallback
+/** where a grid comes from: a saved run's recorded arrays, or an evaluation from the path-gain cache */
+export type GridSource = { kind: 'run'; id: string } | { kind: 'evaluation'; id: string }
+
+export function gridUrl(source: GridSource, carrier: string, layer: string): string {
+  return source.kind === 'run'
+    ? `/api/v1/runs/${encodeURIComponent(source.id)}/grids/${encodeURIComponent(carrier)}/${encodeURIComponent(layer)}`
+    : `/api/v1/experiments/evaluations/${encodeURIComponent(source.id)}/grids/${encodeURIComponent(layer)}`
 }
 
-function working(s: StationDerived, raw: Record<string, unknown>): WorkingStation {
-  const values = {
-    tx_power_dbm: num(raw.tx_power_dbm),
-    pattern: String(raw.pattern ?? ''),
-    sectors: num(raw.sectors),
-    azimuth_deg: num(raw.azimuth_deg),
-    downtilt_deg: num(raw.downtilt_deg),
-  }
-  return {
-    station_id: s.station_id,
-    lon: s.lon as number,
-    lat: s.lat as number,
-    enabled: s.enabled,
-    mount: String(raw.mount ?? ''),
-    antenna_height_m: num(raw.antenna_height_m),
-    building_id: (raw.building_id as string | null) ?? null,
-    carriers_mode: s.carriers_mode === 'explicit' ? 'explicit' : 'all',
-    values,
-    carriers: s.on_carriers.map((c) => ({
-      carrier_id: c.carrier_id,
-      enabled: c.transmitting,
-      tx_power_dbm: num(c.tx_power_dbm, values.tx_power_dbm),
-      pattern: String(c.pattern ?? values.pattern),
-      sectors: num(c.sectors, values.sectors),
-      azimuth_deg: num(c.azimuth_deg, values.azimuth_deg),
-      downtilt_deg: num(c.downtilt_deg, values.downtilt_deg),
-    })),
-    origin: String(raw.origin ?? ''),
-    record: clone(raw),
-  }
-}
-
-/** A run's result grid: metadata plus the recorded Float32 cells (indoor cells NaN: masked by the backend). */
-export function useGrid(runId: Ref<string>, carrier: Ref<string | null>, layer: Ref<string | null>) {
-  const enabled = computed(() => !!runId.value && !!carrier.value && !!layer.value)
+/**
+ * A result grid: metadata plus the Float32 cells (indoor cells NaN: masked by the backend). `source`: a grid source,
+ * or a run id (other screens show saved runs only).
+ */
+export function useGrid(source: Ref<GridSource | string | null>, carrier: Ref<string | null>, layer: Ref<string | null>) {
+  const src = computed<GridSource | null>(() => (typeof source.value === 'string' ? (source.value ? { kind: 'run', id: source.value } : null) : source.value))
+  const enabled = computed(() => !!src.value && !!carrier.value && !!layer.value)
   return useQuery({
-    queryKey: ['grid', runId, carrier, layer],
+    queryKey: ['grid', computed(() => src.value?.kind), computed(() => src.value?.id), carrier, layer],
     enabled,
     ...FOREVER,
+    retry: false,
     queryFn: async ({ signal }) => {
-      const base = `/api/v1/runs/${encodeURIComponent(runId.value)}/grids/${encodeURIComponent(carrier.value!)}/${encodeURIComponent(layer.value!)}`
-      const [meta, bin] = await Promise.all([
-        api.get<GridMeta>(`${base}/meta`, { masked: true }, signal),
-        api.binary(`${base}?masked=true`, signal),
-      ])
+      const base = gridUrl(src.value!, carrier.value!, layer.value!)
+      const [meta, bin] = await Promise.all([api.get<GridMeta>(`${base}/meta`, { masked: true }, signal), api.binary(`${base}?masked=true`, signal)])
       if (bin.data.byteLength !== meta.bytes) throw new Error(`grid size ${bin.data.byteLength} ≠ ${meta.bytes}`)
       return { meta, values: new Float32Array(bin.data) }
     },

@@ -24,13 +24,14 @@ export interface StreamEvent {
   ts: string
 }
 
-export const TOPICS = ['job', 'run', 'experiment', 'project', 'migration', 'artifact', 'system'] as const
+export const TOPICS = ['job', 'run', 'experiment', 'project', 'migration', 'artifact', 'system', 'dataset'] as const
 
 const JOBS: QueryKey = ['api', 'v1', 'jobs']
 const RUNS: QueryKey = ['api', 'v1', 'runs']
 const EXPERIMENTS: QueryKey = ['api', 'v1', 'experiments']
 const PROJECTS: QueryKey = ['api', 'v1', 'projects']
 const ARTIFACTS: QueryKey = ['api', 'v1', 'artifacts']
+const STUDY_AREAS: QueryKey = ['api', 'v1', 'study-areas']
 const EVERYTHING: QueryKey[] = [JOBS, RUNS, EXPERIMENTS, PROJECTS, ARTIFACTS]
 const MERGE_MS = 200
 const REOPEN_MS = 5000
@@ -57,6 +58,12 @@ export function keysFor(e: Pick<StreamEvent, 'topic' | 'type' | 'payload'>): Que
       return [PROJECTS]
     case 'artifact':
       return [ARTIFACTS]
+    case 'dataset': {
+      // study areas, snapshots, scene builds, observations (one area's observation lists only for those)
+      const area = typeof e.payload.area === 'string' ? e.payload.area : null
+      if (area && e.type.startsWith('dataset.observation')) return [[...STUDY_AREAS, area, 'observations'], [...STUDY_AREAS, area, 'worklist']]
+      return e.type === 'dataset.imported' ? [STUDY_AREAS, PROJECTS] : [STUDY_AREAS]
+    }
     default:
       return []
   }

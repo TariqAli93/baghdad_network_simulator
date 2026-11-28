@@ -1,20 +1,20 @@
 <script setup lang="ts">
-/** One recorded value of a run's grid at a cell (read from the Float32 grid; nothing computed here). */
+/** One value of a result grid (a run's recorded array or an evaluation from the cache) at a cell; nothing computed. */
 import { computed, toRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import Qty from '@/components/Qty.vue'
-import { useGrid } from '@/features/studio/data'
+import { useGrid, type GridSource } from '@/features/studio/data'
 
-const props = defineProps<{ runId: string; carrier: string; layer: string; index: number; unit: string; scale: number }>()
+const props = defineProps<{ source: GridSource; carrier: string; layer: string; index: number; unit: string; scale: number }>()
 const { t } = useI18n()
-const grid = useGrid(toRef(props, 'runId'), toRef(props, 'carrier'), toRef(props, 'layer'))
+const grid = useGrid(toRef(props, 'source'), toRef(props, 'carrier'), toRef(props, 'layer'))
 
 const value = computed(() => grid.data.value?.values[props.index])
 const label = computed(() => {
   const labels = grid.data.value?.meta.index_labels
   if (!labels || value.value === undefined || Number.isNaN(value.value)) return null
-  return value.value < 0 ? t('studio.inspect.notServed') : labels[value.value] ?? String(value.value)
+  return value.value < 0 ? t('studio.inspect.notServed') : (labels[value.value] ?? String(value.value))
 })
 </script>
 

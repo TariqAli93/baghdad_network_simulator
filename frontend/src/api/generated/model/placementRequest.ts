@@ -4,9 +4,12 @@
  * Baghdad Network Simulator — Local Web Studio
  * OpenAPI spec version: 0.1.0
  */
+import type { PlacementRequestConfig } from './placementRequestConfig';
 import type { PlacementRequestStation } from './placementRequestStation';
 
 export interface PlacementRequest {
+  /** the working configuration (unsaved edits): its dataset, template and stations are used; omitted: the saved experiment's */
+  config?: PlacementRequestConfig;
   /**
      * @minimum -90
      * @maximum 90

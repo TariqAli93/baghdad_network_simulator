@@ -20,5 +20,7 @@ export interface ExperimentDetail {
   config: ExperimentDetailConfig;
   experiment_id: string;
   run_ids: string[];
+  /** SHA-256 of the file: with config.modified_utc, the version a write is based on */
+  sha256: string;
   stations: StationDerived[];
 }

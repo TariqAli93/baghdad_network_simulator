@@ -2,13 +2,13 @@
 /**
  * Outlines drawn in this browser, each with the backend's measurement (POST /api/v1/geometry/validate):
  * validity and reason, area, perimeter, centroid, the UTM zone it was measured in, the server's warnings and the
- * proposed size limits (a proposal, not an approval). Nothing is saved.
+ * proposed size limits (a proposal, not an approval). An outline is saved only as a new study area (its enclosing
+ * rectangle), through the form below the list.
  */
-import { Box, Circle, CircleCheck, CircleX, CloudDownload, LoaderCircle, Pentagon, RectangleHorizontal, Save, Trash2 } from '@lucide/vue'
+import { Circle, CircleCheck, CircleX, LoaderCircle, Pentagon, RectangleHorizontal, Trash2 } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 
 import Qty from '@/components/Qty.vue'
-import PhaseButton from '@/features/projects/PhaseButton.vue'
 import { errorInfo } from '@/features/projects/util'
 import type { DrawnShape } from '@/features/study-area/store'
 
@@ -25,10 +25,10 @@ function failure(e: unknown): string {
 </script>
 
 <template>
-  <div class="tw:flex tw:h-full tw:min-h-0 tw:flex-col">
+  <div class="tw:flex tw:min-h-0 tw:flex-col">
     <p class="note tw:m-3 tw:mb-2 tw:rounded-control tw:px-2.5 tw:py-2 tw:text-2xs">{{ t('studyArea.draw.note') }}</p>
 
-    <div class="tw:min-h-0 tw:flex-1 tw:overflow-auto tw:px-3">
+    <div class="tw:px-3">
       <p v-if="!shapes.length" class="tw:py-2 tw:text-xs tw:text-ink-3">{{ t('studyArea.draw.empty') }}</p>
       <ul v-else class="tw:list-none tw:grid tw:gap-1.5 tw:pb-3 tw:ps-0">
         <li v-for="s in shapes" :key="s.id" class="shape tw:rounded-control" :class="{ 'shape--on': selected === s.id }">
@@ -90,11 +90,8 @@ function failure(e: unknown): string {
       </ul>
     </div>
 
-    <div class="tw:flex tw:shrink-0 tw:flex-wrap tw:items-center tw:gap-2 tw:border-t tw:border-line tw:px-3 tw:py-2">
-      <PhaseButton :label="t('studyArea.draw.fetch')" :phase="3" :icon="CloudDownload" />
-      <PhaseButton :label="t('studyArea.draw.build')" :phase="3" :icon="Box" variant="text" />
-      <PhaseButton :label="t('studyArea.draw.save')" :phase="3" :icon="Save" variant="text" />
-      <v-btn v-if="shapes.length" variant="text" size="small" class="tw:ms-auto" @click="emit('clear')">{{ t('studyArea.draw.clear') }}</v-btn>
+    <div v-if="shapes.length" class="tw:flex tw:shrink-0 tw:flex-wrap tw:items-center tw:gap-2 tw:border-t tw:border-line tw:px-3 tw:py-2">
+      <v-btn variant="text" size="small" class="tw:ms-auto" @click="emit('clear')">{{ t('studyArea.draw.clear') }}</v-btn>
     </div>
   </div>
 </template>

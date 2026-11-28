@@ -61,7 +61,9 @@ function query(params?: Record<string, unknown>): string {
 async function send(config: RequestConfig, retryToken = true): Promise<Response> {
   const method = config.method.toUpperCase()
   const headers: Record<string, string> = { Accept: 'application/json', ...config.headers }
-  if (config.data !== undefined) headers['Content-Type'] ??= 'application/json'
+  // a file upload (multipart): the browser sets the Content-Type with its boundary
+  const form = typeof FormData !== 'undefined' && config.data instanceof FormData
+  if (config.data !== undefined && !form) headers['Content-Type'] ??= 'application/json'
   if (UNSAFE.has(method)) headers['X-CSRF-Token'] = await csrfToken()
   let response: Response
   try {
@@ -70,7 +72,7 @@ async function send(config: RequestConfig, retryToken = true): Promise<Response>
       headers,
       credentials: 'same-origin',
       signal: config.signal,
-      body: config.data === undefined ? undefined : JSON.stringify(config.data),
+      body: config.data === undefined ? undefined : form ? (config.data as FormData) : JSON.stringify(config.data),
     })
   } catch (e) {
     if (e instanceof DOMException && e.name === 'AbortError') throw e

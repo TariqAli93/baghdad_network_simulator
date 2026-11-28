@@ -1,13 +1,16 @@
 /**
- * Study Area client state: the variant shown per area, map display, the drawing tool, the selected building and
- * the outlines drawn in this browser with the backend's measurement of each. Prototype: drawn outlines are not
- * saved (study-area creation, building fetch and scene build arrive in phase 3).
+ * Study Area client state: the variant shown per area, map display, the drawing tool, the selected building, the
+ * outlines drawn in this browser with the backend's measurement of each, the new-area form (an outline or the
+ * numeric centre and size), and the screen's undo/redo stack (A1: drawn outlines and observation edits).
+ * Drawn outlines stay in this browser; a study area is created from one (or from the numeric entry) through
+ * POST /api/v1/study-areas, which saves its enclosing rectangle.
  */
 import { defineStore } from 'pinia'
-import { ref } from 'vue'
+import { markRaw, ref } from 'vue'
 
 import type { GeometryValidation } from '@/api/generated/model'
 import type { DrawKind, ValidationInput } from '@/features/study-area/geometry'
+import { createUndoStack } from '@/features/study-area/history'
 
 export type DrawTool = 'select' | DrawKind
 
@@ -29,11 +32,19 @@ export const useStudyAreaStore = defineStore('studyArea', () => {
   const fill = ref<'category' | 'height'>('category')
   const view3d = ref(false)
   const tool = ref<DrawTool>('select')
-  const tab = ref<'data' | 'draw'>('data')
+  const tab = ref<'data' | 'draw' | 'dataset' | 'observations'>('data')
   const selectedBuilding = ref<string | null>(null)
   const shapes = ref<DrawnShape[]>([])
   const selectedShape = ref<string | null>(null)
   const nextN = ref(1)
+  /** undo/redo of this screen: drawn outlines and observation edits, in the order they were made */
+  const history = markRaw(createUndoStack()) // raw: its refs stay refs (a reactive store would unwrap them)
+  /** the new-area form: from the selected outline, or a centre and size typed in (keyboard alternative) */
+  const createFrom = ref<'outline' | 'numeric'>('numeric')
+  const numeric = ref({ lat: 33.328, lon: 44.4085, width_m: 1000, height_m: 1000 })
+  const margin = ref(150)
+  const newName = ref('')
+  const newDescription = ref('')
 
   function upsertShape(id: string, kind: DrawKind, input: ValidationInput | null): DrawnShape {
     let s = shapes.value.find((x) => x.id === id)
@@ -51,5 +62,22 @@ export const useStudyAreaStore = defineStore('studyArea', () => {
     if (selectedShape.value && ids.includes(selectedShape.value)) selectedShape.value = null
   }
 
-  return { variantByArea, fill, view3d, tool, tab, selectedBuilding, shapes, selectedShape, upsertShape, removeShapes }
+  return {
+    variantByArea,
+    fill,
+    view3d,
+    tool,
+    tab,
+    selectedBuilding,
+    shapes,
+    selectedShape,
+    history,
+    createFrom,
+    numeric,
+    margin,
+    newName,
+    newDescription,
+    upsertShape,
+    removeShapes,
+  }
 })

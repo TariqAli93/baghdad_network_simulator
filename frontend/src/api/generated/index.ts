@@ -6,6 +6,7 @@ export * from './experiments/experiments';
 export * from './geometry/geometry';
 export * from './jobs/jobs';
 export * from './migration/migration';
+export * from './preview/preview';
 export * from './projects/projects';
 export * from './runs/runs';
 export * from './storage/storage';

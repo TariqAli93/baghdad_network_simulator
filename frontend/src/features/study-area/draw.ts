@@ -1,6 +1,7 @@
 /**
  * Terra Draw on the studio map (polygon, rectangle, circle, select/edit). The drawn outlines live only in this
  * browser; each finished or edited outline is handed to the caller, which asks the backend to measure it.
+ * snapshot()/restore() copy and put back every outline (undo/redo of the drawing, A1).
  */
 import type { Map as MlMap } from 'maplibre-gl'
 import {
@@ -61,7 +62,7 @@ function styles(c: DrawColors) {
   }
 }
 
-function toDrawn(f: GeoJSONStoreFeatures): DrawnFeature {
+export function toDrawn(f: GeoJSONStoreFeatures): DrawnFeature {
   return { geometry: { type: f.geometry.type, coordinates: 'coordinates' in f.geometry ? f.geometry.coordinates : undefined }, properties: { ...f.properties } }
 }
 
@@ -114,6 +115,21 @@ export function createAreaDraw(map: MlMap, colors: DrawColors, on: DrawEvents) {
     clear(): void {
       const ids = draw.getSnapshot().map((f) => String(f.id))
       if (ids.length) draw.removeFeatures(ids)
+    },
+    /** a copy of every drawn outline (for undo/redo) */
+    snapshot(): GeoJSONStoreFeatures[] {
+      return draw.getSnapshot().map((f) => {
+        const copy = JSON.parse(JSON.stringify(f)) as GeoJSONStoreFeatures
+        delete (copy.properties as Record<string, unknown>).selected
+        return copy
+      })
+    },
+    /** replace the drawn outlines by a snapshot (undo/redo); Terra Draw reports the removals as deletions */
+    restore(features: GeoJSONStoreFeatures[]): void {
+      if (draw.enabled && draw.getMode() !== 'select') draw.setMode('select') // ends a shape being drawn
+      const ids = draw.getSnapshot().map((f) => String(f.id))
+      if (ids.length) draw.removeFeatures(ids)
+      if (features.length) draw.addFeatures(JSON.parse(JSON.stringify(features)) as GeoJSONStoreFeatures[])
     },
     restyle(c: DrawColors): void {
       const next = styles(c)

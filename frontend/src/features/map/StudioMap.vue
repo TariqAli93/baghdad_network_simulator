@@ -66,6 +66,8 @@ const props = withDefaults(
     raster?: { url: string; corners: [number, number][]; opacity: number } | null
     stations?: StationMarker[]
     selectedStation?: string | null
+    /** every selected station (multi-selection); selectedStation is the primary one */
+    selectedStations?: string[]
     selectedBuilding?: string | null
     beamwidthDeg?: number | null
     sectorLengthM?: number
@@ -86,6 +88,7 @@ const props = withDefaults(
     raster: null,
     stations: () => [],
     selectedStation: null,
+    selectedStations: () => [],
     selectedBuilding: null,
     beamwidthDeg: null,
     sectorLengthM: 70,
@@ -99,7 +102,8 @@ const props = withDefaults(
 const emit = defineEmits<{
   ready: [map: MlMap]
   building: [id: string | null]
-  station: [id: string]
+  /** additive: Shift, Ctrl or Cmd was held (toggle the station in a multi-selection) */
+  station: [id: string, additive: boolean]
   stationMoved: [id: string, lon: number, lat: number]
   add: [lon: number, lat: number]
   inspect: [lon: number, lat: number]
@@ -169,7 +173,7 @@ function sectorFeatures(): FeatureCollection {
         ? s.sectors.map((sec) => ({
             type: 'Feature' as const,
             geometry: { type: 'Polygon', coordinates: [wedge(s.lon, s.lat, sec.bearingDeg, props.beamwidthDeg!, props.sectorLengthM)] },
-            properties: { color: sec.color, selected: s.id === props.selectedStation },
+            properties: { color: sec.color, selected: isSelected(s.id) },
           }))
         : [],
     ),
@@ -262,6 +266,10 @@ function setRaster(): void {
   }
 }
 
+function isSelected(id: string): boolean {
+  return id === props.selectedStation || props.selectedStations.includes(id)
+}
+
 function markerElement(): HTMLElement {
   const root = document.createElement('div')
   root.className = 'stn'
@@ -270,12 +278,12 @@ function markerElement(): HTMLElement {
   root.tabIndex = 0
   root.addEventListener('click', (e) => {
     e.stopPropagation()
-    emit('station', root.dataset.id ?? '')
+    emit('station', root.dataset.id ?? '', e.shiftKey || e.ctrlKey || e.metaKey)
   })
   root.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault()
-      emit('station', root.dataset.id ?? '')
+      emit('station', root.dataset.id ?? '', e.shiftKey || e.ctrlKey || e.metaKey)
     }
   })
   return root
@@ -299,7 +307,7 @@ function syncMarkers(): void {
     const node = marker.getElement()
     node.dataset.id = s.id
     node.style.setProperty('--stn', s.enabled ? s.color : color('ink-3'))
-    node.classList.toggle('stn--selected', s.id === props.selectedStation)
+    node.classList.toggle('stn--selected', isSelected(s.id))
     node.classList.toggle('stn--off', !s.enabled)
     node.classList.toggle('stn--hypo', !!s.hypothetical)
     node.setAttribute('aria-label', s.label)
@@ -445,7 +453,7 @@ watch(() => props.view3d, (on) => {
   m.easeTo({ pitch: on ? 58 : 0, bearing: on ? m.getBearing() || -18 : 0, duration: 450 })
 })
 watch(() => props.raster, setRaster)
-watch(() => [props.stations, props.selectedStation, props.tool], () => {
+watch(() => [props.stations, props.selectedStation, props.selectedStations, props.tool], () => {
   syncMarkers()
   if (loaded) setData('sectors', sectorFeatures())
 }, { deep: true })

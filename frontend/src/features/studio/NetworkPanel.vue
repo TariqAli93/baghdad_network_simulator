@@ -3,34 +3,43 @@ import { Eye, EyeOff, RadioTower } from '@lucide/vue'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import Qty from '@/components/Qty.vue'
+import CarriersPanel from '@/features/studio/CarriersPanel.vue'
 import { useStudioData } from '@/features/studio/data'
-import { useStudioStore } from '@/features/studio/store'
+import { useDesign } from '@/features/studio/design'
+import { usePlacement } from '@/features/studio/placement'
+import SettingsPanel from '@/features/studio/SettingsPanel.vue'
+import { onCarrier, useStudioStore } from '@/features/studio/store'
 
 const { t } = useI18n()
 const studio = useStudioStore()
 const d = useStudioData()
-const tab = ref<'network' | 'carriers' | 'display'>('network')
+const design = useDesign()
+const tab = ref<'network' | 'carriers' | 'settings' | 'display'>('network')
 
 const colors = computed(() => (d.presentation.data.value?.scenario_colors ?? {}) as Record<string, string>)
-const techById = computed(() => new Map((d.technologies.data.value ?? []).map((x) => [x.id, x])))
 const ghz = (hz: number) => (hz / 1e9).toFixed(hz % 1e8 === 0 ? 1 : 2)
+const flagged = computed(() => new Set([...design.errors.value, ...design.warnings.value].map((i) => i.station).filter(Boolean)))
 
-function carrierColor(id: string): string {
-  const c = d.carriers.value.find((x) => x.id === id)
-  return colors.value[c?.preset ?? id] ?? '#888'
+// adding by coordinates: the keyboard and numeric alternative to clicking the map (the core places the station)
+const placement = usePlacement()
+const at = ref({ lat: '', lon: '' })
+async function addAt(): Promise<void> {
+  const lat = Number(at.value.lat)
+  const lon = Number(at.value.lon)
+  if (Number.isFinite(lat) && Number.isFinite(lon) && at.value.lat !== '' && at.value.lon !== '') await placement.add(lon, lat)
 }
 
-function transmitters(id: string): number {
-  return studio.stations.filter((s) => s.enabled && s.carriers.find((c) => c.carrier_id === id)?.enabled).length
+function pick(id: string, e: MouseEvent | KeyboardEvent): void {
+  studio.select(id, e.shiftKey ? 'range' : e.ctrlKey || e.metaKey ? 'toggle' : 'replace')
 }
 </script>
 
 <template>
   <div class="tw:flex tw:h-full tw:min-h-0 tw:flex-col">
-    <v-tabs v-model="tab" class="tw:shrink-0 tw:border-b tw:border-line">
+    <v-tabs v-model="tab" class="tw:shrink-0 tw:border-b tw:border-line" density="compact">
       <v-tab value="network">{{ t('studio.panel.network') }}</v-tab>
-      <v-tab value="carriers">{{ t('studio.panel.carriers') }}</v-tab>
+      <v-tab value="carriers" data-testid="tab-carriers">{{ t('studio.panel.carriers') }}</v-tab>
+      <v-tab value="settings" data-testid="tab-settings">{{ t('studio.settings.tab') }}</v-tab>
       <v-tab value="display">{{ t('studio.panel.display') }}</v-tab>
     </v-tabs>
 
@@ -39,64 +48,49 @@ function transmitters(id: string): number {
         <h2 class="tw:text-xs tw:font-semibold tw:text-ink-2">{{ t('studio.panel.stations') }}</h2>
         <span class="num tw:text-2xs tw:text-ink-3">{{ studio.stations.filter((s) => s.enabled).length }} / {{ studio.stations.length }}</span>
       </div>
-      <ul role="listbox" :aria-label="t('studio.panel.stations')" class="tw:px-1.5 tw:pb-2">
+      <p class="tw:px-3 tw:pb-1 tw:text-2xs tw:text-ink-3">{{ t('studio.station.selectHint') }}</p>
+      <ul role="listbox" aria-multiselectable="true" :aria-label="t('studio.panel.stations')" class="tw:px-1.5 tw:pb-2" data-testid="station-list">
         <li
           v-for="s in studio.stations"
           :key="s.station_id"
           role="option"
-          :aria-selected="studio.selected === s.station_id"
+          :aria-selected="studio.selected.includes(s.station_id)"
           tabindex="0"
           class="stn-row tw:flex tw:cursor-pointer tw:items-center tw:gap-2 tw:rounded-control tw:px-2 tw:py-1.5"
-          :class="{ 'stn-row--on': studio.selected === s.station_id, 'tw:opacity-55': !s.enabled }"
-          @click="(studio.selected = s.station_id), (studio.inspectAt = null), (studio.selectedBuilding = null)"
-          @keydown.enter="studio.selected = s.station_id"
+          :class="{ 'stn-row--on': studio.selected.includes(s.station_id), 'tw:opacity-55': !s.enabled }"
+          :data-station="s.station_id"
+          @click="(e) => pick(s.station_id, e)"
+          @keydown.enter="(e) => pick(s.station_id, e)"
+          @keydown.space.prevent="(e) => pick(s.station_id, e)"
         >
-          <RadioTower :size="15" class="tw:shrink-0 tw:text-ink-3" />
+          <RadioTower :size="15" class="tw:shrink-0" :class="s.mount === 'rooftop' ? 'tw:text-ink-3' : 'tw:text-warn'" />
           <span class="mono tw:w-12 tw:shrink-0 tw:text-xs tw:font-medium">{{ s.station_id }}</span>
           <span class="tw:flex tw:min-w-0 tw:flex-1 tw:flex-wrap tw:gap-1">
             <span
-              v-for="c in s.carriers"
-              :key="c.carrier_id"
+              v-for="c in d.carriers.value.filter((c) => c.selected !== false || (s.carriers ?? []).some((e) => e.carrier_id === c.id))"
+              :key="c.id"
               class="tw:inline-flex tw:items-center tw:gap-1 tw:rounded-sm tw:px-1 tw:text-2xs"
-              :class="c.enabled ? 'tw:text-ink-2' : 'tw:text-ink-3 tw:line-through'"
-              :title="c.carrier_id"
+              :class="onCarrier(s, c.id) ? 'tw:text-ink-2' : 'tw:text-ink-3 tw:line-through'"
+              :title="c.id"
             >
-              <span class="tw:size-1.5 tw:rounded-full" :style="{ background: carrierColor(c.carrier_id) }" />
-              <bdi dir="ltr" class="num">{{ ghz(d.carriers.value.find((x) => x.id === c.carrier_id)?.frequency_hz ?? 0) }}</bdi>
+              <span class="tw:size-1.5 tw:rounded-full" :style="{ background: colors[c.preset] ?? '#888' }" />
+              <bdi dir="ltr" class="num">{{ ghz(c.frequency_hz) }}</bdi>
             </span>
           </span>
-          <span class="tw:shrink-0 tw:text-2xs tw:text-ink-3">{{ s.carriers_mode === 'explicit' ? t('studio.station.ownCarriers') : '' }}</span>
+          <span v-if="flagged.has(s.station_id)" class="tw:shrink-0 tw:text-2xs tw:text-warn" aria-hidden="true">!</span>
+          <span class="tw:shrink-0 tw:text-2xs tw:text-ink-3">{{ s.carriers != null ? t('studio.station.ownCarriers') : '' }}</span>
         </li>
       </ul>
+      <form class="tw:mx-3 tw:mb-3 tw:grid tw:grid-cols-[1fr_1fr_auto] tw:items-end tw:gap-1.5" :aria-label="t('studio.station.addAt')" @submit.prevent="addAt">
+        <v-text-field v-model="at.lat" :label="t('studio.station.lat')" inputmode="decimal" dir="ltr" data-testid="add-lat" />
+        <v-text-field v-model="at.lon" :label="t('studio.station.lon')" inputmode="decimal" dir="ltr" data-testid="add-lon" />
+        <v-btn type="submit" size="small" variant="outlined" height="36" :loading="placement.busy.value" data-testid="add-at">{{ t('studio.station.add') }}</v-btn>
+      </form>
+      <p v-if="placement.message.value" class="tw:mx-3 tw:mb-2 tw:text-2xs tw:text-bad" role="alert" data-testid="placement-message">{{ placement.message.value }}</p>
     </div>
 
-    <div v-else-if="tab === 'carriers'" class="tw:min-h-0 tw:flex-1 tw:overflow-auto tw:p-2">
-      <ul class="tw:grid tw:gap-1">
-        <li
-          v-for="c in d.carriers.value"
-          :key="c.id"
-          class="tw:rounded-control tw:border tw:border-line tw:px-2.5 tw:py-2"
-          :class="{ 'tw:opacity-55': !c.selected }"
-        >
-          <div class="tw:flex tw:items-center tw:gap-2">
-            <span class="tw:size-2.5 tw:rounded-sm" :style="{ background: carrierColor(c.id) }" />
-            <span class="tw:flex-1 tw:truncate tw:text-xs tw:font-medium">{{ c.label ?? c.id }}</span>
-            <v-chip v-if="c.added" size="x-small">{{ t('studio.carriers.added') }}</v-chip>
-          </div>
-          <dl class="tw:mt-1 tw:grid tw:grid-cols-[auto_1fr] tw:gap-x-3 tw:text-2xs tw:text-ink-2">
-            <dt class="tw:text-ink-3">{{ t('studio.carriers.frequency') }}</dt>
-            <dd><Qty :value="ghz(c.frequency_hz)" unit="GHz" /></dd>
-            <dt class="tw:text-ink-3">{{ t('studio.carriers.bandwidth') }}</dt>
-            <dd><Qty :value="(c.bandwidth_hz / 1e6).toFixed(0)" unit="MHz" /></dd>
-            <dt class="tw:text-ink-3">{{ t('studio.carriers.status') }}</dt>
-            <dd><bdi dir="ltr">{{ techById.get(c.preset ?? c.id)?.status ?? '—' }}</bdi></dd>
-          </dl>
-          <p v-if="(c.preset ?? c.id).startsWith('c6g')" class="tw:mt-1 tw:text-2xs tw:text-class-custom">{{ t('studio.carriers.candidate6g') }}</p>
-          <p v-else-if="techById.get(c.preset ?? c.id)?.status === 'assumed'" class="tw:mt-1 tw:text-2xs tw:text-warn">{{ t('studio.carriers.assumed') }}</p>
-          <p class="tw:mt-1 tw:text-2xs tw:text-ink-3">{{ t('studio.carriers.stations', { n: transmitters(c.id) }) }}</p>
-        </li>
-      </ul>
-    </div>
+    <div v-else-if="tab === 'carriers'" class="tw:min-h-0 tw:flex-1 tw:overflow-auto"><CarriersPanel /></div>
+    <div v-else-if="tab === 'settings'" class="tw:min-h-0 tw:flex-1 tw:overflow-auto"><SettingsPanel /></div>
 
     <div v-else class="tw:grid tw:content-start tw:gap-4 tw:p-3">
       <div>

@@ -1,49 +1,100 @@
 <script setup lang="ts">
+/**
+ * Results of the working design (evaluated by the backend from the path-gain cache, or a saved run's recorded
+ * arrays of exactly this design) or of a saved run chosen here; the experiment's newest job and its log. Every
+ * number is the backend's; the drawer only lays them out.
+ */
 import { useQueries } from '@tanstack/vue-query'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { useListJobEvents, useListJobs } from '@/api/generated/jobs/jobs'
-import type { Distribution, JobEventItem, RunCarrier } from '@/api/generated/model'
+import type { Distribution, JobEventItem, NetworkSummary } from '@/api/generated/model'
 import { api } from '@/api/http'
 import Chart, { type ChartOption } from '@/components/Chart.vue'
 import ClassificationBadge from '@/components/ClassificationBadge.vue'
 import Qty from '@/components/Qty.vue'
 import ToolbarSelect from '@/components/ToolbarSelect.vue'
 import { useStudioData } from '@/features/studio/data'
+import { useDesign } from '@/features/studio/design'
 import { useStudioStore } from '@/features/studio/store'
 
 const { t } = useI18n()
 const studio = useStudioStore()
 const d = useStudioData()
+const design = useDesign()
 const tab = ref<'metrics' | 'cdf' | 'generations' | 'log'>('metrics')
 
 const colors = computed(() => (d.presentation.data.value?.scenario_colors ?? {}) as Record<string, string>)
-const runCarriers = computed(() => d.run.data.value?.carriers.filter((c) => c.network) ?? [])
-const color = (c: RunCarrier) => colors.value[c.preset ?? c.id] ?? '#888'
 const ghz = (hz: number) => (hz / 1e9).toFixed(hz % 1e8 === 0 ? 1 : 2)
 const pct = (v: number | null | undefined) => (v == null ? null : (v * 100).toFixed(1))
 const mbps = (v: number | null | undefined) => (v == null ? null : (v / 1e6).toFixed(v >= 1e8 ? 0 : 1))
 const db = (v: number | null | undefined) => (v == null ? null : v.toFixed(1))
 
-// CDFs come from the backend (bns.app.results.cdf over outdoor cells); one request per carrier and metric
+interface Row {
+  id: string
+  frequency_hz: number
+  bandwidth_hz: number
+  color: string
+  candidate: boolean
+  network: (NetworkSummary & { coverage_definition?: string | null; coverage_threshold?: number | null }) | null
+  transmitting: string[]
+  state: string
+  missing?: number
+}
+
+/** the design's carriers: the shown one's evaluation and the other selected carriers' states (from /evaluate) */
+const designRows = computed<Row[]>(() => {
+  const e = design.shown.value
+  const others = (design.current.value?.other_carriers ?? {}) as Record<string, { state: string; summary?: NetworkSummary; missing?: number }>
+  return studio.selectedCarriers.map((c) => {
+    const own = e && e.carrier === c.id ? (e.summary as NetworkSummary) : (others[c.id]?.summary ?? null)
+    const tr = design.traces.value?.carriers.find((x) => x.carrier_id === c.id)
+    const state = e && e.carrier === c.id ? (design.current.value ? 'current' : 'stale') : (others[c.id]?.state ?? (tr && !tr.transmitting ? 'no_transmitter' : 'traces_missing'))
+    return {
+      id: c.id,
+      frequency_hz: c.frequency_hz,
+      bandwidth_hz: c.bandwidth_hz,
+      color: colors.value[c.preset] ?? '#888',
+      candidate: c.preset.startsWith('c6g'),
+      network: own,
+      transmitting: (own?.transmitting_stations as string[] | undefined) ?? tr?.stations ?? [],
+      state,
+      missing: tr?.missing,
+    }
+  })
+})
+const runRows = computed<Row[]>(() =>
+  (d.run.data.value?.carriers ?? []).filter((c) => c.network).map((c) => ({
+    id: c.id,
+    frequency_hz: c.frequency_hz,
+    bandwidth_hz: c.bandwidth_hz,
+    color: colors.value[c.preset ?? c.id] ?? '#888',
+    candidate: c.generation === '6g' || c.status === 'candidate',
+    network: c.network,
+    transmitting: c.network?.transmitting_stations ?? c.transmitting_sites,
+    state: 'current',
+  })),
+)
+const rows = computed(() => (studio.view === 'run' ? runRows.value : designRows.value))
+const stateText = (r: Row) => (r.state === 'current' ? '' : r.state === 'stale' ? t('studio.results.stale') : r.state === 'no_transmitter' ? t('studio.result.noTransmitter') : t('studio.result.notSimulated', { n: r.missing ?? '?' }))
+
+// CDFs come from a saved run (bns.app.results.cdf over outdoor cells)
 function distributions(metric: string) {
   return useQueries({
     queries: computed(() =>
-      tab.value !== 'cdf'
+      tab.value !== 'cdf' || studio.view !== 'run'
         ? []
-        : runCarriers.value.map((c) => ({
+        : runRows.value.map((c) => ({
             queryKey: ['distribution', d.runId.value, c.id, metric],
             staleTime: Infinity,
-            queryFn: ({ signal }: { signal: AbortSignal }) =>
-              api.get<Distribution>(`/api/v1/runs/${encodeURIComponent(d.runId.value)}/distributions/${encodeURIComponent(c.id)}/${metric}`, undefined, signal),
+            queryFn: ({ signal }: { signal: AbortSignal }) => api.get<Distribution>(`/api/v1/runs/${encodeURIComponent(d.runId.value)}/distributions/${encodeURIComponent(c.id)}/${metric}`, undefined, signal),
           })),
     ),
   })
 }
 const sinr = distributions('sinr_db')
 const rate = distributions('rate_bps')
-
 function cdfOption(results: { data?: Distribution }[], scale: number, unit: string, log: boolean): ChartOption {
   return {
     grid: { left: 44, right: 14, top: 30, bottom: 34 },
@@ -51,24 +102,25 @@ function cdfOption(results: { data?: Distribution }[], scale: number, unit: stri
     yAxis: { type: 'value', min: 0, max: 1, name: 'F', splitNumber: 4 },
     tooltip: { trigger: 'axis', valueFormatter: (v) => (typeof v === 'number' ? v.toFixed(3) : String(v)) },
     series: results.flatMap((r, i) => {
-      const c = runCarriers.value[i]
+      const c = runRows.value[i]
       if (!r.data || !c) return []
-      return [{
-        type: 'line' as const,
-        name: `${ghz(c.frequency_hz)} GHz`,
-        showSymbol: false,
-        step: 'end' as const,
-        lineStyle: { width: 1.6, color: color(c) },
-        itemStyle: { color: color(c) },
-        data: r.data.x.map((x, k) => [x * scale, r.data!.f[k]!]).filter(([x]) => Number.isFinite(x) && (!log || x! > 0)),
-      }]
+      return [{ type: 'line' as const, name: `${ghz(c.frequency_hz)} GHz`, showSymbol: false, step: 'end' as const, lineStyle: { width: 1.6, color: c.color }, itemStyle: { color: c.color }, data: r.data.x.map((x, k) => [x * scale, r.data!.f[k]!]).filter(([x]) => Number.isFinite(x) && (!log || x! > 0)) }]
     }),
   }
 }
 const sinrOption = computed(() => cdfOption(sinr.value, 1, 'dB', false))
 const rateOption = computed(() => cdfOption(rate.value, 1e-6, 'Mbit/s', true))
 
-const generations = computed(() => d.run.data.value?.generations ?? [])
+const generations = computed(() =>
+  studio.view === 'run'
+    ? (d.run.data.value?.generations ?? []).map((g) => ({ generation: g.generation, coverage: g.coverage_fraction, sinr: g.sinr_db_median, rate: g.rate_p5_bps, shares: g.served_share_per_carrier ?? {} }))
+    : (design.shown.value?.generations ?? []).map((g) => {
+        const s = g.summary as { coverage_fraction?: number; sinr_db_median?: number; rate_p5_bps?: number; served_share_per_carrier?: Record<string, number> }
+        return { generation: g.generation, coverage: s.coverage_fraction, sinr: s.sinr_db_median, rate: s.rate_p5_bps, shares: s.served_share_per_carrier ?? {} }
+      }),
+)
+const classification = computed(() => (studio.view === 'run' ? (d.run.data.value?.classification ?? null) : (design.shown.value?.classification ?? design.validation.value?.classification ?? null)))
+
 // the newest job of this experiment (the job list is refreshed by the server's events) and its own record
 const jobs = useListJobs({ limit: 20 })
 const job = computed(() => (jobs.data.value ?? []).find((j) => j.experiment?.id === studio.experimentId))
@@ -89,28 +141,31 @@ const logText = computed(() => (jobEvents.data.value?.items ?? []).map(logLine).
 <template>
   <div class="tw:flex tw:h-full tw:min-h-0 tw:flex-col">
     <div class="tw:flex tw:shrink-0 tw:items-center tw:gap-3 tw:border-b tw:border-line tw:pe-2">
-      <v-tabs v-model="tab">
+      <v-tabs v-model="tab" density="compact">
         <v-tab value="metrics">{{ t('studio.results.metrics') }}</v-tab>
         <v-tab value="cdf">{{ t('studio.results.cdf') }}</v-tab>
         <v-tab value="generations">{{ t('studio.results.generations') }}</v-tab>
         <v-tab value="log">{{ t('studio.results.log') }}</v-tab>
       </v-tabs>
       <div class="tw:flex-1" />
+      <v-btn-toggle v-model="studio.view" mandatory density="compact" class="tw:shrink-0" :aria-label="t('studio.results.from')">
+        <v-btn value="design" height="26" data-testid="view-design">{{ t('studio.result.design') }}</v-btn>
+        <v-btn value="run" height="26" :disabled="!d.experimentRuns.value.length" data-testid="view-run">{{ t('studio.result.run') }}</v-btn>
+      </v-btn-toggle>
       <ToolbarSelect
-        v-if="d.experimentRuns.value.length"
+        v-if="studio.view === 'run' && d.experimentRuns.value.length"
         :model-value="d.runId.value"
         :options="d.experimentRuns.value.map((r) => ({ value: r.run_id, title: `${(r.created_utc ?? '').slice(0, 16).replace('T', ' ')} · ${r.profile ?? ''} · ${r.backend}`, subtitle: r.run_id, ltr: true }))"
         :label="t('studio.results.from')"
         mono
-        max-width="24rem"
+        max-width="22rem"
         @update:model-value="(v) => (studio.runId = v)"
       />
     </div>
 
-    <p v-if="!d.runId.value" class="tw:p-4 tw:text-xs tw:text-ink-3">{{ t('studio.results.noRun') }}</p>
-
-    <div v-else-if="tab === 'metrics'" class="tw:min-h-0 tw:flex-1 tw:overflow-auto">
-      <table class="metrics tw:w-full tw:text-xs">
+    <div v-if="tab === 'metrics'" class="tw:min-h-0 tw:flex-1 tw:overflow-auto">
+      <p v-if="studio.view === 'run' && !d.runId.value" class="tw:p-4 tw:text-xs tw:text-ink-3">{{ t('studio.results.noRun') }}</p>
+      <table v-else class="metrics tw:w-full tw:text-xs" data-testid="metrics-table" :class="{ 'metrics--stale': studio.view === 'design' && !design.current.value && !!design.shown.value }">
         <thead class="tw:sticky tw:top-0 tw:bg-surface-variant">
           <tr class="tw:text-ink-2">
             <th class="tw:px-3 tw:py-1.5 tw:text-start tw:font-medium">{{ t('studio.carrier') }}</th>
@@ -128,56 +183,65 @@ const logText = computed(() => (jobEvents.data.value?.items ?? []).map(logLine).
         </thead>
         <tbody>
           <tr
-            v-for="c in runCarriers"
+            v-for="c in rows"
             :key="c.id"
             class="metrics__row tw:cursor-pointer"
             :class="{ 'metrics__row--on': studio.carrier === c.id }"
             tabindex="0"
             :aria-selected="studio.carrier === c.id"
+            :data-carrier="c.id"
             @click="studio.carrier = c.id"
             @keydown.enter.prevent="studio.carrier = c.id"
             @keydown.space.prevent="studio.carrier = c.id"
           >
             <td class="tw:px-3 tw:py-1.5">
               <span class="tw:flex tw:items-center tw:gap-2">
-                <span class="tw:size-2.5 tw:rounded-sm" :style="{ background: color(c) }" />
+                <span class="tw:size-2.5 tw:rounded-sm" :style="{ background: c.color }" />
                 <Qty :value="ghz(c.frequency_hz)" unit="GHz" />
                 <span class="tw:text-ink-3"><Qty :value="(c.bandwidth_hz / 1e6).toFixed(0)" unit="MHz" /></span>
-                <span v-if="c.generation === '6g' || c.status === 'candidate'" class="tw:rounded-sm tw:border tw:border-class-custom/40 tw:px-1 tw:text-2xs tw:text-class-custom" :title="t('studio.carriers.candidate6g')">{{ t('studio.results.candidate') }}</span>
+                <span v-if="c.candidate" class="tw:rounded-sm tw:border tw:border-class-custom/40 tw:px-1 tw:text-2xs tw:text-class-custom" :title="t('studio.carriers.candidate6g')">{{ t('studio.results.candidate') }}</span>
               </span>
             </td>
-            <td class="tw:px-2 tw:text-end tw:font-semibold"><Qty :value="pct(c.network?.coverage_fraction)" unit="%" /></td>
-            <td class="tw:px-2 tw:text-ink-3"><bdi dir="ltr" class="num">{{ c.network?.coverage_definition === 'snr_db' ? 'SINR' : c.network?.coverage_definition }} ≥ {{ c.network?.coverage_threshold }} dB</bdi></td>
-            <td class="tw:px-2 tw:text-end"><Qty :value="db(c.network?.sinr_db_median)" unit="dB" /></td>
-            <td class="tw:px-2 tw:text-end"><Qty :value="db(c.network?.sinr_db_p5)" unit="dB" /></td>
-            <td class="tw:px-2 tw:text-end"><Qty :value="db(c.network?.rx_power_dbm_median)" unit="dBm" /></td>
-            <td class="tw:px-2 tw:text-end"><Qty :value="mbps(c.network?.rate_median_bps)" unit="Mbit/s" /></td>
-            <td class="tw:px-2 tw:text-end tw:font-semibold"><Qty :value="mbps(c.network?.rate_p5_bps)" unit="Mbit/s" /></td>
-            <td class="tw:px-2 tw:text-end">
-              <span v-if="c.network?.rate_3gpp_caveat" class="tw:me-1 tw:text-warn" :title="t('studio.results.approx')">≈</span>
-              <Qty :value="mbps(c.network?.rate_3gpp_p5_bps)" unit="Mbit/s" />
-            </td>
-            <td class="tw:px-2 tw:text-end"><Qty :value="pct(c.network?.interference_limited_share)" unit="%" /></td>
-            <td class="tw:px-3"><bdi dir="ltr" class="mono tw:text-2xs">{{ (c.network?.transmitting_stations ?? c.transmitting_sites).join(' ') }}</bdi></td>
+            <template v-if="c.network">
+              <td class="tw:px-2 tw:text-end tw:font-semibold" data-testid="metric-coverage"><Qty :value="pct(c.network.coverage_fraction)" unit="%" /></td>
+              <td class="tw:px-2 tw:text-ink-3"><bdi dir="ltr" class="num">{{ c.network.coverage_definition === 'snr_db' ? 'SINR' : c.network.coverage_definition }} ≥ {{ c.network.coverage_threshold }} dB</bdi></td>
+              <td class="tw:px-2 tw:text-end" data-testid="metric-sinr"><Qty :value="db(c.network.sinr_db_median)" unit="dB" /></td>
+              <td class="tw:px-2 tw:text-end"><Qty :value="db(c.network.sinr_db_p5)" unit="dB" /></td>
+              <td class="tw:px-2 tw:text-end"><Qty :value="db(c.network.rx_power_dbm_median)" unit="dBm" /></td>
+              <td class="tw:px-2 tw:text-end"><Qty :value="mbps(c.network.rate_median_bps)" unit="Mbit/s" /></td>
+              <td class="tw:px-2 tw:text-end tw:font-semibold" data-testid="metric-rate-p5"><Qty :value="mbps(c.network.rate_p5_bps)" unit="Mbit/s" /></td>
+              <td class="tw:px-2 tw:text-end">
+                <span v-if="c.network.rate_3gpp_caveat" class="tw:me-1 tw:text-warn" :title="t('studio.results.approx')">≈</span>
+                <Qty :value="mbps(c.network.rate_3gpp_p5_bps)" unit="Mbit/s" />
+              </td>
+              <td class="tw:px-2 tw:text-end"><Qty :value="pct(c.network.interference_limited_share)" unit="%" /></td>
+              <td class="tw:px-3"><bdi dir="ltr" class="mono tw:text-2xs">{{ c.transmitting.join(' ') }}</bdi> <span v-if="stateText(c)" class="tw:text-2xs tw:text-stale">{{ stateText(c) }}</span></td>
+            </template>
+            <td v-else colspan="10" class="tw:px-2 tw:text-2xs tw:text-ink-3">{{ stateText(c) }}</td>
           </tr>
         </tbody>
       </table>
-      <div v-if="d.run.data.value" class="tw:flex tw:items-center tw:gap-2 tw:px-3 tw:py-2 tw:text-2xs tw:text-ink-3">
-        <ClassificationBadge :result="d.run.data.value.classification.result" :label="d.run.data.value.classification.label" />
-        <span v-for="dev in d.run.data.value.classification.deviations.slice(0, 3)" :key="dev" class="tw:truncate" dir="ltr">{{ dev }}</span>
+      <div v-if="classification" class="tw:flex tw:items-center tw:gap-2 tw:px-3 tw:py-2 tw:text-2xs tw:text-ink-3">
+        <ClassificationBadge :result="classification.result" :label="classification.label" />
+        <span v-if="studio.view === 'design' && design.shown.value" class="tw:truncate">{{ design.shown.value.source === 'cache' ? t('studio.result.cache') : t('studio.result.fromRun', { run: design.shown.value.run_id ?? '' }) }}</span>
+        <span v-for="dev in classification.deviations.slice(0, 3)" :key="dev" class="tw:truncate" dir="ltr">{{ dev }}</span>
       </div>
+      <p v-if="studio.view === 'design' && !design.current.value && design.shown.value" class="tw:px-3 tw:pb-2 tw:text-2xs tw:text-stale">{{ t('studio.result.staleNote') }}</p>
     </div>
 
     <div v-else-if="tab === 'cdf'" class="tw:grid tw:min-h-0 tw:flex-1 tw:grid-cols-2 tw:gap-2 tw:p-2">
-      <figure class="tw:flex tw:min-h-0 tw:flex-col">
-        <figcaption class="tw:px-1 tw:text-2xs tw:text-ink-2">{{ t('studio.results.cdfSinr') }}</figcaption>
-        <Chart :option="sinrOption" class="tw:flex-1" export-name="cdf-sinr" />
-      </figure>
-      <figure class="tw:flex tw:min-h-0 tw:flex-col">
-        <figcaption class="tw:px-1 tw:text-2xs tw:text-ink-2">{{ t('studio.results.cdfRate') }}</figcaption>
-        <p class="tw:px-1 tw:text-2xs tw:text-ink-3">{{ t('studio.results.logAxisNote') }}</p>
-        <Chart :option="rateOption" class="tw:flex-1" export-name="cdf-rate" />
-      </figure>
+      <p v-if="studio.view !== 'run'" class="tw:col-span-2 tw:p-2 tw:text-xs tw:text-ink-3">{{ t('studio.result.noCdf') }}</p>
+      <template v-else>
+        <figure class="tw:flex tw:min-h-0 tw:flex-col">
+          <figcaption class="tw:px-1 tw:text-2xs tw:text-ink-2">{{ t('studio.results.cdfSinr') }}</figcaption>
+          <Chart :option="sinrOption" class="tw:flex-1" export-name="cdf-sinr" />
+        </figure>
+        <figure class="tw:flex tw:min-h-0 tw:flex-col">
+          <figcaption class="tw:px-1 tw:text-2xs tw:text-ink-2">{{ t('studio.results.cdfRate') }}</figcaption>
+          <p class="tw:px-1 tw:text-2xs tw:text-ink-3">{{ t('studio.results.logAxisNote') }}</p>
+          <Chart :option="rateOption" class="tw:flex-1" export-name="cdf-rate" />
+        </figure>
+      </template>
     </div>
 
     <div v-else-if="tab === 'generations'" class="tw:min-h-0 tw:flex-1 tw:overflow-auto">
@@ -195,11 +259,11 @@ const logText = computed(() => (jobEvents.data.value?.items ?? []).map(logLine).
         <tbody>
           <tr v-for="g in generations" :key="g.generation" class="metrics__row">
             <td class="tw:px-3 tw:py-1.5 tw:font-medium"><bdi dir="ltr">{{ g.generation.toUpperCase() }}</bdi></td>
-            <td class="tw:px-2 tw:text-end"><Qty :value="pct(g.coverage_fraction)" unit="%" /></td>
-            <td class="tw:px-2 tw:text-end"><Qty :value="db(g.sinr_db_median)" unit="dB" /></td>
-            <td class="tw:px-2 tw:text-end"><Qty :value="mbps(g.rate_p5_bps)" unit="Mbit/s" /></td>
+            <td class="tw:px-2 tw:text-end"><Qty :value="pct(g.coverage)" unit="%" /></td>
+            <td class="tw:px-2 tw:text-end"><Qty :value="db(g.sinr)" unit="dB" /></td>
+            <td class="tw:px-2 tw:text-end"><Qty :value="mbps(g.rate)" unit="Mbit/s" /></td>
             <td class="tw:px-3">
-              <span v-for="(share, cid) in g.served_share_per_carrier" :key="cid" class="tw:me-3"><bdi dir="ltr" class="mono tw:text-2xs">{{ cid }}</bdi> <Qty :value="pct(share as number)" unit="%" /></span>
+              <span v-for="(share, cid) in g.shares" :key="cid" class="tw:me-3"><bdi dir="ltr" class="mono tw:text-2xs">{{ cid }}</bdi> <Qty :value="pct(share as number)" unit="%" /></span>
             </td>
           </tr>
         </tbody>
@@ -251,6 +315,9 @@ const logText = computed(() => (jobEvents.data.value?.items ?? []).map(logLine).
 .metrics th {
   border-block-end: 1px solid rgb(var(--v-theme-border));
   white-space: nowrap;
+}
+.metrics--stale tbody {
+  opacity: 0.55;
 }
 .metrics__row:hover {
   background: rgb(var(--v-theme-surface-variant));

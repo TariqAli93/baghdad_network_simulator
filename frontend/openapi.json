@@ -31,6 +31,144 @@
         "title": "AntennaDisplay",
         "type": "object"
       },
+      "ApplyIn": {
+        "properties": {
+          "base_variant": {
+            "description": "the variant whose build options the new variant keeps (height model, seed, datasets); its observations are replaced by the area's",
+            "title": "Base Variant",
+            "type": "string"
+          }
+        },
+        "required": [
+          "base_variant"
+        ],
+        "title": "ApplyIn",
+        "type": "object"
+      },
+      "AreaCreateIn": {
+        "properties": {
+          "description": {
+            "default": "",
+            "maxLength": 2000,
+            "title": "Description",
+            "type": "string"
+          },
+          "margin_m": {
+            "default": 150.0,
+            "description": "buildings kept beyond the receivers",
+            "title": "Margin M",
+            "type": "number"
+          },
+          "name": {
+            "description": "^[a-z][a-z0-9_]{2,47}$, unique",
+            "title": "Name",
+            "type": "string"
+          },
+          "shape": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PolygonInput"
+              },
+              {
+                "$ref": "#/components/schemas/CircleInput"
+              },
+              {
+                "$ref": "#/components/schemas/RectangleInput"
+              }
+            ],
+            "description": "the drawn outline: a GeoJSON Polygon, a circle, or a rectangle (bounds, or centre with width and height: the core's rectangle as entered)",
+            "title": "Shape"
+          }
+        },
+        "required": [
+          "name",
+          "shape"
+        ],
+        "title": "AreaCreateIn",
+        "type": "object"
+      },
+      "AreaCreatedOut": {
+        "properties": {
+          "area": {
+            "$ref": "#/components/schemas/StudyAreaOut"
+          },
+          "config": {
+            "additionalProperties": true,
+            "description": "configs/study_area.yaml checksums before and after, and its backup",
+            "title": "Config",
+            "type": "object"
+          },
+          "created_utc": {
+            "title": "Created Utc",
+            "type": "string"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "margin_m": {
+            "title": "Margin M",
+            "type": "number"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "rectangle": {
+            "$ref": "#/components/schemas/RectangleOut"
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/AreaIssue"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "created_utc",
+          "kind",
+          "rectangle",
+          "margin_m",
+          "description",
+          "warnings",
+          "config",
+          "area"
+        ],
+        "title": "AreaCreatedOut",
+        "type": "object"
+      },
+      "AreaIssue": {
+        "properties": {
+          "code": {
+            "description": "machine-readable reason (the interface translates it)",
+            "title": "Code",
+            "type": "string"
+          },
+          "details": {
+            "additionalProperties": true,
+            "title": "Details",
+            "type": "object"
+          },
+          "message": {
+            "description": "English explanation",
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "details"
+        ],
+        "title": "AreaIssue",
+        "type": "object"
+      },
       "AreaLimits": {
         "properties": {
           "max_km2": {
@@ -50,6 +188,222 @@
           }
         },
         "title": "AreaLimits",
+        "type": "object"
+      },
+      "AreaLimitsOut": {
+        "properties": {
+          "configured_margin_m": {
+            "title": "Configured Margin M",
+            "type": "number"
+          },
+          "margin_max_m": {
+            "title": "Margin Max M",
+            "type": "number"
+          },
+          "margin_min_m": {
+            "title": "Margin Min M",
+            "type": "number"
+          },
+          "max_km2": {
+            "title": "Max Km2",
+            "type": "number"
+          },
+          "max_side_m": {
+            "title": "Max Side M",
+            "type": "number"
+          },
+          "measured_km2": {
+            "title": "Measured Km2",
+            "type": "number"
+          },
+          "min_side_m": {
+            "title": "Min Side M",
+            "type": "number"
+          },
+          "proposed_min_km2": {
+            "title": "Proposed Min Km2",
+            "type": "number"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "min_side_m",
+          "max_side_m",
+          "max_km2",
+          "proposed_min_km2",
+          "measured_km2",
+          "margin_min_m",
+          "margin_max_m",
+          "configured_margin_m",
+          "source"
+        ],
+        "title": "AreaLimitsOut",
+        "type": "object"
+      },
+      "AreaProposalIn": {
+        "properties": {
+          "description": {
+            "default": "",
+            "maxLength": 2000,
+            "title": "Description",
+            "type": "string"
+          },
+          "margin_m": {
+            "default": 150.0,
+            "description": "buildings kept beyond the receivers",
+            "title": "Margin M",
+            "type": "number"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "^[a-z][a-z0-9_]{2,47}$, unique; optional for a proposal",
+            "title": "Name"
+          },
+          "shape": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PolygonInput"
+              },
+              {
+                "$ref": "#/components/schemas/CircleInput"
+              },
+              {
+                "$ref": "#/components/schemas/RectangleInput"
+              }
+            ],
+            "description": "the drawn outline: a GeoJSON Polygon, a circle, or a rectangle (bounds, or centre with width and height: the core's rectangle as entered)",
+            "title": "Shape"
+          }
+        },
+        "required": [
+          "shape"
+        ],
+        "title": "AreaProposalIn",
+        "type": "object"
+      },
+      "AreaProposalOut": {
+        "properties": {
+          "clip_box": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GeoJsonPolygon"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "errors": {
+            "description": "refusals",
+            "items": {
+              "$ref": "#/components/schemas/AreaIssue"
+            },
+            "title": "Errors",
+            "type": "array"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/AreaLimitsOut"
+          },
+          "margin_m": {
+            "title": "Margin M",
+            "type": "number"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "outline": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GeoJsonPolygon"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "the outline as drawn (shown only)"
+          },
+          "outline_area_m2": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outline Area M2"
+          },
+          "receiver_box": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GeoJsonPolygon"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rectangle": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RectangleOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "the enclosing local rectangle that is simulated"
+          },
+          "valid": {
+            "description": "no refusal: POST /api/v1/study-areas would create it",
+            "title": "Valid",
+            "type": "boolean"
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/AreaIssue"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "kind",
+          "margin_m",
+          "valid",
+          "rectangle",
+          "outline",
+          "outline_area_m2",
+          "receiver_box",
+          "clip_box",
+          "errors",
+          "warnings",
+          "limits"
+        ],
+        "title": "AreaProposalOut",
         "type": "object"
       },
       "AreaRef": {
@@ -293,6 +647,420 @@
         "title": "B1Criterion",
         "type": "object"
       },
+      "Body_upload_snapshot": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_snapshot",
+        "type": "object"
+      },
+      "BuildImportOut": {
+        "properties": {
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "finished_utc": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished Utc"
+          },
+          "migration_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Migration Id"
+          },
+          "started_utc": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started Utc"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state"
+        ],
+        "title": "BuildImportOut",
+        "type": "object"
+      },
+      "BuildIn": {
+        "properties": {
+          "add_footprints": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 4,
+            "title": "Add Footprints",
+            "type": "array"
+          },
+          "height_datasets": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 4,
+            "title": "Height Datasets",
+            "type": "array"
+          },
+          "height_model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "name in configs/height_models.yaml (none: OSM heights)",
+            "title": "Height Model"
+          },
+          "seed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "random seed of the height model (the script's default is 42)",
+            "title": "Seed"
+          }
+        },
+        "title": "BuildIn",
+        "type": "object"
+      },
+      "BuildOptions": {
+        "properties": {
+          "area": {
+            "title": "Area",
+            "type": "string"
+          },
+          "default_seed": {
+            "title": "Default Seed",
+            "type": "integer"
+          },
+          "footprint_datasets": {
+            "items": {
+              "$ref": "#/components/schemas/DatasetOption"
+            },
+            "title": "Footprint Datasets",
+            "type": "array"
+          },
+          "height_datasets": {
+            "items": {
+              "$ref": "#/components/schemas/DatasetOption"
+            },
+            "title": "Height Datasets",
+            "type": "array"
+          },
+          "height_models": {
+            "items": {
+              "$ref": "#/components/schemas/HeightModelOption"
+            },
+            "title": "Height Models",
+            "type": "array"
+          },
+          "running": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BuildOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "snapshot": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SnapshotOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "worklist_required": {
+            "title": "Worklist Required",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "area",
+          "default_seed",
+          "snapshot",
+          "height_models",
+          "height_datasets",
+          "footprint_datasets",
+          "worklist_required",
+          "running"
+        ],
+        "title": "BuildOptions",
+        "type": "object"
+      },
+      "BuildOptionsOut": {
+        "properties": {
+          "add_footprints": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Add Footprints",
+            "type": "array"
+          },
+          "height_datasets": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Height Datasets",
+            "type": "array"
+          },
+          "height_model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Height Model"
+          },
+          "observation_count": {
+            "title": "Observation Count",
+            "type": "integer"
+          },
+          "observations": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "the observation file (data/raw/heights/<area>/studio-*.csv)",
+            "title": "Observations"
+          },
+          "observations_sha256": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observations Sha256"
+          },
+          "seed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seed"
+          }
+        },
+        "required": [
+          "height_model",
+          "seed",
+          "height_datasets",
+          "add_footprints",
+          "observations",
+          "observations_sha256",
+          "observation_count"
+        ],
+        "title": "BuildOptionsOut",
+        "type": "object"
+      },
+      "BuildOut": {
+        "properties": {
+          "area": {
+            "title": "Area",
+            "type": "string"
+          },
+          "built_variant": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "the variant the script reported",
+            "title": "Built Variant"
+          },
+          "command": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Command",
+            "type": "array"
+          },
+          "created_utc": {
+            "title": "Created Utc",
+            "type": "string"
+          },
+          "database_import": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BuildImportOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "the database import after a completed build"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "exit_code": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exit Code"
+          },
+          "finished_utc": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished Utc"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "log_tail": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Log Tail",
+            "type": "array"
+          },
+          "options": {
+            "$ref": "#/components/schemas/BuildOptionsOut"
+          },
+          "origin": {
+            "description": "build | observations",
+            "title": "Origin",
+            "type": "string"
+          },
+          "seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seconds"
+          },
+          "started_utc": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started Utc"
+          },
+          "state": {
+            "enum": [
+              "queued",
+              "running",
+              "completed",
+              "failed",
+              "interrupted"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "variant": {
+            "description": "the variant the build makes (scripts/build_dataset.py naming)",
+            "title": "Variant",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "area",
+          "origin",
+          "variant",
+          "built_variant",
+          "options",
+          "command",
+          "state",
+          "created_utc",
+          "started_utc",
+          "finished_utc",
+          "exit_code",
+          "seconds",
+          "error"
+        ],
+        "title": "BuildOut",
+        "type": "object"
+      },
       "BuildingCollection": {
         "properties": {
           "area": {
@@ -518,6 +1286,107 @@
         "title": "CarrierBrief",
         "type": "object"
       },
+      "CarrierEditIn": {
+        "properties": {
+          "bandwidth_hz": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bandwidth Hz"
+          },
+          "carrier_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "customize, remove",
+            "title": "Carrier Id"
+          },
+          "config": {
+            "additionalProperties": true,
+            "title": "Config",
+            "type": "object"
+          },
+          "frequency_hz": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Frequency Hz"
+          },
+          "op": {
+            "enum": [
+              "customize",
+              "equal_bandwidth",
+              "add",
+              "remove",
+              "reset"
+            ],
+            "title": "Op",
+            "type": "string"
+          },
+          "preset": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "add: the preset it derives from",
+            "title": "Preset"
+          }
+        },
+        "required": [
+          "config",
+          "op"
+        ],
+        "title": "CarrierEditIn",
+        "type": "object"
+      },
+      "CarrierEditOut": {
+        "properties": {
+          "carriers": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Carriers",
+            "type": "array"
+          },
+          "stations": {
+            "description": "stations following renamed or removed carriers",
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Stations",
+            "type": "array"
+          }
+        },
+        "required": [
+          "carriers",
+          "stations"
+        ],
+        "title": "CarrierEditOut",
+        "type": "object"
+      },
       "CarrierRef": {
         "properties": {
           "bandwidth_hz": {
@@ -550,6 +1419,66 @@
           "bandwidth_hz"
         ],
         "title": "CarrierRef",
+        "type": "object"
+      },
+      "CarrierTraces": {
+        "properties": {
+          "cached": {
+            "title": "Cached",
+            "type": "integer"
+          },
+          "carrier_id": {
+            "title": "Carrier Id",
+            "type": "string"
+          },
+          "complete": {
+            "title": "Complete",
+            "type": "boolean"
+          },
+          "estimate_seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "the run's own estimate for these traces at its start",
+            "title": "Estimate Seconds"
+          },
+          "jobs": {
+            "description": "propagation jobs its results need (its own and overlapping carriers')",
+            "title": "Jobs",
+            "type": "integer"
+          },
+          "missing": {
+            "title": "Missing",
+            "type": "integer"
+          },
+          "stations": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Stations",
+            "type": "array"
+          },
+          "transmitting": {
+            "title": "Transmitting",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "carrier_id",
+          "transmitting",
+          "stations",
+          "jobs",
+          "cached",
+          "missing",
+          "complete",
+          "estimate_seconds"
+        ],
+        "title": "CarrierTraces",
         "type": "object"
       },
       "CircleInput": {
@@ -682,6 +1611,177 @@
         "title": "Colormaps",
         "type": "object"
       },
+      "DatasetOption": {
+        "properties": {
+          "available": {
+            "description": "an extract for this area exists (scripts/import_height_dataset.py)",
+            "title": "Available",
+            "type": "boolean"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "licence": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Licence"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "licence",
+          "available"
+        ],
+        "title": "DatasetOption",
+        "type": "object"
+      },
+      "DesignCarrier": {
+        "properties": {
+          "carrier_id": {
+            "title": "Carrier Id",
+            "type": "string"
+          },
+          "generation": {
+            "title": "Generation",
+            "type": "string"
+          },
+          "transmitting_stations": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Transmitting Stations",
+            "type": "array"
+          }
+        },
+        "required": [
+          "carrier_id",
+          "transmitting_stations",
+          "generation"
+        ],
+        "title": "DesignCarrier",
+        "type": "object"
+      },
+      "DesignIn": {
+        "properties": {
+          "config": {
+            "additionalProperties": true,
+            "description": "a configuration, saved or not (bns.app.experiments fields)",
+            "title": "Config",
+            "type": "object"
+          }
+        },
+        "required": [
+          "config"
+        ],
+        "title": "DesignIn",
+        "type": "object"
+      },
+      "DesignStation": {
+        "properties": {
+          "carriers_mode": {
+            "enum": [
+              "all",
+              "explicit"
+            ],
+            "title": "Carriers Mode",
+            "type": "string"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "lat": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lat"
+          },
+          "lon": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lon"
+          },
+          "mast_height_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mast Height M"
+          },
+          "nearest_station_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "bns.app.workspace.nearest_station_m",
+            "title": "Nearest Station M"
+          },
+          "on_carriers": {
+            "items": {
+              "$ref": "#/components/schemas/StationOnCarrier"
+            },
+            "title": "On Carriers",
+            "type": "array"
+          },
+          "station_id": {
+            "title": "Station Id",
+            "type": "string"
+          },
+          "x": {
+            "title": "X",
+            "type": "number"
+          },
+          "y": {
+            "title": "Y",
+            "type": "number"
+          }
+        },
+        "required": [
+          "station_id",
+          "x",
+          "y",
+          "lon",
+          "lat",
+          "enabled",
+          "carriers_mode",
+          "on_carriers",
+          "nearest_station_m",
+          "mast_height_m"
+        ],
+        "title": "DesignStation",
+        "type": "object"
+      },
       "Distribution": {
         "properties": {
           "carrier": {
@@ -749,6 +1849,73 @@
           "method"
         ],
         "title": "Distribution",
+        "type": "object"
+      },
+      "DraftIn": {
+        "properties": {
+          "base_modified_utc": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "the saved version the edits started from",
+            "title": "Base Modified Utc"
+          },
+          "config": {
+            "additionalProperties": true,
+            "title": "Config",
+            "type": "object"
+          }
+        },
+        "required": [
+          "config"
+        ],
+        "title": "DraftIn",
+        "type": "object"
+      },
+      "DraftOut": {
+        "properties": {
+          "base_modified_utc": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Modified Utc"
+          },
+          "config": {
+            "additionalProperties": true,
+            "title": "Config",
+            "type": "object"
+          },
+          "experiment_id": {
+            "title": "Experiment Id",
+            "type": "string"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "updated_at": {
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "experiment_id",
+          "base_modified_utc",
+          "config",
+          "updated_at",
+          "revision"
+        ],
+        "title": "DraftOut",
         "type": "object"
       },
       "ErrorStats": {
@@ -832,6 +1999,188 @@
           }
         },
         "title": "ErrorStats",
+        "type": "object"
+      },
+      "EvaluateIn": {
+        "properties": {
+          "carrier": {
+            "description": "the carrier to evaluate (a carrier id of the configuration)",
+            "title": "Carrier",
+            "type": "string"
+          },
+          "config": {
+            "additionalProperties": true,
+            "title": "Config",
+            "type": "object"
+          },
+          "generations": {
+            "default": true,
+            "description": "also ws.by_generation over the selected carriers with results",
+            "title": "Generations",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "config",
+          "carrier"
+        ],
+        "title": "EvaluateIn",
+        "type": "object"
+      },
+      "Evaluation": {
+        "properties": {
+          "carrier": {
+            "title": "Carrier",
+            "type": "string"
+          },
+          "classification": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ClassificationOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "evaluation_id": {
+            "description": "SHA-256 of the inputs; grids: /evaluations/{id}/grids/{layer}",
+            "title": "Evaluation Id",
+            "type": "string"
+          },
+          "generations": {
+            "items": {
+              "$ref": "#/components/schemas/GenerationEvaluation"
+            },
+            "title": "Generations",
+            "type": "array"
+          },
+          "grid": {
+            "$ref": "#/components/schemas/EvaluationGrid"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "layers": {
+            "description": "as a run records them (serving_site = serving station index)",
+            "items": {
+              "type": "string"
+            },
+            "title": "Layers",
+            "type": "array"
+          },
+          "other_carriers": {
+            "additionalProperties": true,
+            "description": "state of the other selected carriers (current, traces_missing, no_transmitter)",
+            "title": "Other Carriers",
+            "type": "object"
+          },
+          "radio": {
+            "additionalProperties": true,
+            "title": "Radio",
+            "type": "object"
+          },
+          "run_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Id"
+          },
+          "seconds": {
+            "title": "Seconds",
+            "type": "number"
+          },
+          "sectors": {
+            "items": {
+              "items": {},
+              "type": "array"
+            },
+            "title": "Sectors",
+            "type": "array"
+          },
+          "source": {
+            "description": "cache: ws.evaluate from cached path gain; run: the recorded arrays of a saved run of exactly this design",
+            "enum": [
+              "cache",
+              "run"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "station_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Station Ids",
+            "type": "array"
+          },
+          "summary": {
+            "additionalProperties": true,
+            "description": "the same keys as a run's network summary",
+            "title": "Summary",
+            "type": "object"
+          },
+          "trace_seconds": {
+            "title": "Trace Seconds",
+            "type": "number"
+          },
+          "traces": {
+            "title": "Traces",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "evaluation_id",
+          "carrier",
+          "source",
+          "run_id",
+          "label",
+          "summary",
+          "layers",
+          "station_ids",
+          "sectors",
+          "trace_seconds",
+          "traces",
+          "radio",
+          "classification",
+          "grid",
+          "generations",
+          "other_carriers",
+          "seconds"
+        ],
+        "title": "Evaluation",
+        "type": "object"
+      },
+      "EvaluationGrid": {
+        "properties": {
+          "cell_size_m": {
+            "title": "Cell Size M",
+            "type": "number"
+          },
+          "outdoor_cells": {
+            "title": "Outdoor Cells",
+            "type": "integer"
+          },
+          "shape": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Shape",
+            "type": "array"
+          }
+        },
+        "required": [
+          "shape",
+          "cell_size_m",
+          "outdoor_cells"
+        ],
+        "title": "EvaluationGrid",
         "type": "object"
       },
       "EventItem": {
@@ -933,6 +2282,92 @@
         "title": "EventPage",
         "type": "object"
       },
+      "ExperimentCreate": {
+        "properties": {
+          "area": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "a configured study area (default: the approved one)",
+            "title": "Area"
+          },
+          "duplicate_of": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "copy this saved experiment instead (bns.app.experiments.duplicate)",
+            "title": "Duplicate Of"
+          },
+          "name": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "variant": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "a built dataset of the area (default: its primary variant)",
+            "title": "Variant"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "ExperimentCreate",
+        "type": "object"
+      },
+      "ExperimentDeleted": {
+        "properties": {
+          "deleted": {
+            "title": "Deleted",
+            "type": "boolean"
+          },
+          "experiment_id": {
+            "title": "Experiment Id",
+            "type": "string"
+          },
+          "mirror": {
+            "$ref": "#/components/schemas/MirrorOut"
+          },
+          "moved_to": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "the file in outputs/experiments/.deleted/ (recoverable)",
+            "title": "Moved To"
+          }
+        },
+        "required": [
+          "experiment_id",
+          "deleted",
+          "moved_to",
+          "mirror"
+        ],
+        "title": "ExperimentDeleted",
+        "type": "object"
+      },
       "ExperimentDetail": {
         "properties": {
           "carriers": {
@@ -993,6 +2428,11 @@
             "title": "Run Ids",
             "type": "array"
           },
+          "sha256": {
+            "description": "SHA-256 of the file: with config.modified_utc, the version a write is based on",
+            "title": "Sha256",
+            "type": "string"
+          },
           "stations": {
             "items": {
               "$ref": "#/components/schemas/StationDerived"
@@ -1009,9 +2449,107 @@
           "classification",
           "classification_note",
           "classification_seconds",
-          "run_ids"
+          "run_ids",
+          "sha256"
         ],
         "title": "ExperimentDetail",
+        "type": "object"
+      },
+      "ExperimentRename": {
+        "properties": {
+          "base_modified_utc": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Modified Utc"
+          },
+          "base_sha256": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Sha256"
+          },
+          "name": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "ExperimentRename",
+        "type": "object"
+      },
+      "ExperimentSave": {
+        "properties": {
+          "base_modified_utc": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "config.modified_utc of the version this edit started from (required; 409 when the file changed since)",
+            "title": "Base Modified Utc"
+          },
+          "base_sha256": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "the file's SHA-256 of that version (detail.sha256): catches a change within the same second",
+            "title": "Base Sha256"
+          },
+          "config": {
+            "additionalProperties": true,
+            "description": "the full configuration, as bns.app.experiments stores it",
+            "title": "Config",
+            "type": "object"
+          }
+        },
+        "required": [
+          "config"
+        ],
+        "title": "ExperimentSave",
+        "type": "object"
+      },
+      "ExperimentSaveAs": {
+        "properties": {
+          "config": {
+            "additionalProperties": true,
+            "title": "Config",
+            "type": "object"
+          },
+          "name": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "config",
+          "name"
+        ],
+        "title": "ExperimentSaveAs",
         "type": "object"
       },
       "ExperimentSummary": {
@@ -1094,6 +2632,76 @@
         "title": "ExperimentSummary",
         "type": "object"
       },
+      "ExperimentWritten": {
+        "properties": {
+          "config": {
+            "additionalProperties": true,
+            "description": "the configuration as now stored",
+            "title": "Config",
+            "type": "object"
+          },
+          "difference": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "field -> [old, new]; stations and carriers by key",
+            "title": "Difference"
+          },
+          "experiment_id": {
+            "title": "Experiment Id",
+            "type": "string"
+          },
+          "mirror": {
+            "$ref": "#/components/schemas/MirrorOut"
+          },
+          "modified_utc": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Modified Utc"
+          },
+          "sha256": {
+            "title": "Sha256",
+            "type": "string"
+          }
+        },
+        "required": [
+          "experiment_id",
+          "config",
+          "modified_utc",
+          "sha256",
+          "difference",
+          "mirror"
+        ],
+        "title": "ExperimentWritten",
+        "type": "object"
+      },
+      "FetchIn": {
+        "properties": {
+          "confirm": {
+            "const": true,
+            "description": "the user confirmed a download from the Overpass API",
+            "title": "Confirm",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "confirm"
+        ],
+        "title": "FetchIn",
+        "type": "object"
+      },
       "FileChecksum": {
         "properties": {
           "kind": {
@@ -1162,6 +2770,52 @@
           "files"
         ],
         "title": "FolderSize",
+        "type": "object"
+      },
+      "GenerationEvaluation": {
+        "properties": {
+          "carrier": {
+            "description": "generation_4g | generation_5g | generation_6g",
+            "title": "Carrier",
+            "type": "string"
+          },
+          "carriers": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Carriers",
+            "type": "array"
+          },
+          "evaluation_id": {
+            "title": "Evaluation Id",
+            "type": "string"
+          },
+          "generation": {
+            "title": "Generation",
+            "type": "string"
+          },
+          "layers": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Layers",
+            "type": "array"
+          },
+          "summary": {
+            "additionalProperties": true,
+            "title": "Summary",
+            "type": "object"
+          }
+        },
+        "required": [
+          "evaluation_id",
+          "generation",
+          "carrier",
+          "carriers",
+          "summary",
+          "layers"
+        ],
+        "title": "GenerationEvaluation",
         "type": "object"
       },
       "GenerationSummary": {
@@ -1761,6 +3415,40 @@
         "title": "Health",
         "type": "object"
       },
+      "HeightModelOption": {
+        "properties": {
+          "approved": {
+            "title": "Approved",
+            "type": "boolean"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "rationale": {
+            "title": "Rationale",
+            "type": "string"
+          },
+          "synthetic": {
+            "description": "Synthetic Urban Model: heights are synthetic, never observations",
+            "title": "Synthetic",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "kind",
+          "approved",
+          "rationale",
+          "synthetic"
+        ],
+        "title": "HeightModelOption",
+        "type": "object"
+      },
       "IncompleteRun": {
         "properties": {
           "files_present": {
@@ -1790,6 +3478,69 @@
           "files_present"
         ],
         "title": "IncompleteRun",
+        "type": "object"
+      },
+      "IssueOut": {
+        "properties": {
+          "carrier": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Carrier"
+          },
+          "code": {
+            "description": "the core's code (carrier_frequency_range, value_range, spacing, ...)",
+            "title": "Code",
+            "type": "string"
+          },
+          "field": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "configuration path (stations[2].tx_power_dbm, radio.noise_figure_db)",
+            "title": "Field"
+          },
+          "message": {
+            "description": "English diagnostic; the interface words it from code and values",
+            "title": "Message",
+            "type": "string"
+          },
+          "station": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Station"
+          },
+          "values": {
+            "additionalProperties": true,
+            "title": "Values",
+            "type": "object"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "field",
+          "station",
+          "carrier",
+          "values"
+        ],
+        "title": "IssueOut",
         "type": "object"
       },
       "Job": {
@@ -2842,6 +4593,50 @@
         "title": "MigrationStarted",
         "type": "object"
       },
+      "MirrorOut": {
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "the experiment's database id",
+            "title": "Id"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "outcome": {
+            "description": "imported | updated | skipped | conflict | missing | error",
+            "title": "Outcome",
+            "type": "string"
+          },
+          "path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Path"
+          }
+        },
+        "required": [
+          "id",
+          "outcome",
+          "path",
+          "message"
+        ],
+        "title": "MirrorOut",
+        "type": "object"
+      },
       "MissingArtifact": {
         "properties": {
           "files_present": {
@@ -3168,6 +4963,366 @@
         "title": "NetworkSummary",
         "type": "object"
       },
+      "ObservationCreate": {
+        "properties": {
+          "building_id": {
+            "title": "Building Id",
+            "type": "string"
+          },
+          "height_m": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Height M"
+          },
+          "method_class": {
+            "description": "measured | documented (observed); storey_count | visual_estimate (estimated)",
+            "enum": [
+              "measured",
+              "documented",
+              "storey_count",
+              "visual_estimate"
+            ],
+            "title": "Method Class",
+            "type": "string"
+          },
+          "note": {
+            "default": "",
+            "maxLength": 2000,
+            "title": "Note",
+            "type": "string"
+          },
+          "observed_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "date of the observation, YYYY-MM-DD",
+            "title": "Observed At"
+          },
+          "observer": {
+            "default": "",
+            "maxLength": 80,
+            "title": "Observer",
+            "type": "string"
+          },
+          "source": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Source",
+            "type": "string"
+          },
+          "storeys": {
+            "anyOf": [
+              {
+                "maximum": 200.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Storeys"
+          },
+          "uncertainty_m": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uncertainty M"
+          },
+          "variant": {
+            "description": "the variant the building was selected in (it must hold the building)",
+            "title": "Variant",
+            "type": "string"
+          }
+        },
+        "required": [
+          "method_class",
+          "building_id",
+          "variant"
+        ],
+        "title": "ObservationCreate",
+        "type": "object"
+      },
+      "ObservationOut": {
+        "properties": {
+          "area": {
+            "title": "Area",
+            "type": "string"
+          },
+          "building_id": {
+            "title": "Building Id",
+            "type": "string"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "the category the core gives it: observed or estimated",
+            "title": "Category"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "height_m": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Height M"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "method_class": {
+            "description": "measured | documented (observed); storey_count | visual_estimate (estimated)",
+            "enum": [
+              "measured",
+              "documented",
+              "storey_count",
+              "visual_estimate"
+            ],
+            "title": "Method Class",
+            "type": "string"
+          },
+          "note": {
+            "default": "",
+            "maxLength": 2000,
+            "title": "Note",
+            "type": "string"
+          },
+          "observed_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "date of the observation, YYYY-MM-DD",
+            "title": "Observed At"
+          },
+          "observer": {
+            "default": "",
+            "maxLength": 80,
+            "title": "Observer",
+            "type": "string"
+          },
+          "photo_artifact_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Photo Artifact Id"
+          },
+          "priority": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "worklist priority when the building is listed",
+            "title": "Priority"
+          },
+          "resulting_height_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "the height a build takes (storeys x storey height for a storey count without a height)",
+            "title": "Resulting Height M"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "source": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Source",
+            "type": "string"
+          },
+          "status": {
+            "description": "recorded | exported (in the latest observation file)",
+            "title": "Status",
+            "type": "string"
+          },
+          "storeys": {
+            "anyOf": [
+              {
+                "maximum": 200.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Storeys"
+          },
+          "uncertainty_m": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uncertainty M"
+          }
+        },
+        "required": [
+          "method_class",
+          "id",
+          "area",
+          "building_id",
+          "priority",
+          "status",
+          "category",
+          "resulting_height_m",
+          "created_at",
+          "revision",
+          "photo_artifact_id"
+        ],
+        "title": "ObservationOut",
+        "type": "object"
+      },
+      "ObservationUpdate": {
+        "properties": {
+          "height_m": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Height M"
+          },
+          "method_class": {
+            "description": "measured | documented (observed); storey_count | visual_estimate (estimated)",
+            "enum": [
+              "measured",
+              "documented",
+              "storey_count",
+              "visual_estimate"
+            ],
+            "title": "Method Class",
+            "type": "string"
+          },
+          "note": {
+            "default": "",
+            "maxLength": 2000,
+            "title": "Note",
+            "type": "string"
+          },
+          "observed_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "date of the observation, YYYY-MM-DD",
+            "title": "Observed At"
+          },
+          "observer": {
+            "default": "",
+            "maxLength": 80,
+            "title": "Observer",
+            "type": "string"
+          },
+          "revision": {
+            "description": "the revision that was read (optimistic: 409 when it changed)",
+            "title": "Revision",
+            "type": "integer"
+          },
+          "source": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Source",
+            "type": "string"
+          },
+          "storeys": {
+            "anyOf": [
+              {
+                "maximum": 200.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Storeys"
+          },
+          "uncertainty_m": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uncertainty M"
+          }
+        },
+        "required": [
+          "method_class",
+          "revision"
+        ],
+        "title": "ObservationUpdate",
+        "type": "object"
+      },
       "Placement": {
         "properties": {
           "lat": {
@@ -3202,6 +5357,19 @@
       },
       "PlacementRequest": {
         "properties": {
+          "config": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "the working configuration (unsaved edits): its dataset, template and stations are used; omitted: the saved experiment's",
+            "title": "Config"
+          },
           "lat": {
             "maximum": 90.0,
             "minimum": -90.0,
@@ -3531,6 +5699,454 @@
           "ink"
         ],
         "title": "Presentation",
+        "type": "object"
+      },
+      "PreviewCrs": {
+        "properties": {
+          "center_lat": {
+            "title": "Center Lat",
+            "type": "number"
+          },
+          "center_lon": {
+            "title": "Center Lon",
+            "type": "number"
+          },
+          "kind": {
+            "const": "local_transverse_mercator",
+            "default": "local_transverse_mercator",
+            "title": "Kind",
+            "type": "string"
+          },
+          "proj": {
+            "title": "Proj",
+            "type": "string"
+          }
+        },
+        "required": [
+          "proj",
+          "center_lat",
+          "center_lon"
+        ],
+        "title": "PreviewCrs",
+        "type": "object"
+      },
+      "PreviewGridMeta": {
+        "properties": {
+          "approximate": {
+            "const": true,
+            "default": true,
+            "title": "Approximate",
+            "type": "boolean"
+          },
+          "byte_order": {
+            "const": "little",
+            "default": "little",
+            "title": "Byte Order",
+            "type": "string"
+          },
+          "bytes": {
+            "title": "Bytes",
+            "type": "integer"
+          },
+          "carrier": {
+            "title": "Carrier",
+            "type": "string"
+          },
+          "cell_size_m": {
+            "title": "Cell Size M",
+            "type": "number"
+          },
+          "column_order": {
+            "const": "west_to_east",
+            "default": "west_to_east",
+            "title": "Column Order",
+            "type": "string"
+          },
+          "corners_wgs84": {
+            "description": "[lon, lat]: top-left, top-right, bottom-right, bottom-left",
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "title": "Corners Wgs84",
+            "type": "array"
+          },
+          "crs": {
+            "$ref": "#/components/schemas/PreviewCrs"
+          },
+          "dtype": {
+            "const": "float32",
+            "default": "float32",
+            "title": "Dtype",
+            "type": "string"
+          },
+          "index_labels": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "serving_station: the station id of each index value",
+            "title": "Index Labels"
+          },
+          "layer": {
+            "title": "Layer",
+            "type": "string"
+          },
+          "nodata": {
+            "title": "Nodata",
+            "type": "string"
+          },
+          "outdoor_cells": {
+            "title": "Outdoor Cells",
+            "type": "integer"
+          },
+          "row_order": {
+            "const": "south_to_north",
+            "default": "south_to_north",
+            "title": "Row Order",
+            "type": "string"
+          },
+          "sha256": {
+            "title": "Sha256",
+            "type": "string"
+          },
+          "shape": {
+            "description": "[ny, nx]",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Shape",
+            "type": "array"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "string"
+          },
+          "value_range": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PreviewRange"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "finite min/max over the estimated (outdoor) cells"
+          },
+          "x0": {
+            "description": "local x of the centre of cell [0, 0] (metres, east)",
+            "title": "X0",
+            "type": "number"
+          },
+          "y0": {
+            "description": "local y of the centre of cell [0, 0] (metres, north)",
+            "title": "Y0",
+            "type": "number"
+          }
+        },
+        "required": [
+          "carrier",
+          "layer",
+          "shape",
+          "crs",
+          "x0",
+          "y0",
+          "cell_size_m",
+          "unit",
+          "corners_wgs84",
+          "value_range",
+          "nodata",
+          "index_labels",
+          "outdoor_cells",
+          "sha256",
+          "bytes"
+        ],
+        "title": "PreviewGridMeta",
+        "type": "object"
+      },
+      "PreviewOut": {
+        "properties": {
+          "approximate": {
+            "const": true,
+            "default": true,
+            "title": "Approximate",
+            "type": "boolean"
+          },
+          "assumptions": {
+            "additionalProperties": true,
+            "title": "Assumptions",
+            "type": "object"
+          },
+          "cached": {
+            "title": "Cached",
+            "type": "boolean"
+          },
+          "compute_ms": {
+            "description": "time of the computation (0 when served from the preview cache)",
+            "title": "Compute Ms",
+            "type": "number"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "layers": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Layers",
+            "type": "array"
+          },
+          "los_rule": {
+            "title": "Los Rule",
+            "type": "string"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/PreviewGridMeta"
+          },
+          "ray_traced": {
+            "const": false,
+            "default": false,
+            "title": "Ray Traced",
+            "type": "boolean"
+          },
+          "sectors": {
+            "description": "[station id, sector number from 1] per sector",
+            "items": {
+              "items": {},
+              "type": "array"
+            },
+            "title": "Sectors",
+            "type": "array"
+          },
+          "station_ids": {
+            "description": "serving_station index -> station id",
+            "items": {
+              "type": "string"
+            },
+            "title": "Station Ids",
+            "type": "array"
+          },
+          "summary_note": {
+            "title": "Summary Note",
+            "type": "string"
+          },
+          "transmitting_stations": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Transmitting Stations",
+            "type": "array"
+          }
+        },
+        "required": [
+          "label",
+          "summary_note",
+          "meta",
+          "layers",
+          "los_rule",
+          "station_ids",
+          "transmitting_stations",
+          "sectors",
+          "assumptions",
+          "compute_ms",
+          "cached"
+        ],
+        "title": "PreviewOut",
+        "type": "object"
+      },
+      "PreviewRange": {
+        "properties": {
+          "max": {
+            "title": "Max",
+            "type": "number"
+          },
+          "min": {
+            "title": "Min",
+            "type": "number"
+          }
+        },
+        "required": [
+          "min",
+          "max"
+        ],
+        "title": "PreviewRange",
+        "type": "object"
+      },
+      "PreviewRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "carrier_id": {
+            "title": "Carrier Id",
+            "type": "string"
+          },
+          "config": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "an unsaved configuration (bns.app.experiments.Experiment fields)",
+            "title": "Config"
+          },
+          "experiment_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "a saved experiment (exactly one of experiment_id, config)",
+            "title": "Experiment Id"
+          },
+          "layer": {
+            "default": "sinr_db",
+            "enum": [
+              "rx_power_dbm",
+              "sinr_db",
+              "serving_station"
+            ],
+            "title": "Layer",
+            "type": "string"
+          },
+          "los_rule": {
+            "default": "height_2_5d",
+            "enum": [
+              "height_2_5d",
+              "footprint_2d"
+            ],
+            "title": "Los Rule",
+            "type": "string"
+          },
+          "stations": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/PreviewStation"
+                },
+                "maxItems": 64,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "the working stations, replacing the configuration's; omitted: the configuration's stations",
+            "title": "Stations"
+          }
+        },
+        "required": [
+          "carrier_id"
+        ],
+        "title": "PreviewRequest",
+        "type": "object"
+      },
+      "PreviewStation": {
+        "properties": {
+          "lat": {
+            "anyOf": [
+              {
+                "maximum": 90.0,
+                "minimum": -90.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lat"
+          },
+          "lon": {
+            "anyOf": [
+              {
+                "maximum": 180.0,
+                "minimum": -180.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "a dragged position: the core places the station there (roof snapping, antenna = roof + mast)",
+            "title": "Lon"
+          },
+          "station": {
+            "additionalProperties": true,
+            "description": "bns.app.workspace.Station fields, as the experiment stores them (with the working copy's edited values and carriers)",
+            "title": "Station",
+            "type": "object"
+          }
+        },
+        "required": [
+          "station"
+        ],
+        "title": "PreviewStation",
+        "type": "object"
+      },
+      "ProfileInUse": {
+        "properties": {
+          "cell_size_m": {
+            "title": "Cell Size M",
+            "type": "number"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "outdoor_cells": {
+            "title": "Outdoor Cells",
+            "type": "integer"
+          },
+          "rays_per_site": {
+            "title": "Rays Per Site",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "cell_size_m",
+          "rays_per_site",
+          "outdoor_cells"
+        ],
+        "title": "ProfileInUse",
+        "type": "object"
+      },
+      "ProfileValues": {
+        "properties": {
+          "cell_size_m": {
+            "title": "Cell Size M",
+            "type": "number"
+          },
+          "rays_per_site": {
+            "title": "Rays Per Site",
+            "type": "integer"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "cell_size_m",
+          "rays_per_site",
+          "status"
+        ],
+        "title": "ProfileValues",
         "type": "object"
       },
       "ProjectCounts": {
@@ -4408,6 +7024,46 @@
           "kind"
         ],
         "title": "RectangleInput",
+        "type": "object"
+      },
+      "RectangleOut": {
+        "properties": {
+          "area_km2": {
+            "title": "Area Km2",
+            "type": "number"
+          },
+          "area_m2": {
+            "title": "Area M2",
+            "type": "number"
+          },
+          "center_lat": {
+            "title": "Center Lat",
+            "type": "number"
+          },
+          "center_lon": {
+            "title": "Center Lon",
+            "type": "number"
+          },
+          "height_m": {
+            "description": "north-south receiver size",
+            "title": "Height M",
+            "type": "number"
+          },
+          "width_m": {
+            "description": "east-west receiver size, as configs/study_area.yaml receives it",
+            "title": "Width M",
+            "type": "number"
+          }
+        },
+        "required": [
+          "center_lat",
+          "center_lon",
+          "width_m",
+          "height_m",
+          "area_m2",
+          "area_km2"
+        ],
+        "title": "RectangleOut",
         "type": "object"
       },
       "Roadmap": {
@@ -5538,6 +8194,126 @@
         "title": "SitePlanRow",
         "type": "object"
       },
+      "SnapshotOut": {
+        "properties": {
+          "bbox_south_west_north_east": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bbox South West North East"
+          },
+          "bytes": {
+            "title": "Bytes",
+            "type": "integer"
+          },
+          "extent": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "building count and WGS84 bounds of the stored file",
+            "title": "Extent"
+          },
+          "fetched_utc": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fetched Utc"
+          },
+          "imported_utc": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Imported Utc"
+          },
+          "licence": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Licence"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "osm_base_utc": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Osm Base Utc"
+          },
+          "sha256": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sha256"
+          },
+          "source": {
+            "additionalProperties": true,
+            "description": "overpass (endpoint) or file (format, the file's own SHA-256, the original of a converted .osm file, the conversion report)",
+            "title": "Source",
+            "type": "object"
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/AreaIssue"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "sha256",
+          "bytes",
+          "source",
+          "fetched_utc",
+          "imported_utc",
+          "osm_base_utc",
+          "licence",
+          "bbox_south_west_north_east"
+        ],
+        "title": "SnapshotOut",
+        "type": "object"
+      },
       "StationDerived": {
         "properties": {
           "carriers_mode": {
@@ -5752,9 +8528,32 @@
             "$ref": "#/components/schemas/GeoJsonPolygon",
             "description": "receivers plus the building margin, WGS84, 16 points per side"
           },
+          "created_in_studio": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "UTC time the studio created the area (None: configured by hand)",
+            "title": "Created In Studio"
+          },
           "description": {
             "title": "Description",
             "type": "string"
+          },
+          "drawn_outline": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GeoJsonPolygon"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "the outline drawn when the area was created: shown only, never used to mask results (the whole receiver box is simulated)"
           },
           "margin_m": {
             "title": "Margin M",
@@ -5798,6 +8597,12 @@
           "snapshot": {
             "title": "Snapshot",
             "type": "string"
+          },
+          "snapshot_present": {
+            "default": false,
+            "description": "the area's OpenStreetMap snapshot is stored in data/raw/osm",
+            "title": "Snapshot Present",
+            "type": "boolean"
           },
           "variants": {
             "items": {
@@ -6223,6 +9028,237 @@
         "title": "Tr38901Folder",
         "type": "object"
       },
+      "TraceStatusOut": {
+        "properties": {
+          "all": {
+            "$ref": "#/components/schemas/TraceTotals",
+            "description": "unique jobs over every selected carrier (what simulating all traces)"
+          },
+          "basis": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "scene | profile: which recorded traces the expectation is from",
+            "title": "Basis"
+          },
+          "batch_size": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "workspace_runs.batch_size: 1 = one worker per trace",
+            "title": "Batch Size"
+          },
+          "carriers": {
+            "items": {
+              "$ref": "#/components/schemas/CarrierTraces"
+            },
+            "title": "Carriers",
+            "type": "array"
+          },
+          "expected_trace_seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "workspace_runs.expected_trace_seconds",
+            "title": "Expected Trace Seconds"
+          },
+          "profile": {
+            "additionalProperties": true,
+            "title": "Profile",
+            "type": "object"
+          },
+          "retry_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "share of worker attempts that failed on this computer",
+            "title": "Retry Rate"
+          },
+          "seconds": {
+            "title": "Seconds",
+            "type": "number"
+          },
+          "worker_start_seconds": {
+            "title": "Worker Start Seconds",
+            "type": "number"
+          }
+        },
+        "required": [
+          "carriers",
+          "all",
+          "expected_trace_seconds",
+          "basis",
+          "batch_size",
+          "worker_start_seconds",
+          "retry_rate",
+          "profile",
+          "seconds"
+        ],
+        "title": "TraceStatusOut",
+        "type": "object"
+      },
+      "TraceTotals": {
+        "properties": {
+          "cached": {
+            "title": "Cached",
+            "type": "integer"
+          },
+          "estimate_seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimate Seconds"
+          },
+          "jobs": {
+            "title": "Jobs",
+            "type": "integer"
+          },
+          "missing": {
+            "title": "Missing",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "jobs",
+          "cached",
+          "missing",
+          "estimate_seconds"
+        ],
+        "title": "TraceTotals",
+        "type": "object"
+      },
+      "Validation": {
+        "properties": {
+          "carriers": {
+            "items": {
+              "$ref": "#/components/schemas/DesignCarrier"
+            },
+            "title": "Carriers",
+            "type": "array"
+          },
+          "classification": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ClassificationOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "what the design would be (ws.classify)"
+          },
+          "classification_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Classification Note"
+          },
+          "deviations": {
+            "description": "departures from the research baseline (recorded in the classification)",
+            "items": {
+              "type": "string"
+            },
+            "title": "Deviations",
+            "type": "array"
+          },
+          "errors": {
+            "description": "hard technical errors (block Save and Simulate)",
+            "items": {
+              "$ref": "#/components/schemas/IssueOut"
+            },
+            "title": "Errors",
+            "type": "array"
+          },
+          "profile": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProfileInUse"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "the profile the design runs with (custom: its own values)"
+          },
+          "profiles": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ProfileValues"
+            },
+            "description": "preview and standard: cell size, rays and status (configs/simulation.yaml)",
+            "title": "Profiles",
+            "type": "object"
+          },
+          "seconds": {
+            "title": "Seconds",
+            "type": "number"
+          },
+          "stations": {
+            "items": {
+              "$ref": "#/components/schemas/DesignStation"
+            },
+            "title": "Stations",
+            "type": "array"
+          },
+          "valid": {
+            "description": "no error: the design can be saved and simulated",
+            "title": "Valid",
+            "type": "boolean"
+          },
+          "warnings": {
+            "description": "scientific warnings (never blocking)",
+            "items": {
+              "$ref": "#/components/schemas/IssueOut"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "valid",
+          "errors",
+          "warnings",
+          "classification",
+          "classification_note",
+          "deviations",
+          "stations",
+          "carriers",
+          "profiles",
+          "profile",
+          "seconds"
+        ],
+        "title": "Validation",
+        "type": "object"
+      },
       "ValidationError": {
         "properties": {
           "ctx": {
@@ -6335,6 +9371,216 @@
           "max"
         ],
         "title": "ValueRange",
+        "type": "object"
+      },
+      "WorklistItem": {
+        "properties": {
+          "accepted": {
+            "description": "method classes that satisfy this building",
+            "items": {
+              "type": "string"
+            },
+            "title": "Accepted",
+            "type": "array"
+          },
+          "building_id": {
+            "title": "Building Id",
+            "type": "string"
+          },
+          "current_category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Category"
+          },
+          "current_height_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Height M"
+          },
+          "current_source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Source"
+          },
+          "map_no": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Map No"
+          },
+          "observation_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observation Id"
+          },
+          "priority": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Priority"
+          },
+          "state": {
+            "enum": [
+              "done",
+              "insufficient",
+              "missing"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "why": {
+            "title": "Why",
+            "type": "string"
+          }
+        },
+        "required": [
+          "building_id",
+          "priority",
+          "map_no",
+          "why",
+          "accepted",
+          "current_height_m",
+          "current_category",
+          "current_source",
+          "state",
+          "observation_id"
+        ],
+        "title": "WorklistItem",
+        "type": "object"
+      },
+      "WorklistOut": {
+        "properties": {
+          "area": {
+            "title": "Area",
+            "type": "string"
+          },
+          "configured": {
+            "description": "the area has an observation requirement in configs/study_area.yaml",
+            "title": "Configured",
+            "type": "boolean"
+          },
+          "insufficient": {
+            "title": "Insufficient",
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/WorklistItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "listed": {
+            "title": "Listed",
+            "type": "integer"
+          },
+          "method_requirements": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "title": "Method Requirements",
+            "type": "object"
+          },
+          "missing": {
+            "title": "Missing",
+            "type": "integer"
+          },
+          "observed": {
+            "title": "Observed",
+            "type": "integer"
+          },
+          "preferred": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "title": "Preferred",
+            "type": "object"
+          },
+          "required_priorities": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Required Priorities",
+            "type": "array"
+          },
+          "stage": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stage"
+          },
+          "worklist": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Worklist"
+          }
+        },
+        "required": [
+          "area",
+          "configured",
+          "worklist",
+          "required_priorities",
+          "method_requirements",
+          "preferred",
+          "stage",
+          "listed",
+          "observed",
+          "missing",
+          "insufficient",
+          "items"
+        ],
+        "title": "WorklistOut",
         "type": "object"
       }
     }
@@ -6576,9 +9822,443 @@
         "tags": [
           "experiments"
         ]
+      },
+      "post": {
+        "description": "A new experiment from the research baseline: StationTemplate.baseline, RadioSettings.baseline, the five preset\ncarriers, the area's primary variant and the preview profile; or a copy of a saved one (duplicate_of). Saved at\nonce (bns.app.experiments.save / duplicate) and mirrored into the database.",
+        "operationId": "create_experiment",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExperimentCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExperimentWritten"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Experiment",
+        "tags": [
+          "experiments"
+        ]
+      }
+    },
+    "/api/v1/experiments/carriers": {
+      "post": {
+        "description": "The workspace's carrier actions by the core's rules (refusals 422 carrier_frequency_range,\ncarrier_bandwidth_range, carrier_gas_unavailable, carrier_duplicate, carrier_not_added): customize, equal\nbandwidth, add (a second carrier of a generation), remove an added carrier, reset to the presets.",
+        "operationId": "edit_carriers",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CarrierEditIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CarrierEditOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Edit Carriers",
+        "tags": [
+          "experiments"
+        ]
+      }
+    },
+    "/api/v1/experiments/evaluate": {
+      "post": {
+        "description": "Results of the design on one carrier without tracing: ws.evaluate from cached path gain when every trace\nexists (network: the selected carriers and this one, as scripts/run_workspace.py), else a saved run of this\nexperiment that computed exactly this design (ws.evaluation_from_run). 409 traces_missing (with counts) or\nno_transmitter otherwise. Labelled \"evaluated from the cache (not a saved run)\".",
+        "operationId": "evaluate_design",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EvaluateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Evaluation"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Evaluate Design",
+        "tags": [
+          "experiments"
+        ]
+      }
+    },
+    "/api/v1/experiments/evaluations/{evaluation_id}/grids/{layer}": {
+      "get": {
+        "description": "An evaluation's layer in exactly the binary format of run grids; 404 evaluation_expired when it left memory.",
+        "operationId": "get_evaluation_grid",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "evaluation_id",
+            "required": true,
+            "schema": {
+              "title": "Evaluation Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "layer",
+            "required": true,
+            "schema": {
+              "title": "Layer",
+              "type": "string"
+            }
+          },
+          {
+            "description": "true: cells outside the outdoor mask are NaN; false: the recorded values",
+            "in": "query",
+            "name": "masked",
+            "required": false,
+            "schema": {
+              "default": true,
+              "description": "true: cells outside the outdoor mask are NaN; false: the recorded values",
+              "title": "Masked",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "raw float32 little-endian, [ny, nx], rows south to north",
+            "headers": {
+              "X-Grid-Dtype": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Grid-Row-Order": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Grid-Sha256": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Grid-Shape": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Evaluation Grid",
+        "tags": [
+          "experiments"
+        ]
+      }
+    },
+    "/api/v1/experiments/evaluations/{evaluation_id}/grids/{layer}/meta": {
+      "get": {
+        "description": "How to read an evaluation's grid: the format of run grids (run_id = \"evaluation:<id>\").",
+        "operationId": "get_evaluation_grid_meta",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "evaluation_id",
+            "required": true,
+            "schema": {
+              "title": "Evaluation Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "layer",
+            "required": true,
+            "schema": {
+              "title": "Layer",
+              "type": "string"
+            }
+          },
+          {
+            "description": "true: cells outside the outdoor mask are NaN; false: the recorded values",
+            "in": "query",
+            "name": "masked",
+            "required": false,
+            "schema": {
+              "default": true,
+              "description": "true: cells outside the outdoor mask are NaN; false: the recorded values",
+              "title": "Masked",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GridMeta"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Evaluation Grid Meta",
+        "tags": [
+          "experiments"
+        ]
+      }
+    },
+    "/api/v1/experiments/trace-status": {
+      "post": {
+        "description": "Per selected carrier: the propagation jobs a run would trace (ws.jobs, ws.evaluation_jobs), how many are in the\npath-gain cache, and the expected trace time.",
+        "operationId": "get_trace_status",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DesignIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TraceStatusOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Trace Status",
+        "tags": [
+          "experiments"
+        ]
+      }
+    },
+    "/api/v1/experiments/validate": {
+      "post": {
+        "description": "Live validation (A6) by the core's functions: Experiment.from_dict, Station.from_dict, the core's value\nranges, bns.app.carriers rules (errors); placement, site rule (meets_rule), spacing (nearest_station_m), deviations\nand the classification (warnings).",
+        "operationId": "validate_design",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DesignIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Validation"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Validate Design",
+        "tags": [
+          "experiments"
+        ]
       }
     },
     "/api/v1/experiments/{experiment_id}": {
+      "delete": {
+        "description": "Move the file to outputs/experiments/.deleted/ (bns.app.experiments.delete, recoverable); the database row is\nmarked deleted; runs made from it stay in the history.",
+        "operationId": "delete_experiment",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "experiment_id",
+            "required": true,
+            "schema": {
+              "title": "Experiment Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "refuse (409) if the file changed",
+            "in": "query",
+            "name": "base_modified_utc",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "refuse (409) if the file changed",
+              "title": "Base Modified Utc"
+            }
+          },
+          {
+            "in": "query",
+            "name": "base_sha256",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Base Sha256"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExperimentDeleted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Experiment",
+        "tags": [
+          "experiments"
+        ]
+      },
       "get": {
         "operationId": "get_experiment",
         "parameters": [
@@ -6615,6 +10295,192 @@
           }
         },
         "summary": "Get Experiment",
+        "tags": [
+          "experiments"
+        ]
+      },
+      "put": {
+        "description": "Save the full configuration (bns.app.experiments.save) when the file is still the version it was based on:\n409 experiment_conflict otherwise, with the current configuration and the difference (nothing written); 422\ninvalid_configuration with the core's error codes. The experiment's draft is dropped.",
+        "operationId": "save_experiment",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "experiment_id",
+            "required": true,
+            "schema": {
+              "title": "Experiment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExperimentSave"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExperimentWritten"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Experiment",
+        "tags": [
+          "experiments"
+        ]
+      }
+    },
+    "/api/v1/experiments/{experiment_id}/draft": {
+      "delete": {
+        "operationId": "delete_experiment_draft",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "experiment_id",
+            "required": true,
+            "schema": {
+              "title": "Experiment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Experiment Draft",
+        "tags": [
+          "experiments"
+        ]
+      },
+      "get": {
+        "description": "The kept unsaved edits, or null when there are none (a normal state, not an error).",
+        "operationId": "get_experiment_draft",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "experiment_id",
+            "required": true,
+            "schema": {
+              "title": "Experiment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/DraftOut"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Get Experiment Draft"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Experiment Draft",
+        "tags": [
+          "experiments"
+        ]
+      },
+      "put": {
+        "description": "Keep the unsaved edits (autosave). A draft never affects a run: runs use saved experiments only.",
+        "operationId": "put_experiment_draft",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "experiment_id",
+            "required": true,
+            "schema": {
+              "title": "Experiment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DraftIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DraftOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Experiment Draft",
         "tags": [
           "experiments"
         ]
@@ -6668,6 +10534,112 @@
           }
         },
         "summary": "Place Station",
+        "tags": [
+          "experiments"
+        ]
+      }
+    },
+    "/api/v1/experiments/{experiment_id}/rename": {
+      "post": {
+        "description": "bns.app.experiments.rename (the saved file), with the same version check as a save.",
+        "operationId": "rename_experiment",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "experiment_id",
+            "required": true,
+            "schema": {
+              "title": "Experiment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExperimentRename"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExperimentWritten"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Rename Experiment",
+        "tags": [
+          "experiments"
+        ]
+      }
+    },
+    "/api/v1/experiments/{experiment_id}/save-as": {
+      "post": {
+        "description": "The working configuration as a new experiment (bns.app.experiments.save_as; origin saved_as_from).",
+        "operationId": "save_experiment_as",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "experiment_id",
+            "required": true,
+            "schema": {
+              "title": "Experiment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExperimentSaveAs"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExperimentWritten"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Experiment As",
         "tags": [
           "experiments"
         ]
@@ -7287,6 +11259,138 @@
         "summary": "Get Presentation",
         "tags": [
           "catalog"
+        ]
+      }
+    },
+    "/api/v1/preview": {
+      "post": {
+        "description": "Metadata, labels and assumptions of an approximate preview (nothing is saved). Refusals: no_transmitter,\nplacement_<code> for a dragged station the core would not place, preview_unavailable outside TR 38.901.",
+        "operationId": "post_preview",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreviewOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Post Preview",
+        "tags": [
+          "preview"
+        ]
+      }
+    },
+    "/api/v1/preview/grid": {
+      "post": {
+        "description": "The preview layer as raw bytes (the metadata of POST /api/v1/preview describes the same grid).",
+        "operationId": "post_preview_grid",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "APPROXIMATE preview layer: raw float32 little-endian, [ny, nx], rows south to north (NaN = not estimated); never a result",
+            "headers": {
+              "Server-Timing": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Grid-Dtype": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Grid-Row-Order": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Grid-Sha256": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Grid-Shape": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Preview-Approximate": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Preview-Layer": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Preview-Value-Max": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Preview-Value-Min": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Post Preview Grid",
+        "tags": [
+          "preview"
         ]
       }
     },
@@ -7913,6 +12017,736 @@
         "tags": [
           "study-areas"
         ]
+      },
+      "post": {
+        "description": "Append a new provisional study area (the outline's enclosing rectangle) to configs/study_area.yaml. 422 or\n409 (`area_refused`, details.proposal) when refused; 500 `config_write_failed` (the file is restored).",
+        "operationId": "create_study_area",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AreaCreateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AreaCreatedOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Study Area",
+        "tags": [
+          "study-areas"
+        ]
+      }
+    },
+    "/api/v1/study-areas/builds": {
+      "get": {
+        "description": "Scene builds started from the studio, newest first (without log lines).",
+        "operationId": "list_builds",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "area",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Area"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/BuildOut"
+                  },
+                  "title": "Response List Builds",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Builds",
+        "tags": [
+          "study-areas"
+        ]
+      }
+    },
+    "/api/v1/study-areas/builds/{build_id}": {
+      "get": {
+        "description": "One build with the last `tail` lines of its log.",
+        "operationId": "get_build",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "build_id",
+            "required": true,
+            "schema": {
+              "title": "Build Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "tail",
+            "required": false,
+            "schema": {
+              "default": 40,
+              "maximum": 400,
+              "minimum": 0,
+              "title": "Tail",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuildOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Build",
+        "tags": [
+          "study-areas"
+        ]
+      }
+    },
+    "/api/v1/study-areas/proposal": {
+      "post": {
+        "description": "What creating this area would write: the enclosing local rectangle (the simulated area), refusals and\nwarnings (live validation, A6). Writes nothing.",
+        "operationId": "propose_study_area",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AreaProposalIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AreaProposalOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Propose Study Area",
+        "tags": [
+          "study-areas"
+        ]
+      }
+    },
+    "/api/v1/study-areas/{area}/build-options": {
+      "get": {
+        "description": "What a build of this area can use: height models, dataset extracts, the stored snapshot, a running build.",
+        "operationId": "get_build_options",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "area",
+            "required": true,
+            "schema": {
+              "title": "Area",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuildOptions"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Build Options",
+        "tags": [
+          "study-areas"
+        ]
+      }
+    },
+    "/api/v1/study-areas/{area}/builds": {
+      "post": {
+        "description": "Build the area's scene with scripts/build_dataset.py in the background. 409 `build_running`,\n`simulation_running` (they would share the CPU), `snapshot_missing`, `variant_exists`; follow it with\nGET /builds/{id} or the event stream (topic dataset).",
+        "operationId": "start_build",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "area",
+            "required": true,
+            "schema": {
+              "title": "Area",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BuildIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuildOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start Build",
+        "tags": [
+          "study-areas"
+        ]
+      }
+    },
+    "/api/v1/study-areas/{area}/observations": {
+      "get": {
+        "description": "The area's building observations (one per building), oldest first.",
+        "operationId": "list_observations",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "area",
+            "required": true,
+            "schema": {
+              "title": "Area",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ObservationOut"
+                  },
+                  "title": "Response List Observations",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Observations",
+        "tags": [
+          "study-areas"
+        ]
+      },
+      "post": {
+        "description": "Record an observation of a building's height. The scene's recorded heights never change: an observation\nenters a dataset only through \"apply\" (a new observation file and a new variant).",
+        "operationId": "create_observation",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "area",
+            "required": true,
+            "schema": {
+              "title": "Area",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ObservationCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ObservationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Observation",
+        "tags": [
+          "study-areas"
+        ]
+      }
+    },
+    "/api/v1/study-areas/{area}/observations/apply": {
+      "post": {
+        "description": "Export the area's observations to a NEW file data/raw/heights/<area>/studio-<UTC>.csv (the fieldwork format\nscripts/build_dataset.py --observations reads; SHA-256 recorded) and build a new variant with it, keeping the\nbase variant's height model, seed and datasets. 409 `variant_exists` when these observations are applied.",
+        "operationId": "apply_observations",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "area",
+            "required": true,
+            "schema": {
+              "title": "Area",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplyIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuildOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Apply Observations",
+        "tags": [
+          "study-areas"
+        ]
+      }
+    },
+    "/api/v1/study-areas/{area}/observations/{observation_id}": {
+      "delete": {
+        "description": "Remove an observation (its values stay in the audit log).",
+        "operationId": "delete_observation",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "area",
+            "required": true,
+            "schema": {
+              "title": "Area",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "observation_id",
+            "required": true,
+            "schema": {
+              "title": "Observation Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "the revision that was read",
+            "in": "query",
+            "name": "revision",
+            "required": true,
+            "schema": {
+              "description": "the revision that was read",
+              "title": "Revision",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Observation",
+        "tags": [
+          "study-areas"
+        ]
+      },
+      "put": {
+        "description": "Change an observation (409 `revision_conflict` with the current one when it changed since it was read).",
+        "operationId": "update_observation",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "area",
+            "required": true,
+            "schema": {
+              "title": "Area",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "observation_id",
+            "required": true,
+            "schema": {
+              "title": "Observation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ObservationUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ObservationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Observation",
+        "tags": [
+          "study-areas"
+        ]
+      }
+    },
+    "/api/v1/study-areas/{area}/snapshot": {
+      "get": {
+        "description": "The area's stored OpenStreetMap snapshot (404 when it has none yet).",
+        "operationId": "get_snapshot",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "area",
+            "required": true,
+            "schema": {
+              "title": "Area",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SnapshotOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Snapshot",
+        "tags": [
+          "study-areas"
+        ]
+      }
+    },
+    "/api/v1/study-areas/{area}/snapshots": {
+      "post": {
+        "description": "Store a local OpenStreetMap file as the area's NEW snapshot (never overwrites; 409 when one exists). The\nfile name is recorded as text only; an .osm file is converted (bns.geospatial.osm_xml) and kept beside it.",
+        "operationId": "upload_snapshot",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "area",
+            "required": true,
+            "schema": {
+              "title": "Area",
+              "type": "string"
+            }
+          },
+          {
+            "description": "overpass_json (as data/raw/osm stores it) or osm_xml (.osm)",
+            "in": "query",
+            "name": "format",
+            "required": true,
+            "schema": {
+              "description": "overpass_json (as data/raw/osm stores it) or osm_xml (.osm)",
+              "enum": [
+                "overpass_json",
+                "osm_xml"
+              ],
+              "title": "Format",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_snapshot"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SnapshotOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Upload Snapshot",
+        "tags": [
+          "study-areas"
+        ]
+      }
+    },
+    "/api/v1/study-areas/{area}/snapshots/fetch": {
+      "post": {
+        "description": "Download the area's buildings from the Overpass API (explicit user action, `confirm: true`) as its new\nsnapshot. 502 `overpass_failed` when no endpoint answers.",
+        "operationId": "fetch_snapshot",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "area",
+            "required": true,
+            "schema": {
+              "title": "Area",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FetchIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SnapshotOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Fetch Snapshot",
+        "tags": [
+          "study-areas"
+        ]
       }
     },
     "/api/v1/study-areas/{area}/variants/{variant}/buildings": {
@@ -8074,6 +12908,49 @@
           }
         },
         "summary": "Get Quality",
+        "tags": [
+          "study-areas"
+        ]
+      }
+    },
+    "/api/v1/study-areas/{area}/worklist": {
+      "get": {
+        "description": "The configured observation worklist (P0/P1/P2/S of configs/study_area.yaml) and what is still missing,\nby the core's rule (bns.geospatial.pipeline.observation_status with the accepted method classes).",
+        "operationId": "get_worklist",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "area",
+            "required": true,
+            "schema": {
+              "title": "Area",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorklistOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Worklist",
         "tags": [
           "study-areas"
         ]

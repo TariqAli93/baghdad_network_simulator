@@ -5,13 +5,17 @@
  * OpenAPI spec version: 0.1.0
  */
 import {
+  useMutation,
   useQuery
 } from '@tanstack/vue-query';
 import type {
   DataTag,
+  MutationFunction,
   QueryClient,
   QueryFunction,
   QueryKey,
+  UseMutationOptions,
+  UseMutationReturnType,
   UseQueryOptions,
   UseQueryReturnType
 } from '@tanstack/vue-query';
@@ -26,11 +30,30 @@ import type {
 } from 'vue';
 
 import type {
+  ApplyIn,
+  AreaCreateIn,
+  AreaCreatedOut,
+  AreaProposalIn,
+  AreaProposalOut,
+  BodyUploadSnapshot,
+  BuildIn,
+  BuildOptions,
+  BuildOut,
   BuildingCollection,
   BuildingDetail,
+  DeleteObservationParams,
+  FetchIn,
+  GetBuildParams,
   HTTPValidationError,
+  ListBuildsParams,
+  ObservationCreate,
+  ObservationOut,
+  ObservationUpdate,
   QualityOut,
-  StudyAreaOut
+  SnapshotOut,
+  StudyAreaOut,
+  UploadSnapshotParams,
+  WorklistOut
 } from '../model';
 
 import { request } from '../../http';
@@ -106,6 +129,1029 @@ export function useListStudyAreas<TData = Awaited<ReturnType<typeof listStudyAre
 
 
 /**
+ * Append a new provisional study area (the outline's enclosing rectangle) to configs/study_area.yaml. 422 or
+ * 409 (`area_refused`, details.proposal) when refused; 500 `config_write_failed` (the file is restored).
+ * @summary Create Study Area
+ */
+export const createStudyArea = (
+    areaCreateIn: MaybeRefOrGetter<AreaCreateIn>,
+ signal?: AbortSignal
+) => {
+      areaCreateIn = toValue(areaCreateIn);
+
+      return request<AreaCreatedOut>(
+      {url: `/api/v1/study-areas`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: areaCreateIn, signal
+    },
+      );
+    }
+
+
+
+
+export const getCreateStudyAreaMutationKey = () => ['createStudyArea'] as const;
+
+export const getCreateStudyAreaMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createStudyArea>>, TError,CreateStudyAreaMutationVariables, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof createStudyArea>>, TError,CreateStudyAreaMutationVariables, TContext> => {
+
+const mutationKey = getCreateStudyAreaMutationKey();
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createStudyArea>>, CreateStudyAreaMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createStudyArea(data,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateStudyAreaMutationResult = NonNullable<Awaited<ReturnType<typeof createStudyArea>>>
+    export type CreateStudyAreaMutationBody = AreaCreateIn
+    export type CreateStudyAreaMutationError = HTTPValidationError
+    export type CreateStudyAreaMutationVariables = {data: AreaCreateIn}
+
+    /**
+ * Append a new provisional study area (the outline's enclosing rectangle) to configs/study_area.yaml. 422 or
+ * 409 (`area_refused`, details.proposal) when refused; 500 `config_write_failed` (the file is restored).
+ * @summary Create Study Area
+ */
+export const useCreateStudyArea = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createStudyArea>>, TError,CreateStudyAreaMutationVariables, TContext>, }
+ , queryClient?: QueryClient): UseMutationReturnType<
+        Awaited<ReturnType<typeof createStudyArea>>,
+        TError,
+        CreateStudyAreaMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateStudyAreaMutationOptions(options), queryClient);
+    }
+    /**
+ * Scene builds started from the studio, newest first (without log lines).
+ * @summary List Builds
+ */
+export const listBuilds = (
+    params?: MaybeRefOrGetter<ListBuildsParams>,
+ signal?: AbortSignal
+) => {
+      params = toValue(params);
+
+      return request<BuildOut[]>(
+      {url: `/api/v1/study-areas/builds`, method: 'GET',
+        params, signal
+    },
+      );
+    }
+
+
+
+
+export const getListBuildsQueryKey = (params?: MaybeRefOrGetter<ListBuildsParams>,) => {
+    return [
+    'api','v1','study-areas','builds', ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListBuildsQueryOptions = <TData = Awaited<ReturnType<typeof listBuilds>>, TError = HTTPValidationError>(params?: MaybeRefOrGetter<ListBuildsParams>, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listBuilds>>, TError, TData>>, }
+) => {
+
+const {query: queryOptions} = options ?? {};
+
+  const queryKey =  getListBuildsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listBuilds>>> = ({ signal }) => listBuilds(params, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listBuilds>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListBuildsQueryResult = NonNullable<Awaited<ReturnType<typeof listBuilds>>>
+export type ListBuildsQueryError = HTTPValidationError
+
+
+/**
+ * Scene builds started from the studio, newest first (without log lines).
+ * @summary List Builds
+ */
+export function useListBuilds<TData = Awaited<ReturnType<typeof listBuilds>>, TError = HTTPValidationError>(
+ params?: MaybeRefOrGetter<ListBuildsParams>, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listBuilds>>, TError, TData>>, }
+ , queryClient?: QueryClient
+ ): UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListBuildsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions as UseQueryOptions<Awaited<ReturnType<typeof listBuilds>>, TError, TData>, queryClient) as UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = unref(queryOptions).queryKey as DataTag<QueryKey, TData, TError>;
+
+  return query;
+}
+
+
+
+
+
+
+/**
+ * One build with the last `tail` lines of its log.
+ * @summary Get Build
+ */
+export const getBuild = (
+    buildId: MaybeRefOrGetter<string>,
+    params?: MaybeRefOrGetter<GetBuildParams>,
+ signal?: AbortSignal
+) => {
+      buildId = toValue(buildId);
+params = toValue(params);
+
+      return request<BuildOut>(
+      {url: `/api/v1/study-areas/builds/${buildId}`, method: 'GET',
+        params, signal
+    },
+      );
+    }
+
+
+
+
+export const getGetBuildQueryKey = (buildId: MaybeRefOrGetter<string>,
+    params?: MaybeRefOrGetter<GetBuildParams>,) => {
+    return [
+    'api','v1','study-areas','builds',buildId, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetBuildQueryOptions = <TData = Awaited<ReturnType<typeof getBuild>>, TError = HTTPValidationError>(buildId: MaybeRefOrGetter<string>,
+    params?: MaybeRefOrGetter<GetBuildParams>, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBuild>>, TError, TData>>, }
+) => {
+
+const {query: queryOptions} = options ?? {};
+
+  const queryKey =  getGetBuildQueryKey(buildId,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getBuild>>> = ({ signal }) => getBuild(buildId,params, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: computed(() => toValue(buildId) !== null && toValue(buildId) !== undefined), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getBuild>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetBuildQueryResult = NonNullable<Awaited<ReturnType<typeof getBuild>>>
+export type GetBuildQueryError = HTTPValidationError
+
+
+/**
+ * One build with the last `tail` lines of its log.
+ * @summary Get Build
+ */
+export function useGetBuild<TData = Awaited<ReturnType<typeof getBuild>>, TError = HTTPValidationError>(
+ buildId: MaybeRefOrGetter<string>,
+    params?: MaybeRefOrGetter<GetBuildParams>, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBuild>>, TError, TData>>, }
+ , queryClient?: QueryClient
+ ): UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetBuildQueryOptions(buildId,params,options)
+
+  const query = useQuery(queryOptions as UseQueryOptions<Awaited<ReturnType<typeof getBuild>>, TError, TData>, queryClient) as UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = unref(queryOptions).queryKey as DataTag<QueryKey, TData, TError>;
+
+  return query;
+}
+
+
+
+
+
+
+/**
+ * What creating this area would write: the enclosing local rectangle (the simulated area), refusals and
+ * warnings (live validation, A6). Writes nothing.
+ * @summary Propose Study Area
+ */
+export const proposeStudyArea = (
+    areaProposalIn: MaybeRefOrGetter<AreaProposalIn>,
+ signal?: AbortSignal
+) => {
+      areaProposalIn = toValue(areaProposalIn);
+
+      return request<AreaProposalOut>(
+      {url: `/api/v1/study-areas/proposal`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: areaProposalIn, signal
+    },
+      );
+    }
+
+
+
+
+export const getProposeStudyAreaMutationKey = () => ['proposeStudyArea'] as const;
+
+export const getProposeStudyAreaMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof proposeStudyArea>>, TError,ProposeStudyAreaMutationVariables, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof proposeStudyArea>>, TError,ProposeStudyAreaMutationVariables, TContext> => {
+
+const mutationKey = getProposeStudyAreaMutationKey();
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof proposeStudyArea>>, ProposeStudyAreaMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  proposeStudyArea(data,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ProposeStudyAreaMutationResult = NonNullable<Awaited<ReturnType<typeof proposeStudyArea>>>
+    export type ProposeStudyAreaMutationBody = AreaProposalIn
+    export type ProposeStudyAreaMutationError = HTTPValidationError
+    export type ProposeStudyAreaMutationVariables = {data: AreaProposalIn}
+
+    /**
+ * What creating this area would write: the enclosing local rectangle (the simulated area), refusals and
+ * warnings (live validation, A6). Writes nothing.
+ * @summary Propose Study Area
+ */
+export const useProposeStudyArea = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof proposeStudyArea>>, TError,ProposeStudyAreaMutationVariables, TContext>, }
+ , queryClient?: QueryClient): UseMutationReturnType<
+        Awaited<ReturnType<typeof proposeStudyArea>>,
+        TError,
+        ProposeStudyAreaMutationVariables,
+        TContext
+      > => {
+      return useMutation(getProposeStudyAreaMutationOptions(options), queryClient);
+    }
+    /**
+ * What a build of this area can use: height models, dataset extracts, the stored snapshot, a running build.
+ * @summary Get Build Options
+ */
+export const getBuildOptions = (
+    area: MaybeRefOrGetter<string>,
+ signal?: AbortSignal
+) => {
+      area = toValue(area);
+
+      return request<BuildOptions>(
+      {url: `/api/v1/study-areas/${area}/build-options`, method: 'GET', signal
+    },
+      );
+    }
+
+
+
+
+export const getGetBuildOptionsQueryKey = (area: MaybeRefOrGetter<string>,) => {
+    return [
+    'api','v1','study-areas',area,'build-options'
+    ] as const;
+    }
+
+
+export const getGetBuildOptionsQueryOptions = <TData = Awaited<ReturnType<typeof getBuildOptions>>, TError = HTTPValidationError>(area: MaybeRefOrGetter<string>, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBuildOptions>>, TError, TData>>, }
+) => {
+
+const {query: queryOptions} = options ?? {};
+
+  const queryKey =  getGetBuildOptionsQueryKey(area);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getBuildOptions>>> = ({ signal }) => getBuildOptions(area, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: computed(() => toValue(area) !== null && toValue(area) !== undefined), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getBuildOptions>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetBuildOptionsQueryResult = NonNullable<Awaited<ReturnType<typeof getBuildOptions>>>
+export type GetBuildOptionsQueryError = HTTPValidationError
+
+
+/**
+ * What a build of this area can use: height models, dataset extracts, the stored snapshot, a running build.
+ * @summary Get Build Options
+ */
+export function useGetBuildOptions<TData = Awaited<ReturnType<typeof getBuildOptions>>, TError = HTTPValidationError>(
+ area: MaybeRefOrGetter<string>, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBuildOptions>>, TError, TData>>, }
+ , queryClient?: QueryClient
+ ): UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetBuildOptionsQueryOptions(area,options)
+
+  const query = useQuery(queryOptions as UseQueryOptions<Awaited<ReturnType<typeof getBuildOptions>>, TError, TData>, queryClient) as UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = unref(queryOptions).queryKey as DataTag<QueryKey, TData, TError>;
+
+  return query;
+}
+
+
+
+
+
+
+/**
+ * Build the area's scene with scripts/build_dataset.py in the background. 409 `build_running`,
+ * `simulation_running` (they would share the CPU), `snapshot_missing`, `variant_exists`; follow it with
+ * GET /builds/{id} or the event stream (topic dataset).
+ * @summary Start Build
+ */
+export const startBuild = (
+    area: MaybeRefOrGetter<string>,
+    buildIn: MaybeRefOrGetter<BuildIn>,
+ signal?: AbortSignal
+) => {
+      area = toValue(area);
+buildIn = toValue(buildIn);
+
+      return request<BuildOut>(
+      {url: `/api/v1/study-areas/${area}/builds`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: buildIn, signal
+    },
+      );
+    }
+
+
+
+
+export const getStartBuildMutationKey = () => ['startBuild'] as const;
+
+export const getStartBuildMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof startBuild>>, TError,StartBuildMutationVariables, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof startBuild>>, TError,StartBuildMutationVariables, TContext> => {
+
+const mutationKey = getStartBuildMutationKey();
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof startBuild>>, StartBuildMutationVariables> = (props) => {
+          const {area,data} = props ?? {};
+
+          return  startBuild(area,data,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type StartBuildMutationResult = NonNullable<Awaited<ReturnType<typeof startBuild>>>
+    export type StartBuildMutationBody = BuildIn
+    export type StartBuildMutationError = HTTPValidationError
+    export type StartBuildMutationVariables = {area: string;data: BuildIn}
+
+    /**
+ * Build the area's scene with scripts/build_dataset.py in the background. 409 `build_running`,
+ * `simulation_running` (they would share the CPU), `snapshot_missing`, `variant_exists`; follow it with
+ * GET /builds/{id} or the event stream (topic dataset).
+ * @summary Start Build
+ */
+export const useStartBuild = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof startBuild>>, TError,StartBuildMutationVariables, TContext>, }
+ , queryClient?: QueryClient): UseMutationReturnType<
+        Awaited<ReturnType<typeof startBuild>>,
+        TError,
+        StartBuildMutationVariables,
+        TContext
+      > => {
+      return useMutation(getStartBuildMutationOptions(options), queryClient);
+    }
+    /**
+ * The area's building observations (one per building), oldest first.
+ * @summary List Observations
+ */
+export const listObservations = (
+    area: MaybeRefOrGetter<string>,
+ signal?: AbortSignal
+) => {
+      area = toValue(area);
+
+      return request<ObservationOut[]>(
+      {url: `/api/v1/study-areas/${area}/observations`, method: 'GET', signal
+    },
+      );
+    }
+
+
+
+
+export const getListObservationsQueryKey = (area: MaybeRefOrGetter<string>,) => {
+    return [
+    'api','v1','study-areas',area,'observations'
+    ] as const;
+    }
+
+
+export const getListObservationsQueryOptions = <TData = Awaited<ReturnType<typeof listObservations>>, TError = HTTPValidationError>(area: MaybeRefOrGetter<string>, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listObservations>>, TError, TData>>, }
+) => {
+
+const {query: queryOptions} = options ?? {};
+
+  const queryKey =  getListObservationsQueryKey(area);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listObservations>>> = ({ signal }) => listObservations(area, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: computed(() => toValue(area) !== null && toValue(area) !== undefined), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listObservations>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListObservationsQueryResult = NonNullable<Awaited<ReturnType<typeof listObservations>>>
+export type ListObservationsQueryError = HTTPValidationError
+
+
+/**
+ * The area's building observations (one per building), oldest first.
+ * @summary List Observations
+ */
+export function useListObservations<TData = Awaited<ReturnType<typeof listObservations>>, TError = HTTPValidationError>(
+ area: MaybeRefOrGetter<string>, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listObservations>>, TError, TData>>, }
+ , queryClient?: QueryClient
+ ): UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListObservationsQueryOptions(area,options)
+
+  const query = useQuery(queryOptions as UseQueryOptions<Awaited<ReturnType<typeof listObservations>>, TError, TData>, queryClient) as UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = unref(queryOptions).queryKey as DataTag<QueryKey, TData, TError>;
+
+  return query;
+}
+
+
+
+
+
+
+/**
+ * Record an observation of a building's height. The scene's recorded heights never change: an observation
+ * enters a dataset only through "apply" (a new observation file and a new variant).
+ * @summary Create Observation
+ */
+export const createObservation = (
+    area: MaybeRefOrGetter<string>,
+    observationCreate: MaybeRefOrGetter<ObservationCreate>,
+ signal?: AbortSignal
+) => {
+      area = toValue(area);
+observationCreate = toValue(observationCreate);
+
+      return request<ObservationOut>(
+      {url: `/api/v1/study-areas/${area}/observations`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: observationCreate, signal
+    },
+      );
+    }
+
+
+
+
+export const getCreateObservationMutationKey = () => ['createObservation'] as const;
+
+export const getCreateObservationMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createObservation>>, TError,CreateObservationMutationVariables, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof createObservation>>, TError,CreateObservationMutationVariables, TContext> => {
+
+const mutationKey = getCreateObservationMutationKey();
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createObservation>>, CreateObservationMutationVariables> = (props) => {
+          const {area,data} = props ?? {};
+
+          return  createObservation(area,data,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateObservationMutationResult = NonNullable<Awaited<ReturnType<typeof createObservation>>>
+    export type CreateObservationMutationBody = ObservationCreate
+    export type CreateObservationMutationError = HTTPValidationError
+    export type CreateObservationMutationVariables = {area: string;data: ObservationCreate}
+
+    /**
+ * Record an observation of a building's height. The scene's recorded heights never change: an observation
+ * enters a dataset only through "apply" (a new observation file and a new variant).
+ * @summary Create Observation
+ */
+export const useCreateObservation = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createObservation>>, TError,CreateObservationMutationVariables, TContext>, }
+ , queryClient?: QueryClient): UseMutationReturnType<
+        Awaited<ReturnType<typeof createObservation>>,
+        TError,
+        CreateObservationMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateObservationMutationOptions(options), queryClient);
+    }
+    /**
+ * Export the area's observations to a NEW file data/raw/heights/<area>/studio-<UTC>.csv (the fieldwork format
+ * scripts/build_dataset.py --observations reads; SHA-256 recorded) and build a new variant with it, keeping the
+ * base variant's height model, seed and datasets. 409 `variant_exists` when these observations are applied.
+ * @summary Apply Observations
+ */
+export const applyObservations = (
+    area: MaybeRefOrGetter<string>,
+    applyIn: MaybeRefOrGetter<ApplyIn>,
+ signal?: AbortSignal
+) => {
+      area = toValue(area);
+applyIn = toValue(applyIn);
+
+      return request<BuildOut>(
+      {url: `/api/v1/study-areas/${area}/observations/apply`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: applyIn, signal
+    },
+      );
+    }
+
+
+
+
+export const getApplyObservationsMutationKey = () => ['applyObservations'] as const;
+
+export const getApplyObservationsMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof applyObservations>>, TError,ApplyObservationsMutationVariables, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof applyObservations>>, TError,ApplyObservationsMutationVariables, TContext> => {
+
+const mutationKey = getApplyObservationsMutationKey();
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof applyObservations>>, ApplyObservationsMutationVariables> = (props) => {
+          const {area,data} = props ?? {};
+
+          return  applyObservations(area,data,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ApplyObservationsMutationResult = NonNullable<Awaited<ReturnType<typeof applyObservations>>>
+    export type ApplyObservationsMutationBody = ApplyIn
+    export type ApplyObservationsMutationError = HTTPValidationError
+    export type ApplyObservationsMutationVariables = {area: string;data: ApplyIn}
+
+    /**
+ * Export the area's observations to a NEW file data/raw/heights/<area>/studio-<UTC>.csv (the fieldwork format
+ * scripts/build_dataset.py --observations reads; SHA-256 recorded) and build a new variant with it, keeping the
+ * base variant's height model, seed and datasets. 409 `variant_exists` when these observations are applied.
+ * @summary Apply Observations
+ */
+export const useApplyObservations = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof applyObservations>>, TError,ApplyObservationsMutationVariables, TContext>, }
+ , queryClient?: QueryClient): UseMutationReturnType<
+        Awaited<ReturnType<typeof applyObservations>>,
+        TError,
+        ApplyObservationsMutationVariables,
+        TContext
+      > => {
+      return useMutation(getApplyObservationsMutationOptions(options), queryClient);
+    }
+    /**
+ * Remove an observation (its values stay in the audit log).
+ * @summary Delete Observation
+ */
+export const deleteObservation = (
+    area: MaybeRefOrGetter<string>,
+    observationId: MaybeRefOrGetter<string>,
+    params: MaybeRefOrGetter<DeleteObservationParams>,
+ signal?: AbortSignal
+) => {
+      area = toValue(area);
+observationId = toValue(observationId);
+params = toValue(params);
+
+      return request<void>(
+      {url: `/api/v1/study-areas/${area}/observations/${observationId}`, method: 'DELETE',
+        params, signal
+    },
+      );
+    }
+
+
+
+
+export const getDeleteObservationMutationKey = () => ['deleteObservation'] as const;
+
+export const getDeleteObservationMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteObservation>>, TError,DeleteObservationMutationVariables, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof deleteObservation>>, TError,DeleteObservationMutationVariables, TContext> => {
+
+const mutationKey = getDeleteObservationMutationKey();
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteObservation>>, DeleteObservationMutationVariables> = (props) => {
+          const {area,observationId,params} = props ?? {};
+
+          return  deleteObservation(area,observationId,params,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteObservationMutationResult = NonNullable<Awaited<ReturnType<typeof deleteObservation>>>
+
+    export type DeleteObservationMutationError = HTTPValidationError
+    export type DeleteObservationMutationVariables = {area: string;observationId: string;params: DeleteObservationParams}
+
+    /**
+ * Remove an observation (its values stay in the audit log).
+ * @summary Delete Observation
+ */
+export const useDeleteObservation = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteObservation>>, TError,DeleteObservationMutationVariables, TContext>, }
+ , queryClient?: QueryClient): UseMutationReturnType<
+        Awaited<ReturnType<typeof deleteObservation>>,
+        TError,
+        DeleteObservationMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteObservationMutationOptions(options), queryClient);
+    }
+    /**
+ * Change an observation (409 `revision_conflict` with the current one when it changed since it was read).
+ * @summary Update Observation
+ */
+export const updateObservation = (
+    area: MaybeRefOrGetter<string>,
+    observationId: MaybeRefOrGetter<string>,
+    observationUpdate: MaybeRefOrGetter<ObservationUpdate>,
+ signal?: AbortSignal
+) => {
+      area = toValue(area);
+observationId = toValue(observationId);
+observationUpdate = toValue(observationUpdate);
+
+      return request<ObservationOut>(
+      {url: `/api/v1/study-areas/${area}/observations/${observationId}`, method: 'PUT',
+      headers: {'Content-Type': 'application/json', },
+      data: observationUpdate, signal
+    },
+      );
+    }
+
+
+
+
+export const getUpdateObservationMutationKey = () => ['updateObservation'] as const;
+
+export const getUpdateObservationMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateObservation>>, TError,UpdateObservationMutationVariables, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof updateObservation>>, TError,UpdateObservationMutationVariables, TContext> => {
+
+const mutationKey = getUpdateObservationMutationKey();
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateObservation>>, UpdateObservationMutationVariables> = (props) => {
+          const {area,observationId,data} = props ?? {};
+
+          return  updateObservation(area,observationId,data,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateObservationMutationResult = NonNullable<Awaited<ReturnType<typeof updateObservation>>>
+    export type UpdateObservationMutationBody = ObservationUpdate
+    export type UpdateObservationMutationError = HTTPValidationError
+    export type UpdateObservationMutationVariables = {area: string;observationId: string;data: ObservationUpdate}
+
+    /**
+ * Change an observation (409 `revision_conflict` with the current one when it changed since it was read).
+ * @summary Update Observation
+ */
+export const useUpdateObservation = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateObservation>>, TError,UpdateObservationMutationVariables, TContext>, }
+ , queryClient?: QueryClient): UseMutationReturnType<
+        Awaited<ReturnType<typeof updateObservation>>,
+        TError,
+        UpdateObservationMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateObservationMutationOptions(options), queryClient);
+    }
+    /**
+ * The area's stored OpenStreetMap snapshot (404 when it has none yet).
+ * @summary Get Snapshot
+ */
+export const getSnapshot = (
+    area: MaybeRefOrGetter<string>,
+ signal?: AbortSignal
+) => {
+      area = toValue(area);
+
+      return request<SnapshotOut>(
+      {url: `/api/v1/study-areas/${area}/snapshot`, method: 'GET', signal
+    },
+      );
+    }
+
+
+
+
+export const getGetSnapshotQueryKey = (area: MaybeRefOrGetter<string>,) => {
+    return [
+    'api','v1','study-areas',area,'snapshot'
+    ] as const;
+    }
+
+
+export const getGetSnapshotQueryOptions = <TData = Awaited<ReturnType<typeof getSnapshot>>, TError = HTTPValidationError>(area: MaybeRefOrGetter<string>, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSnapshot>>, TError, TData>>, }
+) => {
+
+const {query: queryOptions} = options ?? {};
+
+  const queryKey =  getGetSnapshotQueryKey(area);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getSnapshot>>> = ({ signal }) => getSnapshot(area, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: computed(() => toValue(area) !== null && toValue(area) !== undefined), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSnapshot>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetSnapshotQueryResult = NonNullable<Awaited<ReturnType<typeof getSnapshot>>>
+export type GetSnapshotQueryError = HTTPValidationError
+
+
+/**
+ * The area's stored OpenStreetMap snapshot (404 when it has none yet).
+ * @summary Get Snapshot
+ */
+export function useGetSnapshot<TData = Awaited<ReturnType<typeof getSnapshot>>, TError = HTTPValidationError>(
+ area: MaybeRefOrGetter<string>, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSnapshot>>, TError, TData>>, }
+ , queryClient?: QueryClient
+ ): UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetSnapshotQueryOptions(area,options)
+
+  const query = useQuery(queryOptions as UseQueryOptions<Awaited<ReturnType<typeof getSnapshot>>, TError, TData>, queryClient) as UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = unref(queryOptions).queryKey as DataTag<QueryKey, TData, TError>;
+
+  return query;
+}
+
+
+
+
+
+
+/**
+ * Store a local OpenStreetMap file as the area's NEW snapshot (never overwrites; 409 when one exists). The
+ * file name is recorded as text only; an .osm file is converted (bns.geospatial.osm_xml) and kept beside it.
+ * @summary Upload Snapshot
+ */
+export const uploadSnapshot = (
+    area: MaybeRefOrGetter<string>,
+    bodyUploadSnapshot: MaybeRefOrGetter<BodyUploadSnapshot>,
+    params: MaybeRefOrGetter<UploadSnapshotParams>,
+ signal?: AbortSignal
+) => {
+      area = toValue(area);
+bodyUploadSnapshot = toValue(bodyUploadSnapshot);
+params = toValue(params);
+      const formData = new FormData();
+formData.append(`file`, bodyUploadSnapshot.file);
+
+      return request<SnapshotOut>(
+      {url: `/api/v1/study-areas/${area}/snapshots`, method: 'POST',
+      headers: {'Content-Type': 'multipart/form-data', },
+       data: formData,
+        params, signal
+    },
+      );
+    }
+
+
+
+
+export const getUploadSnapshotMutationKey = () => ['uploadSnapshot'] as const;
+
+export const getUploadSnapshotMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof uploadSnapshot>>, TError,UploadSnapshotMutationVariables, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof uploadSnapshot>>, TError,UploadSnapshotMutationVariables, TContext> => {
+
+const mutationKey = getUploadSnapshotMutationKey();
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof uploadSnapshot>>, UploadSnapshotMutationVariables> = (props) => {
+          const {area,data,params} = props ?? {};
+
+          return  uploadSnapshot(area,data,params,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UploadSnapshotMutationResult = NonNullable<Awaited<ReturnType<typeof uploadSnapshot>>>
+    export type UploadSnapshotMutationBody = BodyUploadSnapshot
+    export type UploadSnapshotMutationError = HTTPValidationError
+    export type UploadSnapshotMutationVariables = {area: string;data: BodyUploadSnapshot;params: UploadSnapshotParams}
+
+    /**
+ * Store a local OpenStreetMap file as the area's NEW snapshot (never overwrites; 409 when one exists). The
+ * file name is recorded as text only; an .osm file is converted (bns.geospatial.osm_xml) and kept beside it.
+ * @summary Upload Snapshot
+ */
+export const useUploadSnapshot = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof uploadSnapshot>>, TError,UploadSnapshotMutationVariables, TContext>, }
+ , queryClient?: QueryClient): UseMutationReturnType<
+        Awaited<ReturnType<typeof uploadSnapshot>>,
+        TError,
+        UploadSnapshotMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUploadSnapshotMutationOptions(options), queryClient);
+    }
+    /**
+ * Download the area's buildings from the Overpass API (explicit user action, `confirm: true`) as its new
+ * snapshot. 502 `overpass_failed` when no endpoint answers.
+ * @summary Fetch Snapshot
+ */
+export const fetchSnapshot = (
+    area: MaybeRefOrGetter<string>,
+    fetchIn: MaybeRefOrGetter<FetchIn>,
+ signal?: AbortSignal
+) => {
+      area = toValue(area);
+fetchIn = toValue(fetchIn);
+
+      return request<SnapshotOut>(
+      {url: `/api/v1/study-areas/${area}/snapshots/fetch`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: fetchIn, signal
+    },
+      );
+    }
+
+
+
+
+export const getFetchSnapshotMutationKey = () => ['fetchSnapshot'] as const;
+
+export const getFetchSnapshotMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof fetchSnapshot>>, TError,FetchSnapshotMutationVariables, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof fetchSnapshot>>, TError,FetchSnapshotMutationVariables, TContext> => {
+
+const mutationKey = getFetchSnapshotMutationKey();
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof fetchSnapshot>>, FetchSnapshotMutationVariables> = (props) => {
+          const {area,data} = props ?? {};
+
+          return  fetchSnapshot(area,data,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type FetchSnapshotMutationResult = NonNullable<Awaited<ReturnType<typeof fetchSnapshot>>>
+    export type FetchSnapshotMutationBody = FetchIn
+    export type FetchSnapshotMutationError = HTTPValidationError
+    export type FetchSnapshotMutationVariables = {area: string;data: FetchIn}
+
+    /**
+ * Download the area's buildings from the Overpass API (explicit user action, `confirm: true`) as its new
+ * snapshot. 502 `overpass_failed` when no endpoint answers.
+ * @summary Fetch Snapshot
+ */
+export const useFetchSnapshot = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof fetchSnapshot>>, TError,FetchSnapshotMutationVariables, TContext>, }
+ , queryClient?: QueryClient): UseMutationReturnType<
+        Awaited<ReturnType<typeof fetchSnapshot>>,
+        TError,
+        FetchSnapshotMutationVariables,
+        TContext
+      > => {
+      return useMutation(getFetchSnapshotMutationOptions(options), queryClient);
+    }
+    /**
  * Footprints (WGS84) with slim properties. ETag + no-cache: a rebuilt scene is fetched again.
  * @summary List Buildings
  */
@@ -323,6 +1369,79 @@ export function useGetQuality<TData = Awaited<ReturnType<typeof getQuality>>, TE
   const queryOptions = getGetQualityQueryOptions(area,variant,options)
 
   const query = useQuery(queryOptions as UseQueryOptions<Awaited<ReturnType<typeof getQuality>>, TError, TData>, queryClient) as UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = unref(queryOptions).queryKey as DataTag<QueryKey, TData, TError>;
+
+  return query;
+}
+
+
+
+
+
+
+/**
+ * The configured observation worklist (P0/P1/P2/S of configs/study_area.yaml) and what is still missing,
+ * by the core's rule (bns.geospatial.pipeline.observation_status with the accepted method classes).
+ * @summary Get Worklist
+ */
+export const getWorklist = (
+    area: MaybeRefOrGetter<string>,
+ signal?: AbortSignal
+) => {
+      area = toValue(area);
+
+      return request<WorklistOut>(
+      {url: `/api/v1/study-areas/${area}/worklist`, method: 'GET', signal
+    },
+      );
+    }
+
+
+
+
+export const getGetWorklistQueryKey = (area: MaybeRefOrGetter<string>,) => {
+    return [
+    'api','v1','study-areas',area,'worklist'
+    ] as const;
+    }
+
+
+export const getGetWorklistQueryOptions = <TData = Awaited<ReturnType<typeof getWorklist>>, TError = HTTPValidationError>(area: MaybeRefOrGetter<string>, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getWorklist>>, TError, TData>>, }
+) => {
+
+const {query: queryOptions} = options ?? {};
+
+  const queryKey =  getGetWorklistQueryKey(area);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getWorklist>>> = ({ signal }) => getWorklist(area, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: computed(() => toValue(area) !== null && toValue(area) !== undefined), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getWorklist>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetWorklistQueryResult = NonNullable<Awaited<ReturnType<typeof getWorklist>>>
+export type GetWorklistQueryError = HTTPValidationError
+
+
+/**
+ * The configured observation worklist (P0/P1/P2/S of configs/study_area.yaml) and what is still missing,
+ * by the core's rule (bns.geospatial.pipeline.observation_status with the accepted method classes).
+ * @summary Get Worklist
+ */
+export function useGetWorklist<TData = Awaited<ReturnType<typeof getWorklist>>, TError = HTTPValidationError>(
+ area: MaybeRefOrGetter<string>, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getWorklist>>, TError, TData>>, }
+ , queryClient?: QueryClient
+ ): UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetWorklistQueryOptions(area,options)
+
+  const query = useQuery(queryOptions as UseQueryOptions<Awaited<ReturnType<typeof getWorklist>>, TError, TData>, queryClient) as UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
   query.queryKey = unref(queryOptions).queryKey as DataTag<QueryKey, TData, TError>;
 

@@ -1,12 +1,13 @@
 <script setup lang="ts">
 /**
  * Study Area (spec v2.1 §2, screen 2): the active area's buildings with their recorded heights (2D by height
- * source or height, 3D extruded), the data-quality report, each building's height provenance, and outline
- * drawing (polygon, rectangle, circle) measured by the backend. Prototype: drawn outlines are not saved;
- * fetching buildings and building the scene arrive in phase 3.
+ * source or height, 3D extruded), the data-quality report, each building's height provenance, outline drawing
+ * (polygon, rectangle, circle) measured by the backend, a new study area from an outline or a typed centre and
+ * size (its enclosing rectangle is previewed on the map before it is saved), the area's snapshot and scene builds,
+ * observations and the worklist. Undo/redo (Ctrl+Z / Ctrl+Y) covers the drawing and the observation edits.
  */
-import { Box, Circle, MousePointer2, Palette, Pentagon, RectangleHorizontal, Ruler, Square, Trash2 } from '@lucide/vue'
-import type { Map as MlMap } from 'maplibre-gl'
+import { Box, Circle, MousePointer2, Palette, Pentagon, RectangleHorizontal, Redo2, Ruler, Square, Trash2, Undo2 } from '@lucide/vue'
+import type { GeoJSONSource, Map as MlMap } from 'maplibre-gl'
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useTheme } from 'vuetify'
@@ -22,7 +23,8 @@ import AreaLegend from '@/features/study-area/AreaLegend.vue'
 import AreaPanel from '@/features/study-area/AreaPanel.vue'
 import BuildingInspector from '@/features/study-area/BuildingInspector.vue'
 import { attributionFor, useStudyAreaData } from '@/features/study-area/data'
-import { createAreaDraw, type AreaDraw, type DrawColors } from '@/features/study-area/draw'
+import type { AreaProposal } from '@/features/study-area/api'
+import { createAreaDraw, toDrawn, type AreaDraw, type DrawColors } from '@/features/study-area/draw'
 import { drawKind, geometryBounds, validationInput, type DrawnFeature } from '@/features/study-area/geometry'
 import { useStudyAreaStore, type DrawTool } from '@/features/study-area/store'
 import { useUiStore } from '@/stores/ui'
@@ -74,6 +76,7 @@ function onReady(m: MlMap): void {
   draw = createAreaDraw(m, colors(), {
     finish: (id, feature, drawn) => {
       void measure(id, feature)
+      record(drawn ? 'draw' : 'edit')
       if (!drawn) return
       store.tab = 'draw'
       // leave the drawing mode after Terra Draw has finished its own clean-up, then select the new outline
@@ -85,11 +88,86 @@ function onReady(m: MlMap): void {
     },
     select: (id) => (store.selectedShape = id),
     deselect: () => (store.selectedShape = null),
-    deleted: (ids) => store.removeShapes(ids),
+    deleted: (ids) => {
+      store.removeShapes(ids)
+      record('delete')
+    },
   })
-  // outlines of an earlier visit are not restored (not saved in the prototype)
+  // outlines of an earlier visit are not restored (they live in Terra Draw, which starts empty)
   store.removeShapes(store.shapes.map((s) => s.id))
   draw.setTool(store.tool)
+  shot = []
+  addPreviewLayers(m)
+}
+
+// ------------------------------------------------------------------ undo/redo of the drawing (A1)
+type Shot = ReturnType<AreaDraw['snapshot']>
+let shot: Shot = []
+let restoring = false
+
+/** a finished, edited or deleted outline: one step on the screen's undo stack */
+function record(label: string): void {
+  if (!draw || restoring) return
+  const before = shot
+  const after = draw.snapshot()
+  if (JSON.stringify(before) === JSON.stringify(after)) return
+  shot = after
+  store.history.push({ label, undo: () => restore(before), redo: () => restore(after) })
+}
+function restore(features: Shot): void {
+  if (!draw) return
+  restoring = true
+  try {
+    draw.restore(features)
+    shot = draw.snapshot()
+  } finally {
+    restoring = false
+  }
+  const ids = new Set(features.map((f) => String(f.id)))
+  store.removeShapes(store.shapes.filter((x) => !ids.has(x.id)).map((x) => x.id))
+  for (const f of features) void measure(String(f.id), toDrawn(f))
+}
+
+// ------------------------------------------------------------------ map preview: proposed rectangle, drawn outline
+const proposal = shallowRef<AreaProposal | null>(null)
+const PREVIEW = 'area-preview'
+
+function previewFeatures() {
+  const f: { type: 'Feature'; geometry: { type: 'Polygon'; coordinates: unknown }; properties: { kind: string } }[] = []
+  const p = proposal.value
+  if (p?.clip_box) f.push({ type: 'Feature', geometry: { type: 'Polygon', coordinates: p.clip_box.coordinates }, properties: { kind: 'clip' } })
+  if (p?.receiver_box) f.push({ type: 'Feature', geometry: { type: 'Polygon', coordinates: p.receiver_box.coordinates }, properties: { kind: 'rectangle' } })
+  const outline = d.area.value?.drawn_outline
+  if (outline) f.push({ type: 'Feature', geometry: { type: 'Polygon', coordinates: outline.coordinates }, properties: { kind: 'outline' } })
+  return { type: 'FeatureCollection' as const, features: f }
+}
+function addPreviewLayers(m: MlMap): void {
+  const add = () => {
+    if (m.getSource(PREVIEW)) return
+    const c = colors()
+    m.addSource(PREVIEW, { type: 'geojson', data: previewFeatures() as never })
+    m.addLayer({ id: `${PREVIEW}-fill`, type: 'fill', source: PREVIEW, filter: ['==', ['get', 'kind'], 'rectangle'], paint: { 'fill-color': c.accent, 'fill-opacity': 0.06 } })
+    m.addLayer({ id: `${PREVIEW}-line`, type: 'line', source: PREVIEW, paint: { 'line-color': ['match', ['get', 'kind'], 'outline', c.ink, c.accent], 'line-width': ['match', ['get', 'kind'], 'rectangle', 2, 1.2], 'line-dasharray': ['match', ['get', 'kind'], 'clip', ['literal', [2, 2]], ['literal', [1, 0]]], 'line-opacity': ['match', ['get', 'kind'], 'clip', 0.6, 0.9] } })
+  }
+  if (m.isStyleLoaded()) add()
+  else m.once('load', add)
+}
+function updatePreview(): void {
+  const src = map.value?.getSource(PREVIEW) as GeoJSONSource | undefined
+  src?.setData(previewFeatures() as never)
+}
+watch([proposal, () => d.area.value?.drawn_outline], updatePreview)
+function onPreview(p: AreaProposal | null): void {
+  proposal.value = p
+  const r = p?.receiver_box?.coordinates?.[0] as number[][] | undefined
+  if (!r?.length || !map.value || !p?.valid) return
+  const lons = r.map((q) => q[0]!)
+  const lats = r.map((q) => q[1]!)
+  const bounds = map.value.getBounds()
+  // bring the proposed rectangle into view only when it is outside the current view
+  if (!bounds.contains([Math.min(...lons), Math.min(...lats)]) || !bounds.contains([Math.max(...lons), Math.max(...lats)])) {
+    map.value.fitBounds([[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]], { padding: 80, duration: 300, maxZoom: 16 })
+  }
 }
 
 watch(() => store.tool, (tool) => draw?.setTool(tool))
@@ -140,6 +218,8 @@ const shortcuts: Shortcut[] = [
   ...tools.map((tool) => ({ keys: tool.key.toLowerCase(), run: () => setTool(tool.id) })),
   { keys: 'delete, backspace', when: () => !!store.selectedShape, run: removeSelected },
   { keys: 'escape', run: () => setTool('select') },
+  { keys: 'ctrl+z', run: () => void store.history.undo() },
+  { keys: 'ctrl+y, ctrl+shift+z', run: () => void store.history.redo() },
   { keys: '[', run: () => ui.togglePanel('study-area', 'left') },
   { keys: ']', run: () => ui.togglePanel('study-area', 'right') },
 ]
@@ -196,6 +276,8 @@ const categoryCounts = computed<Record<string, number> | undefined>(() => {
         <v-btn icon size="small" variant="text" :disabled="!store.selectedShape" :aria-label="t('studyArea.tools.delete')" :title="`${t('studyArea.tools.delete')} (Delete)`" @click="removeSelected">
           <Trash2 :size="16" />
         </v-btn>
+        <v-btn icon size="small" variant="text" :disabled="!store.history.canUndo.value" :aria-label="t('studyArea.undo')" :title="`${t('studyArea.undo')} (Ctrl+Z)`" data-testid="toolbar-undo" @click="store.history.undo()"><Undo2 :size="16" /></v-btn>
+        <v-btn icon size="small" variant="text" :disabled="!store.history.canRedo.value" :aria-label="t('studyArea.redo')" :title="`${t('studyArea.redo')} (Ctrl+Y)`" data-testid="toolbar-redo" @click="store.history.redo()"><Redo2 :size="16" /></v-btn>
         <div class="tw:flex-1" />
       </div>
     </Teleport>
@@ -211,7 +293,7 @@ const categoryCounts = computed<Record<string, number> | undefined>(() => {
 
     <WorkspaceLayout screen="study-area" :bottom="false">
       <template #start>
-        <AreaPanel @focus-building="focusBuilding" @select-shape="selectShape" @remove-shape="removeShape" @clear-shapes="clearShapes" />
+        <AreaPanel @focus-building="focusBuilding" @select-shape="selectShape" @remove-shape="removeShape" @clear-shapes="clearShapes" @preview="onPreview" />
       </template>
 
       <StudioMap

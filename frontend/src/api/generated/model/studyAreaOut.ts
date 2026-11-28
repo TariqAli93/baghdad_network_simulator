@@ -12,7 +12,11 @@ export interface StudyAreaOut {
   center_lon: number;
   /** receivers plus the building margin, WGS84, 16 points per side */
   clip_box: GeoJsonPolygon;
+  /** UTC time the studio created the area (None: configured by hand) */
+  created_in_studio?: string | null;
   description: string;
+  /** the outline drawn when the area was created: shown only, never used to mask results (the whole receiver box is simulated) */
+  drawn_outline?: GeoJsonPolygon | null;
   margin_m: number;
   name: string;
   primary_variant: string | null;
@@ -23,5 +27,7 @@ export interface StudyAreaOut {
   research_dataset: boolean;
   role: string;
   snapshot: string;
+  /** the area's OpenStreetMap snapshot is stored in data/raw/osm */
+  snapshot_present?: boolean;
   variants: string[];
 }

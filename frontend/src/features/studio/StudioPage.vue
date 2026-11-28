@@ -1,24 +1,18 @@
 <script setup lang="ts">
-import {
-  Box,
-  Copy,
-  Crosshair,
-  MousePointer2,
-  Move,
-  Play,
-  Redo2,
-  RotateCcw,
-  Ruler,
-  Square,
-  TowerControl,
-  Undo2,
-} from '@lucide/vue'
-import { computed, ref, watch } from 'vue'
+/**
+ * The Simulation Studio (Phase 3): edit an experiment configuration on the map and in its panels, save it through
+ * the core (with conflict detection and drafts), see results as you edit (evaluated by the backend from the path-gain
+ * cache when every trace exists, else stale or "not simulated"), and simulate (a job; progress and the finished run
+ * through the event stream). Nothing scientific is computed here.
+ */
+import { Box, Copy, Crosshair, MousePointer2, Move, Play, Ruler, Square, TowerControl } from '@lucide/vue'
+import { useQueryClient } from '@tanstack/vue-query'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { getListJobsQueryKey, useCreateJob } from '@/api/generated/jobs/jobs'
+import { onStreamEvent } from '@/api/events'
+import { getListJobsQueryKey, useListJobs } from '@/api/generated/jobs/jobs'
 import type { Job } from '@/api/generated/model'
-import { ApiError } from '@/api/http'
 import ClassificationBadge from '@/components/ClassificationBadge.vue'
 import Qty from '@/components/Qty.vue'
 import ToolbarSelect from '@/components/ToolbarSelect.vue'
@@ -28,19 +22,26 @@ import { useScreenActive } from '@/composables/screen'
 import { useShortcuts } from '@/composables/shortcuts'
 import { scaleFor, useRasterImage } from '@/features/map/raster'
 import StudioMap, { type MapTool, type StationMarker } from '@/features/map/StudioMap.vue'
+import ConflictDialog from '@/features/studio/ConflictDialog.vue'
+import { cellAt, useGrid, useStudioData, type GridSource } from '@/features/studio/data'
+import { ACTIVE_JOB, provideDesign } from '@/features/studio/design'
+import ExperimentBar from '@/features/studio/ExperimentBar.vue'
 import InspectorPanel from '@/features/studio/InspectorPanel.vue'
+import { provideLifecycle } from '@/features/studio/lifecycle'
 import MapLegend from '@/features/studio/MapLegend.vue'
 import NetworkPanel from '@/features/studio/NetworkPanel.vue'
-import ResultsDrawer from '@/features/studio/ResultsDrawer.vue'
-import { cellAt, useGrid, useStudioData } from '@/features/studio/data'
 import { usePlacement } from '@/features/studio/placement'
-import { useStudioStore } from '@/features/studio/store'
+import ResultsDrawer from '@/features/studio/ResultsDrawer.vue'
+import ResultState from '@/features/studio/ResultState.vue'
+import SimulateDialog from '@/features/studio/SimulateDialog.vue'
+import { bearings, onCarrier, useStudioStore } from '@/features/studio/store'
 import { useUiStore } from '@/stores/ui'
-import { useQueryClient } from '@tanstack/vue-query'
 
 const { t } = useI18n()
 const ui = useUiStore()
 const studio = useStudioStore()
+const design = provideDesign()
+const life = provideLifecycle()
 const d = useStudioData()
 const queryClient = useQueryClient()
 const active = useScreenActive()
@@ -48,108 +49,113 @@ const active = useScreenActive()
 const cursor = ref<{ lon: number; lat: number } | null>(null)
 const mapRef = ref<InstanceType<typeof StudioMap> | null>(null)
 const ctx = ref<{ lon: number; lat: number; x: number; y: number } | null>(null)
+const measured = ref<number | null>(null)
+const runDialog = ref(false)
+const snack = ref<{ text: string; error?: boolean } | null>(null)
 
 function copyCoordinates(): void {
   if (!ctx.value) return
   void navigator.clipboard?.writeText(`${ctx.value.lat.toFixed(6)}, ${ctx.value.lon.toFixed(6)}`)
   ctx.value = null
 }
-const measured = ref<number | null>(null)
-const runDialog = ref(false)
-const snack = ref<{ text: string; error?: boolean } | null>(null)
 
-// ------------------------------------------------------------------ result layer of the shown carrier
-const layers = computed(() => d.runCarrier.value?.layers ?? [])
+// ------------------------------------------------------------------ the experiment's newest job (event-driven list)
+const jobs = useListJobs({ limit: 20 })
+const job = computed<Job | null>(() => (jobs.data.value ?? []).find((j) => j.experiment?.id === studio.experimentId) ?? null)
+const runningJob = computed(() => (job.value && ACTIVE_JOB.has(job.value.state) ? job.value : null))
+const started = ref<string | null>(null)
+const stop = onStreamEvent((e) => {
+  if (e.topic !== 'job' || e.type !== 'job.state') return
+  const p = e.payload as { to?: string; output_run?: string | null; experiment_id?: string | null; error?: string | null }
+  if (p.experiment_id !== studio.experimentId) return
+  if (p.to === 'completed') {
+    design.refresh() // the run's traces are cached now
+    if (p.output_run && e.entity_id === started.value) {
+      // show the run it wrote as soon as it is listed
+      void queryClient.invalidateQueries({ queryKey: ['api', 'v1', 'runs'] })
+      studio.runId = p.output_run
+      studio.view = 'run'
+      snack.value = { text: t('studio.run.completed', { run: p.output_run }) }
+    }
+  } else if (p.to === 'failed' && e.entity_id === started.value) snack.value = { text: t('studio.run.failed', { error: p.error ?? '' }), error: true }
+  else if (p.to === 'cancelled' && e.entity_id === started.value) snack.value = { text: t('studio.run.cancelled') }
+})
+onBeforeUnmount(stop)
+
+function onStarted(j: Job, known: boolean): void {
+  started.value = j.job_id
+  snack.value = { text: known ? t('studio.run.already') : j.state === 'queued' ? t('studio.run.queued') : t('studio.run.started') }
+  void queryClient.invalidateQueries({ queryKey: getListJobsQueryKey() })
+}
+
+// ------------------------------------------------------------------ result of the shown carrier
+const kind = computed(() => design.kind(runningJob.value))
+const source = computed<GridSource | null>(() => {
+  if (studio.view === 'run') return d.runId.value ? { kind: 'run', id: d.runId.value } : null
+  return design.shown.value ? { kind: 'evaluation', id: design.shown.value.evaluation_id } : null
+})
+const stale = computed(() => studio.view === 'design' && !!design.shown.value && !design.current.value)
+const layers = computed(() => (studio.view === 'run' ? (d.runCarrier.value?.layers ?? []) : (design.shown.value?.layers ?? [])))
 const layerName = computed(() => (layers.value.includes(studio.layer) ? studio.layer : null))
-const grid = useGrid(d.runId, computed(() => studio.carrier), layerName)
+const grid = useGrid(source, computed(() => studio.carrier), layerName)
 const layerSpec = computed(() => d.presentation.data.value?.layers.find((l) => l.name === layerName.value || (layerName.value === 'serving_station' && l.name === 'serving_site')))
 const scale = computed(() => (grid.data.value && d.presentation.data.value ? scaleFor(layerSpec.value, grid.data.value.meta, d.presentation.data.value, studio.rangeMode) : null))
+const opacity = computed(() => (stale.value ? studio.rasterOpacity * 0.45 : studio.rasterOpacity))
 const raster = useRasterImage(
   computed(() => grid.data.value ?? null),
   scale,
   computed(() => d.presentation.data.value?.colormaps.sequential_bad ?? '#e9e8e3'),
-  computed(() => studio.rasterOpacity),
+  opacity,
 )
-const rasterLayer = computed(() =>
-  raster.url.value && grid.data.value ? { url: raster.url.value, corners: grid.data.value.meta.corners_wgs84 as [number, number][], opacity: studio.rasterOpacity } : null,
-)
+const rasterLayer = computed(() => (raster.url.value && grid.data.value ? { url: raster.url.value, corners: grid.data.value.meta.corners_wgs84 as [number, number][], opacity: opacity.value } : null))
+const classification = computed(() => (studio.view === 'run' ? (d.run.data.value?.classification ?? null) : (design.validation.value?.classification ?? null)))
 
 // ------------------------------------------------------------------ stations on the map
 const scenarioColor = computed(() => {
   const colors = (d.presentation.data.value?.scenario_colors ?? {}) as Record<string, string>
   const c = d.carriers.value.find((x) => x.id === studio.carrier)
-  return colors[c?.preset ?? c?.id ?? ''] ?? colors[studio.carrier ?? ''] ?? '#4146c8'
+  return colors[c?.preset ?? c?.id ?? ''] ?? '#4146c8'
 })
 const markers = computed<StationMarker[]>(() => {
   const siteColors = d.presentation.data.value?.site_colors ?? ['#2a6f97']
-  return studio.stations.map((s, i) => {
-    const own = s.carriers.find((c) => c.carrier_id === studio.carrier)
-    const on = s.enabled && !!own?.enabled
-    const v = s.carriers_mode === 'explicit' ? own : { ...s.values, enabled: true }
-    // bearings of the (possibly edited) working copy: sector 1 bearing + k·360°/n, as the station record defines them
-    const sectors = on && v && v.pattern !== 'iso' ? Array.from({ length: v.sectors }, (_, k) => ({ bearingDeg: (v.azimuth_deg + (360 * k) / v.sectors) % 360, color: scenarioColor.value })) : []
-    return { id: s.station_id, label: s.station_id, lon: s.lon, lat: s.lat, enabled: on, hypothetical: s.mount !== 'rooftop', sectors: studio.showSectors ? sectors : [], color: siteColors[i % siteColors.length]! }
+  return studio.stations.flatMap((s, i) => {
+    const p = studio.position(s)
+    if (!p) return []
+    const v = studio.carrier ? onCarrier(s, studio.carrier) : null
+    const sectors = v && studio.showSectors ? bearings(v).map((b) => ({ bearingDeg: b, color: scenarioColor.value })) : []
+    return [{ id: s.station_id, label: s.station_id, lon: p[0], lat: p[1], enabled: !!v, hypothetical: s.mount !== 'rooftop', sectors, color: siteColors[i % siteColors.length]! }]
   })
 })
 
-// ------------------------------------------------------------------ inspection
+// ------------------------------------------------------------------ inspection, placement
 const cell = computed(() => (grid.data.value && studio.inspectAt ? cellAt(grid.data.value.meta, studio.inspectAt.lon, studio.inspectAt.lat) : null))
-
 function onInspect(lon: number, lat: number): void {
+  studio.select(null)
   studio.inspectAt = { lon, lat }
-  studio.selected = null
 }
-
-function onBuilding(id: string | null): void {
-  studio.selectedBuilding = id
-}
-
-// placing and moving go through the core (roof snapping, the template's values, the core's refusals)
 const placement = usePlacement()
 watch(raster.error, (e) => e && (snack.value = { text: `${t('studio.results.rasterFailed')} (${e})`, error: true }))
 watch(placement.message, (m) => {
   if (m) snack.value = { text: m, error: true }
   placement.message.value = null
 })
-
+watch(life.message, (m) => {
+  if (m) snack.value = { text: t(m.text, m.params ?? {}), error: m.error }
+  life.message.value = null
+})
 async function onAdd(lon: number, lat: number): Promise<void> {
-  if (await placement.add(lon, lat, d.selectedCarriers.value.map((c) => c.id))) studio.tool = 'select'
+  if (await placement.add(lon, lat)) studio.tool = 'select'
 }
-
 async function onMoved(id: string, lon: number, lat: number): Promise<void> {
-  // a refused move leaves the station where it was: put its marker back
   if (!(await placement.move(id, lon, lat))) mapRef.value?.syncMarkers()
 }
-
-/** keyboard alternatives to pointer-only map actions: act at the map centre (crosshair shown while focused) */
+/** keyboard alternatives to pointer-only map actions: act at the map centre */
 function centre(): { lon: number; lat: number } | null {
   const c = mapRef.value?.map?.getCenter()
   return c ? { lon: c.lng, lat: c.lat } : null
 }
 
-// ------------------------------------------------------------------ run
-const createJob = useCreateJob()
-function startRun(): void {
-  const carriers = d.selectedCarriers.value.map((c) => c.id)
-  if (!studio.experimentId || !carriers.length) return
-  const before = new Set((queryClient.getQueryData<Job[]>(getListJobsQueryKey({ limit: 20 })) ?? []).map((j) => j.job_id))
-  createJob.mutate(
-    { data: { experiment_id: studio.experimentId, carriers, kind: 'workspace_run' } },
-    {
-      // the job is queued (202); its progress and the new run arrive through the server's events
-      onSuccess: (job) => {
-        runDialog.value = false
-        const known = before.has(job.job_id) // the same configuration is already queued or running
-        snack.value = { text: known ? t('studio.run.already') : job.state === 'queued' ? t('studio.run.queued') : t('studio.run.started') }
-        void queryClient.invalidateQueries({ queryKey: getListJobsQueryKey() })
-      },
-      onError: (e) => {
-        runDialog.value = false
-        snack.value = { text: e instanceof ApiError ? e.message : String((e as Error).message), error: true }
-      },
-    },
-  )
-}
+const canSimulate = computed(() => !!studio.config && studio.selectedCarriers.length > 0 && studio.stations.some((s) => s.enabled) && !design.errors.value.length)
 
 // ------------------------------------------------------------------ keyboard and commands
 const tools: { id: MapTool; key: string; icon: typeof MousePointer2 }[] = [
@@ -166,24 +172,25 @@ useShortcuts([
   { keys: 'p', run: () => (studio.view3d = !studio.view3d) },
   { keys: 'shift+a', run: () => { const c = centre(); if (c) void onAdd(c.lon, c.lat) } },
   { keys: 'i', run: () => { const c = centre(); if (c) onInspect(c.lon, c.lat) } },
-  { keys: 'escape', run: () => ((studio.tool = 'select'), (studio.inspectAt = null)) },
-  { keys: 'delete, backspace', when: () => !!studio.selected, run: () => studio.remove(studio.selected!) },
+  { keys: 'escape', run: () => ((studio.tool = 'select'), (studio.inspectAt = null), studio.select(null)) },
+  { keys: 'delete, backspace', when: () => studio.selected.length > 0, run: () => studio.removeSelected() },
   { keys: 'ctrl+z', run: () => studio.undo() },
   { keys: 'ctrl+y, ctrl+shift+z', run: () => studio.redo() },
-  { keys: 'ctrl+enter', run: () => (runDialog.value = true) },
-  { keys: 'ctrl+s', inInputs: true, run: () => (snack.value = { text: t('studio.editedNote') }) },
+  { keys: 'ctrl+enter', when: () => canSimulate.value, run: () => (runDialog.value = true) },
+  { keys: 'ctrl+s', inInputs: true, run: () => void life.save() },
   { keys: '[', run: () => ui.togglePanel('studio', 'left') },
   { keys: ']', run: () => ui.togglePanel('studio', 'right') },
   { keys: 'b', run: () => ui.togglePanel('studio', 'bottom') },
-  ...[1, 2, 3, 4, 5].map((n) => ({ keys: `digit${n}`, run: () => { const c = d.selectedCarriers.value[n - 1]; if (c) studio.carrier = c.id } })),
+  ...[1, 2, 3, 4, 5].map((n) => ({ keys: `digit${n}`, run: () => { const c = studio.selectedCarriers[n - 1]; if (c) studio.carrier = c.id } })),
 ])
 provideCommands(() => [
   ...tools.map((tool) => ({ id: `tool-${tool.id}`, label: t(`studio.tools.${tool.id}`), hint: tool.key, icon: tool.icon, run: () => (studio.tool = tool.id) })),
   { id: 'view3d', label: t('studio.view.toggle'), hint: 'P', icon: Box, run: () => (studio.view3d = !studio.view3d) },
   { id: 'add-centre', label: t('studio.keyboard.addCentre'), hint: 'Shift+A', icon: TowerControl, run: () => { const c = centre(); if (c) void onAdd(c.lon, c.lat) } },
   { id: 'inspect-centre', label: t('studio.keyboard.inspectCentre'), hint: 'I', icon: Crosshair, run: () => { const c = centre(); if (c) onInspect(c.lon, c.lat) } },
-  { id: 'run', label: t('studio.run.title'), hint: 'Ctrl+Enter', icon: Play, run: () => (runDialog.value = true) },
-  ...d.selectedCarriers.value.map((c, i) => ({ id: `carrier-${c.id}`, label: `${t('studio.carrier')}: ${(c.frequency_hz / 1e9).toFixed(2)} GHz`, hint: String(i + 1), icon: Crosshair, run: () => (studio.carrier = c.id) })),
+  { id: 'save', label: t('studio.lifecycle.save'), hint: 'Ctrl+S', icon: Copy, run: () => void life.save() },
+  { id: 'run', label: t('studio.run.title'), hint: 'Ctrl+Enter', icon: Play, run: () => (runDialog.value = canSimulate.value) },
+  ...studio.selectedCarriers.map((c, i) => ({ id: `carrier-${c.id}`, label: `${t('studio.carrier')}: ${(c.frequency_hz / 1e9).toFixed(2)} GHz`, hint: String(i + 1), icon: Crosshair, run: () => (studio.carrier = c.id) })),
 ])
 
 const hint = computed(() => (studio.tool === 'add' || studio.tool === 'move' || studio.tool === 'measure' ? t(`studio.hint.${studio.tool}`) : null))
@@ -195,34 +202,17 @@ const attribution = computed(() => (d.variant.value.includes('3d_globfp') ? '© 
   <div class="tw:h-full">
     <Teleport v-if="active" to="#screen-toolbar" defer>
       <div class="tw:flex tw:min-w-0 tw:flex-1 tw:items-center tw:gap-2">
-        <ToolbarSelect
-          v-model="studio.experimentId"
-          :options="d.areaExperiments.value.map((e) => ({ value: e.experiment_id, title: e.name, subtitle: `${e.enabled_stations} · ${e.profile} · ${e.runs}` }))"
-          :label="t('studio.experiment')"
-          :placeholder="t('studio.noExperiment')"
-          max-width="15rem"
-          compact
-        />
-        <v-tooltip v-if="studio.edited" :text="t('studio.editedNote')" max-width="360">
-          <template #activator="{ props }">
-            <v-chip v-bind="props" color="warning" size="small" class="tw:shrink-0">{{ t('studio.edited') }}</v-chip>
-          </template>
-        </v-tooltip>
-        <div class="tw:flex tw:shrink-0 tw:items-center">
-          <v-btn icon size="small" variant="text" :disabled="!studio.past.length" :aria-label="t('studio.undo')" :title="`${t('studio.undo')} (Ctrl+Z)`" @click="studio.undo()"><Undo2 :size="16" /></v-btn>
-          <v-btn icon size="small" variant="text" :disabled="!studio.future.length" :aria-label="t('studio.redo')" :title="`${t('studio.redo')} (Ctrl+Y)`" @click="studio.redo()"><Redo2 :size="16" /></v-btn>
-          <v-btn v-if="studio.edited" icon size="small" variant="text" :aria-label="t('studio.revert')" :title="t('studio.revert')" @click="studio.revert()"><RotateCcw :size="15" /></v-btn>
-        </div>
+        <ExperimentBar :experiments="d.areaExperiments.value" />
         <v-divider vertical class="tw:my-2" />
         <v-btn-toggle v-model="studio.tool" mandatory :aria-label="t('studio.tools.label')" class="tw:shrink-0">
-          <v-btn v-for="tool in tools" :key="tool.id" :value="tool.id" :title="`${t(`studio.tools.${tool.id}`)} (${tool.key})`" :aria-label="t(`studio.tools.${tool.id}`)" min-width="32" height="28">
+          <v-btn v-for="tool in tools" :key="tool.id" :value="tool.id" :title="`${t(`studio.tools.${tool.id}`)} (${tool.key})`" :aria-label="t(`studio.tools.${tool.id}`)" min-width="32" height="28" :data-testid="`tool-${tool.id}`">
             <component :is="tool.icon" :size="15" />
           </v-btn>
         </v-btn-toggle>
         <v-divider vertical class="tw:my-2" />
         <div class="tw:flex tw:min-w-0 tw:items-center tw:gap-1 tw:overflow-x-auto" role="radiogroup" :aria-label="t('studio.carrier')">
           <button
-            v-for="(c, i) in d.selectedCarriers.value"
+            v-for="(c, i) in studio.selectedCarriers"
             :key="c.id"
             type="button"
             role="radio"
@@ -231,6 +221,7 @@ const attribution = computed(() => (d.variant.value.includes('3d_globfp') ? '© 
             :class="{ 'band--on': studio.carrier === c.id }"
             :style="{ '--band': (d.presentation.data.value?.scenario_colors as Record<string, string> | undefined)?.[c.preset ?? c.id] ?? '#888' }"
             :title="`${c.label ?? c.id} · ${i + 1}`"
+            :data-carrier="c.id"
             @click="studio.carrier = c.id"
           >
             <span class="band__swatch" aria-hidden="true" />
@@ -251,7 +242,7 @@ const attribution = computed(() => (d.variant.value.includes('3d_globfp') ? '© 
           <v-btn :value="true" min-width="34" height="28" :title="`${t('studio.view.3d')} (P)`"><Box :size="14" /></v-btn>
         </v-btn-toggle>
         <div class="tw:flex-1" />
-        <v-btn color="primary" :prepend-icon="Play" :disabled="!studio.experimentId || !d.selectedCarriers.value.length" class="tw:shrink-0" @click="runDialog = true">
+        <v-btn color="primary" :prepend-icon="Play" :disabled="!canSimulate" class="tw:shrink-0" :title="design.errors.value.length ? t('studio.run.blocked') : `${t('studio.run.button')} (Ctrl+Enter)`" data-testid="simulate" @click="runDialog = true">
           {{ t('studio.run.button') }}
         </v-btn>
       </div>
@@ -263,7 +254,7 @@ const attribution = computed(() => (d.variant.value.includes('3d_globfp') ? '© 
         <bdi dir="ltr" class="num mono">{{ cursor.lat.toFixed(5) }}°N {{ cursor.lon.toFixed(5) }}°E</bdi>
       </span>
       <span v-if="measured !== null" class="tw:text-accent"><Qty :value="measured.toFixed(1)" unit="m" /></span>
-      <span v-if="d.run.data.value" class="tw:truncate">
+      <span v-if="studio.view === 'run' && d.run.data.value" class="tw:truncate">
         {{ t('studio.results.from') }} <bdi dir="ltr" class="mono">{{ d.run.data.value.run_id }}</bdi>
       </span>
     </Teleport>
@@ -284,17 +275,18 @@ const attribution = computed(() => (d.variant.value.includes('3d_globfp') ? '© 
         :view3d="studio.view3d"
         :raster="rasterLayer"
         :stations="markers"
-        :selected-station="studio.selected"
+        :selected-station="studio.primary"
+        :selected-stations="studio.selected"
         :selected-building="studio.selectedBuilding"
         :beamwidth-deg="d.presentation.data.value?.antenna.half_power_beamwidth_deg ?? null"
         :tool="studio.tool"
         :attribution="attribution"
         :cell-outline="cell?.outline ?? null"
-        @station="(id) => ((studio.selected = id), (studio.inspectAt = null), (studio.selectedBuilding = null))"
+        @station="(id, additive) => studio.select(id, additive ? 'toggle' : 'replace')"
         @station-moved="onMoved"
         @add="onAdd"
         @inspect="onInspect"
-        @building="onBuilding"
+        @building="(id) => (studio.selectedBuilding = id)"
         @cursor="(p) => (cursor = p)"
         @measure="(m) => (measured = m)"
         @context="(lon, lat, x, y) => (ctx = { lon, lat, x, y })"
@@ -309,34 +301,32 @@ const attribution = computed(() => (d.variant.value.includes('3d_globfp') ? '© 
         </v-list>
       </v-menu>
 
-      <div class="overlay overlay--top tw:pointer-events-none tw:absolute tw:inset-x-3 tw:top-3 tw:flex tw:items-start tw:gap-2">
-        <div v-if="d.run.data.value" class="tw:pointer-events-auto tw:flex tw:items-center tw:gap-2 tw:rounded-panel tw:border tw:border-line tw:bg-surface/95 tw:px-2 tw:py-1 tw:text-2xs">
-          <ClassificationBadge :result="d.run.data.value.classification.result" :label="d.run.data.value.classification.label" />
-          <span class="tw:text-ink-3">{{ d.run.data.value.profile?.name ?? '' }}</span>
+      <div class="overlay tw:pointer-events-none tw:absolute tw:inset-x-3 tw:top-3 tw:flex tw:flex-wrap tw:items-start tw:gap-2">
+        <ResultState v-if="studio.view === 'design'" class="tw:pointer-events-auto" :kind="kind" :job="runningJob" />
+        <div v-else class="tw:pointer-events-auto tw:rounded-panel tw:border tw:border-line tw:bg-surface/95 tw:px-2 tw:py-1 tw:text-2xs">
+          {{ t('studio.result.run') }} · <bdi dir="ltr" class="mono">{{ d.runId.value }}</bdi>
+          <button type="button" class="tw:ms-2 tw:underline" @click="studio.view = 'design'">{{ t('studio.result.showDesign') }}</button>
         </div>
-        <div v-if="studio.edited" class="tw:pointer-events-auto tw:rounded-panel tw:border tw:border-stale/50 tw:bg-surface/95 tw:px-2 tw:py-1 tw:text-2xs tw:text-stale">{{ t('studio.results.stale') }}</div>
+        <div v-if="classification" class="tw:pointer-events-auto tw:flex tw:items-center tw:gap-2 tw:rounded-panel tw:border tw:border-line tw:bg-surface/95 tw:px-2 tw:py-1 tw:text-2xs">
+          <ClassificationBadge :result="classification.result" :label="classification.label" />
+        </div>
+        <div v-if="life.draft.value" class="tw:pointer-events-auto tw:flex tw:items-center tw:gap-2 tw:rounded-panel tw:border tw:border-stale/50 tw:bg-surface/95 tw:px-2 tw:py-1 tw:text-2xs" role="alert" data-testid="draft-banner">
+          <span>{{ t('studio.draft.found', { time: life.draft.value.updated_at.slice(0, 19).replace('T', ' ') }) }}</span>
+          <span v-if="life.draftOutdated.value" class="tw:text-stale">{{ t('studio.draft.outdated') }}</span>
+          <v-btn size="x-small" variant="outlined" data-testid="draft-restore" @click="life.restoreDraft()">{{ t('studio.draft.restore') }}</v-btn>
+          <v-btn size="x-small" variant="text" data-testid="draft-discard" @click="life.dropDraft()">{{ t('studio.draft.discard') }}</v-btn>
+        </div>
         <div v-if="hint" class="tw:pointer-events-auto tw:ms-auto tw:me-12 tw:rounded-panel tw:bg-ink tw:px-2.5 tw:py-1 tw:text-2xs tw:text-surface">{{ hint }}</div>
       </div>
       <MapLegend v-if="scale && layerName" class="tw:absolute tw:bottom-3 tw:start-3" :scale="scale" :layer="layerName" :no-path="d.presentation.data.value?.colormaps.sequential_bad ?? '#e9e8e3'" :clamped="raster.clamped.value.low + raster.clamped.value.high > 0" :run-range="studio.rangeMode === 'run'" />
 
-      <template #end><InspectorPanel :cell="cell" :grid="grid.data.value ?? null" /></template>
+      <template #end><InspectorPanel :cell="cell" :grid="grid.data.value ?? null" :source="source" :layers="layers" :stale="stale" /></template>
       <template #bottom><ResultsDrawer /></template>
     </WorkspaceLayout>
 
-    <v-dialog v-model="runDialog" max-width="480">
-      <v-card class="tw:border tw:border-line">
-        <div class="tw:border-b tw:border-line tw:px-4 tw:py-2.5 tw:text-sm tw:font-semibold">{{ t('studio.run.title') }}</div>
-        <v-card-text class="tw:grid tw:gap-3 tw:text-sm">
-          <p>{{ t('studio.run.confirm', { name: d.experiment.data.value?.config.name ?? '', carriers: d.selectedCarriers.value.map((c) => `${ghz(c.frequency_hz)} GHz`).join(', ') }) }}</p>
-          <p v-if="studio.edited" class="tw:text-warn">{{ t('studio.run.needsSave') }}</p>
-        </v-card-text>
-        <v-card-actions class="tw:justify-end tw:gap-2 tw:px-4 tw:pb-3">
-          <v-btn variant="text" @click="runDialog = false">{{ t('common.cancel') }}</v-btn>
-          <v-btn color="primary" :loading="createJob.isPending.value" @click="startRun">{{ t('studio.run.start') }}</v-btn>
-        </v-card-actions>
-      </v-card>
-    </v-dialog>
-    <v-snackbar :model-value="!!snack" :color="snack?.error ? 'error' : undefined" @update:model-value="snack = null">{{ snack?.text }}</v-snackbar>
+    <SimulateDialog v-model:open="runDialog" @started="onStarted" @failed="(m) => (snack = { text: m, error: true })" />
+    <ConflictDialog />
+    <v-snackbar :model-value="!!snack" :color="snack?.error ? 'error' : undefined" data-testid="snack" @update:model-value="snack = null">{{ snack?.text }}</v-snackbar>
   </div>
 </template>
 

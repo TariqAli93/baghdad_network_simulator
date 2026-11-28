@@ -8,7 +8,9 @@
   "buildingsError": "The buildings of this variant could not be loaded.",
   "tabs": {
     "data": "Data quality",
-    "draw": "Drawing"
+    "draw": "Drawing",
+    "dataset": "Data and builds",
+    "observations": "Observations"
   },
   "fill": {
     "label": "Building colour",
@@ -67,14 +69,31 @@
   "observations": {
     "title": "Field observations",
     "none": "This dataset has no observation worklist.",
-    "progress": "{observed} of {listed} listed buildings observed",
-    "required": "The worklist must be complete before the district is fit for research.",
+    "progress": "{observed} of {listed} required buildings observed ({insufficient} with a method their priority does not accept).",
+    "required": "Required priorities: {p}",
     "unmatched": "Rows matching no building",
     "insufficient": "Observations with an insufficient method",
-    "missing": "Still to observe ({n})"
+    "missing": "Still to observe ({n})",
+    "recordedTitle": "Recorded observations",
+    "noneYet": "No observation recorded for this area. Select a building on the map to record one.",
+    "apply": "Apply observations",
+    "applyNote": "Writes a new observation file and builds a new variant from {variant}.",
+    "started": "Building the variant {variant}.",
+    "worklistTitle": "Worklist",
+    "noWorklist": "This area has no configured observation worklist.",
+    "showMissing": "Still needed",
+    "showAll": "All",
+    "state": {
+      "done": "observed",
+      "insufficient": "method not accepted",
+      "missing": "missing"
+    },
+    "findBuilding": "Building id",
+    "findHint": "select a building without the map (for example way/123)",
+    "findGo": "Select"
   },
   "draw": {
-    "note": "Outlines are measured by the local server but not saved. Creating a study area, fetching its buildings and building the scene arrive in phase 3.",
+    "note": "Outlines are measured by the local server and stay in this browser. A study area is created from one (or from a typed centre and size) as its enclosing rectangle.",
     "empty": "Draw a polygon (P), rectangle (R) or circle (C) on the map. The local server measures each finished outline.",
     "shape": "Area {n}",
     "kinds": {
@@ -97,10 +116,7 @@
     "remove": "Remove outline",
     "clear": "Remove all outlines",
     "failed": "The local server could not measure this outline:",
-    "unsupported": "This shape cannot be sent for measurement",
-    "fetch": "Fetch buildings",
-    "build": "Build scene",
-    "save": "Save as study area"
+    "unsupported": "This shape cannot be sent for measurement"
   },
   "inspector": {
     "title": "Inspector",
@@ -132,6 +148,140 @@
   },
   "status": {
     "buildings": "Buildings: {n}",
-    "notSaved": "Drawn outlines are not saved"
+    "notSaved": "Drawn outlines stay in this browser"
+  },
+  "createdInStudio": "Created in the studio on {when}",
+  "undo": "Undo",
+  "redo": "Redo",
+  "undoFailed": "The last step could not be undone or redone (changed elsewhere?)",
+  "issues": {
+    "name_required": "Give the new study area a name.",
+    "name_invalid": "Names are 3 to 48 characters: a lower-case letter, then lower-case letters, digits or underscores.",
+    "name_reserved": "This name is reserved by the studio.",
+    "name_taken": "A study area of this name exists. Existing areas are never changed: create a new one.",
+    "snapshot_name_taken": "An OpenStreetMap snapshot of this name exists (snapshots are never overwritten): choose another name.",
+    "name_has_data": "Scenes or reports of this name exist: choose another name.",
+    "name_used_before": "This name was used by an area created earlier: choose another name.",
+    "invalid_geometry": "The outline is not a valid polygon (for example it crosses itself).",
+    "outside_projection": "The outline is outside the range of a local map frame (polar or across the date line).",
+    "margin_invalid": "The building margin must be between {min_m} and {max_m} m.",
+    "margin_small": "The configured areas keep {configured_m} m of buildings beyond the receivers; a smaller margin leaves out buildings that shadow the edge.",
+    "description_too_long": "The description is limited to {max} characters.",
+    "too_small": "Each side of the simulated rectangle needs at least {min_side_m} m.",
+    "too_large": "The simulated rectangle may have sides up to {max_side_m} m and at most {max_km2} km².",
+    "below_proposed_minimum": "{area_km2} km² is below the proposed minimum of {min_km2} km².",
+    "larger_than_measured": "Trace times and the profiles' ray counts were measured on the 1 km² study area; this area has receivers farther from a site than those measurements covered.",
+    "outline_much_smaller": "The outline covers less than half of the simulated rectangle: the whole rectangle is simulated, the outline is only shown.",
+    "overlaps_area": "Overlaps the study area {area} ({share} % of the new area).",
+    "partial_coverage": "The file has no building near one side of the area's box: if the file was cut smaller than the area, the missing buildings are missing from the scene.",
+    "no_buildings": "The file holds no building with coordinates.",
+    "outside_area": "None of the file's buildings lies in this study area."
+  },
+  "create": {
+    "title": "New study area",
+    "from": "Create from",
+    "fromNumeric": "Centre and size",
+    "fromOutline": "Selected outline",
+    "lat": "Centre latitude (°N)",
+    "lon": "Centre longitude (°E)",
+    "width": "Width (east-west)",
+    "height": "Height (north-south)",
+    "selectOutline": "Draw an outline on the map, or select one in the list above.",
+    "name": "Name",
+    "nameHint": "lower-case letters, digits and _ (for example karrada_north)",
+    "margin": "Building margin",
+    "description": "Description (optional)",
+    "checking": "Checking…",
+    "rectangle": "The simulated area is the enclosing rectangle",
+    "centre": "Centre",
+    "withMargin": "buildings kept {m} m beyond it",
+    "outlineOnly": "The outline is kept for display only; results cover the whole rectangle.",
+    "failed": "The local server could not check this area:",
+    "limits": "Sides {min}–{max} m, at most {km2} km² (provisional limits).",
+    "submit": "Create study area",
+    "writes": "Adds a provisional study area to configs/study_area.yaml (a backup is kept)."
+  },
+  "dataset": {
+    "snapshot": "OpenStreetMap snapshot",
+    "recorded": "Recorded {when}",
+    "immutable": "A snapshot is never overwritten: other data needs a new study area.",
+    "noSnapshot": "This area has no snapshot yet. Import a local OpenStreetMap file, or download the buildings.",
+    "file": "OpenStreetMap file",
+    "format": "File format",
+    "formats": {
+      "overpass_json": "Overpass JSON (.json)",
+      "osm_xml": "OSM XML (.osm)"
+    },
+    "import": "Import file",
+    "fetch": "Download from the Overpass API…",
+    "fetchTitle": "Download from the internet?",
+    "fetchText": "This downloads the buildings of the area's box (with its margin) from the public Overpass API over the internet and stores them as the area's snapshot. It cannot be replaced afterwards.",
+    "fetchConfirm": "Download",
+    "fromOverpass": "Downloaded from the Overpass API",
+    "fromFile": "Imported from the file {name}",
+    "build": "Scene build",
+    "noModel": "OpenStreetMap heights only",
+    "heightModel": "Height model",
+    "seed": "Seed",
+    "modelNote": "A height model fills missing heights with estimates for simulation experiments; they are never observations.",
+    "addFootprints": "Add footprints from {name}",
+    "startBuild": "Build scene",
+    "needSnapshot": "A snapshot is needed first.",
+    "variants": "Built variants",
+    "noVariants": "No scene has been built for this area."
+  },
+  "build": {
+    "states": {
+      "queued": "Queued",
+      "running": "Building…",
+      "completed": "Built",
+      "failed": "Failed",
+      "interrupted": "Interrupted"
+    },
+    "started": "Started {when}",
+    "seconds": "{s} s",
+    "exit": "exit code {code}",
+    "import": {
+      "running": "importing into the studio database",
+      "completed": "imported into the studio database",
+      "failed": "database import failed",
+      "busy": "database import waits for another process",
+      "interrupted": "database import interrupted"
+    },
+    "withObservations": "With {n} observations:"
+  },
+  "observation": {
+    "title": "Observation of this building",
+    "recorded": "Recorded ({status}, revision {rev}).",
+    "status": {
+      "recorded": "not yet applied",
+      "exported": "applied in the latest observation file"
+    },
+    "listed": "On the worklist ({p}): accepted methods {methods}.",
+    "method": "Method",
+    "methods": {
+      "measured": "Measured",
+      "documented": "Documented",
+      "storey_count": "Storey count",
+      "visual_estimate": "Visual estimate"
+    },
+    "recordedAs": {
+      "observed": "Recorded as an observed height.",
+      "estimated": "Recorded as an estimated height (never as a measurement)."
+    },
+    "notAccepted": "This method does not satisfy the building's worklist priority.",
+    "height": "Height",
+    "storeys": "Storeys",
+    "uncertainty": "Uncertainty",
+    "date": "Date",
+    "source": "Source",
+    "sourceHint": "where the value comes from (instrument, document, photo)",
+    "observer": "Observer",
+    "note": "Note",
+    "noPhoto": "Photos cannot be attached yet.",
+    "save": "Record observation",
+    "update": "Save changes",
+    "remove": "Remove",
+    "sceneUnchanged": "The scene's recorded height does not change: apply the observations to build a new variant."
   }
 }
