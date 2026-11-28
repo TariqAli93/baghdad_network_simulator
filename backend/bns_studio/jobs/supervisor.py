@@ -145,7 +145,10 @@ class Supervisor:
         self._committed: dict[str, int] = {}      # committed traces of the last checkpoint, per job
         self._published: dict[str, float] = {}    # time of the last progress event, per job
         self._pending: set[str] = set()           # progress recorded but not yet published (throttled)
-        self._last_adopt = self._last_prune = 0.0
+        # None = never: time.monotonic() counts from boot, so a 0.0 default would hold the first adoption, prune or
+        # progress event back for that long after a reboot
+        self._last_adopt: float | None = None
+        self._last_prune: float | None = None
         self._links: queue.Queue[tuple[str, Path]] = queue.Queue()    # finished runs to import and link
         self._linker: threading.Thread | None = None
         self._link_tried: set[str] = set()        # jobs the sweep has handed to the linker (once per process)
@@ -191,7 +194,7 @@ class Supervisor:
             self.recover()
             self.link_pending()
             self._recovered = True
-        if now - self._last_adopt >= ADOPT_SECONDS:
+        if self._last_adopt is None or now - self._last_adopt >= ADOPT_SECONDS:
             self.adopt()
             self.link_pending()
             self._last_adopt = now
@@ -205,7 +208,7 @@ class Supervisor:
             except Exception:                       # noqa: BLE001 - one job's problem never stops the others
                 log.exception("supervising job %s failed", job_id)
         self.start_next()
-        if now - self._last_prune >= PRUNE_SECONDS:
+        if self._last_prune is None or now - self._last_prune >= PRUNE_SECONDS:
             self.prune()
             self._last_prune = now
 
@@ -384,7 +387,8 @@ class Supervisor:
                         payload={"traces_committed": run.committed, **brief(job)})
             if changed or lines:
                 self._pending.add(job_id)
-            if job_id in self._pending and now - self._published.get(job_id, 0.0) >= PROGRESS_EVENT_SECONDS:
+            last = self._published.get(job_id)
+            if job_id in self._pending and (last is None or now - last >= PROGRESS_EVENT_SECONDS):
                 publish(s, "job", "job.progress", job.id, revision=job.revision,
                         payload={**brief(job), "current": run.current, "evaluating": run.evaluating,
                                  "lines": start + len(lines)})

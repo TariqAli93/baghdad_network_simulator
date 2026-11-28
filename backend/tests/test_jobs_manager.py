@@ -544,3 +544,18 @@ def test_jobs_requests_are_validated_as_before():
     with pytest.raises(RequestError) as e:
         rq.resolve(PROJECT_ROOT, experiment_id=None, experiment=inline, carriers=["lte_1800"], coverage_target=None)
     assert "area" in e.value.details["fields"]
+
+
+def test_jobs_the_first_adoption_and_progress_event_do_not_wait_for_the_uptime(db, mgr, sup, runs, monkeypatch):
+    """time.monotonic() starts near zero at boot: the first adoption and the first progress event happen at once
+    however short the uptime (a 0.0 default held them back for ADOPT_SECONDS / PROGRESS_EVENT_SECONDS)."""
+    monkeypatch.setattr(supmod.time, "monotonic", lambda: 5.0)            # five seconds after a reboot
+    monkeypatch.setattr(supmod, "PROGRESS_EVENT_SECONDS", 3600.0)
+    adopted = []
+    monkeypatch.setattr(sup, "adopt", lambda: adopted.append(1) or [])
+    a, _ = mgr.submit(request("a"))
+    sup.tick()
+    assert adopted == [1]
+    runs.write(runs.started[0], "PROGRESS 1/3 8.0 s")
+    sup.tick()
+    assert [e.type for e in stream(db, a.id)].count("job.progress") == 1
