@@ -1283,3 +1283,24 @@ Record: `docs/web-studio/phase1-prototype.md`, `design-system.md`, screenshots i
   all fixed except the open items listed in `phase1-prototype.md`.
 - Gate: visual approval by the user before production UI work (Phase 3); Phase 2 (backend, database, jobs,
   migration) follows the approval.
+
+## Local Web Studio — revised roadmap (decision of 2026-11-28)
+
+Phase 0 provisionally accepted; Phase 1 accepted as a functional prototype only (visual design not approved). The
+visual approval gate moves to the end: functional phases run in sequence with their technical and scientific
+gates, without stopping for visual approval.
+
+| Phase | Content | Gate |
+|---|---|---|
+| 0 | Audit & scientific baseline | done (provisionally accepted) |
+| 1 | Functional prototype | accepted as prototype |
+| 2 | Backend, SQLite, API, SSE, durable jobs, legacy migration, offline tiles | idempotent migration, integrity, contract tests, job recovery, cancel/resume, reconnect, offline tiles, no data loss |
+| 3 | Complete Simulation Studio | real runs from the interface, same results as the CLI, offline |
+| 4 | Full functional and scientific parity | traceability complete, regression and end-to-end suites, history preserved |
+| 5 | Approved advanced features (A1–A18, GA, 8×8) | documented assumptions, classifications, performance |
+| 6 | Performance and technical optimisation | measured before/after |
+| 7 | Complete UI/UX redesign (`docs/web-studio/deferred-ui-redesign.md`) | **explicit visual approval** |
+| 8 | Final QA, acceptance and release | parity, regression, security, accessibility, UI approval |
+
+Before Phase 2: tag `checkpoint/pre-phase2`, verified backup of the legacy data and a record of the missing
+historical files (`docs/web-studio/data-protection.md`).

@@ -3,7 +3,8 @@
 The successor of the Streamlit application: a Vue 3 interface served by a FastAPI backend on
 `http://127.0.0.1:8600`, in front of the unchanged scientific core (`src/bns`). Branch
 `feature/local-web-studio`; Streamlit (`app/`, port 8501) stays the delivered application until the parity gate
-(Phase 4) is accepted.
+(Phase 4) and the final UI acceptance (Phase 7) are passed. Roadmap: `docs/implementation-plan.md`
+(revised 2026-11-28: functional phases 2–6, redesign 7, release 8).
 
 ```
 Browser (Vue 3, Vuetify + Tailwind, MapLibre)  ──REST /api/v1, binary grids (SSE: phase 2)──►  FastAPI (backend/bns_studio)
@@ -18,6 +19,11 @@ Browser (Vue 3, Vuetify + Tailwind, MapLibre)  ──REST /api/v1, binary grids 
 | `phase0-baseline.md` | starting commit, tests, dependencies, data inventory, the API-to-worker check, performance, contradictions and decisions, risks |
 | `traceability.md` | P1–P18, U1–U7, C1–C7, A1–A18 and the brief's engineering requirements: legacy status and studio phase |
 | `legacy-parity.md` | every capability of the Streamlit pages, and the logic that must move into `bns` first |
+| `design-system.md` | tokens, Vuetify + Tailwind integration, layout, RTL, data display |
+| `phase1-prototype.md` | the Phase 1 prototype, its review and open items |
+| `deferred-ui-redesign.md` | Phase 7 redesign requirements (the Phase 1 visual design is not the production direction) |
+| `data-protection.md` | recovery points, the legacy backup, missing historical files, migration rules |
+| `phase2-backend.md` | database, jobs, events, migration, tiles (Phase 2 record) |
 | `phase0-api-check.json`, `phase0-perf.json` | measured records of Phase 0 |
 
 ## Rules the studio keeps

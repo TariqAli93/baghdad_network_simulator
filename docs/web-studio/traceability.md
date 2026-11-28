@@ -7,7 +7,10 @@ Web Specification v2.1 §1 and §7 (V2.2 not available, `phase0-baseline.md` §2
 Legacy status: **yes** = implemented and tested in the current code, **partial**, **no**. Studio status is
 updated at every phase gate; "planned (Pn)" means not started. Evidence is named, never assumed.
 
-Last update: Phase 1 (prototype, awaiting visual approval), 2026-11-28. "Prototype (P1)" = shown with real data in the Phase 1 prototype; editing there is local and unsaved.
+Roadmap revised 2026-11-28: P5 advanced features, P6 optimisation, **P7 UI/UX redesign** (visual approval), P8
+release; the Phase 1 visual design is a prototype only (`deferred-ui-redesign.md`).
+
+Last update: Phase 2 start, 2026-11-28 (Phase 1: functional prototype accepted). "Prototype (P1)" = shown with real data in the Phase 1 prototype; editing there is local and unsaved.
 
 ## P — project description
 
