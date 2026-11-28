@@ -16,4 +16,6 @@ export interface JobRequest {
   experiment_id?: string | null;
   /** @pattern ^workspace_run$ */
   kind?: string;
+  /** A17: do not start before this ISO time with a zone (at most 7 days ahead). The computer must stay awake and the studio server running until then: a browser cannot keep a computer awake or restart a stopped server. */
+  not_before?: string | null;
 }

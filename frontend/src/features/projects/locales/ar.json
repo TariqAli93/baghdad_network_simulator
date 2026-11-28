@@ -155,7 +155,8 @@
       "cancelled": "ملغى",
       "failed": "فشل",
       "unreadable": "غير مقروء"
-    }
+    },
+    "scheduled": "مجدولة في {date}"
   },
   "status": {
     "title": "حالة البحث",

@@ -68,7 +68,11 @@
     "blocked": "Fix the errors before simulating",
     "allowance": "Retry allowance included: {pct} % of worker attempts failed on this computer.",
     "target": "Coverage target recorded with the run: {pct} %",
-    "commitNote": "Traces are committed one worker at a time: a cancelled run keeps every committed trace."
+    "commitNote": "Traces are committed one worker at a time: a cancelled run keeps every committed trace.",
+    "later": "Start later",
+    "startAt": "Start at (this computer's time)",
+    "schedule": "Schedule",
+    "awake": "The computer must stay awake and the studio server running until then: a browser cannot keep a computer awake or restart a stopped server. A stopped server starts the job when it runs again."
   },
   "panel": {
     "network": "Network",

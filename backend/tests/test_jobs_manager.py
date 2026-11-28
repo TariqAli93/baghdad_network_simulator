@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import json
 import os
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -559,3 +559,46 @@ def test_jobs_the_first_adoption_and_progress_event_do_not_wait_for_the_uptime(d
     runs.write(runs.started[0], "PROGRESS 1/3 8.0 s")
     sup.tick()
     assert [e.type for e in stream(db, a.id)].count("job.progress") == 1
+
+
+def test_jobs_a_scheduled_job_waits_for_its_time(db, mgr, sup, runs, monkeypatch):
+    """A17: a job with not_before starts only once that time has come; an unscheduled job queued later may run
+    first (it does not wait behind a scheduled one)."""
+    clock = {"now": "2026-11-28T20:00:00.000+00:00"}
+    monkeypatch.setattr(supmod, "now_utc", lambda: clock["now"])
+    later, _ = mgr.submit(request("night"), not_before="2026-11-29T01:00:00+03:00")      # 22:00 UTC
+    assert job(db, later.id).not_before == "2026-11-28T22:00:00.000+00:00"            # stored in UTC
+    sup.tick()
+    assert job(db, later.id).state == "queued" and runs.started == []
+    now_job, _ = mgr.submit(request("now"))
+    sup.tick()
+    assert job(db, now_job.id).state == "running" and job(db, later.id).state == "queued"
+    runs.write(runs.started[0], "DONE {}")
+    runs.die(runs.started[0])
+    sup.tick()
+    clock["now"] = "2026-11-28T22:00:00.001+00:00"
+    sup.tick()
+    assert job(db, later.id).state == "running"
+
+
+def test_jobs_a_schedule_is_validated(mgr):
+    with pytest.raises(JobError) as e:
+        mgr.submit(request("bad"), not_before="tomorrow")
+    assert e.value.status == 422
+    with pytest.raises(JobError) as e:
+        mgr.submit(request("naive"), not_before="2026-11-29T01:00:00")                  # no time zone
+    assert e.value.status == 422
+    with pytest.raises(JobError) as e:
+        far = (datetime.now(UTC) + timedelta(days=8)).isoformat()
+        mgr.submit(request("far"), not_before=far)                                       # more than 7 days ahead
+    assert e.value.status == 422
+
+
+def test_jobs_api_schedules_a_job_and_refuses_a_bad_time(api, runs):
+    later = (datetime.now(UTC) + timedelta(hours=6)).isoformat()
+    r = api.post("/api/v1/jobs", json={"experiment_id": "a", "carriers": ["lte_1800"], "not_before": later})
+    assert r.status_code == 202 and r.json()["not_before"].endswith("+00:00") and r.json()["state"] == "queued"
+    api.supervisor.tick()
+    assert api.get(f"/api/v1/jobs/{r.json()['job_id']}").json()["state"] == "queued"
+    bad = api.post("/api/v1/jobs", json={"experiment_id": "b", "carriers": ["lte_1800"], "not_before": "soon"})
+    assert bad.status_code == 422 and bad.json()["error"]["code"] == "invalid_schedule"

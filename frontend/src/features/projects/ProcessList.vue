@@ -41,6 +41,7 @@ function stateClass(state: string): string {
         <span class="num tw:text-2xs">{{ t('job.traces', { done: j.done, total: j.total }) }}</span>
         <span v-if="j.retries" class="num tw:text-2xs">{{ t('job.retries', { n: j.retries }) }}</span>
         <span class="tw:text-2xs tw:text-ink-3">{{ t('projects.processes.started', { date: stamp(j.started_at ?? j.created_at) }) }}</span>
+        <span v-if="j.state === 'queued' && j.not_before" class="tw:text-2xs tw:text-warn" data-testid="process-scheduled">{{ t('projects.processes.scheduled', { date: stamp(j.not_before) }) }}</span>
         <span v-if="j.output_run" class="tw:truncate tw:text-2xs tw:text-ink-3">{{ t('job.output') }}: <bdi dir="ltr" class="mono">{{ j.output_run }}</bdi></span>
         <div class="tw:flex-1" />
         <v-btn v-if="ACTIVE.has(j.state)" size="x-small" variant="outlined" color="error" :disabled="j.state === 'cancelling'" :title="t('job.cancelHint')" data-testid="process-cancel" @click="cancelJob.mutate({ jobId: j.job_id })">

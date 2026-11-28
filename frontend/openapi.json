@@ -5656,6 +5656,18 @@
             "title": "Log Tail",
             "type": "array"
           },
+          "not_before": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "a scheduled job is not started before this time (UTC)",
+            "title": "Not Before"
+          },
           "output_run": {
             "anyOf": [
               {
@@ -5957,6 +5969,19 @@
             "pattern": "^workspace_run$",
             "title": "Kind",
             "type": "string"
+          },
+          "not_before": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A17: do not start before this ISO time with a zone (at most 7 days ahead). The computer must stay awake and the studio server running until then: a browser cannot keep a computer awake or restart a stopped server.",
+            "title": "Not Before"
           }
         },
         "required": [

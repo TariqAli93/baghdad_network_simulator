@@ -155,7 +155,8 @@
       "cancelled": "Cancelled",
       "failed": "Failed",
       "unreadable": "Unreadable"
-    }
+    },
+    "scheduled": "Scheduled for {date}"
   },
   "status": {
     "title": "Research status",

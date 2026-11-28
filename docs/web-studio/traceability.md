@@ -79,7 +79,7 @@ Last update: end of Phase 4, 2026-11-28 (gate: `phase4-parity.md`; Phase 3: `pha
 | A14 | Publication figures: SVG and high-resolution PNG | partial (PNG at 150 dpi) | P4 | done (P4): SVG and high-resolution PNG figures (matplotlib with plotstyle; ECharts SVG export on screen) |
 | A15 | Dark mode | no | P1 | prototype (P1): light, dark, system |
 | A16 | Storage management, safe cleanup | no | P5 | planned |
-| A17 | Scheduled local jobs (sleep/shutdown limits stated) | no | P5 | planned |
+| A17 | Scheduled local jobs (sleep/shutdown limits stated) | no | P5 | done (P5): a job may be scheduled up to 7 days ahead (jobs.not_before); the Simulate dialog states that the computer must stay awake and the server running; a stopped server starts it when it runs again |
 | A18 | Sync extension boundary and change journal (no server) | no | P2 (journal), boundary only | done (P2): append-only change journal |
 
 ## Engineering requirements of the brief (§§4–20)

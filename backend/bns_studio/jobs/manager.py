@@ -16,7 +16,7 @@ import threading
 import time
 from collections import defaultdict
 from collections.abc import Callable
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -64,6 +64,25 @@ def seconds_between(start: str | None, end: str | None = None) -> float | None:
         return max((b - a).total_seconds(), 0.0)
     except ValueError:
         return None
+
+
+SCHEDULE_DAYS = 7
+
+
+def schedule_time(value: str | None) -> str | None:
+    """A job's not-before time in the table's format (UTC, milliseconds); refused (422) when it is not an ISO time
+    with a zone or lies more than SCHEDULE_DAYS ahead. A past time means as soon as possible."""
+    if value is None or value == "":
+        return None
+    try:
+        t = datetime.fromisoformat(str(value))
+    except ValueError as exc:
+        raise JobError(422, "invalid_schedule", f"Not an ISO date and time: {value!r}") from exc
+    if t.tzinfo is None:
+        raise JobError(422, "invalid_schedule", "The start time needs a time zone (for example +03:00)")
+    if t - datetime.now(UTC) > timedelta(days=SCHEDULE_DAYS):
+        raise JobError(422, "invalid_schedule", f"A job can be scheduled at most {SCHEDULE_DAYS} days ahead")
+    return t.astimezone(UTC).isoformat(timespec="milliseconds")
 
 
 def normalise_utc(value: str | None) -> str | None:
@@ -115,17 +134,21 @@ class JobManager:
     # ------------------------------------------------------------------ submission
 
     def submit(self, request: dict, idempotency_key: str | None = None, *,
-               resumed_from: str | None = None) -> tuple[Job, bool]:
+               resumed_from: str | None = None, not_before: str | None = None) -> tuple[Job, bool]:
         """(job, created). The same idempotency key returns its job (a different input under it is refused); a
-        queued or running job with the same input hash is returned instead of a duplicate."""
+        queued or running job with the same input hash is returned instead of a duplicate. `not_before` (A17): an
+        ISO time with a zone, at most SCHEDULE_DAYS ahead; the job is not started before it (the schedule is not
+        part of the input)."""
         digest = rq.input_hash(request)
+        schedule = schedule_time(not_before)
         with self._submit:
             try:
-                return self._submit_once(request, digest, idempotency_key, resumed_from)
+                return self._submit_once(request, digest, idempotency_key, resumed_from, schedule)
             except IntegrityError:                  # another process inserted the same key first
-                return self._submit_once(request, digest, idempotency_key, resumed_from)
+                return self._submit_once(request, digest, idempotency_key, resumed_from, schedule)
 
-    def _submit_once(self, request: dict, digest: str, key: str | None, resumed_from: str | None) -> tuple[Job, bool]:
+    def _submit_once(self, request: dict, digest: str, key: str | None, resumed_from: str | None,
+                     not_before: str | None = None) -> tuple[Job, bool]:
         with self.db.session() as s:
             if key:
                 existing = s.scalar(select(Job).where(Job.idempotency_key == key))
@@ -142,7 +165,8 @@ class JobManager:
             legacy_id = (request.get("experiment") or {}).get("experiment_id") or request.get("experiment_id")
             job = Job(kind=request.get("kind", rq.KIND), state=st.QUEUED, request=request, input_hash=digest,
                       idempotency_key=key, legacy_experiment_id=legacy_id,
-                      experiment_id=self._experiment_row(s, legacy_id), resumed_from=resumed_from)
+                      experiment_id=self._experiment_row(s, legacy_id), resumed_from=resumed_from,
+                      not_before=not_before)
             s.add(job)
             s.flush()
             payload = {"from": None, "to": st.QUEUED, **({"resumed_from": resumed_from} if resumed_from else {})}
@@ -270,6 +294,7 @@ class JobManager:
             "input_hash": j.input_hash, "resumed_from": j.resumed_from, "resumed_by": resumed_by,
             "resumable": j.state in st.RESUMABLE and rq.complete(request) and resumed_by is None,
             "legacy_folder": j.legacy_folder, "pid": j.pid, "owner": j.owner, "created_at": j.created_at,
+            "not_before": j.not_before,
             "started_at": j.started_at, "finished_at": j.finished_at, "heartbeat_at": j.heartbeat_at,
             "cancel_requested_at": j.cancel_requested_at, "revision": j.revision, "checkpoints": checkpoints,
         }

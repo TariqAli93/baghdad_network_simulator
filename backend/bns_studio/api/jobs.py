@@ -33,6 +33,9 @@ class JobRequest(BaseModel):
     experiment: dict | None = Field(None, description="an unsaved configuration, as bns.app.experiments writes it")
     carriers: list[str] = Field(..., min_length=1)
     coverage_target: float | None = Field(None, gt=0, le=1)
+    not_before: str | None = Field(None, max_length=40, description=(
+        "A17: do not start before this ISO time with a zone (at most 7 days ahead). The computer must stay awake and "
+        "the studio server running until then: a browser cannot keep a computer awake or restart a stopped server."))
 
 
 class JobCheckpoint(BaseModel):
@@ -73,6 +76,7 @@ class Job(BaseModel):
     pid: int | None
     owner: str | None = Field(description="the server instance supervising the job")
     created_at: str
+    not_before: str | None = Field(None, description="a scheduled job is not started before this time (UTC)")
     started_at: str | None
     finished_at: str | None
     heartbeat_at: str | None
@@ -140,7 +144,7 @@ def create_job(body: JobRequest, request: Request,
         stored = rq.resolve(request.app.state.settings.root, experiment_id=body.experiment_id,
                             experiment=body.experiment, carriers=body.carriers,
                             coverage_target=body.coverage_target, kind=body.kind)
-        job, _ = m.submit(stored, idempotency_key)
+        job, _ = m.submit(stored, idempotency_key, not_before=body.not_before)
     except (JobError, RequestError) as exc:
         raise _api_error(exc) from exc
     return _one(m, job)

@@ -43,7 +43,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import psutil
-from sqlalchemy import delete, func, select, text, update
+from sqlalchemy import delete, func, or_, select, text, update
 from sqlalchemy.exc import OperationalError
 
 from bns.app import control
@@ -80,6 +80,11 @@ def relative(root: Path, folder: Path) -> str:
         return Path(folder).resolve().relative_to(Path(root).resolve()).as_posix()
     except ValueError:
         return Path(folder).as_posix()
+
+
+def now_utc() -> str:
+    """The time scheduled jobs are compared with (the table's format)."""
+    return utcnow()
 
 
 def server_holding(db) -> dict | None:
@@ -248,7 +253,9 @@ class Supervisor:
         with self.db.session() as s:
             if s.scalar(select(func.count()).select_from(Job).where(Job.state.in_(st.LIVE))):
                 return None
-            job_id = s.scalar(select(Job.id).where(Job.state == st.QUEUED).order_by(Job.created_at, Job.id).limit(1))
+            due = or_(Job.not_before.is_(None), Job.not_before <= now_utc())     # scheduled jobs wait (A17)
+            job_id = s.scalar(select(Job.id).where(Job.state == st.QUEUED, due).order_by(Job.created_at, Job.id)
+                              .limit(1))
         if job_id is None:
             return None
         if wr.active(self.root) is not None:        # a run this table does not know yet (adopted soon)

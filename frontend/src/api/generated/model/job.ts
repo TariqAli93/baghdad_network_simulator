@@ -38,6 +38,8 @@ export interface Job {
   /** the run's state folder (outputs/app_runs/workspace/<id>) */
   legacy_folder: string | null;
   log_tail: string[];
+  /** a scheduled job is not started before this time (UTC) */
+  not_before?: string | null;
   /** the run folder written by a completed job */
   output_run: string | null;
   /** the server instance supervising the job */

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { Job } from '@/api/generated/model'
-import { jobRequest, progressView, refusalText, retryAllowance } from '@/features/studio/actions'
+import { jobRequest, progressView, refusalText, retryAllowance, scheduleIso } from '@/features/studio/actions'
 
 const job = (over: Partial<Job>): Job =>
   ({
@@ -55,5 +55,17 @@ describe('studio run control', () => {
       expect(refusalText(code, {}).key).toBe(`studio.reopen.refused.${code}`)
     expect(refusalText('something_new', {}).key).toBe('studio.reopen.refused.other')
     expect(refusalText(null, { a: 1 })).toEqual({ key: 'studio.reopen.refused.other', values: { a: 1 } })
+  })
+})
+
+describe('scheduling a run (A17)', () => {
+  it('turns the local start time into an ISO time in UTC and adds it to the job request', () => {
+    const iso = scheduleIso('2026-11-29T01:00')
+    expect(iso).toBe(new Date('2026-11-29T01:00').toISOString())
+    expect(iso?.endsWith('Z')).toBe(true)
+    expect(scheduleIso('')).toBeNull()
+    expect(scheduleIso('not a time')).toBeNull()
+    expect(jobRequest('e', ['lte_1800'], 0.95, iso).not_before).toBe(iso)
+    expect('not_before' in jobRequest('e', ['lte_1800'], 0.95, null)).toBe(false)
   })
 })

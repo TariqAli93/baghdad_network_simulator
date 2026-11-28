@@ -33,11 +33,19 @@ import { ApiError } from '@/api/http'
 import { clone, useStudioStore, type CarrierRecord, type ExperimentConfig, type StationRecord } from '@/features/studio/store'
 
 /** the job a Simulate or a Run again queues: the selected carriers (or the shown one) and the run's coverage target */
-export function jobRequest(experimentId: string, carriers: string[], coverageTarget: number | null | undefined): JobRequest {
+export function jobRequest(experimentId: string, carriers: string[], coverageTarget: number | null | undefined, notBefore?: string | null): JobRequest {
   const body: JobRequest = { kind: 'workspace_run', experiment_id: experimentId, carriers: [...carriers] }
   // the target a run records (the research baseline's, from the backend); never invented here
   if (typeof coverageTarget === 'number' && Number.isFinite(coverageTarget)) body.coverage_target = coverageTarget
+  if (notBefore) body.not_before = notBefore
   return body
+}
+
+/** A17: a <input type="datetime-local"> value (the browser's local time) as an ISO time in UTC, or null */
+export function scheduleIso(local: string | null | undefined): string | null {
+  if (!local) return null
+  const t = new Date(local)
+  return Number.isFinite(t.getTime()) ? t.toISOString() : null
 }
 
 /** the retry allowance of the estimate, as a percentage (the share of failed worker attempts, capped like the core) */
