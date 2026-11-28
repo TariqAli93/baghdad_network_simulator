@@ -29,16 +29,32 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 def _numbers(a, b, path: str, out: list[str]) -> int:
-    """Compare every number of two JSON values (same structure); returns how many were compared."""
+    """Compare every number of two JSON values; a key or list length present on one side only is a mismatch
+    (nothing is skipped silently); returns how many numbers were compared."""
     if isinstance(a, dict) and isinstance(b, dict):
+        for k in sorted(a.keys() ^ b.keys()):
+            out.append(f"{path}.{k}: only {'recorded' if k in a else 'today'}")
         return sum(_numbers(a[k], b[k], f"{path}.{k}", out) for k in a.keys() & b.keys())
-    if isinstance(a, list) and isinstance(b, list) and len(a) == len(b):
+    if isinstance(a, list) and isinstance(b, list):
+        if len(a) != len(b):
+            out.append(f"{path}: {len(a)} recorded items vs {len(b)} today")
+            return 0
         return sum(_numbers(x, y, f"{path}[{i}]", out) for i, (x, y) in enumerate(zip(a, b, strict=True)))
     if isinstance(a, (int, float)) and isinstance(b, (int, float)) and not isinstance(a, bool):
         if not (a == b or (isinstance(a, float) and isinstance(b, float) and math.isnan(a) and math.isnan(b))):
             out.append(f"{path}: {a} vs {b}")
         return 1
     return 0
+
+
+# summary fields today's run record writes that runs recorded before them lack (record format, not values)
+FIELDS_ADDED = {"other_carriers": "836d031 (mixed-generation networks)",
+                "transmitting_stations": "836d031 (mixed-generation networks)"}
+
+
+def _structural(message: str) -> bool:
+    """A key or list present on one side only (not a differing value)."""
+    return message.endswith(("only today", "only recorded")) or " recorded items vs " in message
 
 
 def check_run(run, tmp_root: Path) -> dict:
@@ -120,7 +136,11 @@ def main() -> int:
               "arrays_compared": sum(r["arrays"] for r in compared),
               "arrays_differing": sum(len(r["arrays_differing"]) for r in compared),
               "summary_values_compared": sum(r["summary_values"] for r in compared),
-              "summary_mismatches": sum(len(r["summary_mismatches"]) for r in compared)}
+              "summary_value_mismatches": sum(1 for r in compared for m in r["summary_mismatches"]
+                                              if not _structural(m)),
+              "summary_fields_only_on_one_side": sum(1 for r in compared for m in r["summary_mismatches"]
+                                                     if _structural(m)),
+              "fields_added_since": FIELDS_ADDED}
     commit = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "--short", "HEAD"], capture_output=True,
                             text=True, check=False).stdout.strip()
     record = {"check": "phase 4: scientific regression of workspace runs (evaluation today vs recorded)",

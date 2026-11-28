@@ -1,8 +1,8 @@
 {
  "check": "phase 4: scientific regression of workspace runs (evaluation today vs recorded)",
  "rule": "compared only when today's code rebuilds the recorded job keys exactly and every trace is cached; written to a temporary root, never to outputs/runs",
- "recorded_utc": "2026-11-28T11:35:29.856469+00:00",
- "commit": "d692042",
+ "recorded_utc": "2026-11-28T21:39:57.066788+00:00",
+ "commit": "48d60db",
  "python": "3.13.9",
  "platform": "Windows-11-10.0.26300-SP0",
  "totals": {
@@ -13,7 +13,12 @@
   "arrays_compared": 637,
   "arrays_differing": 0,
   "summary_values_compared": 1665,
-  "summary_mismatches": 0
+  "summary_value_mismatches": 0,
+  "summary_fields_only_on_one_side": 20,
+  "fields_added_since": {
+   "other_carriers": "836d031 (mixed-generation networks)",
+   "transmitting_stations": "836d031 (mixed-generation networks)"
+  }
  },
  "runs": {
   "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T054056Z": {
@@ -234,7 +239,18 @@
     "generation_6g_sinr_db"
    ],
    "summary_values": 190,
-   "summary_mismatches": []
+   "summary_mismatches": [
+    "results.nr_3500.network.other_carriers: only today",
+    "results.nr_3500.network.transmitting_stations: only today",
+    "results.nr_28000.network.other_carriers: only today",
+    "results.nr_28000.network.transmitting_stations: only today",
+    "results.c6g_15000.network.other_carriers: only today",
+    "results.c6g_15000.network.transmitting_stations: only today",
+    "results.lte_1800.network.other_carriers: only today",
+    "results.lte_1800.network.transmitting_stations: only today",
+    "results.c6g_8000.network.other_carriers: only today",
+    "results.c6g_8000.network.transmitting_stations: only today"
+   ]
   },
   "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-standard-1sites-ws-20261127T152310Z": {
    "status": "compared",
@@ -251,7 +267,10 @@
     "generation_6g_sinr_db"
    ],
    "summary_values": 38,
-   "summary_mismatches": []
+   "summary_mismatches": [
+    "results.c6g_15000.network.other_carriers: only today",
+    "results.c6g_15000.network.transmitting_stations: only today"
+   ]
   },
   "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-2sites-ws-20261127T150920Z": {
    "status": "compared",
@@ -268,7 +287,10 @@
     "generation_6g_sinr_db"
    ],
    "summary_values": 55,
-   "summary_mismatches": []
+   "summary_mismatches": [
+    "results.c6g_8000.network.other_carriers: only today",
+    "results.c6g_8000.network.transmitting_stations: only today"
+   ]
   },
   "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-2sites-ws-20261127T150723Z": {
    "status": "compared",
@@ -292,7 +314,12 @@
     "generation_6g_sinr_db"
    ],
    "summary_values": 110,
-   "summary_mismatches": []
+   "summary_mismatches": [
+    "results.nr_3500.network.other_carriers: only today",
+    "results.nr_3500.network.transmitting_stations: only today",
+    "results.c6g_8000.f8000b100.network.other_carriers: only today",
+    "results.c6g_8000.f8000b100.network.transmitting_stations: only today"
+   ]
   },
   "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-standard-2sites-ws-20261127T150254Z": {
    "status": "compared",
@@ -309,7 +336,10 @@
     "generation_6g_sinr_db"
    ],
    "summary_values": 55,
-   "summary_mismatches": []
+   "summary_mismatches": [
+    "results.c6g_8000.network.other_carriers: only today",
+    "results.c6g_8000.network.transmitting_stations: only today"
+   ]
   }
  }
 }

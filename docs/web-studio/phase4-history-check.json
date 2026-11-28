@@ -1,7 +1,7 @@
 {
  "check": "phase 4: history preserved (read-only)",
- "recorded_utc": "2026-11-28T06:58:34.210655+00:00",
- "commit": "e216335",
+ "recorded_utc": "2026-11-28T21:35:50.237311+00:00",
+ "commit": "48d60db",
  "python": "3.13.9",
  "platform": "Windows-11-10.0.26300-SP0",
  "legacy_files": {
@@ -32,7 +32,7 @@
  "database": {
   "first": {
    "state": "completed",
-   "seconds": 4.47,
+   "seconds": 9.18,
    "imported": {
     "project": 3,
     "study_area": 3,
@@ -59,7 +59,7 @@
   },
   "second": {
    "state": "completed",
-   "seconds": 1.5,
+   "seconds": 3.16,
    "imported": 0,
    "conflicts": 0,
    "errors": 0

@@ -1,5 +1,8 @@
 """Phase 4 gate evidence, "history preserved" (read-only): nothing in the repository is written.
 
+Independence: summary values are read from summary.json by this tool and arrays from network.npz with numpy,
+never through the functions the API uses (bns.app.results), so the API is not compared with itself.
+
 1. Legacy files: every file of the verified Phase 2 backup (outputs/studio/backups/legacy-*.manifest.json, SHA-256
    per file) is still present with the same bytes, or the difference is listed: changed, missing, or new since
    (new files are classified: test runs of the studio's gates, new experiments, cache entries, ...).
@@ -80,6 +83,20 @@ def legacy_files() -> dict:
             "new_by_kind": dict(Counter(kind(r) for r in new)), "new_other": [r for r in new if kind(r) == "other"]}
 
 
+def recorded_values(folder: Path, kind: str, carrier: str) -> dict:
+    """A carrier's recorded network values straight from the run's summary.json (independent of the code the API
+    uses): results[carrier].network for a multi-site run, .final for a site plan, the result itself otherwise."""
+    try:
+        r = json.loads((folder / "summary.json").read_text(encoding="utf-8"))["results"][carrier]
+    except (OSError, KeyError, TypeError, ValueError):
+        return {}
+    if kind == "multi_site":
+        return r.get("network") or {}
+    if kind == "site_plan":
+        return r.get("final") or {}
+    return r
+
+
 def runs_through_the_api() -> dict:
     from fastapi.testclient import TestClient
 
@@ -108,10 +125,7 @@ def runs_through_the_api() -> dict:
                 recorded_arrays = {k: z[k] for k in z.files}
             for carrier in detail.get("carriers") or []:
                 key = carrier["id"]
-                try:
-                    recorded = run.scenario_summary(key) or {}
-                except (KeyError, TypeError):
-                    recorded = {}
+                recorded = recorded_values(run.path, run.kind, key)     # summary.json read here, not by bns
                 for name, value in (carrier.get("network") or {}).items():
                     want = recorded.get(name)
                     numeric = isinstance(value, (int, float)) and not isinstance(value, bool)
