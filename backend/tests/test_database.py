@@ -44,7 +44,7 @@ def _experiment(s, legacy_id="exp-1") -> Experiment:
 
 
 def test_the_schema_is_created_once_and_sound(db):
-    assert dbe.current_revision(db) == dbe.head_revision() == "0001"
+    assert dbe.current_revision(db) == dbe.head_revision() == "0002"
     again = upgrade(db)
     assert again["from"] == again["to"] and again["backup"] is None          # idempotent
     report = integrity(db)
@@ -167,7 +167,7 @@ def test_uuid7_is_time_ordered_and_valid():
 
 def test_the_application_migrates_its_database_at_start(client, settings):
     body = client.get("/api/v1/health").json()
-    assert body["database"] == {"revision": "0001", "journal_mode": "wal"}
+    assert body["database"] == {"revision": "0002", "journal_mode": "wal"}
     assert settings.database_path.exists()
 
 
@@ -181,3 +181,45 @@ def test_events_are_recorded_with_the_change(db):
         assert last_seq(s) == 1 and [x.type for x in since(s, 0)] == ["updated"]
         assert s.execute(text("SELECT COUNT(*) FROM change_journal")).scalar() == 1
         assert s.execute(text("SELECT action FROM audit_log")).scalar() == "update"
+
+
+def test_revision_0002_keeps_every_row_while_rebuilding_buildings(tmp_path):
+    """Upgrade a populated 0001 database: buildings rebuilt (new key with the piece number), history and R*Tree
+    rows kept (no cascade), the delete trigger recreated, foreign keys on again afterwards."""
+    from alembic import command
+    d = Database(tmp_path / "old.sqlite")
+    cfg = dbe._alembic_config(f"sqlite:///{d.path.as_posix()}")
+    with d.engine.connect() as conn:
+        cfg.attributes["connection"] = conn
+        command.upgrade(cfg, "0001")
+        conn.commit()
+        conn.exec_driver_sql("INSERT INTO projects (id, name, description, created_at, updated_at, revision) "
+                             "VALUES ('p', 'P', '', 't', 't', 1)")
+        conn.exec_driver_sql("INSERT INTO study_areas (id, project_id, name, role, approved, geometry_geojson, "
+                             "shape_kind, shape_params, local_crs, center_lat, center_lon, area_m2, margin_m, source, "
+                             "created_at, revision) VALUES ('a', 'p', 'a', '', 0, '{}', 'rectangle', '{}', 'x', 0, 0, "
+                             "1, 0, 'config', 't', 1)")
+        conn.exec_driver_sql("INSERT INTO scene_builds (id, study_area_id, variant, scene_path, building_count, "
+                             "created_at) VALUES ('s', 'a', 'osm', 'x', 1, 't')")
+        conn.exec_driver_sql("INSERT INTO buildings (id, uuid, scene_build_id, building_key, footprint_geojson, "
+                             "height_category, display_category) VALUES (7, 'u', 's', 'way/1', '{}', 'observed', "
+                             "'observed')")
+        conn.exec_driver_sql("INSERT INTO building_height_history (id, building_id, category, alternatives, warnings, "
+                             "origin, note, recorded_at) VALUES ('h', 7, 'observed', '[]', '[]', 'import', '', 't')")
+        conn.exec_driver_sql("INSERT INTO buildings_rtree VALUES (7, 44.40, 44.41, 33.32, 33.33)")
+        conn.commit()
+    report = upgrade(d)
+    assert report["from"] == "0001" and report["to"] == "0002" and report["backup"]
+    with d.engine.connect() as conn:
+        assert conn.exec_driver_sql("SELECT COUNT(*) FROM building_height_history").scalar() == 1
+        assert conn.exec_driver_sql("SELECT piece FROM buildings WHERE id = 7").scalar() == 0
+        assert conn.exec_driver_sql("PRAGMA foreign_keys").scalar() == 1
+        # two pieces of one building id are now possible
+        conn.exec_driver_sql("INSERT INTO buildings (uuid, scene_build_id, building_key, piece, footprint_geojson, "
+                             "height_category, display_category) VALUES ('u2', 's', 'way/1', 1, '{}', 'observed', "
+                             "'observed')")
+        conn.exec_driver_sql("DELETE FROM buildings WHERE id = 7")
+        assert conn.exec_driver_sql("SELECT COUNT(*) FROM buildings_rtree").scalar() == 0   # trigger recreated
+        conn.commit()
+    assert integrity(d)["foreign_key_violations"] == []
+    d.dispose()

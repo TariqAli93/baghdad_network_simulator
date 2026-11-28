@@ -135,6 +135,9 @@ class Building(Base):
     uuid: Mapped[str] = mapped_column(String(36), unique=True, default=uuid7)
     scene_build_id: Mapped[str] = mapped_column(ForeignKey("scene_builds.id", ondelete="CASCADE"), index=True)
     building_key: Mapped[str] = mapped_column(String(128))              # bns building_id (way/123, 3d_globfp/…)
+    # a building id can stand for several footprints (pieces of one OSM multipolygon share the id): 0, 1, …
+    piece: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    structure_tags: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)   # recorded OSM tags (untouched)
     footprint_geojson: Mapped[dict[str, Any]] = mapped_column(JSON)
     footprint_area_m2: Mapped[float | None] = mapped_column(Float)
     height_m: Mapped[float | None] = mapped_column(Float)
@@ -142,7 +145,7 @@ class Building(Base):
     height_source: Mapped[str | None] = mapped_column(Text)
     display_category: Mapped[str] = mapped_column(String(16))          # adds "synthetic" (model:*)
     excluded_kind: Mapped[str | None] = mapped_column(String(32))      # monument, memorial, artwork
-    __table_args__ = (UniqueConstraint("scene_build_id", "building_key"),)
+    __table_args__ = (UniqueConstraint("scene_build_id", "building_key", "piece"),)
 
 
 class BuildingHeightHistory(Base):
@@ -157,6 +160,10 @@ class BuildingHeightHistory(Base):
     uncertainty_m: Mapped[float | None] = mapped_column(Float)
     alternatives: Mapped[list[Any]] = mapped_column(JSON, default=list)
     warnings: Mapped[list[Any]] = mapped_column(JSON, default=list)
+    # the untouched original values (CLAUDE.md: every height keeps them): OSM tags as downloaded, conflict flag
+    original_height_tag: Mapped[str | None] = mapped_column(Text)
+    original_levels_tag: Mapped[str | None] = mapped_column(Text)
+    height_conflict: Mapped[bool | None] = mapped_column(Boolean)
     origin: Mapped[str] = mapped_column(String(16))                    # import | user | observation
     note: Mapped[str] = mapped_column(Text, default="")
     recorded_at: Mapped[str] = _created()
@@ -542,6 +549,7 @@ class RoadmapStage(Base):
     ordinal: Mapped[int] = mapped_column(Integer)
     stage: Mapped[str] = mapped_column(String(32))
     title: Mapped[str] = mapped_column(Text)
+    purpose: Mapped[str | None] = mapped_column(Text)
     period: Mapped[str | None] = mapped_column(String(64))
     items: Mapped[list[Any]] = mapped_column(JSON, default=list)
     linked_metrics: Mapped[list[Any]] = mapped_column(JSON, default=list)
@@ -555,6 +563,7 @@ class Reference(Base):
     title: Mapped[str] = mapped_column(Text)
     url: Mapped[str | None] = mapped_column(Text)
     clause: Mapped[str | None] = mapped_column(Text)
+    licence: Mapped[str | None] = mapped_column(Text)
     checked: Mapped[str | None] = mapped_column(Text)
 
 

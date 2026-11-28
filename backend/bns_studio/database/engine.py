@@ -98,9 +98,20 @@ def upgrade(db: Database, backup_dir: Path | None = None) -> dict:
         backup = str(database_backup(db.path, backup_dir or db.path.parent / "backups"))
     if before != head:
         cfg = _alembic_config(f"sqlite:///{db.path.as_posix()}")
-        with db.engine.begin() as conn:
-            cfg.attributes["connection"] = conn
-            command.upgrade(cfg, "head")
+        with db.engine.connect() as conn:
+            # foreign keys off while tables are rebuilt (SQLite batch migrations: a dropped and recreated table
+            # would otherwise cascade deletes into the tables that reference it), checked before the commit
+            conn.exec_driver_sql("PRAGMA foreign_keys=OFF")
+            try:
+                cfg.attributes["connection"] = conn
+                command.upgrade(cfg, "head")
+                violations = conn.exec_driver_sql("PRAGMA foreign_key_check").fetchall()
+                if violations:
+                    conn.rollback()
+                    raise RuntimeError(f"migration left foreign key violations: {violations[:5]}")
+                conn.commit()
+            finally:
+                conn.exec_driver_sql("PRAGMA foreign_keys=ON")
     return {"from": before, "to": head, "backup": backup}
 
 
