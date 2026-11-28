@@ -219,11 +219,11 @@ research, and are kept (nothing is deleted); the experiments the e2e tests creat
 | Gate item | Evidence | Status |
 |---|---|---|
 | Real runs from the interface | Playwright clicks Simulate on a new experiment needing 3 preview traces; job followed through the event stream to completion and its run shown (32.1 s and 70.1 s, one with a retried worker crash) | met |
-| Same results as the CLI | the same request through `scripts/run_workspace.py --request`: network.npz 20 of 20 arrays bit-identical, summary, job keys and classification identical (two runs); evaluation from the cache bit-identical to the saved demonstration run for 5 carriers; studio scene build byte-identical to the CLI build | met |
+| Same results as the CLI | the same request through `scripts/run_workspace.py --request`, which reused the Vue run's three traces from the path-gain cache (0 to trace, by design: same job keys), so the comparison covers the evaluation and the run record, the traces themselves being the same files: network.npz 20 of 20 arrays bit-identical, summary, job keys and classification identical (two runs); evaluation from the cache bit-identical to the saved demonstration run for 5 carriers; studio scene build byte-identical to the CLI build | met |
 | Offline | `offline.spec.ts`: every request outside the studio's origin refused, all seven screens load, basemap by range requests (in the 29-test run) | met |
 | Scientific integrity | every number from `bns` (evaluation, validation, classification, placement, preview through the core's link budget); the preview labelled approximate and never a result; two core defects found and fixed test-first (`move` dropped a station's carriers; shadowing count missed lines dipping below a roof) | met |
 
 Checks run (development PC, 2026-11-28): `uv run pytest` 920 passed (the three wall-clock budget tests run alone:
 `uv run pytest -m perf`, 3 passed), `uv run ruff check backend` clean; frontend `pnpm typecheck` and `pnpm lint`
-clean, `pnpm test` 106 passed, `vite build` ok, Playwright 29 passed, 2 skipped (the opt-in real-run gate and the
+clean, `pnpm test` 106 passed (108 after the event-stream follow-up `a7c6b2a`), `vite build` ok, Playwright 29 passed, 2 skipped (the opt-in real-run gate and the
 temporary-root write flow, both run separately as recorded above).
