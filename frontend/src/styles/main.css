@@ -69,6 +69,34 @@
     cursor: default;
   }
 
+  /* without Preflight, browsers indent and space these; the studio sets its own spacing with utilities */
+  dl,
+  dd,
+  ul,
+  ol,
+  figure,
+  blockquote {
+    margin: 0;
+  }
+
+  ul,
+  ol {
+    padding: 0;
+    list-style: none;
+  }
+
+  /* technical quantities: tabular digits, never mirrored (wrapped in <bdi dir="ltr"> by <Qty>) */
+  .num {
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: 'tnum';
+  }
+
+  /* identifiers, coordinates, logs (in this layer so size utilities such as tw:text-2xs still apply) */
+  .mono {
+    font-family: var(--font-mono);
+    font-size: 0.95em;
+  }
+
   ::selection {
     background: rgb(var(--v-theme-primary) / 0.28);
   }
@@ -99,17 +127,6 @@ body {
 
 html[lang='ar'] body {
   font-family: 'IBM Plex Sans Arabic', 'IBM Plex Sans', system-ui, sans-serif;
-}
-
-/* technical quantities: tabular digits, never mirrored (wrapped in <bdi dir="ltr"> by <Qty>) */
-.num {
-  font-variant-numeric: tabular-nums;
-  font-feature-settings: 'tnum';
-}
-
-.mono {
-  font-family: var(--font-mono);
-  font-size: 0.95em;
 }
 
 /* visible keyboard focus everywhere, never on mouse clicks */

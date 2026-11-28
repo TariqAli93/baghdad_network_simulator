@@ -2,9 +2,9 @@ import { expect, test, type Page } from '@playwright/test'
 
 const SCREENS = ['/projects', '/study-area', '/studio', '/planning', '/analysis/comparison', '/analysis/validation', '/roadmap', '/reports']
 
+// before any page script runs (the studio rewrites its own preferences while it is open)
 async function setLanguage(page: Page, lang: 'ar' | 'en'): Promise<void> {
-  await page.goto('/projects')
-  await page.evaluate((l) => localStorage.setItem('bns-studio.ui.v1', JSON.stringify({ lang: l })), lang)
+  await page.addInitScript((l) => localStorage.setItem('bns-studio.ui.v1', JSON.stringify({ lang: l })), lang)
 }
 
 for (const lang of ['ar', 'en'] as const) {

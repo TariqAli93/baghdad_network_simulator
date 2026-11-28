@@ -303,8 +303,9 @@ onMounted(() => {
     },
     center: (saved?.center ?? [44.4085, 33.328]) as LngLatLike,
     zoom: saved?.zoom ?? 15,
-    pitch: saved?.pitch ?? 0,
-    bearing: saved?.bearing ?? 0,
+    // a 2D map never reopens tilted from a saved 3D session
+    pitch: props.view3d ? (saved?.pitch ?? 58) : 0,
+    bearing: props.view3d ? (saved?.bearing ?? 0) : 0,
     maxPitch: 70,
     attributionControl: false,
     dragRotate: true,

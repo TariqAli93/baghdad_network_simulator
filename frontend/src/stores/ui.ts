@@ -67,8 +67,13 @@ export const useUiStore = defineStore('ui', () => {
   for (const [screen, p] of Object.entries(savedPanels)) {
     panels[screen] = { ...structuredClone(defaults), ...p } as Record<PanelId, PanelState>
   }
-  function panel(screen: string, id: PanelId): PanelState {
-    if (!panels[screen]) panels[screen] = structuredClone(defaults)
+  /** a screen may ask for its own initial sizes (used until the user resizes) */
+  function panel(screen: string, id: PanelId, initial?: Partial<Record<PanelId, number>>): PanelState {
+    if (!panels[screen]) {
+      const p = structuredClone(defaults)
+      for (const [k, v] of Object.entries(initial ?? {})) p[k as PanelId].size = v
+      panels[screen] = p
+    }
     return panels[screen][id]
   }
   function setPanelSize(screen: string, id: PanelId, size: number): void {

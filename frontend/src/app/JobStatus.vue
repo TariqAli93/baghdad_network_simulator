@@ -8,7 +8,7 @@ import { useListJobs } from '@/api/generated/jobs/jobs'
 const { t } = useI18n()
 
 // Real job state from the run's own log (GET /api/v1/jobs). Phase 2 replaces polling by server events.
-const jobs = useListJobs({ limit: 5 }, { query: { refetchInterval: (q) => (q.state.data?.some((j) => j.execution === 'Running') ? 1500 : 6000) } })
+const jobs = useListJobs({ limit: 20 }, { query: { refetchInterval: (q) => (q.state.data?.some((j) => j.execution === 'Running') ? 1500 : 6000) } })
 const running = computed(() => jobs.data.value?.find((j) => j.execution === 'Running'))
 const last = computed(() => jobs.data.value?.[0])
 const progress = computed(() => (running.value && running.value.total ? running.value.done / running.value.total : 0))

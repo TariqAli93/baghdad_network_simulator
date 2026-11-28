@@ -9,17 +9,18 @@ import { useI18n } from 'vue-i18n'
 
 import { useUiStore } from '@/stores/ui'
 
-const props = withDefaults(defineProps<{ screen: string; start?: boolean; end?: boolean; bottom?: boolean }>(), {
+const props = withDefaults(defineProps<{ screen: string; start?: boolean; end?: boolean; bottom?: boolean; sizes?: Partial<Record<'left' | 'right' | 'bottom', number>> }>(), {
   start: true,
   end: true,
   bottom: true,
+  sizes: undefined,
 })
 
 const ui = useUiStore()
 const { t } = useI18n()
-const left = computed(() => ui.panel(props.screen, 'left'))
-const right = computed(() => ui.panel(props.screen, 'right'))
-const drawer = computed(() => ui.panel(props.screen, 'bottom'))
+const left = computed(() => ui.panel(props.screen, 'left', props.sizes))
+const right = computed(() => ui.panel(props.screen, 'right', props.sizes))
+const drawer = computed(() => ui.panel(props.screen, 'bottom', props.sizes))
 const dragging = ref<null | 'left' | 'right' | 'bottom'>(null)
 
 function rtl(): boolean {
