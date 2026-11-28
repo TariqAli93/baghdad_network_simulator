@@ -10,19 +10,19 @@ updated at every phase gate; "planned (Pn)" means not started. Evidence is named
 Roadmap revised 2026-11-28: P5 advanced features, P6 optimisation, **P7 UI/UX redesign** (visual approval), P8
 release; the Phase 1 visual design is a prototype only (`deferred-ui-redesign.md`).
 
-Last update: end of Phase 2, 2026-11-28 (gate met: `phase2-backend.md`). "Prototype (P1)" = shown with real data in the Phase 1 prototype; editing there is local and unsaved.
+Last update: end of Phase 3, 2026-11-28 (gate met: `phase3-studio.md`; Phase 2: `phase2-backend.md`). "Prototype (P1)" = shown with real data in the Phase 1 prototype; editing there is local and unsaved.
 
 ## P — project description
 
 | ID | Requirement | Legacy implementation | Legacy | Studio: where, phase | Studio status |
 |---|---|---|---|---|---|
-| P1 | 3D model of a ~1 km² Baghdad district from OSM | `scripts/build_dataset.py`, `bns.geospatial.pipeline`/`osm_scene`; areas defined in `configs/study_area.yaml` | yes (CLI) | Study Area: draw area, fetch/import OSM, build scene (P3) | planned (P3) |
-| P2 | Check building data, complete missing `height`/`building:levels` (JOSM step) | `bns.geospatial.heights` provenance; `import_height_dataset.py`, `fieldwork_package.py`, observation worklist; no in-app editor | partial | Study Area: height editor with provenance, `.osm` import (P3, A12) | planned (P3) |
-| P3 | Five scenarios 1.8/20, 3.5/100, 28/400, 8/400, 15/400 GHz/MHz | `configs/scenarios.yaml`; custom carriers `bns.app.carriers` | yes | locked preset technologies + custom carriers (P3) | planned (P3) |
+| P1 | 3D model of a ~1 km² Baghdad district from OSM | `scripts/build_dataset.py`, `bns.geospatial.pipeline`/`osm_scene`; areas defined in `configs/study_area.yaml` | yes (CLI) | Study Area: draw area, fetch/import OSM, build scene (P3) | done (P3): draw (polygon, rectangle, circle) or numeric entry → the core's rectangle, OSM file import or confirmed fetch, scene build = CLI build byte for byte |
+| P2 | Check building data, complete missing `height`/`building:levels` (JOSM step) | `bns.geospatial.heights` provenance; `import_height_dataset.py`, `fieldwork_package.py`, observation worklist; no in-app editor | partial | Study Area: height editor with provenance, `.osm` import (P3, A12) | done (P3): building observations with provenance and the worklist, applied as a new observations file and variant; photos open (P5) |
+| P3 | Five scenarios 1.8/20, 3.5/100, 28/400, 8/400, 15/400 GHz/MHz | `configs/scenarios.yaml`; custom carriers `bns.app.carriers` | yes | locked preset technologies + custom carriers (P3) | done (P3): preset carriers locked, custom carriers through the core's refusals |
 | P4 | Fair comparison: only band, bandwidth and site count change | `results.differences`/`COMPARABLE`; workspace "grids not comparable" | yes | Analysis comparability check; run-level input fingerprints (P2, P4) | planned |
 | P5 | SBR ray tracing: LOS, ≤2 reflections, diffraction; concrete; rain and gas losses | Sionna RT 2.2.0 (`bns.propagation.sionna_engine`, max_depth 2, first-order diffraction), `bns.propagation.atmosphere` (P.676 via ITU-Rpy, rain sensitivity) | yes | unchanged engine behind the job manager | Phase 0: real trace through the API |
-| P6 | Single-site coverage: received-power maps per scenario, same site and power | `scripts/run_single_site.py`; workspace with one station | yes | Simulation Studio, single-site run (P3) | prototype (P1): one-station experiments shown with their recorded maps |
-| P7 | Multi-site; receiver grid at 1.5 m; Rx power, SINR, rate per point | `scripts/run_multi_site.py`, `bns.simulation.network`, workspace runs | yes | Simulation Studio, result layers (P3) | prototype (P1): recorded Rx power, SINR, rate, serving station, interference grids per carrier on the map; cell inspection |
+| P6 | Single-site coverage: received-power maps per scenario, same site and power | `scripts/run_single_site.py`; workspace with one station | yes | Simulation Studio, single-site run (P3) | done (P3): one-station experiments simulated from the Studio (Vue run = CLI run bit for bit) |
+| P7 | Multi-site; receiver grid at 1.5 m; Rx power, SINR, rate per point | `scripts/run_multi_site.py`, `bns.simulation.network`, workspace runs | yes | Simulation Studio, result layers (P3) | done (P3): multi-station designs, evaluation from the cache and runs; Rx power, SINR, rate, serving station, interference layers |
 | P8 | Shannon rate, table export, CDF, 5th-percentile user rate | `bns.analysis.link_budget`, `cells_*.csv`, comparison CDFs | yes | backend metrics + ECharts CDF + CSV export (P3, P4) | prototype (P1): metrics per carrier, CDFs from the backend (SVG/PNG export); CSV export planned (P4) |
 | P9 | TR 38.901 UMa/UMi at the same distances, RMSE in dB, comparison with published studies | `scripts/validate_tr38901.py`, `bns.validation.tr38901`; done on the provisional v2 dataset at preview (`docs/validation.md` §§132-177); published studies in `docs/related-studies.md` | partial | Analysis › Scientific Validation (P4) | planned (P4) |
 | P10 | Site count and positions per scenario; rooftop candidates; greedy to the coverage target; sites/km² | `scripts/plan_sites.py`, `bns.optimization.greedy`, workspace greedy | yes | Network Planning (P4) | planned (P4) |
@@ -42,8 +42,8 @@ Last update: end of Phase 2, 2026-11-28 (gate met: `phase2-backend.md`). "Protot
 | U1 | Live interface reacting to every action and data change | partial (Streamlit reruns; run state polled every 1.5 s) | optimistic edits + SSE events + REST reconciliation (P2, P3) | prototype (P1): instant local edits with undo/redo; job state polled (SSE in P2) |
 | U2 | Local browser, no packaging; Windows first | yes (Streamlit) | FastAPI on `127.0.0.1:8600`, one process, serves the built Vue app | Phase 0: server, health, guard, jobs |
 | U3 | Local SQLite, no database server; optional future sync | no (JSON files) | SQLite + Alembic, change journal (P2, A18) | done (P2): SQLite database, migrations 0001–0003, change journal |
-| U4 | Study area on a live map: polygon, rectangle, circle with radius | no (areas from `configs/study_area.yaml`) | Study Area, Terra Draw (P3) | planned (P3) |
-| U5 | Faster station placement | partial ("place on N rule roofs", greedy from the cache) | approximate placement and labelled quick preview (P3, P5) | planned |
+| U4 | Study area on a live map: polygon, rectangle, circle with radius | no (areas from `configs/study_area.yaml`) | Study Area, Terra Draw (P3) | done (P3): Terra Draw polygon, rectangle, circle; enclosing rectangle shown before saving |
+| U5 | Faster station placement | partial ("place on N rule roofs", greedy from the cache) | approximate placement and labelled quick preview (P3, P5) | P3: approximate TR 38.901 preview while dragging (36 ms, labelled, never a result); P5 further placement aids |
 | U6 | Only pages with a function | — | exactly seven screens; settings as a dialog | prototype (P1) |
 | U7 | Suggest useful additions | — | A1–A18 below | listed |
 
@@ -55,26 +55,26 @@ Last update: end of Phase 2, 2026-11-28 (gate met: `phase2-backend.md`). "Protot
 | C2 | Background runs with cancel and resume; completed traces never lost | yes (process per run, cancel file, cache commit per clean worker; "resume" = re-run, cached traces skipped) | job manager over `workspace_runs` (P2) | done (P2): durable jobs, cancel/resume, crash recovery, events; real runs as evidence |
 | C3 | Content-keyed path-gain cache | yes (`PropagationJob.key()`, `data/cache/pathgain`) | reused as is; `pathgain_cache` table indexes it, never a second key (P2) | done (P2): 2,140 entries indexed by the core's key |
 | C4 | Provenance manifest per run (inputs, data fingerprint, engine version) | yes (four manifest generations) | immutable run records + original manifest and SHA-256 (P2) | done (P2): runs of all four generations imported as immutable snapshots |
-| C5 | Scientific classification of every result | yes (`bns.analysis.classification`, `from_manifest`) | computed by `bns` only, shown per run (P3) | planned |
-| C6 | CPU engine, GPU when NVIDIA is present, preview/standard profiles | yes | settings dialog and run options (P3) | prototype (P1): engine and GPU shown in settings; run options P3 |
+| C5 | Scientific classification of every result | yes (`bns.analysis.classification`, `from_manifest`) | computed by `bns` only, shown per run (P3) | done (P3): classification of runs and of the design being edited, from `bns` only |
+| C6 | CPU engine, GPU when NVIDIA is present, preview/standard profiles | yes | settings dialog and run options (P3) | done (P3): profiles, custom cell size and rays (core validation), CPU/GPU backend in the Studio settings |
 | C7 | Sensitivity of results to building heights | yes (`run_height_sensitivity.py`, synthetic low/baseline/high) | Analysis and Study Area (P4) | planned (P4) |
 
 ## A — adopted additions (brief §19; spec v2.1 §7)
 
 | ID | Addition | Legacy | Studio phase | Studio status |
 |---|---|---|---|---|
-| A1 | Undo/redo: stations, carriers, area drawing, heights | no | P3 (stations, carriers), P3 (area, heights) | prototype (P1): stations and carriers (local working copy) |
+| A1 | Undo/redo: stations, carriers, area drawing, heights | no | P3 (stations, carriers), P3 (area, heights) | done (P3): stations, carriers, bulk edits, area drawing, observation edits |
 | A2 | Offline maps: local PMTiles, offline geographic data | no basemap (canvas map, offline by construction) | P2 (tile serving with Range), P3 | done (P2): Baghdad basemap archive, Range serving, offline e2e test |
 | A3 | `.bnsproj` project import/export | no | P5 | planned |
 | A4 | Station import: CSV, GeoJSON, KML | no | P5 | planned |
 | A5 | GeoTIFF grids, GeoJSON stations | partial (`sites.geojson`, `candidates.geojson`, cell CSV with lon/lat) | P4 | planned |
-| A6 | Live validation (placement, duplicates, unsupported settings, geometry, comparability); warnings vs errors | partial (`PlacementError`: outside, monument, rooftop_only, height_needed; carrier range refusals; comparability warnings) | P3 | planned |
+| A6 | Live validation (placement, duplicates, unsupported settings, geometry, comparability); warnings vs errors | partial (`PlacementError`: outside, monument, rooftop_only, height_needed; carrier range refusals; comparability warnings) | P3 | done (P3): errors block Save and Simulate, warnings and the classification preview; geometry validation for areas |
 | A7 | Keyboard shortcuts, command palette | partial (map: Delete, Escape) | P1 (prototype), P3 | prototype (P1): palette Ctrl+K, Alt+1–7, V/A/G/M tools, P 3D, Delete, Ctrl+Z/Y, Ctrl+Enter, 1–5 carriers, [ ] B panels |
-| A8 | Audit log with structured differences | no | P2 | P2: table and writer (imports recorded); user edits in P3 |
-| A9 | Autosave and recovery | no (explicit Save; runs survive reloads) | P2, P3 | planned |
+| A8 | Audit log with structured differences | no | P2 | done (P3): audit rows with structured differences for every studio write (experiments) |
+| A9 | Autosave and recovery | no (explicit Save; runs survive reloads) | P2, P3 | done (P3): autosaved drafts with recovery; runs read saved experiments only |
 | A10 | A/B comparison with valid difference layers | partial (pinned reference + difference map; side-by-side heatmaps) | P4 | planned |
 | A11 | Elevation and line-of-sight profile | no | P5 | planned |
-| A12 | Building observations with photo, note, uncertainty, priority | partial (fieldwork worklist and template, import scripts) | P3, P5 | planned |
+| A12 | Building observations with photo, note, uncertainty, priority | partial (fieldwork worklist and template, import scripts) | P3, P5 | P3: observations with method class, uncertainty, source, note, observer, date, priority from the worklist; photos P5 |
 | A13 | Templates: research baseline, sensitivity | partial ("Reset to research baseline", demonstration experiment) | P4 | planned |
 | A14 | Publication figures: SVG and high-resolution PNG | partial (PNG at 150 dpi) | P4 | planned |
 | A15 | Dark mode | no | P1 | prototype (P1): light, dark, system |
@@ -92,7 +92,7 @@ Last update: end of Phase 2, 2026-11-28 (gate met: `phase2-backend.md`). "Protot
 | 10 | Exactly seven screens | P1 | prototype (P1) |
 | 11 | MapLibre + Terra Draw, PMTiles over HTTP Range (206, Content-Range) | P1–P3 | MapLibre 2D/3D and Terra Draw in the prototype; PMTiles P2 |
 | 12 | SQLite (WAL, FK, busy timeout), Alembic, UUIDv7, R*Tree, immutable runs | P2 | done (P2) |
-| 13 | Mixed-generation semantics (`carriers_mode` all/explicit) | P2–P3 | audited (`phase0-baseline.md` D3) |
+| 13 | Mixed-generation semantics (`carriers_mode` all/explicit) | P2–P3 | done (P2–P3): all/explicit/explicit-empty kept in the database, the Studio and the core (`move` defect fixed) |
 | 15 | Durable jobs: queued … interrupted, heartbeats, recovery, no concurrent heavy traces | P2 | done (P2) |
 | 16 | `/api/v1`, SSE `/api/v1/events` with Last-Event-ID, binary grids with metadata | P2 | done (P2); contract test against the generated client |
 | 18 | Evidence-driven performance | all | Phase 0 baseline (`phase0-perf.json`) |

@@ -24,6 +24,7 @@ Browser (Vue 3, Vuetify + Tailwind, MapLibre)  ──REST /api/v1, binary grids 
 | `deferred-ui-redesign.md` | Phase 7 redesign requirements (the Phase 1 visual design is not the production direction) |
 | `data-protection.md` | recovery points, the legacy backup, missing historical files, migration rules |
 | `phase2-backend.md` | database, jobs, events, migration, tiles (Phase 2 record) |
+| `phase3-studio.md` | the complete Simulation Studio: experiment writes through the core, live validation, trace status, evaluation from the cache, the Vue-vs-CLI gate (Phase 3 record) |
 | `phase0-api-check.json`, `phase0-perf.json` | measured records of Phase 0 |
 
 ## Rules the studio keeps

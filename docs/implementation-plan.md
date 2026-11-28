@@ -1354,3 +1354,24 @@ every selected carrier. It now keeps `carriers` (own list, explicit empty list a
 `test_a_moved_station_keeps_its_own_carriers`. The Streamlit workspace uses the same function, so it is fixed
 there too. Runs made earlier are not reinterpreted: each manifest records the stations and carriers as they were
 traced.
+
+## Local Web Studio — Phase 3: complete Simulation Studio (2026-11-28)
+
+Record and gate: `docs/web-studio/phase3-studio.md` (Simulation Studio, Study Area, preview, test runs, gate);
+preview: `docs/web-studio/phase3-preview.md`; assumptions sections 12 (preview) and 13 (studio areas), provisional.
+
+- Simulation Studio: experiments written through `bns.app.experiments` and mirrored into the database with audit
+  rows and events; optimistic concurrency with a conflict dialog; drafts; live validation and classification
+  preview; trace status; evaluation from the path-gain cache (bit-identical to the saved demonstration run, 5
+  carriers); carriers, radio values, resolution and receivers panels; Simulate through the durable jobs.
+- Study Area: outlines → the core's rectangle, new areas appended to `configs/study_area.yaml` with a backup, OSM
+  file import or confirmed fetch, builds by the unchanged CLI (byte-identical scene), observations applied as a new
+  variant.
+- Approximate placement preview (TR 38.901 + height-aware footprint blockage, the core's link budget), labelled and
+  never a result.
+- Core defects fixed test-first: a moved station dropped its own carriers; the shadowing count missed lines dipping
+  below a roof (approved fieldwork list kept; effect recorded above).
+- Gate: met (real runs from the interface = CLI bit for bit; offline e2e). Tests: `uv run pytest` 920 passed (+3
+  perf alone), ruff clean, frontend typecheck/lint clean, `pnpm test` 106, Playwright 29 passed / 2 skipped.
+- Test runs left in `outputs/runs`: eight gate runs on 2026-11-28 05:25–05:41 UTC (listed in `phase3-studio.md`).
+- Next: independent review of Phase 3, then Phase 4 (full functional and scientific parity).

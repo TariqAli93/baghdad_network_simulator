@@ -1,0 +1,205 @@
+{
+  "check": "phase 3 study area: studio build vs scripts/build_dataset.py",
+  "recorded_utc": "2026-11-28T05:36:42+00:00",
+  "commit": "db9b92d",
+  "working_tree": "uncommitted changes of the Phase 3 study-area work",
+  "python": "3.13.9",
+  "platform": "Windows-11-10.0.26300-SP0",
+  "root": "temporary copy (configs, scripts/build_dataset.py, the v2 snapshot)",
+  "original_area": "tahrir_bab_al_sharqi_v2",
+  "studio_area": "studio_v2_copy",
+  "created": {
+    "rectangle": {
+      "center_lat": 33.328,
+      "center_lon": 44.4085,
+      "width_m": 1000.0,
+      "height_m": 1000.0,
+      "area_m2": 1000000.0,
+      "area_km2": 1.0
+    },
+    "warnings": [
+      "overlaps_area",
+      "overlaps_area",
+      "overlaps_area"
+    ]
+  },
+  "snapshot": {
+    "studio_sha256": "85268384878918d3ee4cf724c4f9829c9ee02deacc9980b6f0cafa9201897312",
+    "original_sha256": "85268384878918d3ee4cf724c4f9829c9ee02deacc9980b6f0cafa9201897312",
+    "warnings": []
+  },
+  "studio_build": {
+    "state": "completed",
+    "variant": "osm",
+    "built_variant": "osm",
+    "exit_code": 0,
+    "seconds": 5.1,
+    "command": [
+      "python",
+      "scripts/build_dataset.py",
+      "--area",
+      "studio_v2_copy"
+    ],
+    "import": "completed",
+    "wall_seconds": 5.32
+  },
+  "cli_build": {
+    "exit_code": 0,
+    "seconds": 5.69,
+    "command": [
+      "python",
+      "scripts/build_dataset.py",
+      "--area",
+      "tahrir_bab_al_sharqi_v2"
+    ],
+    "stdout_first_line": "tahrir_bab_al_sharqi_v2 [osm]: 1194 buildings; heights observed 0.8 %, estimated 0.3 %, placeholder 98.8 %"
+  },
+  "studio_vs_cli": {
+    "scene_fingerprint": {
+      "studio": "7f025e01f61b3e56ac1a5358556c1d8f56ca16fdeeb2e7c5fe16064cc0b01810",
+      "cli": "7f025e01f61b3e56ac1a5358556c1d8f56ca16fdeeb2e7c5fe16064cc0b01810"
+    },
+    "files": {
+      "scene.xml": {
+        "studio": "e9ff95ca3afdb548108d32a64a43d9af740b8dd1d1611a521fef0be4ea86a0d8",
+        "cli": "e9ff95ca3afdb548108d32a64a43d9af740b8dd1d1611a521fef0be4ea86a0d8",
+        "identical": true
+      },
+      "meshes/buildings.ply": {
+        "studio": "b6f2e68afb6deff68f4be63ae8fb317e6fe95cb488d833fe03f0798be77b73cd",
+        "cli": "b6f2e68afb6deff68f4be63ae8fb317e6fe95cb488d833fe03f0798be77b73cd",
+        "identical": true
+      },
+      "meshes/ground.ply": {
+        "studio": "dad3f6cf878192e1754a5b18de42bbfd3faebbd1300b9bb64608f2cfa76c605f",
+        "cli": "dad3f6cf878192e1754a5b18de42bbfd3faebbd1300b9bb64608f2cfa76c605f",
+        "identical": true
+      },
+      "footprints.json": {
+        "studio": "7e67d15016488b694a4ca4719a888e06e8d95eeeb240c463ea7fe03687313236",
+        "cli": "7e67d15016488b694a4ca4719a888e06e8d95eeeb240c463ea7fe03687313236",
+        "identical": true
+      },
+      "buildings.geojson": {
+        "studio": "42e09a7e6d39c55e48b762e376243676a4c34616ee99dbc3a004e97d75b4b98f",
+        "cli": "42e09a7e6d39c55e48b762e376243676a4c34616ee99dbc3a004e97d75b4b98f",
+        "identical": true
+      },
+      "quality_report.json": {
+        "studio": "474ab9155e59657bf76b98573f8e489b1c30f25ee8b0869bbab43faf7c44543b",
+        "cli": "67b67a9a385496c1d0df56f28922c0df8354f703a7288bac1db0669b52c60dcf",
+        "identical": false
+      },
+      "quality_report.md": {
+        "studio": "51b3312b0481cfb7c47cab735aece9aa26e68b03dbd7540f7468aad3809a416c",
+        "cli": "f98a6ae05cbabe733d343d48a5d0f33125a858a338fa3f9d9fb65547be9b15b6",
+        "identical": false
+      },
+      "scene_meta.json": {
+        "studio": "49818813ed1a1a7dbdb5c4d709398db92378b598c47350bea0d9648610015331",
+        "cli": "6717e63964fee330e7fe800f29ffa2699b47cc8ddfffbb305cd2e66df7527bba",
+        "identical": false
+      }
+    },
+    "buildings": {
+      "studio": 1194,
+      "cli": 1194,
+      "ids_heights_categories_sources_equal": true,
+      "features_equal": true,
+      "feature_differences": []
+    },
+    "quality_report_differences": [
+      "$.area.name: 'studio_v2_copy' vs 'tahrir_bab_al_sharqi_v2'"
+    ],
+    "scene_meta_differences": [
+      "$.area: 'studio_v2_copy' vs 'tahrir_bab_al_sharqi_v2'"
+    ],
+    "counts": {
+      "studio": {
+        "buildings": 1194,
+        "height_categories": {
+          "by_count": {
+            "observed": 10,
+            "estimated": 4,
+            "placeholder": 1180
+          },
+          "by_count_percent": {
+            "observed": 0.8375209380234506,
+            "estimated": 0.33500837520938026,
+            "placeholder": 98.82747068676717
+          },
+          "by_area_percent": {
+            "observed": 1.7982160163061074,
+            "estimated": 2.627440989055374,
+            "placeholder": 95.57434299463851
+          }
+        }
+      },
+      "cli": {
+        "buildings": 1194,
+        "height_categories": {
+          "by_count": {
+            "observed": 10,
+            "estimated": 4,
+            "placeholder": 1180
+          },
+          "by_count_percent": {
+            "observed": 0.8375209380234506,
+            "estimated": 0.33500837520938026,
+            "placeholder": 98.82747068676717
+          },
+          "by_area_percent": {
+            "observed": 1.7982160163061074,
+            "estimated": 2.627440989055374,
+            "placeholder": 95.57434299463851
+          }
+        }
+      }
+    }
+  },
+  "dataset_manifest_differences": [
+    "$.created_utc: '2026-11-28T05:36:35+00:00' vs '2026-11-28T05:36:41+00:00'",
+    "$.dataset: 'studio_v2_copy/osm' vs 'tahrir_bab_al_sharqi_v2/osm'",
+    "$.inputs.osm_snapshot: 'studio_v2_copy' vs 'tahrir_bab_al_sharqi_v2'",
+    "$.outputs.quality_report_sha256: '474ab9155e59657bf76b98573f8e489b1c30f25ee8b0869bbab43faf7c44543b' vs '67b67a9a385496c1d0df56f28922c0df8354f703a7288bac1db0669b52c60dcf'"
+  ],
+  "cli_vs_repository_scene": {
+    "scene_fingerprint_equal": true,
+    "files_identical": {
+      "scene.xml": true,
+      "meshes/buildings.ply": true,
+      "meshes/ground.ply": true,
+      "footprints.json": true,
+      "buildings.geojson": true,
+      "quality_report.json": false,
+      "quality_report.md": false,
+      "scene_meta.json": true
+    },
+    "buildings": {
+      "studio": 1194,
+      "cli": 1194,
+      "ids_heights_categories_sources_equal": true,
+      "features_equal": true,
+      "feature_differences": []
+    },
+    "quality_report_differences": [
+      "$.not_fit_reasons (length 2 vs 3)"
+    ]
+  },
+  "verdict": {
+    "scene_fingerprint_equal": true,
+    "identical_files": [
+      "scene.xml",
+      "meshes/buildings.ply",
+      "meshes/ground.ply",
+      "footprints.json",
+      "buildings.geojson"
+    ],
+    "differing_files": [
+      "quality_report.json",
+      "quality_report.md",
+      "scene_meta.json"
+    ],
+    "buildings_equal": true
+  }
+}
