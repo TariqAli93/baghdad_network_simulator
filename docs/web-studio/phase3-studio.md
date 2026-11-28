@@ -227,3 +227,27 @@ Checks run (development PC, 2026-11-28): `uv run pytest` 920 passed (the three w
 `uv run pytest -m perf`, 3 passed), `uv run ruff check backend` clean; frontend `pnpm typecheck` and `pnpm lint`
 clean, `pnpm test` 106 passed (108 after the event-stream follow-up `a7c6b2a`), `vite build` ok, Playwright 29 passed, 2 skipped (the opt-in real-run gate and the
 temporary-root write flow, both run separately as recorded above).
+
+## Independent review of Phase 3 (2026-11-28)
+
+A separate read-only review (security, scientific integrity, data integrity, concurrency, frontend, docs) of
+`43844dc..7dce3f6` found nothing critical. It verified that the evaluation from the cache follows the run's code path
+(same carriers, `ws.evaluate`, job keys), that the preview is labelled and kept out of every result, that the
+mixed-generation semantics survive save, move and carrier edits, that both core fixes are correct, the write guard,
+upload handling, argv-only builds and the confirmed Overpass fetch, and both languages' keys. Findings and
+resolutions:
+
+| Finding | Severity | Resolution |
+|---|---|---|
+| Absolute and UNC paths from request bodies reached the filesystem (area, variant, opened_from_run) | major | checked against patterns and the configured areas before any path is built; exact run-key lookup; tests assert no filesystem call (`ed8719a`, `2483108`) |
+| Restoring an outdated draft bypassed the 409 | major | the draft saves against its own base: 409 with the difference |
+| A result labelled current for a design it does not belong to | major | evaluations carry their design signature; stale at an edit or a failed check |
+| `configs/study_area.yaml` written before it was parsed | major | parsed and verified in memory first; atomic replace only if unchanged; cross-process lock; control characters refused |
+| Optional checksum and check-before-validate; 500s on wrong types; absolute paths in answers; per-tab drafts; deletion elsewhere; stale generation figures; evaluation classified with another carrier set | minor | fixed (`2483108`) |
+| Enclosing rectangle from vertices only; Windows device names; in-process config lock; build recovery; duplicate observation files; `.osm` check bypassed by UTF-16 | minor | fixed (`ed8719a`) |
+| Preview docs stale, tables without a recorded script, wording of the comparison rule; gate wording on reused traces | minor | `745e92b`, `95a12cb` |
+
+After the fixes (2026-11-28): `uv run pytest` 998 passed (+3 perf), ruff clean, frontend typecheck and lint clean,
+`pnpm test` 115 passed, `vite build` ok, Playwright 31 passed, 2 skipped (the opt-in real-run gate and the
+temporary-root write flow) with no server error; the study-area write flow on its temporary-root server 3 passed.
+No new run folder, configuration or raw-data change in the repository.
