@@ -14,7 +14,7 @@ import { useDesign } from '@/features/studio/design'
 import { useDesignActions } from '@/features/studio/actions'
 import IssueList from '@/features/studio/IssueList.vue'
 import { usePlacement } from '@/features/studio/placement'
-import { bearings, onCarrier, useStudioStore, type StationCarrierRecord, type StationField, type StationRecord } from '@/features/studio/store'
+import { onCarrier, useStudioStore, type StationCarrierRecord, type StationField, type StationRecord } from '@/features/studio/store'
 
 const props = defineProps<{ station: StationRecord }>()
 const { t } = useI18n()
@@ -140,7 +140,7 @@ async function moveTo(): Promise<void> {
       <dd><Qty :value="s.antenna_height_m.toFixed(1)" unit="m" /></dd>
       <template v-if="s.mount === 'rooftop'">
         <dt class="tw:text-ink-3">{{ t('studio.station.building') }}</dt>
-        <dd class="tw:truncate"><bdi dir="ltr" class="mono">{{ s.building_id ?? '—' }}</bdi> · <Qty :value="s.roof_height_m?.toFixed(1) ?? null" unit="m" /> <span class="tw:text-ink-3">{{ s.height_category ?? '' }}</span></dd>
+        <dd class="tw:truncate"><bdi dir="ltr" class="mono">{{ s.building_id ?? '—' }}</bdi> · <Qty :value="s.roof_height_m?.toFixed(1) ?? null" unit="m" /> <span class="tw:text-ink-3" data-testid="station-height-category">{{ derived?.height_display ? t(`studio.inspect.categories.${derived.height_display}`) : '' }}</span></dd>
       </template>
       <dt class="tw:text-ink-3">{{ t('studio.station.origin') }}</dt>
       <dd><bdi dir="ltr" class="mono">{{ s.origin || '—' }}</bdi></dd>
@@ -193,7 +193,7 @@ async function moveTo(): Promise<void> {
         @update:model-value="(v) => setValue(f.key, v)"
       />
       <v-select :model-value="s.pattern" :items="['tr38901', 'iso']" :label="t('studio.station.pattern')" @update:model-value="setPattern" />
-      <p class="tw:col-span-2 tw:text-2xs tw:text-ink-3">{{ t('studio.station.bearings') }}: <bdi dir="ltr" class="num">{{ bearings(s).map((b) => `${Number(b.toFixed(1))}°`).join(' / ') || '—' }}</bdi></p>
+      <p class="tw:col-span-2 tw:text-2xs tw:text-ink-3">{{ t('studio.station.bearings') }}: <bdi dir="ltr" class="num">{{ (derived?.bearings_deg ?? []).map((b) => `${Number(b.toFixed(1))}°`).join(' / ') || '—' }}</bdi></p>
     </div>
 
     <section class="tw:mt-3 tw:grid tw:gap-2">

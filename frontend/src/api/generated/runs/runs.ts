@@ -254,9 +254,11 @@ export function useGetRun<TData = Awaited<ReturnType<typeof getRun>>, TError = H
 
 
 /**
- * Empirical CDF over the outdoor cells (bns.app.results.cdf, no floor: non-finite cells are left out and
- * counted). At most 512 points: when more cells are finite, points at evenly spaced indices of the sorted
- * values are returned (evenly spaced in F, first and last included); x and F of each point are exact.
+ * Empirical CDF over the outdoor cells by the comparison's rule (bns.app.results.comparison_cdf, as Analysis
+ * draws it): SINR with the cells no path reached at the floor (floored), rates positive only for a logarithmic axis
+ * (dropped), other metrics over the cells with a value; `denominator` and `share_of` say what F is the share of. At
+ * most 512 points: when more cells are on the curve, points at evenly spaced indices of the sorted values are
+ * returned (evenly spaced in F, first and last included); x and F of each point are exact.
  * @summary Get Run Distribution
  */
 export const getRunDistribution = (
@@ -312,9 +314,11 @@ export type GetRunDistributionQueryError = HTTPValidationError
 
 
 /**
- * Empirical CDF over the outdoor cells (bns.app.results.cdf, no floor: non-finite cells are left out and
- * counted). At most 512 points: when more cells are finite, points at evenly spaced indices of the sorted
- * values are returned (evenly spaced in F, first and last included); x and F of each point are exact.
+ * Empirical CDF over the outdoor cells by the comparison's rule (bns.app.results.comparison_cdf, as Analysis
+ * draws it): SINR with the cells no path reached at the floor (floored), rates positive only for a logarithmic axis
+ * (dropped), other metrics over the cells with a value; `denominator` and `share_of` say what F is the share of. At
+ * most 512 points: when more cells are on the curve, points at evenly spaced indices of the sorted values are
+ * returned (evenly spaced in F, first and last included); x and F of each point are exact.
  * @summary Get Run Distribution
  */
 export function useGetRunDistribution<TData = Awaited<ReturnType<typeof getRunDistribution>>, TError = HTTPValidationError>(

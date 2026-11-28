@@ -31,6 +31,8 @@ import type {
 
 import type {
   AutoPlan,
+  AutoPlanApplied,
+  AutoPlanApplyIn,
   AutoPlanIn,
   AutoPlanStatus,
   BodyCompareMatlabResults,
@@ -218,7 +220,8 @@ export function useGetDifferenceGrid<TData = Awaited<ReturnType<typeof getDiffer
 
 /**
  * How to read the A/B difference grid B - A (bns.app.results.difference_map) and its symmetric colour limit;
- * 409 grids_differ when the receiver grids are not recorded identically, 422 for a layer that is not in dB.
+ * 409 areas_differ for different study areas, grids_differ when the receiver grids are not recorded identically,
+ * 422 for a layer that is not in dB.
  * @summary Get Difference Meta
  */
 export const getDifferenceMeta = (
@@ -268,7 +271,8 @@ export type GetDifferenceMetaQueryError = HTTPValidationError
 
 /**
  * How to read the A/B difference grid B - A (bns.app.results.difference_map) and its symmetric colour limit;
- * 409 grids_differ when the receiver grids are not recorded identically, 422 for a layer that is not in dB.
+ * 409 areas_differ for different study areas, grids_differ when the receiver grids are not recorded identically,
+ * 422 for a layer that is not in dB.
  * @summary Get Difference Meta
  */
 export function useGetDifferenceMeta<TData = Awaited<ReturnType<typeof getDifferenceMeta>>, TError = HTTPValidationError>(
@@ -735,7 +739,8 @@ export function useGetSensitivity<TData = Awaited<ReturnType<typeof getSensitivi
 /**
  * The workspace's automatic planning: the interference-aware SINR greedy over every station of the design
  * (bns.app.planning.plan_design), from the path-gain cache only; 409 traces_missing with the counts otherwise (no
- * tracing). kept_stations is the design with exactly the plan switched on. Nothing is saved.
+ * tracing). patch is what keeping it changes (the planned carrier only); kept_stations is that patch applied to
+ * this configuration. Nothing is saved.
  * @summary Auto Plan Design
  */
 export const autoPlanDesign = (
@@ -792,7 +797,8 @@ const {mutation: mutationOptions} = options ?
     /**
  * The workspace's automatic planning: the interference-aware SINR greedy over every station of the design
  * (bns.app.planning.plan_design), from the path-gain cache only; 409 traces_missing with the counts otherwise (no
- * tracing). kept_stations is the design with exactly the plan switched on. Nothing is saved.
+ * tracing). patch is what keeping it changes (the planned carrier only); kept_stations is that patch applied to
+ * this configuration. Nothing is saved.
  * @summary Auto Plan Design
  */
 export const useAutoPlanDesign = <TError = HTTPValidationError,
@@ -804,6 +810,77 @@ export const useAutoPlanDesign = <TError = HTTPValidationError,
         TContext
       > => {
       return useMutation(getAutoPlanDesignMutationOptions(options), queryClient);
+    }
+    /**
+ * A kept plan's patch applied to the design as it is now (bns.app.planning.apply_plan): only the planned carrier's
+ * on/off changes on the patched stations; 409 plan_not_applicable when a patched station no longer exists.
+ * @summary Apply Auto Plan
+ */
+export const applyAutoPlan = (
+    autoPlanApplyIn: MaybeRefOrGetter<AutoPlanApplyIn>,
+ signal?: AbortSignal
+) => {
+      autoPlanApplyIn = toValue(autoPlanApplyIn);
+
+      return request<AutoPlanApplied>(
+      {url: `/api/v1/planning/auto/apply`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: autoPlanApplyIn, signal
+    },
+      );
+    }
+
+
+
+
+export const getApplyAutoPlanMutationKey = () => ['applyAutoPlan'] as const;
+
+export const getApplyAutoPlanMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof applyAutoPlan>>, TError,ApplyAutoPlanMutationVariables, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof applyAutoPlan>>, TError,ApplyAutoPlanMutationVariables, TContext> => {
+
+const mutationKey = getApplyAutoPlanMutationKey();
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof applyAutoPlan>>, ApplyAutoPlanMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  applyAutoPlan(data,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ApplyAutoPlanMutationResult = NonNullable<Awaited<ReturnType<typeof applyAutoPlan>>>
+    export type ApplyAutoPlanMutationBody = AutoPlanApplyIn
+    export type ApplyAutoPlanMutationError = HTTPValidationError
+    export type ApplyAutoPlanMutationVariables = {data: AutoPlanApplyIn}
+
+    /**
+ * A kept plan's patch applied to the design as it is now (bns.app.planning.apply_plan): only the planned carrier's
+ * on/off changes on the patched stations; 409 plan_not_applicable when a patched station no longer exists.
+ * @summary Apply Auto Plan
+ */
+export const useApplyAutoPlan = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof applyAutoPlan>>, TError,ApplyAutoPlanMutationVariables, TContext>, }
+ , queryClient?: QueryClient): UseMutationReturnType<
+        Awaited<ReturnType<typeof applyAutoPlan>>,
+        TError,
+        ApplyAutoPlanMutationVariables,
+        TContext
+      > => {
+      return useMutation(getApplyAutoPlanMutationOptions(options), queryClient);
     }
     /**
  * Whether the design can be planned on the carrier from the cache (more than one transmitter; every trace of

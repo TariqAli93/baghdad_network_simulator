@@ -8,6 +8,8 @@ import type { ReuseCarrier } from './reuseCarrier';
 
 export interface SiteReuseRow {
   area: string | null;
+  /** the area's recorded role (study district, provisional study area, ...) */
+  area_role: string | null;
   carrier_5g: ReuseCarrier;
   carrier_6g: ReuseCarrier;
   /** result class of the run (bns.analysis.classification) */
@@ -20,6 +22,8 @@ export interface SiteReuseRow {
   coverage_definition: string | null;
   coverage_threshold_db: number | null;
   created_utc: string | null;
+  /** the classification's dataset class (bns.analysis.classification) */
+  dataset_class: string;
   kind: string;
   label: string;
   outdoor_cells: number | null;
@@ -35,5 +39,7 @@ export interface SiteReuseRow {
   same_threshold: boolean;
   site_count: number;
   sites: string[];
+  /** false: a development dataset, shown after every study-district run */
+  study_district: boolean;
   variant: string | null;
 }

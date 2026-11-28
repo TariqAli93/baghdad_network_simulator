@@ -606,9 +606,11 @@ def _station_view(d: Design, s: ws.Station, lonlat: tuple) -> dict:
             "carrier_id": c["id"], "transmitting": True, "tx_power_dbm": v.tx_power_dbm, "pattern": v.pattern,
             "sectors": v.sectors, "azimuth_deg": v.azimuth_deg, "downtilt_deg": v.downtilt_deg,
             "bearings_deg": list(v.bearings_deg)})
+    b = d.ctx.building(s.building_id) if s.mount == ws.ROOFTOP and s.building_id else None
     return {"station_id": s.station_id, "x": s.x, "y": s.y, "lon": lonlat[0], "lat": lonlat[1],
             "enabled": s.enabled, "carriers_mode": "all" if s.carriers is None else "explicit", "on_carriers": on,
-            "nearest_station_m": ws.nearest_station_m(s, d.stations), "mast_height_m": s.mast_height_m}
+            "nearest_station_m": ws.nearest_station_m(s, d.stations), "mast_height_m": s.mast_height_m,
+            "bearings_deg": list(s.bearings_deg), "height_display": da.height_display(b) if b is not None else None}
 
 
 def validate(root: Path, config: dict) -> dict:
@@ -618,7 +620,8 @@ def validate(root: Path, config: dict) -> dict:
     d, errors, notes = parse(root, config)
     out = {"valid": not errors, "errors": [e.out() for e in errors], "warnings": [n.out() for n in notes],
            "classification": None, "classification_note": None, "deviations": [], "stations": [], "carriers": [],
-           "profiles": profiles(root), "profile": None, "dataset": None, "template": None}
+           "profiles": profiles(root), "profile": None, "dataset": None, "template": None, "limitations": [],
+           "deviation_texts": [], "candidate_6g": []}
     if d is None:
         out["seconds"] = round(time.perf_counter() - t0, 4)
         return out
@@ -672,10 +675,13 @@ def validate(root: Path, config: dict) -> dict:
                       "rays_per_site": int(exp.profile.rays_per_site), "outdoor_cells": int(exp.outdoor.sum())}
     out["dataset"] = dataset_info(d.ctx)
     out["template"] = asdict(da.template(d.ctx, d.experiment.template))
+    out["limitations"] = da.limitation_texts(d.ctx.exp)
+    out["candidate_6g"] = [c["id"] for c in d.carriers if da.is_candidate_6g(c)]
     classification, _ = run_classification(d, [c["id"] for c in d.selected])
     if classification is not None:
         out["classification"] = classification
         out["deviations"] = list(classification["deviations"])
+        out["deviation_texts"] = da.deviation_texts(classification["deviations"])
     else:
         out["classification_note"] = "no enabled station transmits on a selected carrier: no classification"
     out["warnings"] = [w.out() for w in warnings]
@@ -882,7 +888,10 @@ def _store_generation(d: Design, base_key: str, g: ws.GenerationResult, station_
     key = hashlib.sha256(f"{base_key}/generation_{g.generation}".encode()).hexdigest()
     exp = d.ctx.exp
     answer = {"evaluation_id": key, "generation": g.generation, "carrier": f"generation_{g.generation}",
-              "carriers": list(g.carriers), "summary": plain(g.summary), "layers": list(g.layers)}
+              "carriers": list(g.carriers), "summary": plain(g.summary), "layers": list(g.layers),
+              "served_share_per_station": da.serving_share_per_station(g.layers["serving_station"], exp.outdoor,
+                                                                       station_ids)
+              if "serving_station" in g.layers else {}}
     labels = {"serving_station": list(station_ids), "serving_carrier": list(g.carriers)}
     return EVALUATIONS.put(Stored(key, f"generation_{g.generation}", exp.area.name, dict(g.layers), labels,
                                   exp.grid.x_centers, exp.grid.y_centers, float(exp.grid.cell_size_m), exp.outdoor,
@@ -916,7 +925,8 @@ def evaluate(root: Path, config: dict, carrier_id: str, *, generations: bool = T
     classification, classified = run_classification(d, requested)
     main = _evaluate_carrier(d, carrier, classification, strict=True)
     answer = {**main.answer, "classification": classification, "classification_scope": {"scope": scope, **classified},
-              "generations": [], "other_carriers": {}}
+              "generations": [], "other_carriers": {},
+              "deviation_texts": da.deviation_texts(classification["deviations"]) if classification else []}
     if generations and len(d.selected) > 1:
         evaluated, states = {}, {}
         for c in d.selected:
@@ -1043,8 +1053,10 @@ def dataset_info(ctx: ws.Context) -> dict:
     exp = ctx.exp
     return {"area": exp.area.name, "variant": exp.variant, "synthetic_percent": da.synthetic_percent(ctx),
             "rule_roofs": rule_roofs(ctx),
-            "site_rule": {k: exp.candidate_rule.get(k) for k in ("min_roof_height_m", "min_roof_area_m2",
-                                                                  "min_spacing_m")}}
+            "site_rule": {**{k: exp.candidate_rule.get(k) for k in ("min_roof_height_m", "min_roof_area_m2",
+                                                                     "min_spacing_m")},
+                          "antenna_position": exp.site_rule.get("antenna_position")},
+            "mechanisms": asdict(exp.config.mechanisms)}
 
 
 def change_dataset(root: Path, config: dict, area: str | None, variant: str | None) -> dict:
@@ -1082,6 +1094,21 @@ def rule_stations(root: Path, config: dict, count: int) -> dict:
         raise ApiError(409, "no_rule_roofs", "The site rule accepts no roof in the receiver area.", {"rule_roofs": 0})
     placed = da.rule_stations(ctx, da.template(ctx, e.template), count)
     return {"stations": _station_dicts(placed), "rule_roofs": total, "placed": len(placed)}
+
+
+def rule_roof_positions(root: Path, config: dict) -> dict:
+    """Where the roofs the site rule accepts are (ws.rule_candidates, tallest first, with its spacing): the Studio
+    map's candidate roofs."""
+    e, _ = working(root, config)
+    ctx = _context(root, e)
+    found = ws.rule_candidates(ctx)
+    try:
+        lonlat = to_wgs84(ctx.exp.area, [c.x for c in found], [c.y for c in found])
+    except Exception:                                   # noqa: BLE001 - positions are a convenience of the map
+        lonlat = [(None, None)] * len(found)
+    return {"candidates": [{"building_id": c.building_id, "x": float(c.x), "y": float(c.y), "lon": lon, "lat": lat,
+                            "roof_height_m": float(c.roof_height_m), "height_category": c.height_category}
+                           for c, (lon, lat) in zip(found, lonlat, strict=True)]}
 
 
 def apply_template(root: Path, config: dict) -> dict:

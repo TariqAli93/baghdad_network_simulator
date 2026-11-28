@@ -6,6 +6,6 @@
  */
 
 /**
- * bns.app.configuration.site_rule_rows (English)
+ * bns.app.configuration.site_rule_rows as recorded, with the same keys
  */
 export type AreaStatisticsSiteRule = {[key: string]: string}[] | null;

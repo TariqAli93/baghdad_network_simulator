@@ -8,4 +8,6 @@
 export interface StudentNote {
   saved_utc?: string | null;
   text: string;
+  /** version of the stored note (SHA-256 of its entry): send it back as base_token so a save never overwrites a newer note, even in the same second */
+  token?: string | null;
 }

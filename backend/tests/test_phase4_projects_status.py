@@ -54,7 +54,9 @@ def test_script_runs_are_the_cores_run_control_states(client):
     assert [r["id"] for r in out] == [f.name for f in expected]
     for r, folder in zip(out, expected, strict=True):
         s = control.state(folder)
-        assert (r["execution"], r["running"], r["log_tail"]) == (s.execution, s.running, s.log_tail)
+        from bns_studio.services.design import relative
+        assert (r["execution"], r["running"]) == (s.execution, s.running)
+        assert r["log_tail"] == [relative(PROJECT_ROOT, line) for line in s.log_tail]   # the project's paths relative
         assert r["output_run"] == (s.output.name if s.output else None)
 
 
@@ -76,3 +78,9 @@ def test_cancelling_a_finished_script_run_is_refused_and_a_running_one_writes_it
     assert calls == [folder]                                    # the core's cancel, on that folder only
     assert client.post("/api/v1/projects/script-runs/none/cancel", headers=H).status_code == 404
     assert client.post(f"/api/v1/projects/script-runs/{folder.name}/cancel").status_code == 403
+
+
+def test_script_run_answers_never_disclose_absolute_paths(client):
+    body = client.get("/api/v1/projects/script-runs").text
+    for root in (str(PROJECT_ROOT), PROJECT_ROOT.as_posix(), str(PROJECT_ROOT).replace("\\", "\\\\")):
+        assert root not in body

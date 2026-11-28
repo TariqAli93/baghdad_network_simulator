@@ -1,8 +1,8 @@
 {
  "check": "phase 4: open a saved run as an experiment (read-only)",
  "rule": "bns.app.reopen.from_run rebuilds a configuration whose job keys equal the run's recorded job keys exactly, or refuses with the reason; never approximated",
- "recorded_utc": "2026-11-28T11:29:03.199310+00:00",
- "commit": "861c6d4",
+ "recorded_utc": "2026-11-28T21:43:30.405290+00:00",
+ "commit": "66520f0",
  "python": "3.13.9",
  "platform": "Windows-11-10.0.26300-SP0",
  "totals": {
@@ -13,7 +13,9 @@
   "job_keys_compared": 1668,
   "studio_valid": 38,
   "workspace_runs_shown_from_their_arrays": 26,
-  "workspace_runs_reopened": 26
+  "workspace_runs_reopened": 26,
+  "radio_values_from_todays_baseline": 3,
+  "runs_with_radio_differing_from_todays_baseline": 0
  },
  "by_generation": {
   "pre-classification": {
@@ -88,7 +90,7 @@
    "values": {
     "kind": "antenna_placement"
    },
-   "seconds": 0.0
+   "seconds": 0.001
   },
   {
    "run_id": "multi_site-tahrir_bab_al_sharqi_study-osm+fp_3d_globfp-preview-1sites-20261126T235306Z",
@@ -109,6 +111,14 @@
     "nr_28000"
    ],
    "rule": "selected carriers, every station",
+   "radio_sources": {
+    "coverage_threshold": "recorded",
+    "interference_activity": "recorded",
+    "noise_figure_db": "recorded",
+    "rain_rate_mm_h": "recorded"
+   },
+   "radio_differs_from_baseline": [],
+   "radio_from_today": [],
    "stations": 1,
    "enabled_stations": 1,
    "carriers": [
@@ -122,7 +132,7 @@
    "backend": "gpu",
    "studio_errors": [],
    "studio_notes": [],
-   "seconds": 0.701
+   "seconds": 1.827
   },
   {
    "run_id": "multi_site-tahrir_bab_al_sharqi_study-osm+fp_3d_globfp-preview-4sites-20261126T150702Z",
@@ -138,7 +148,7 @@
     "station": "S2",
     "building": "way/1154123513"
    },
-   "seconds": 0.167
+   "seconds": 0.428
   },
   {
    "run_id": "multi_site-tahrir_bab_al_sharqi_study-osm+fp_3d_globfp-standard-1sites-20261126T235539Z",
@@ -159,6 +169,14 @@
     "nr_28000"
    ],
    "rule": "selected carriers, every station",
+   "radio_sources": {
+    "coverage_threshold": "recorded",
+    "interference_activity": "recorded",
+    "noise_figure_db": "recorded",
+    "rain_rate_mm_h": "recorded"
+   },
+   "radio_differs_from_baseline": [],
+   "radio_from_today": [],
    "stations": 1,
    "enabled_stations": 1,
    "carriers": [
@@ -172,7 +190,7 @@
    "backend": "gpu",
    "studio_errors": [],
    "studio_notes": [],
-   "seconds": 0.698
+   "seconds": 2.023
   },
   {
    "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-20261127T013103Z",
@@ -193,6 +211,14 @@
     "nr_28000"
    ],
    "rule": "selected carriers, every station",
+   "radio_sources": {
+    "coverage_threshold": "recorded",
+    "interference_activity": "recorded",
+    "noise_figure_db": "recorded",
+    "rain_rate_mm_h": "recorded"
+   },
+   "radio_differs_from_baseline": [],
+   "radio_from_today": [],
    "stations": 1,
    "enabled_stations": 1,
    "carriers": [
@@ -206,7 +232,7 @@
    "backend": "gpu",
    "studio_errors": [],
    "studio_notes": [],
-   "seconds": 0.708
+   "seconds": 1.883
   },
   {
    "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261127T230616Z",
@@ -223,6 +249,14 @@
     "lte_1800"
    ],
    "rule": "the run's carriers as scripts/run_workspace.py traces them",
+   "radio_sources": {
+    "coverage_threshold": "experiment",
+    "interference_activity": "experiment",
+    "noise_figure_db": "experiment",
+    "rain_rate_mm_h": "experiment"
+   },
+   "radio_differs_from_baseline": [],
+   "radio_from_today": [],
    "stations": 1,
    "enabled_stations": 1,
    "carriers": [
@@ -236,7 +270,7 @@
     "carriers": 1,
     "accepted": 1
    },
-   "seconds": 0.269
+   "seconds": 0.841
   },
   {
    "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261127T230617Z",
@@ -253,6 +287,14 @@
     "lte_1800"
    ],
    "rule": "the run's carriers as scripts/run_workspace.py traces them",
+   "radio_sources": {
+    "coverage_threshold": "experiment",
+    "interference_activity": "experiment",
+    "noise_figure_db": "experiment",
+    "rain_rate_mm_h": "experiment"
+   },
+   "radio_differs_from_baseline": [],
+   "radio_from_today": [],
    "stations": 1,
    "enabled_stations": 1,
    "carriers": [
@@ -266,7 +308,7 @@
     "carriers": 1,
     "accepted": 1
    },
-   "seconds": 0.113
+   "seconds": 0.274
   },
   {
    "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T023610Z",
@@ -283,6 +325,14 @@
     "lte_1800"
    ],
    "rule": "the run's carriers as scripts/run_workspace.py traces them",
+   "radio_sources": {
+    "coverage_threshold": "experiment",
+    "interference_activity": "experiment",
+    "noise_figure_db": "experiment",
+    "rain_rate_mm_h": "experiment"
+   },
+   "radio_differs_from_baseline": [],
+   "radio_from_today": [],
    "stations": 1,
    "enabled_stations": 1,
    "carriers": [
@@ -296,7 +346,7 @@
     "carriers": 1,
     "accepted": 1
    },
-   "seconds": 0.11
+   "seconds": 0.276
   },
   {
    "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T023757Z",
@@ -314,6 +364,14 @@
     "nr_3500"
    ],
    "rule": "the run's carriers as scripts/run_workspace.py traces them",
+   "radio_sources": {
+    "coverage_threshold": "experiment",
+    "interference_activity": "experiment",
+    "noise_figure_db": "experiment",
+    "rain_rate_mm_h": "experiment"
+   },
+   "radio_differs_from_baseline": [],
+   "radio_from_today": [],
    "stations": 1,
    "enabled_stations": 1,
    "carriers": [
@@ -328,7 +386,7 @@
     "carriers": 2,
     "accepted": 2
    },
-   "seconds": 0.113
+   "seconds": 0.279
   },
   {
    "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T023905Z",
@@ -345,6 +403,14 @@
     "lte_1800"
    ],
    "rule": "the run's carriers as scripts/run_workspace.py traces them",
+   "radio_sources": {
+    "coverage_threshold": "experiment",
+    "interference_activity": "experiment",
+    "noise_figure_db": "experiment",
+    "rain_rate_mm_h": "experiment"
+   },
+   "radio_differs_from_baseline": [],
+   "radio_from_today": [],
    "stations": 1,
    "enabled_stations": 1,
    "carriers": [
@@ -358,7 +424,7 @@
     "carriers": 1,
     "accepted": 1
    },
-   "seconds": 0.111
+   "seconds": 0.275
   },
   {
    "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T024031Z",
@@ -375,6 +441,14 @@
     "lte_1800"
    ],
    "rule": "the run's carriers as scripts/run_workspace.py traces them",
+   "radio_sources": {
+    "coverage_threshold": "experiment",
+    "interference_activity": "experiment",
+    "noise_figure_db": "experiment",
+    "rain_rate_mm_h": "experiment"
+   },
+   "radio_differs_from_baseline": [],
+   "radio_from_today": [],
    "stations": 1,
    "enabled_stations": 1,
    "carriers": [
@@ -388,7 +462,7 @@
     "carriers": 1,
     "accepted": 1
    },
-   "seconds": 0.112
+   "seconds": 0.504
   },
   {
    "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T024429Z",
@@ -405,6 +479,14 @@
     "lte_1800"
    ],
    "rule": "the run's carriers as scripts/run_workspace.py traces them",
+   "radio_sources": {
+    "coverage_threshold": "experiment",
+    "interference_activity": "experiment",
+    "noise_figure_db": "experiment",
+    "rain_rate_mm_h": "experiment"
+   },
+   "radio_differs_from_baseline": [],
+   "radio_from_today": [],
    "stations": 1,
    "enabled_stations": 1,
    "carriers": [
@@ -418,7 +500,7 @@
     "carriers": 1,
     "accepted": 1
    },
-   "seconds": 0.113
+   "seconds": 0.391
   },
   {
    "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T024708Z",
@@ -435,6 +517,14 @@
     "lte_1800"
    ],
    "rule": "the run's carriers as scripts/run_workspace.py traces them",
+   "radio_sources": {
+    "coverage_threshold": "experiment",
+    "interference_activity": "experiment",
+    "noise_figure_db": "experiment",
+    "rain_rate_mm_h": "experiment"
+   },
+   "radio_differs_from_baseline": [],
+   "radio_from_today": [],
    "stations": 1,
    "enabled_stations": 1,
    "carriers": [
@@ -448,7 +538,7 @@
     "carriers": 1,
     "accepted": 1
    },
-   "seconds": 0.11
+   "seconds": 0.289
   },
   {
    "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T024818Z",
@@ -466,6 +556,14 @@
     "nr_3500"
    ],
    "rule": "the run's carriers as scripts/run_workspace.py traces them",
+   "radio_sources": {
+    "coverage_threshold": "experiment",
+    "interference_activity": "experiment",
+    "noise_figure_db": "experiment",
+    "rain_rate_mm_h": "experiment"
+   },
+   "radio_differs_from_baseline": [],
+   "radio_from_today": [],
    "stations": 1,
    "enabled_stations": 1,
    "carriers": [
@@ -480,7 +578,7 @@
     "carriers": 2,
     "accepted": 2
    },
-   "seconds": 0.121
+   "seconds": 0.364
   },
   {
    "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T024928Z",
@@ -497,6 +595,14 @@
     "lte_1800"
    ],
    "rule": "the run's carriers as scripts/run_workspace.py traces them",
+   "radio_sources": {
+    "coverage_threshold": "experiment",
+    "interference_activity": "experiment",
+    "noise_figure_db": "experiment",
+    "rain_rate_mm_h": "experiment"
+   },
+   "radio_differs_from_baseline": [],
+   "radio_from_today": [],
    "stations": 1,
    "enabled_stations": 1,
    "carriers": [
@@ -510,7 +616,7 @@
     "carriers": 1,
     "accepted": 1
    },
-   "seconds": 0.117
+   "seconds": 0.33
   },
   {
    "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T025131Z",
@@ -527,6 +633,14 @@
     "lte_1800"
    ],
    "rule": "the run's carriers as scripts/run_workspace.py traces them",
+   "radio_sources": {
+    "coverage_threshold": "experiment",
+    "interference_activity": "experiment",
+    "noise_figure_db": "experiment",
+    "rain_rate_mm_h": "experiment"
+   },
+   "radio_differs_from_baseline": [],
+   "radio_from_today": [],
    "stations": 1,
    "enabled_stations": 1,
    "carriers": [
@@ -540,7 +654,7 @@
     "carriers": 1,
     "accepted": 1
    },
-   "seconds": 0.113
+   "seconds": 0.523
   },
   {
    "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T031824Z",
@@ -557,6 +671,14 @@
     "lte_1800"
    ],
    "rule": "the run's carriers as scripts/run_workspace.py traces them",
+   "radio_sources": {
+    "coverage_threshold": "experiment",
+    "interference_activity": "experiment",
+    "noise_figure_db": "experiment",
+    "rain_rate_mm_h": "experiment"
+   },
+   "radio_differs_from_baseline": [],
+   "radio_from_today": [],
    "stations": 1,
    "enabled_stations": 1,
    "carriers": [
@@ -570,7 +692,7 @@
     "carriers": 1,
     "accepted": 1
    },
-   "seconds": 0.119
+   "seconds": 0.534
   },
   {
    "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T052539Z",
@@ -587,6 +709,14 @@
     "lte_1800"
    ],
    "rule": "the run's carriers as scripts/run_workspace.py traces them",
+   "radio_sources": {
+    "coverage_threshold": "experiment",
+    "interference_activity": "experiment",
+    "noise_figure_db": "experiment",
+    "rain_rate_mm_h": "experiment"
+   },
+   "radio_differs_from_baseline": [],
+   "radio_from_today": [],
    "stations": 1,
    "enabled_stations": 1,
    "carriers": [
@@ -600,7 +730,7 @@
     "carriers": 1,
     "accepted": 1
    },
-   "seconds": 0.114
+   "seconds": 0.304
   },
   {
    "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T052610Z",
@@ -617,6 +747,14 @@
     "lte_1800"
    ],
    "rule": "the run's carriers as scripts/run_workspace.py traces them",
+   "radio_sources": {
+    "coverage_threshold": "experiment",
+    "interference_activity": "experiment",
+    "noise_figure_db": "experiment",
+    "rain_rate_mm_h": "experiment"
+   },
+   "radio_differs_from_baseline": [],
+   "radio_from_today": [],
    "stations": 1,
    "enabled_stations": 1,
    "carriers": [
@@ -630,7 +768,7 @@
     "carriers": 1,
     "accepted": 1
    },
-   "seconds": 0.115
+   "seconds": 0.297
   },
   {
    "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T052814Z",
@@ -647,6 +785,14 @@
     "lte_1800"
    ],
    "rule": "the run's carriers as scripts/run_workspace.py traces them",
+   "radio_sources": {
+    "coverage_threshold": "experiment",
+    "interference_activity": "experiment",
+    "noise_figure_db": "experiment",
+    "rain_rate_mm_h": "experiment"
+   },
+   "radio_differs_from_baseline": [],
+   "radio_from_today": [],
    "stations": 1,
    "enabled_stations": 1,
    "carriers": [
@@ -660,7 +806,7 @@
     "carriers": 1,
     "accepted": 1
    },
-   "seconds": 0.11
+   "seconds": 0.277
   },
   {
    "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T053525Z",
@@ -677,6 +823,14 @@
     "lte_1800"
    ],
    "rule": "the run's carriers as scripts/run_workspace.py traces them",
+   "radio_sources": {
+    "coverage_threshold": "experiment",
+    "interference_activity": "experiment",
+    "noise_figure_db": "experiment",
+    "rain_rate_mm_h": "experiment"
+   },
+   "radio_differs_from_baseline": [],
+   "radio_from_today": [],
    "stations": 1,
    "enabled_stations": 1,
    "carriers": [
@@ -690,7 +844,7 @@
     "carriers": 1,
     "accepted": 1
    },
-   "seconds": 0.109
+   "seconds": 0.262
   },
   {
    "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T053533Z",
@@ -707,6 +861,14 @@
     "lte_1800"
    ],
    "rule": "the run's carriers as scripts/run_workspace.py traces them",
+   "radio_sources": {
+    "coverage_threshold": "experiment",
+    "interference_activity": "experiment",
+    "noise_figure_db": "experiment",
+    "rain_rate_mm_h": "experiment"
+   },
+   "radio_differs_from_baseline": [],
+   "radio_from_today": [],
    "stations": 1,
    "enabled_stations": 1,
    "carriers": [
@@ -720,7 +882,7 @@
     "carriers": 1,
     "accepted": 1
    },
-   "seconds": 0.111
+   "seconds": 0.274
   },
   {
    "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T053744Z",
@@ -737,6 +899,14 @@
     "lte_1800"
    ],
    "rule": "the run's carriers as scripts/run_workspace.py traces them",
+   "radio_sources": {
+    "coverage_threshold": "experiment",
+    "interference_activity": "experiment",
+    "noise_figure_db": "experiment",
+    "rain_rate_mm_h": "experiment"
+   },
+   "radio_differs_from_baseline": [],
+   "radio_from_today": [],
    "stations": 1,
    "enabled_stations": 1,
    "carriers": [
@@ -750,7 +920,7 @@
     "carriers": 1,
     "accepted": 1
    },
-   "seconds": 0.116
+   "seconds": 0.333
   },
   {
    "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T054042Z",
@@ -767,6 +937,14 @@
     "lte_1800"
    ],
    "rule": "the run's carriers as scripts/run_workspace.py traces them",
+   "radio_sources": {
+    "coverage_threshold": "experiment",
+    "interference_activity": "experiment",
+    "noise_figure_db": "experiment",
+    "rain_rate_mm_h": "experiment"
+   },
+   "radio_differs_from_baseline": [],
+   "radio_from_today": [],
    "stations": 1,
    "enabled_stations": 1,
    "carriers": [
@@ -780,7 +958,7 @@
     "carriers": 1,
     "accepted": 1
    },
-   "seconds": 0.112
+   "seconds": 0.244
   },
   {
    "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T054056Z",
@@ -797,6 +975,14 @@
     "lte_1800"
    ],
    "rule": "the run's carriers as scripts/run_workspace.py traces them",
+   "radio_sources": {
+    "coverage_threshold": "experiment",
+    "interference_activity": "experiment",
+    "noise_figure_db": "experiment",
+    "rain_rate_mm_h": "experiment"
+   },
+   "radio_differs_from_baseline": [],
+   "radio_from_today": [],
    "stations": 1,
    "enabled_stations": 1,
    "carriers": [
@@ -810,7 +996,7 @@
     "carriers": 1,
     "accepted": 1
    },
-   "seconds": 0.108
+   "seconds": 0.262
   },
   {
    "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-2sites-ws-20261127T150723Z",
@@ -828,6 +1014,14 @@
     "c6g_8000.f8000b100"
    ],
    "rule": "the run's carriers as scripts/run_workspace.py traces them",
+   "radio_sources": {
+    "coverage_threshold": "experiment",
+    "interference_activity": "experiment",
+    "noise_figure_db": "experiment",
+    "rain_rate_mm_h": "experiment"
+   },
+   "radio_differs_from_baseline": [],
+   "radio_from_today": [],
    "stations": 2,
    "enabled_stations": 2,
    "carriers": [
@@ -842,7 +1036,7 @@
     "carriers": 2,
     "accepted": 2
    },
-   "seconds": 0.118
+   "seconds": 0.274
   },
   {
    "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-2sites-ws-20261127T150920Z",
@@ -859,6 +1053,14 @@
     "c6g_8000"
    ],
    "rule": "the run's carriers as scripts/run_workspace.py traces them",
+   "radio_sources": {
+    "coverage_threshold": "experiment",
+    "interference_activity": "experiment",
+    "noise_figure_db": "experiment",
+    "rain_rate_mm_h": "experiment"
+   },
+   "radio_differs_from_baseline": [],
+   "radio_from_today": [],
    "stations": 2,
    "enabled_stations": 2,
    "carriers": [
@@ -873,7 +1075,7 @@
     "carriers": 1,
     "accepted": 1
    },
-   "seconds": 0.113
+   "seconds": 0.33
   },
   {
    "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-4sites-ws-20261127T205522Z",
@@ -894,6 +1096,14 @@
     "nr_3500.f3550b100"
    ],
    "rule": "the run's carriers as scripts/run_workspace.py traces them",
+   "radio_sources": {
+    "coverage_threshold": "experiment",
+    "interference_activity": "experiment",
+    "noise_figure_db": "experiment",
+    "rain_rate_mm_h": "experiment"
+   },
+   "radio_differs_from_baseline": [],
+   "radio_from_today": [],
    "stations": 4,
    "enabled_stations": 4,
    "carriers": [
@@ -912,7 +1122,7 @@
     "carriers": 5,
     "accepted": 5
    },
-   "seconds": 1.254
+   "seconds": 2.809
   },
   {
    "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-standard-1sites-20261127T121824Z",
@@ -933,6 +1143,14 @@
     "nr_28000"
    ],
    "rule": "selected carriers, every station",
+   "radio_sources": {
+    "coverage_threshold": "recorded",
+    "interference_activity": "recorded",
+    "noise_figure_db": "recorded",
+    "rain_rate_mm_h": "recorded"
+   },
+   "radio_differs_from_baseline": [],
+   "radio_from_today": [],
    "stations": 1,
    "enabled_stations": 1,
    "carriers": [
@@ -946,7 +1164,7 @@
    "backend": "cpu",
    "studio_errors": [],
    "studio_notes": [],
-   "seconds": 0.273
+   "seconds": 0.581
   },
   {
    "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-standard-1sites-ws-20261127T152310Z",
@@ -963,6 +1181,14 @@
     "c6g_15000"
    ],
    "rule": "the run's carriers as scripts/run_workspace.py traces them",
+   "radio_sources": {
+    "coverage_threshold": "experiment",
+    "interference_activity": "experiment",
+    "noise_figure_db": "experiment",
+    "rain_rate_mm_h": "experiment"
+   },
+   "radio_differs_from_baseline": [],
+   "radio_from_today": [],
    "stations": 1,
    "enabled_stations": 1,
    "carriers": [
@@ -976,7 +1202,7 @@
     "carriers": 1,
     "accepted": 1
    },
-   "seconds": 0.124
+   "seconds": 0.224
   },
   {
    "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-standard-1sites-ws-20261127T162816Z",
@@ -997,6 +1223,14 @@
     "nr_28000"
    ],
    "rule": "the run's carriers as scripts/run_workspace.py traces them",
+   "radio_sources": {
+    "coverage_threshold": "experiment",
+    "interference_activity": "experiment",
+    "noise_figure_db": "experiment",
+    "rain_rate_mm_h": "experiment"
+   },
+   "radio_differs_from_baseline": [],
+   "radio_from_today": [],
    "stations": 1,
    "enabled_stations": 1,
    "carriers": [
@@ -1014,7 +1248,7 @@
     "carriers": 5,
     "accepted": 5
    },
-   "seconds": 0.133
+   "seconds": 0.283
   },
   {
    "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-standard-2sites-ws-20261127T150254Z",
@@ -1031,6 +1265,14 @@
     "c6g_8000"
    ],
    "rule": "the run's carriers as scripts/run_workspace.py traces them",
+   "radio_sources": {
+    "coverage_threshold": "experiment",
+    "interference_activity": "experiment",
+    "noise_figure_db": "experiment",
+    "rain_rate_mm_h": "experiment"
+   },
+   "radio_differs_from_baseline": [],
+   "radio_from_today": [],
    "stations": 2,
    "enabled_stations": 2,
    "carriers": [
@@ -1048,7 +1290,7 @@
     "carriers": 1,
     "accepted": 1
    },
-   "seconds": 0.119
+   "seconds": 0.248
   },
   {
    "run_id": "multi_site-tahrir_bab_al_sharqi_v2-osm-preview-1sites-20261126T113843Z",
@@ -1069,6 +1311,14 @@
     "nr_28000"
    ],
    "rule": "selected carriers, every station",
+   "radio_sources": {
+    "coverage_threshold": "recorded",
+    "interference_activity": "recorded",
+    "noise_figure_db": "recorded",
+    "rain_rate_mm_h": "recorded"
+   },
+   "radio_differs_from_baseline": [],
+   "radio_from_today": [],
    "stations": 1,
    "enabled_stations": 1,
    "carriers": [
@@ -1082,7 +1332,7 @@
    "backend": "cpu",
    "studio_errors": [],
    "studio_notes": [],
-   "seconds": 0.215
+   "seconds": 0.437
   },
   {
    "run_id": "multi_site-tahrir_bab_al_sharqi_v2-osm-preview-1sites-20261126T142746Z",
@@ -1103,6 +1353,14 @@
     "nr_28000"
    ],
    "rule": "selected carriers, every station",
+   "radio_sources": {
+    "coverage_threshold": "recorded",
+    "interference_activity": "recorded",
+    "noise_figure_db": "recorded",
+    "rain_rate_mm_h": "recorded"
+   },
+   "radio_differs_from_baseline": [],
+   "radio_from_today": [],
    "stations": 1,
    "enabled_stations": 1,
    "carriers": [
@@ -1116,7 +1374,7 @@
    "backend": "cpu",
    "studio_errors": [],
    "studio_notes": [],
-   "seconds": 0.109
+   "seconds": 0.205
   },
   {
    "run_id": "multi_site-tahrir_bab_al_sharqi_v2-osm-preview-1sites-20261126T142806Z",
@@ -1137,6 +1395,14 @@
     "nr_28000"
    ],
    "rule": "selected carriers, every station",
+   "radio_sources": {
+    "coverage_threshold": "recorded",
+    "interference_activity": "recorded",
+    "noise_figure_db": "recorded",
+    "rain_rate_mm_h": "recorded"
+   },
+   "radio_differs_from_baseline": [],
+   "radio_from_today": [],
    "stations": 1,
    "enabled_stations": 1,
    "carriers": [
@@ -1150,7 +1416,7 @@
    "backend": "gpu",
    "studio_errors": [],
    "studio_notes": [],
-   "seconds": 0.662
+   "seconds": 1.4
   },
   {
    "run_id": "multi_site-tahrir_bab_al_sharqi_v2-osm-preview-1sites-20261126T235144Z",
@@ -1171,6 +1437,14 @@
     "nr_28000"
    ],
    "rule": "selected carriers, every station",
+   "radio_sources": {
+    "coverage_threshold": "recorded",
+    "interference_activity": "recorded",
+    "noise_figure_db": "recorded",
+    "rain_rate_mm_h": "recorded"
+   },
+   "radio_differs_from_baseline": [],
+   "radio_from_today": [],
    "stations": 1,
    "enabled_stations": 1,
    "carriers": [
@@ -1184,7 +1458,7 @@
    "backend": "cpu",
    "studio_errors": [],
    "studio_notes": [],
-   "seconds": 0.121
+   "seconds": 0.317
   },
   {
    "run_id": "multi_site-tahrir_bab_al_sharqi_v2-osm-preview-1sites-20261127T001247Z",
@@ -1205,6 +1479,14 @@
     "nr_28000"
    ],
    "rule": "selected carriers, every station",
+   "radio_sources": {
+    "coverage_threshold": "recorded",
+    "interference_activity": "recorded",
+    "noise_figure_db": "recorded",
+    "rain_rate_mm_h": "recorded"
+   },
+   "radio_differs_from_baseline": [],
+   "radio_from_today": [],
    "stations": 1,
    "enabled_stations": 1,
    "carriers": [
@@ -1218,7 +1500,7 @@
    "backend": "cpu",
    "studio_errors": [],
    "studio_notes": [],
-   "seconds": 0.119
+   "seconds": 0.372
   },
   {
    "run_id": "multi_site-tahrir_bab_al_sharqi_v2-osm-preview-4sites-20261126T113044Z",
@@ -1234,7 +1516,7 @@
     "station": "S2",
     "building": "way/1154123513"
    },
-   "seconds": 0.034
+   "seconds": 0.109
   },
   {
    "run_id": "multi_site-tahrir_bab_al_sharqi_v2-osm-preview-4sites-20261126T115405Z",
@@ -1250,7 +1532,7 @@
     "station": "S2",
     "building": "way/1154123513"
    },
-   "seconds": 0.033
+   "seconds": 0.104
   },
   {
    "run_id": "multi_site-tahrir_bab_al_sharqi_v2-osm-preview-4sites-20261126T121714Z",
@@ -1266,7 +1548,7 @@
     "station": "S2",
     "building": "way/1154123513"
    },
-   "seconds": 0.033
+   "seconds": 0.108
   },
   {
    "run_id": "single_site-tahrir_bab_al_sharqi_v2-osm-standard-20261126T105044Z",
@@ -1302,6 +1584,16 @@
     "nr_28000"
    ],
    "rule": "selected carriers, every candidate of the plan",
+   "radio_sources": {
+    "coverage_threshold": "recorded",
+    "interference_activity": "recorded",
+    "noise_figure_db": "recorded",
+    "rain_rate_mm_h": "baseline today"
+   },
+   "radio_differs_from_baseline": [],
+   "radio_from_today": [
+    "rain_rate_mm_h"
+   ],
    "stations": 30,
    "enabled_stations": 1,
    "carriers": [
@@ -1315,7 +1607,7 @@
    "backend": "gpu",
    "studio_errors": [],
    "studio_notes": [],
-   "seconds": 0.161
+   "seconds": 0.381
   },
   {
    "run_id": "site_plan-tahrir_bab_al_sharqi_study-synthetic_urban_high-seed42+fp_3d_globfp-preview-33cand-gpu-20261127T012932Z",
@@ -1336,6 +1628,16 @@
     "nr_28000"
    ],
    "rule": "selected carriers, every candidate of the plan",
+   "radio_sources": {
+    "coverage_threshold": "recorded",
+    "interference_activity": "recorded",
+    "noise_figure_db": "recorded",
+    "rain_rate_mm_h": "baseline today"
+   },
+   "radio_differs_from_baseline": [],
+   "radio_from_today": [
+    "rain_rate_mm_h"
+   ],
    "stations": 33,
    "enabled_stations": 1,
    "carriers": [
@@ -1349,7 +1651,7 @@
    "backend": "gpu",
    "studio_errors": [],
    "studio_notes": [],
-   "seconds": 0.872
+   "seconds": 2.889
   },
   {
    "run_id": "site_plan-tahrir_bab_al_sharqi_study-synthetic_urban_low-seed42+fp_3d_globfp-preview-29cand-gpu-20261127T011533Z",
@@ -1370,6 +1672,16 @@
     "nr_28000"
    ],
    "rule": "selected carriers, every candidate of the plan",
+   "radio_sources": {
+    "coverage_threshold": "recorded",
+    "interference_activity": "recorded",
+    "noise_figure_db": "recorded",
+    "rain_rate_mm_h": "baseline today"
+   },
+   "radio_differs_from_baseline": [],
+   "radio_from_today": [
+    "rain_rate_mm_h"
+   ],
    "stations": 29,
    "enabled_stations": 1,
    "carriers": [
@@ -1383,7 +1695,7 @@
    "backend": "gpu",
    "studio_errors": [],
    "studio_notes": [],
-   "seconds": 0.748
+   "seconds": 1.912
   },
   {
    "run_id": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120641Z",
@@ -1399,7 +1711,7 @@
     "station": "S2",
     "building": "way/1154123513"
    },
-   "seconds": 0.035
+   "seconds": 0.064
   },
   {
    "run_id": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120649Z",
@@ -1415,7 +1727,7 @@
     "station": "S2",
     "building": "way/1154123513"
    },
-   "seconds": 0.034
+   "seconds": 0.062
   },
   {
    "run_id": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120657Z",
@@ -1431,7 +1743,7 @@
     "station": "S2",
     "building": "way/1154123513"
    },
-   "seconds": 0.035
+   "seconds": 0.06
   },
   {
    "run_id": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120705Z",
@@ -1447,8 +1759,8 @@
     "station": "S2",
     "building": "way/1154123513"
    },
-   "seconds": 0.035
+   "seconds": 0.065
   }
  ],
- "seconds": 11.9
+ "seconds": 30.3
 }

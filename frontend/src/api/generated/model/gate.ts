@@ -7,5 +7,8 @@
 
 export interface Gate {
   detail: string;
+  /** as recorded (English) */
   state: string;
+  /** stable key of the state, for translation at display time */
+  state_key: string;
 }

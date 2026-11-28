@@ -16,21 +16,42 @@ import ClassificationBadge from '@/components/ClassificationBadge.vue'
 import Qty from '@/components/Qty.vue'
 import ToolbarSelect from '@/components/ToolbarSelect.vue'
 import AutoPlan from '@/features/planning/AutoPlan.vue'
+import { applyKeptPlan } from '@/features/planning/data'
 import type { KeptPlan } from '@/features/planning/reevaluate'
 import { useStudioData } from '@/features/studio/data'
 import { missingFromGeneration, useDesign } from '@/features/studio/design'
 import { useStudioStore } from '@/features/studio/store'
+import { useUiStore } from '@/stores/ui'
 
 const { t } = useI18n()
+const ui = useUiStore()
 const studio = useStudioStore()
 const d = useStudioData()
 const design = useDesign()
 const tab = ref<'metrics' | 'cdf' | 'generations' | 'autoplan' | 'log'>('metrics')
-/** automatic planning from the cache (bns.app.planning): the kept plan replaces the stations as one undoable edit */
-function keepPlan(plan: KeptPlan): void {
-  studio.edit((draft) => {
-    draft.stations = plan.stations as never
-  })
+/** automatic planning from the cache (bns.app.planning): the kept plan's patch (the planned carrier's on/off only) is
+ * applied by the core to the design AS IT IS NOW, then stored as one undoable edit; if the design changed while the
+ * request was out, it is applied again to the newer design, so no edit made meanwhile is lost */
+const planNote = ref<string | null>(null)
+async function keepPlan(plan: KeptPlan): Promise<void> {
+  planNote.value = null
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const sent = studio.config
+    if (!sent) return
+    const sentKey = JSON.stringify(sent)
+    try {
+      const applied = await applyKeptPlan(sent as unknown as Record<string, unknown>, plan.patch)
+      if (!studio.config || JSON.stringify(studio.config) !== sentKey) continue // edited meanwhile: apply again
+      studio.edit((draft) => {
+        draft.stations = applied.stations as never
+      })
+      return
+    } catch (e) {
+      planNote.value = e instanceof Error ? e.message : String(e)
+      return
+    }
+  }
+  planNote.value = t('studio.results.planBusy')
 }
 
 const colors = computed(() => (d.presentation.data.value?.scenario_colors ?? {}) as Record<string, string>)
@@ -128,21 +149,41 @@ function distributions(metric: string) {
 }
 const sinr = distributions('sinr_db')
 const rate = distributions('rate_bps')
-function cdfOption(results: { data?: Distribution }[], scale: number, unit: string, log: boolean): ChartOption {
+function cdfOption(results: { data?: Distribution }[], scale: number, unit: string, log: boolean, share: string): ChartOption {
   return {
     grid: { left: 44, right: 14, top: 30, bottom: 34 },
     xAxis: { type: log ? 'log' : 'value', name: unit, nameLocation: 'end', nameGap: 4, scale: true },
-    yAxis: { type: 'value', min: 0, max: 1, name: 'F', splitNumber: 4 },
+    yAxis: { type: 'value', min: 0, max: 1, name: `F · ${share}`, nameTextStyle: { align: 'left' }, splitNumber: 4 },
     tooltip: { trigger: 'axis', valueFormatter: (v) => (typeof v === 'number' ? v.toFixed(3) : String(v)) },
     series: results.flatMap((r, i) => {
       const c = cdfRows.value[i]
       if (!r.data || !c) return []
-      return [{ type: 'line' as const, name: `${ghz(c.frequency_hz)} GHz`, showSymbol: false, step: 'end' as const, lineStyle: { width: 1.6, color: c.color }, itemStyle: { color: c.color }, data: r.data.x.map((x, k) => [x * scale, r.data!.f[k]!]).filter(([x]) => Number.isFinite(x) && (!log || x! > 0)) }]
+      return [{ type: 'line' as const, name: `${ghz(c.frequency_hz)} GHz`, showSymbol: false, step: 'end' as const, lineStyle: { width: 1.6, color: c.color }, itemStyle: { color: c.color }, data: r.data.x.map((x, k) => [x * scale, r.data!.f[k]!]) }]
     }),
   }
 }
-const sinrOption = computed(() => cdfOption(sinr.value, 1, 'dB', false))
-const rateOption = computed(() => cdfOption(rate.value, 1e-6, 'Mbit/s', true))
+/** what F is the share of (every outdoor cell, or those with a value), from the answers (bns comparison_cdf) */
+function shareLabel(results: { data?: Distribution }[]): string {
+  const all = results.every((r) => !r.data || r.data.share_of === 'outdoor')
+  return all ? t('studio.cdf.shareOutdoor') : t('studio.cdf.shareWithValue')
+}
+/** per carrier: the rule, and the cells floored or left out (never silently) */
+function cdfNotes(results: { data?: Distribution }[]): { id: string; text: string }[] {
+  return results.flatMap((r, i) => {
+    const c = cdfRows.value[i]
+    const dd = r.data
+    if (!c || !dd) return []
+    const parts = [t('studio.cdf.cells', { n: dd.denominator, outdoor: dd.outdoor_cells })]
+    if (dd.floored) parts.push(t('studio.cdf.floored', { n: dd.floored }))
+    if (dd.dropped) parts.push(t('studio.cdf.dropped', { n: dd.dropped }))
+    if (!dd.floored && dd.non_finite_cells) parts.push(t('studio.cdf.withoutValue', { n: dd.non_finite_cells }))
+    return [{ id: c.id, text: `${ghz(c.frequency_hz)} GHz: ${parts.join(' · ')}` }]
+  })
+}
+const sinrOption = computed(() => cdfOption(sinr.value, 1, 'dB', false, shareLabel(sinr.value)))
+const rateOption = computed(() => cdfOption(rate.value, 1e-6, 'Mbit/s', true, shareLabel(rate.value)))
+const sinrRule = computed(() => sinr.value.find((r) => r.data)?.data?.rule ?? '')
+const rateRule = computed(() => rate.value.find((r) => r.data)?.data?.rule ?? '')
 
 /** every carrier of the shown result with its generation: a generation's figures cover only those with results */
 const carrierGenerations = computed(() =>
@@ -153,13 +194,48 @@ const carrierGenerations = computed(() =>
 const generations = computed(() => {
   const rows =
     studio.view === 'run'
-      ? (d.run.data.value?.generations ?? []).map((g) => ({ generation: g.generation, carriers: g.carriers, coverage: g.coverage_fraction, sinr: g.sinr_db_median, rate: g.rate_p5_bps, shares: g.served_share_per_carrier ?? {} }))
+      ? (d.run.data.value?.generations ?? []).map((g) => ({ generation: g.generation, carriers: g.carriers, coverage: g.coverage_fraction, sinr: g.sinr_db_median, rate: g.rate_p5_bps, shares: g.served_share_per_carrier ?? {}, by: 'carrier' as const }))
       : (design.shown.value?.generations ?? []).map((g) => {
-          const s = g.summary as { coverage_fraction?: number; sinr_db_median?: number; rate_p5_bps?: number; served_share_per_carrier?: Record<string, number> }
-          return { generation: g.generation, carriers: g.carriers, coverage: s.coverage_fraction, sinr: s.sinr_db_median, rate: s.rate_p5_bps, shares: s.served_share_per_carrier ?? {} }
+          const s = g.summary as { coverage_fraction?: number; sinr_db_median?: number; rate_p5_bps?: number }
+          return { generation: g.generation, carriers: g.carriers, coverage: s.coverage_fraction, sinr: s.sinr_db_median, rate: s.rate_p5_bps, shares: g.served_share_per_station ?? {}, by: 'station' as const }
         })
   return rows.map((g) => ({ ...g, missing: missingFromGeneration(g.generation, g.carriers, carrierGenerations.value) }))
 })
+/** the shown carrier's other figures (all recorded or computed by bns; nothing derived here) */
+type Summary = NetworkSummary & { sectors?: number; served_share_per_site?: number[] | null }
+const shownRow = computed(() => rows.value.find((r) => r.id === studio.carrier) ?? null)
+const details = computed(() => {
+  const n = shownRow.value?.network as Summary | null | undefined
+  if (!n) return null
+  const ev = studio.view === 'design' ? design.shown.value : null
+  const ids = ev?.station_ids ?? []
+  const shares = (n.served_share_per_site ?? []).map((v, i) => ({ id: ids[i] ?? `#${i + 1}`, v })).filter((x) => x.v > 0)
+  return {
+    rxP5: n.rx_power_dbm_p5,
+    noise: n.noise_dbm,
+    unreached: n.unreached_fraction,
+    sectors: n.sectors ?? null,
+    traceSeconds: ev ? ev.trace_seconds : null,
+    runTraceSeconds: studio.view === 'run' ? ((d.run.data.value?.timing as { trace_wall_seconds?: number } | null)?.trace_wall_seconds ?? null) : null,
+    shares: ev ? shares : [],
+    others: ((n.other_carriers ?? []) as { carrier: string; overlap: number; stations: string[] }[]),
+  }
+})
+const carrierName = (id: string) => {
+  const c = d.carriers.value.find((x) => x.id === id)
+  return c ? `${ghz(c.frequency_hz)} GHz / ${(c.bandwidth_hz / 1e6).toFixed(0)} MHz` : id
+}
+/** every deviation of the shown classification, worded by bns (design) or as the run recorded it */
+const deviations = computed(() => {
+  if (studio.view === 'design') {
+    const texts = (design.shown.value?.deviation_texts ?? design.validation.value?.deviation_texts ?? []) as { text: string; ar: string; en: string }[]
+    return texts.map((x) => ({ text: ui.lang === 'ar' ? x.ar : x.en, recorded: false }))
+  }
+  return (classification.value?.deviations ?? []).map((x) => ({ text: x, recorded: true }))
+})
+/** the scientific limitations of a run of this design (bns: experiment.limitation_items), in the interface language */
+const limitations = computed(() => (studio.view === 'design' ? (design.validation.value?.limitations ?? []).map((l) => (ui.lang === 'ar' ? l.ar : l.en)) : []))
+
 /** the design's generation figures belong to the configuration before the last edit until it is evaluated again */
 const generationsStale = computed(() => studio.view === 'design' && !design.current.value && !!design.shown.value)
 const classification = computed(() => (studio.view === 'run' ? (d.run.data.value?.classification ?? null) : (design.shown.value?.classification ?? design.validation.value?.classification ?? null)))
@@ -275,8 +351,33 @@ const logText = computed(() => (jobEvents.data.value?.items ?? []).map(logLine).
         <ClassificationBadge :result="classification.result" :label="classification.label" />
         <span v-if="studio.view === 'design' && design.shown.value" class="tw:truncate">{{ design.shown.value.source === 'cache' ? t('studio.result.cache') : t('studio.result.fromRun', { run: design.shown.value.run_id ?? '' }) }}</span>
         <span v-if="scopeNote" class="tw:truncate">{{ scopeNote }}</span>
-        <span v-for="dev in classification.deviations.slice(0, 3)" :key="dev" class="tw:truncate" dir="ltr">{{ dev }}</span>
       </div>
+      <section v-if="details" class="tw:grid tw:gap-1 tw:px-3 tw:pb-2 tw:text-2xs tw:text-ink-2" data-testid="carrier-details" :data-carrier="studio.carrier">
+        <dl class="tw:flex tw:flex-wrap tw:gap-x-5 tw:gap-y-1">
+          <div class="tw:flex tw:gap-1"><dt class="tw:text-ink-3">{{ t('studio.details.rxP5') }}</dt><dd><Qty :value="db(details.rxP5)" unit="dBm" /></dd></div>
+          <div class="tw:flex tw:gap-1"><dt class="tw:text-ink-3">{{ t('studio.details.noise') }}</dt><dd><Qty :value="db(details.noise)" unit="dBm" /></dd></div>
+          <div class="tw:flex tw:gap-1" data-testid="detail-unreached"><dt class="tw:text-ink-3">{{ t('studio.details.unreached') }}</dt><dd><Qty :value="pct(details.unreached)" unit="%" /></dd></div>
+          <div v-if="details.sectors !== null" class="tw:flex tw:gap-1"><dt class="tw:text-ink-3">{{ t('studio.details.sectors') }}</dt><dd class="num">{{ details.sectors }}</dd></div>
+          <div v-if="details.traceSeconds !== null" class="tw:flex tw:gap-1"><dt class="tw:text-ink-3">{{ t('studio.details.traceTime') }}</dt><dd><Qty :value="details.traceSeconds.toFixed(0)" unit="s" /></dd></div>
+          <div v-if="details.runTraceSeconds !== null" class="tw:flex tw:gap-1"><dt class="tw:text-ink-3">{{ t('studio.details.runTraceTime') }}</dt><dd><Qty :value="details.runTraceSeconds.toFixed(0)" unit="s" /></dd></div>
+          <div v-if="details.shares.length" class="tw:flex tw:gap-1"><dt class="tw:text-ink-3">{{ t('studio.details.servingShare') }}</dt><dd><span v-for="x in details.shares" :key="x.id" class="tw:me-2"><bdi dir="ltr" class="mono">{{ x.id }}</bdi> <Qty :value="pct(x.v)" unit="%" /></span></dd></div>
+        </dl>
+        <p v-for="o in details.others" :key="o.carrier" class="tw:text-warn" data-testid="other-carrier-note">
+          {{ t('studio.details.otherCarrier', { carrier: carrierName(o.carrier), pct: (o.overlap * 100).toFixed(0), stations: o.stations.join(', ') }) }}
+        </p>
+      </section>
+      <section v-if="deviations.length" class="tw:px-3 tw:pb-2 tw:text-2xs" data-testid="deviations">
+        <h4 class="tw:font-semibold tw:text-ink-2">{{ t('studio.details.deviations', { n: deviations.length }) }}</h4>
+        <ul class="tw:list-disc tw:ps-5 tw:text-ink-2">
+          <li v-for="(dev, i) in deviations" :key="i" :dir="dev.recorded ? 'ltr' : undefined">{{ dev.text }}</li>
+        </ul>
+      </section>
+      <section v-if="limitations.length" class="tw:px-3 tw:pb-2 tw:text-2xs" data-testid="limitations">
+        <h4 class="tw:font-semibold tw:text-ink-2">{{ t('studio.details.limitations') }}</h4>
+        <ul class="tw:list-disc tw:ps-5 tw:text-ink-2">
+          <li v-for="(l, i) in limitations" :key="i">{{ l }}</li>
+        </ul>
+      </section>
       <p v-if="studio.view === 'design' && !design.current.value && design.shown.value" class="tw:px-3 tw:pb-2 tw:text-2xs tw:text-stale">{{ t('studio.result.staleNote') }}</p>
     </div>
 
@@ -286,11 +387,15 @@ const logText = computed(() => (jobEvents.data.value?.items ?? []).map(logLine).
         <figure class="tw:flex tw:min-h-0 tw:flex-col" data-testid="cdf-sinr" :data-carriers="cdfRows.length" :data-source="studio.view">
           <figcaption class="tw:px-1 tw:text-2xs tw:text-ink-2">{{ t('studio.results.cdfSinr') }}<span v-if="studio.view === 'design'" class="tw:text-ink-3"> · {{ t('studio.result.cache') }}</span></figcaption>
           <Chart :option="sinrOption" class="tw:flex-1" export-name="cdf-sinr" />
+          <p class="tw:px-1 tw:text-2xs tw:text-ink-3" data-testid="cdf-sinr-rule">{{ sinrRule }}</p>
+          <p v-for="n in cdfNotes(sinr)" :key="n.id" class="tw:px-1 tw:text-2xs tw:text-ink-2" data-testid="cdf-sinr-note">{{ n.text }}</p>
         </figure>
         <figure class="tw:flex tw:min-h-0 tw:flex-col">
           <figcaption class="tw:px-1 tw:text-2xs tw:text-ink-2">{{ t('studio.results.cdfRate') }}</figcaption>
           <p class="tw:px-1 tw:text-2xs tw:text-ink-3">{{ t('studio.results.logAxisNote') }}</p>
           <Chart :option="rateOption" class="tw:flex-1" export-name="cdf-rate" />
+          <p class="tw:px-1 tw:text-2xs tw:text-ink-3">{{ rateRule }}</p>
+          <p v-for="n in cdfNotes(rate)" :key="n.id" class="tw:px-1 tw:text-2xs tw:text-ink-2" data-testid="cdf-rate-note">{{ n.text }}</p>
         </figure>
       </template>
     </div>
@@ -305,7 +410,7 @@ const logText = computed(() => (jobEvents.data.value?.items ?? []).map(logLine).
             <th class="tw:px-2 tw:text-end tw:font-medium">{{ t('studio.results.coverage') }}</th>
             <th class="tw:px-2 tw:text-end tw:font-medium">{{ t('studio.results.sinrMedian') }}</th>
             <th class="tw:px-2 tw:text-end tw:font-medium">{{ t('studio.results.rateP5') }}</th>
-            <th class="tw:px-3 tw:text-start tw:font-medium">{{ t('studio.results.servingShare') }}</th>
+            <th class="tw:px-3 tw:text-start tw:font-medium">{{ studio.view === 'design' ? t('studio.results.servingShareStation') : t('studio.results.servingShare') }}</th>
           </tr>
         </thead>
         <tbody>
@@ -325,6 +430,7 @@ const logText = computed(() => (jobEvents.data.value?.items ?? []).map(logLine).
 
     <div v-else-if="tab === 'autoplan'" class="tw:min-h-0 tw:flex-1 tw:overflow-auto tw:p-2" data-testid="studio-autoplan">
       <AutoPlan :config="(studio.config as Record<string, unknown> | null) ?? null" :carrier="studio.carrier" @keep="keepPlan" />
+      <p v-if="planNote" class="tw:mt-1 tw:text-2xs tw:text-bad" role="alert" data-testid="studio-plan-note">{{ planNote }}</p>
     </div>
     <div v-else class="tw:min-h-0 tw:flex-1 tw:overflow-auto tw:p-2" data-testid="run-log">
       <p v-if="!job" class="tw:p-2 tw:text-xs tw:text-ink-3">{{ t('job.none') }}</p>

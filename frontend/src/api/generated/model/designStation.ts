@@ -8,8 +8,12 @@ import type { DesignStationCarriersMode } from './designStationCarriersMode';
 import type { StationOnCarrier } from './stationOnCarrier';
 
 export interface DesignStation {
+  /** its own sector bearings (Station.bearings_deg) */
+  bearings_deg?: number[];
   carriers_mode: DesignStationCarriersMode;
   enabled: boolean;
+  /** its roof's height category as shown: synthetic for a height-model placeholder (design_actions.height_display) */
+  height_display?: string | null;
   lat: number | null;
   lon: number | null;
   mast_height_m: number | null;

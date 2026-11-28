@@ -120,3 +120,24 @@ def test_the_first_run_is_the_cores_choice(client, folder):
     none = client.get("/api/v1/experiments/first-run", params={"area": STUDY_AREA, "variant": "osm+nothing"})
     assert none.status_code == 422
     assert json.loads(none.text)["error"]["code"] == "invalid_configuration"
+
+
+def test_the_reopen_check_says_where_each_radio_value_comes_from_and_classifies_the_design(client, folder):
+    name = BY_GENERATION["pre-classification"]
+    _run(name)
+    out = client.post("/api/v1/experiments/from-run/check", json={"run_id": name}, headers=H).json()
+    radio = out["check"]["radio"]
+    assert set(radio["sources"]) == {"coverage_threshold", "interference_activity", "noise_figure_db",
+                                     "rain_rate_mm_h"}
+    assert radio["from_today"] == [k for k, v in radio["sources"].items() if v == "baseline today"]
+    assert out["classification"] is not None and out["classification"]["deviations"] is not None
+    demo = client.post("/api/v1/experiments/from-run/check", json={"run_id": DEMO_RUN}, headers=H).json()
+    assert set(demo["check"]["radio"]["sources"].values()) == {"experiment"}
+
+
+def test_refusal_answers_never_disclose_absolute_paths(client, folder):
+    for name in (MONUMENT_RUN, SINGLE_SITE):
+        if not list(RUNS.glob(f"*/{name}")):
+            continue
+        body = client.post("/api/v1/experiments/from-run", json={"run_id": name, "name": "x"}, headers=H).text
+        assert str(PROJECT_ROOT) not in body and PROJECT_ROOT.as_posix() not in body

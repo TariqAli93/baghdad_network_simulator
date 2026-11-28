@@ -4,16 +4,31 @@
  * Baghdad Network Simulator — Local Web Studio
  * OpenAPI spec version: 0.1.0
  */
+import type { DistributionShareOf } from './distributionShareOf';
 
 export interface Distribution {
   carrier: string;
+  /** F is the share of this many outdoor cells */
+  denominator?: number;
+  /** cells left out of the curve (non-positive rates on the logarithmic axis) */
+  dropped?: number;
   f: number[];
+  /** outdoor cells with a recorded finite value */
   finite_cells: number;
+  /** cells without a value drawn at the floor (SINR) */
+  floored?: number;
   method: string;
   metric: string;
+  /** outdoor cells without one (no propagation path: -Infinity) */
   non_finite_cells: number;
   outdoor_cells: number;
+  /** cells on the curve (before subsampling) */
+  points?: number;
+  /** bns.app.results.comparison_cdf: what was done with cells without a value */
+  rule?: string;
   run_id: string;
+  /** outdoor: F is a share of every outdoor cell; outdoor_with_value: of those with a value */
+  share_of?: DistributionShareOf;
   subsampled: boolean;
   unit: string;
   x: number[];

@@ -25,6 +25,8 @@ const actions = useDesignActions()
 const c = computed(() => studio.config)
 const variants = computed(() => d.area.value?.variants ?? [])
 const dataset = computed(() => design.validation.value?.dataset ?? null)
+/** the propagation mechanisms of the configuration (read-only, from the backend) */
+const mech = computed(() => (dataset.value?.mechanisms ?? {}) as { max_depth?: number; specular_reflection?: boolean; diffraction?: boolean; refraction?: boolean })
 /** the values a new station takes (the backend's: the research baseline, then the experiment's own template) */
 const tpl = computed(() => (design.validation.value?.template ?? {}) as Record<string, unknown>)
 
@@ -121,6 +123,31 @@ const templateIssues = computed(() => ({ errors: design.errors.value.filter((e) 
         {{ t('studio.template.applyAll') }}
       </v-btn>
       <p class="tw:text-2xs tw:text-ink-3">{{ t('studio.template.applyAllNote') }}</p>
+    </section>
+
+    <section v-if="dataset" class="tw:grid tw:gap-1 tw:text-2xs tw:text-ink-2" data-testid="mechanisms">
+      <h3 class="tw:text-xs tw:font-semibold tw:text-ink-2">{{ t('studio.mechanisms.title') }}</h3>
+      <p>
+        {{
+          t('studio.mechanisms.line', {
+            depth: mech.max_depth ?? '—',
+            reflection: mech.specular_reflection ? t('studio.mechanisms.yes') : t('studio.mechanisms.no'),
+            diffraction: mech.diffraction ? t('studio.mechanisms.yes') : t('studio.mechanisms.no'),
+            refraction: mech.refraction ? t('studio.mechanisms.yes') : t('studio.mechanisms.no'),
+          })
+        }}
+      </p>
+      <p>
+        {{
+          t('studio.mechanisms.siteRule', {
+            height: dataset.site_rule.min_roof_height_m ?? '—',
+            area: dataset.site_rule.min_roof_area_m2 ?? '—',
+            spacing: dataset.site_rule.min_spacing_m ?? '—',
+            position: dataset.site_rule.antenna_position ?? '—',
+          })
+        }}
+      </p>
+      <p class="tw:text-ink-3">{{ t('studio.mechanisms.readOnly') }}</p>
     </section>
 
     <section class="tw:grid tw:gap-2">

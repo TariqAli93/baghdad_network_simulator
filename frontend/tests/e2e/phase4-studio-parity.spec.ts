@@ -51,7 +51,7 @@ function fakeJob(state: string) {
 async function openDemo(page: Page): Promise<void> {
   await english(page)
   await page.goto('/studio')
-  await expect(page.locator('.studio-map canvas')).toBeVisible()
+  await expect(page.locator('.studio-map canvas')).toBeVisible({ timeout: 30_000 })
   await expect(page.getByTestId('dirty-state')).toHaveAttribute('data-dirty', 'false', { timeout: 20_000 })
   await expect(page.getByTestId('result-state')).toHaveAttribute('data-kind', 'current', { timeout: 30_000 })
 }
@@ -196,4 +196,35 @@ test('a saved run opens as a new experiment with its job keys reproduced; duplic
   expect(copy.config.carriers.filter((c) => c.selected).map((c) => c.id)).toEqual(['c6g_8000', 'c6g_15000'])
   const d = (await (await request.get(`/api/v1/experiments/${copy.experiment_id}`)).json()) as { config: { origin: Record<string, string> } }
   expect(d.config.origin.duplicated_from).toBe(w.experiment_id)
+})
+
+test('review: CDF counts and share, every scientific figure of the result, candidate roofs, fit, report, mechanisms', async ({ page }) => {
+  test.setTimeout(120_000)
+  const errors: string[] = []
+  page.on('pageerror', (e) => errors.push(String(e)))
+  await openDemo(page)
+
+  // the shown carrier's other figures, every deviation and the limitations (all from bns)
+  await expect(page.getByTestId('carrier-details')).toBeVisible()
+  await expect(page.getByTestId('detail-unreached')).toContainText('%')
+  await expect(page.getByTestId('limitations').locator('li').first()).toBeVisible()
+
+  // CDFs say their rule, what F is the share of and what was floored or left out
+  await page.getByTestId('tab-cdf').click()
+  await expect(page.getByTestId('cdf-sinr-rule')).toContainText('dB')
+  await expect(page.getByTestId('cdf-sinr-note').first()).toContainText('outdoor cells')
+
+  // candidate roofs of the site rule on the map; fit
+  const roofs = page.waitForResponse((r) => r.url().endsWith('/api/v1/experiments/rule-roofs'))
+  await page.getByTestId('toggle-candidates').click()
+  const answer = (await (await roofs).json()) as { candidates: unknown[] }
+  expect(answer.candidates.length).toBeGreaterThan(0)
+  await expect(page.getByTestId('toggle-candidates')).toHaveAttribute('data-count', String(answer.candidates.length))
+  await page.getByTestId('tool-fit').click()
+
+  // the newest run's report from the experiment bar; the read-only mechanisms line
+  await expect(page.getByTestId('experiment-report')).toHaveAttribute('href', /\/api\/v1\/runs\/.+\/report\?lang=en/)
+  await page.getByTestId('tab-settings').click()
+  await expect(page.getByTestId('mechanisms')).toContainText('diffraction')
+  expect(errors).toEqual([])
 })

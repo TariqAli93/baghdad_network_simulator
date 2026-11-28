@@ -5,6 +5,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { ClassificationOut } from './classificationOut';
+import type { DeviationText } from './deviationText';
 import type { EvaluationClassificationScope } from './evaluationClassificationScope';
 import type { EvaluationGrid } from './evaluationGrid';
 import type { EvaluationOtherCarriers } from './evaluationOtherCarriers';
@@ -19,6 +20,8 @@ export interface Evaluation {
   classification: ClassificationOut | null;
   /** scope (all | shown), the simulated carriers and the network the classification is for */
   classification_scope: EvaluationClassificationScope;
+  /** the classification's deviations, worded */
+  deviation_texts?: DeviationText[];
   /** SHA-256 of the inputs; grids: /evaluations/{id}/grids/{layer} */
   evaluation_id: string;
   generations: GenerationEvaluation[];

@@ -4,10 +4,13 @@
  * Baghdad Network Simulator — Local Web Studio
  * OpenAPI spec version: 0.1.0
  */
+import type { DesignDatasetMechanisms } from './designDatasetMechanisms';
 import type { DesignDatasetSiteRule } from './designDatasetSiteRule';
 
 export interface DesignDataset {
   area: string;
+  /** the propagation mechanisms (read-only, configs/simulation.yaml) */
+  mechanisms?: DesignDatasetMechanisms;
   /** roofs the site rule accepts in the receiver area (ws.rule_candidates) */
   rule_roofs: number;
   site_rule: DesignDatasetSiteRule;

@@ -6,6 +6,6 @@
  */
 
 /**
- * bns.app.configuration.study_area_rows (English)
+ * bns.app.configuration.study_area_rows as recorded (English), each with `key` and `configuration_key` for translation at display time
  */
 export type AreaStatisticsMethodology = {[key: string]: string}[] | null;

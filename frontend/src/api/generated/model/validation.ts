@@ -8,22 +8,30 @@ import type { ClassificationOut } from './classificationOut';
 import type { DesignCarrier } from './designCarrier';
 import type { DesignDataset } from './designDataset';
 import type { DesignStation } from './designStation';
+import type { DeviationText } from './deviationText';
 import type { IssueOut } from './issueOut';
+import type { LimitationText } from './limitationText';
 import type { ProfileInUse } from './profileInUse';
 import type { ValidationProfiles } from './validationProfiles';
 import type { ValidationTemplate } from './validationTemplate';
 
 export interface Validation {
+  /** carriers of a candidate 6G preset */
+  candidate_6g?: string[];
   carriers: DesignCarrier[];
   /** what the design would be (ws.classify) */
   classification: ClassificationOut | null;
   classification_note: string | null;
   /** the dataset's synthetic-height share and rule roofs */
   dataset?: DesignDataset | null;
+  /** every deviation, worded (bns.i18n) */
+  deviation_texts?: DeviationText[];
   /** departures from the research baseline (recorded in the classification) */
   deviations: string[];
   /** hard technical errors (block Save and Simulate) */
   errors: IssueOut[];
+  /** the scientific limitations of a run of it (design_actions.limitation_texts) */
+  limitations?: LimitationText[];
   /** the profile the design runs with (custom: its own values) */
   profile: ProfileInUse | null;
   /** preview and standard: cell size, rays and status (configs/simulation.yaml) */

@@ -30,7 +30,15 @@ import {
 } from '@/api/generated/experiments/experiments'
 import type { ExperimentWritten, Job, JobRequest, StationCarriersInField } from '@/api/generated/model'
 import { ApiError } from '@/api/http'
-import { clone, useStudioStore, type CarrierRecord, type ExperimentConfig, type StationRecord } from '@/features/studio/store'
+import { clone, signature, useStudioStore, type CarrierRecord, type ExperimentConfig, type StationRecord } from '@/features/studio/store'
+
+/**
+ * An answer computed for a design is applied only to that design: when the working copy changed while the request ran
+ * (an edit, an undo, another experiment), the answer is for an older design and is dropped (never undoing the edit).
+ */
+export function stillCurrent(sent: string, now: ExperimentConfig | null): boolean {
+  return !!now && signature(now) === sent
+}
 
 /** the job a Simulate or a Run again queues: the selected carriers (or the shown one) and the run's coverage target */
 export function jobRequest(experimentId: string, carriers: string[], coverageTarget: number | null | undefined, notBefore?: string | null): JobRequest {
@@ -111,14 +119,22 @@ export function useDesignActions() {
     } else error.value = e instanceof Error ? e.message : String(e)
   }
 
+  /** the answer was computed for an older design: dropped, and said so */
+  function outdated(): null {
+    note.value = t('studio.actions.outdated')
+    return null
+  }
+
   async function run<T>(fn: (config: ExperimentConfig) => Promise<T>): Promise<T | null> {
     const config = studio.config
     if (!config || busy.value) return null
     busy.value = true
     error.value = null
     note.value = null
+    const sent = signature(config)
     try {
-      return await fn(clone(config))
+      const out = await fn(clone(config))
+      return stillCurrent(sent, studio.config) ? out : outdated()
     } catch (e) {
       fail(e)
       return null
@@ -183,8 +199,10 @@ export function useDesignActions() {
       const config = studio.config
       if (!config) return false
       error.value = null
+      const sent = signature(config)
       try {
         const out = await editStationCarriers({ config: clone(config) as never, station_id: stationId, op, carrier_id: carrierId ?? null, field: field ?? null, value: value ?? null })
+        if (!stillCurrent(sent, studio.config)) return !!outdated()
         studio.edit((d) => {
           const i = d.stations.findIndex((s) => s.station_id === stationId)
           if (i >= 0) d.stations[i] = out.station as unknown as StationRecord
@@ -205,8 +223,10 @@ export function useDesignActions() {
       const config = studio.config
       if (!config || !stationIds.length) return false
       error.value = null
+      const sent = signature(config)
       try {
         const out = await editStationCarriers({ config: clone(config) as never, station_id: stationIds[0]!, station_ids: stationIds, op: 'set', carrier_id: carrierId, field: 'enabled', value: enabled })
+        if (!stillCurrent(sent, studio.config)) return !!outdated()
         const byId = new Map((out.stations as unknown as StationRecord[]).map((x) => [x.station_id, x]))
         studio.edit((d) => (d.stations = d.stations.map((x) => byId.get(x.station_id) ?? x)))
         return true

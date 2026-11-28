@@ -162,20 +162,24 @@ def test_an_unchanged_grid_answers_304(client, mixed_run):
     assert client.get(url, headers={"If-None-Match": tag}).status_code == 304
 
 
-def test_distributions_are_the_cdf_of_the_outdoor_cells(client, mixed_run):
+def test_distributions_are_the_comparison_cdf_of_the_outdoor_cells(client, mixed_run):
+    # Phase 4 review: the comparison's rule (bns.app.results.comparison_cdf), as Analysis draws it
     run_id, cid = mixed_run["run_id"], mixed_run["carriers"][0]["id"]
     arrays = _npz(run_id)
     for metric in ("sinr_db", "rx_power_dbm", "rate_bps"):
         body = client.get(f"/api/v1/runs/{run_id}/distributions/{cid}/{metric}").json()
         values = arrays[f"{cid}_{metric}"][arrays["outdoor"]]
-        x, f = results.cdf(values)
-        assert body["finite_cells"] == x.size and body["non_finite_cells"] == int((~np.isfinite(values)).sum())
+        ref = results.comparison_cdf(values, metric)
+        x, f = ref["x"], ref["f"]
+        assert body["finite_cells"] == int(np.isfinite(values).sum())
+        assert body["non_finite_cells"] == int((~np.isfinite(values)).sum())
         assert body["finite_cells"] + body["non_finite_cells"] == body["outdoor_cells"] == int(arrays["outdoor"].sum())
-        assert len(body["x"]) <= 512 and body["x"][0] == x[0] and body["x"][-1] == x[-1] and body["f"][-1] == 1.0
+        assert (body["points"], body["floored"], body["dropped"]) == (x.size, ref["floored"], ref["dropped"])
+        assert len(body["x"]) <= 512 and body["x"][0] == x[0] and body["x"][-1] == x[-1] and body["f"][-1] == f[-1]
         assert all(a <= b for a, b in zip(body["x"], body["x"][1:], strict=False))
         for xv, fv in zip(body["x"], body["f"], strict=True):        # every returned point lies on the full CDF
-            k = round(fv * x.size) - 1
-            assert x[k] == xv
+            k = int(np.searchsorted(f, fv - 1e-12))
+            assert x[k] == xv and f[k] == fv
     assert client.get(f"/api/v1/runs/{run_id}/distributions/{cid}/covered").status_code == 404
 
 

@@ -14,6 +14,8 @@ export interface MatlabComparison {
   comparison: MatlabComparisonComparison;
   has_scope: boolean;
   markdown: MatlabComparisonMarkdownItem[];
+  /** the results name this case's package (package_sha256 = SHA-256 of its receivers.csv and case.json); only verified results can be recorded */
+  package_verified: boolean;
   recorded: boolean;
   rows: number;
   scope_key: string;

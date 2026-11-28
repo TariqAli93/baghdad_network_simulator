@@ -4,10 +4,13 @@
  * Baghdad Network Simulator — Local Web Studio
  * OpenAPI spec version: 0.1.0
  */
+import type { ReopenCheckRadio } from './reopenCheckRadio';
 
 export interface ReopenCheck {
   exact: boolean;
   identical: number;
+  /** bns.app.reopen.run_radio: the source of each radio value, those differing from today's baseline, those from it */
+  radio?: ReopenCheckRadio;
   /** job keys the run recorded */
   recorded: number;
   /** job keys the rebuilt configuration gives for what the run traced */

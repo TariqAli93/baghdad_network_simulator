@@ -281,10 +281,17 @@ class Distribution(BaseModel):
     x: list[float]
     f: list[float]
     outdoor_cells: int
-    finite_cells: int
-    non_finite_cells: int
+    finite_cells: int = Field(description="outdoor cells with a recorded finite value")
+    non_finite_cells: int = Field(description="outdoor cells without one (no propagation path: -Infinity)")
     subsampled: bool
     method: str
+    points: int = Field(0, description="cells on the curve (before subsampling)")
+    floored: int = Field(0, description="cells without a value drawn at the floor (SINR)")
+    dropped: int = Field(0, description="cells left out of the curve (non-positive rates on the logarithmic axis)")
+    denominator: int = Field(0, description="F is the share of this many outdoor cells")
+    share_of: Literal["outdoor", "outdoor_with_value"] = Field(
+        "outdoor", description="outdoor: F is a share of every outdoor cell; outdoor_with_value: of those with a value")
+    rule: str = Field("", description="bns.app.results.comparison_cdf: what was done with cells without a value")
 
 
 # ---------------------------------------------------------------- loading
@@ -663,9 +670,11 @@ def get_run_grid(run_id: str, carrier: str, layer: str, request: Request, masked
 # ---------------------------------------------------------------- distributions
 @router.get("/{run_id}/distributions/{carrier}/{metric}", response_model=Distribution)
 def get_run_distribution(run_id: str, carrier: str, metric: str, request: Request) -> Distribution:
-    """Empirical CDF over the outdoor cells (bns.app.results.cdf, no floor: non-finite cells are left out and
-    counted). At most 512 points: when more cells are finite, points at evenly spaced indices of the sorted
-    values are returned (evenly spaced in F, first and last included); x and F of each point are exact."""
+    """Empirical CDF over the outdoor cells by the comparison's rule (bns.app.results.comparison_cdf, as Analysis
+    draws it): SINR with the cells no path reached at the floor (floored), rates positive only for a logarithmic axis
+    (dropped), other metrics over the cells with a value; `denominator` and `share_of` say what F is the share of. At
+    most 512 points: when more cells are on the curve, points at evenly spaced indices of the sorted values are
+    returned (evenly spaced in F, first and last included); x and F of each point are exact."""
     if metric not in CDF_METRICS:
         raise ApiError(404, "not_found", f"No distribution {metric!r}", {"metrics": list(CDF_METRICS)})
     base = root(request)
@@ -675,20 +684,27 @@ def get_run_distribution(run_id: str, carrier: str, metric: str, request: Reques
 
 
 def distribution(run_id: str, carrier: str, metric: str, outdoor, layer) -> Distribution:
-    """The CDF of one recorded layer over the run's outdoor cells (also what the legacy import stores)."""
+    """The CDF of one layer over the outdoor cells (bns.app.results.comparison_cdf: one definition for the Studio,
+    Analysis and the legacy import's index), with what was done with the cells without a value."""
     outdoor = np.asarray(outdoor, dtype=bool)
     values = np.asarray(layer, dtype=float)[outdoor]
-    x, f = results.cdf(values, floor=None)
+    out = results.comparison_cdf(values, metric)
+    x, f = out["x"], out["f"]
     n = int(x.size)
     sub = n > CDF_POINTS
     if sub:
         idx = np.unique(np.round(np.linspace(0, n - 1, CDF_POINTS)).astype(int))
         x, f = x[idx], f[idx]
+    finite = int(np.isfinite(values).sum())
+    denominator = finite + int(out["floored"])
     return Distribution(run_id=run_id, carrier=carrier, metric=metric, unit=raw_unit(metric),
                         x=[float(v) for v in x], f=[float(v) for v in f], outdoor_cells=int(outdoor.sum()),
-                        finite_cells=n, non_finite_cells=int((~np.isfinite(values)).sum()), subsampled=sub,
-                        method="bns.app.results.cdf over outdoor cells" + (f"; {len(x)} of {n} points at evenly "
-                                                                            "spaced ranks" if sub else ""))
+                        finite_cells=finite, non_finite_cells=int(out["non_finite"]), subsampled=sub,
+                        method="bns.app.results.comparison_cdf over outdoor cells" + (
+                            f"; {len(x)} of {n} points at evenly spaced ranks" if sub else ""),
+                        points=n, floored=int(out["floored"]), dropped=int(out["dropped"]), denominator=denominator,
+                        share_of="outdoor" if denominator == int(outdoor.sum()) else "outdoor_with_value",
+                        rule=str(out["rule"]))
 
 
 # ---------------------------------------------------------------- report

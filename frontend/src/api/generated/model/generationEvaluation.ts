@@ -4,6 +4,7 @@
  * Baghdad Network Simulator — Local Web Studio
  * OpenAPI spec version: 0.1.0
  */
+import type { GenerationEvaluationServedSharePerStation } from './generationEvaluationServedSharePerStation';
 import type { GenerationEvaluationSummary } from './generationEvaluationSummary';
 
 export interface GenerationEvaluation {
@@ -13,5 +14,7 @@ export interface GenerationEvaluation {
   evaluation_id: string;
   generation: string;
   layers: string[];
+  /** share of outdoor cells each station serves (design_actions) */
+  served_share_per_station?: GenerationEvaluationServedSharePerStation;
   summary: GenerationEvaluationSummary;
 }

@@ -11,7 +11,10 @@
     "select": "Select",
     "add": "Add station",
     "move": "Move",
-    "measure": "Measure"
+    "measure": "Measure",
+    "fit": "Fit the study area",
+    "candidates": "Candidate roofs of the site rule ({n})",
+    "candidatesLabel": "Show the candidate roofs of the site rule"
   },
   "hint": {
     "add": "Click on the map to place a station: the core snaps it to the roof (or refuses)",
@@ -173,7 +176,13 @@
     "outside": "Outside the result grid",
     "indoor": "Indoor or excluded cell",
     "noPath": "No propagation path",
-    "notServed": "Not served"
+    "notServed": "Not served",
+    "categories": {
+      "observed": "observed",
+      "estimated": "estimated",
+      "placeholder": "placeholder",
+      "synthetic": "synthetic"
+    }
   },
   "results": {
     "from": "Results of run",
@@ -210,7 +219,9 @@
     "candidate": "candidate",
     "logAxisNote": "Logarithmic axis: cells with a zero rate are not drawn.",
     "rasterFailed": "The result grid could not be drawn",
-    "autoplan": "Automatic planning"
+    "autoplan": "Automatic planning",
+    "servingShareStation": "Serving share by station",
+    "planBusy": "The design kept changing while the plan was applied: keep the plan again."
   },
   "cursor": "Cursor",
   "context": {
@@ -267,7 +278,10 @@
     "duplicate6g": "Duplicate as candidate 6G…",
     "duplicate6gTitle": "Duplicate on the candidate 6G presets",
     "duplicate6gNote": "A copy of the saved experiment with the same stations on the two candidate 6G presets (8 and 15 GHz) only: a research assumption, not a 6G specification.",
-    "copyOf6g": "{name} (candidate 6G)"
+    "copyOf6g": "{name} (candidate 6G)",
+    "report": "Report of the newest run",
+    "reportOf": "Printable report of run {run}",
+    "noRunYet": "No run of this experiment yet"
   },
   "conflict": {
     "title": "Saved elsewhere since you opened it",
@@ -463,7 +477,10 @@
       "no_jobs": "The run records no traces to verify its design against.",
       "jobs_differ": "The rebuilt design gives {identical} of the run's {recorded} traces: not the run's design (refused, never approximated).",
       "other": "The run cannot be opened as an experiment."
-    }
+    },
+    "fromToday": "The run recorded no value for {fields}: today's research-baseline values are used.",
+    "differs": "Recorded values differing from today's research baseline: {fields} (the design is classified accordingly; the run keeps its own label).",
+    "classified": "The reopened design: {label}"
   },
   "progress": {
     "current": "Tracing {carrier}, station {station}, sector {sector}",
@@ -478,5 +495,36 @@
     "name": "First experiment",
     "none": "No saved run of the primary dataset.",
     "baseline": "New experiment from the research baseline"
+  },
+  "actions": {
+    "outdated": "The configuration changed while the answer was computed: it was not applied (your edit is kept)."
+  },
+  "cdf": {
+    "shareOutdoor": "share of outdoor cells",
+    "shareWithValue": "share of outdoor cells with a value",
+    "cells": "{n} of {outdoor} outdoor cells",
+    "floored": "{n} without a path drawn at the floor",
+    "dropped": "{n} without a positive rate left out (logarithmic axis)",
+    "withoutValue": "{n} without a value left out"
+  },
+  "details": {
+    "rxP5": "Rx power, 5th pct",
+    "noise": "Noise power",
+    "unreached": "Cells without a path",
+    "sectors": "Sectors",
+    "traceTime": "Trace time of the path gains",
+    "runTraceTime": "Trace time of the run",
+    "servingShare": "Serving share by station",
+    "otherCarrier": "Interference from {carrier} ({pct} % spectral overlap), stations {stations}",
+    "deviations": "Deviations from the research baseline ({n})",
+    "limitations": "Limitations of a run of this design"
+  },
+  "mechanisms": {
+    "title": "Propagation and site rule (read-only)",
+    "line": "Interactions per path: {depth} · specular reflection: {reflection} · diffraction: {diffraction} · refraction: {refraction}",
+    "siteRule": "Site rule: roof at least {height} m and {area} m², stations at least {spacing} m apart, antennas at the {position}",
+    "readOnly": "From the configuration files; changing them is a configuration change, not an experiment setting.",
+    "yes": "yes",
+    "no": "no"
   }
 }

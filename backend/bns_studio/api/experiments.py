@@ -501,6 +501,9 @@ class DesignStation(BaseModel):
     on_carriers: list[StationOnCarrier]
     nearest_station_m: float | None = Field(description="bns.app.workspace.nearest_station_m")
     mast_height_m: float | None
+    bearings_deg: list[float] = Field(default=[], description="its own sector bearings (Station.bearings_deg)")
+    height_display: str | None = Field(None, description="its roof's height category as shown: synthetic for a "
+                                                         "height-model placeholder (design_actions.height_display)")
 
 
 class DesignCarrier(BaseModel):
@@ -516,6 +519,21 @@ class DesignDataset(BaseModel):
     synthetic_percent: float | None = Field(description="share of synthetic heights (the dataset's quality report)")
     rule_roofs: int = Field(description="roofs the site rule accepts in the receiver area (ws.rule_candidates)")
     site_rule: dict[str, Any]
+    mechanisms: dict[str, Any] = Field(default={}, description="the propagation mechanisms (read-only, "
+                                                               "configs/simulation.yaml)")
+
+
+class LimitationText(BaseModel):
+    key: str
+    values: dict[str, Any]
+    ar: str
+    en: str
+
+
+class DeviationText(BaseModel):
+    text: str = Field(description="as the classification records it (English)")
+    ar: str
+    en: str
 
 
 class ProfileValues(BaseModel):
@@ -546,6 +564,10 @@ class Validation(BaseModel):
     dataset: DesignDataset | None = Field(None, description="the dataset's synthetic-height share and rule roofs")
     template: dict[str, Any] | None = Field(None, description="the values a new station takes: the research baseline, "
                                                               "then the experiment's template (da.template)")
+    limitations: list[LimitationText] = Field(default=[], description="the scientific limitations of a run of it "
+                                                                      "(design_actions.limitation_texts)")
+    deviation_texts: list[DeviationText] = Field(default=[], description="every deviation, worded (bns.i18n)")
+    candidate_6g: list[str] = Field(default=[], description="carriers of a candidate 6G preset")
     seconds: float
 
 
@@ -626,6 +648,8 @@ class GenerationEvaluation(BaseModel):
     carriers: list[str]
     summary: dict[str, Any]
     layers: list[str]
+    served_share_per_station: dict[str, float] = Field(default={}, description="share of outdoor cells each station "
+                                                                                "serves (design_actions)")
 
 
 class Evaluation(BaseModel):
@@ -650,6 +674,7 @@ class Evaluation(BaseModel):
     generations: list[GenerationEvaluation]
     other_carriers: dict[str, Any] = Field(description="state of the other selected carriers (current, traces_missing, "
                                                        "no_transmitter)")
+    deviation_texts: list[DeviationText] = Field(default=[], description="the classification's deviations, worded")
     seconds: float
 
 
@@ -757,6 +782,8 @@ class ReopenCheck(BaseModel):
     requested: list[str] = Field(description="the carriers the run simulated")
     rule: str = Field(description="which jobs are compared (a workspace run's carriers as scripts/run_workspace.py "
                                   "traces them; every station of a script run, every candidate of a plan)")
+    radio: dict[str, Any] = Field(default={}, description="bns.app.reopen.run_radio: the source of each radio "
+                                                          "value, those differing from today's baseline, those from it")
 
 
 class ReopenAnswer(BaseModel):
@@ -771,6 +798,8 @@ class ReopenAnswer(BaseModel):
     area: str | None
     variant: str | None
     invalid_reason: str | None = Field(description="configs/invalidated_runs.yaml")
+    classification: ClassificationOut | None = Field(None, description="the reopened design's classification "
+                                                                       "(ws.classify); the run keeps its own")
 
 
 class ExperimentReopened(ExperimentWritten):
@@ -812,6 +841,27 @@ def change_dataset(body: DatasetIn, request: Request) -> DatasetOut:
     """Another dataset (nothing saved): stations re-bound to the same buildings (ws.rebind: the mast on the new roof
     height), those whose building is missing dropped and reported; the new dataset's synthetic-height share."""
     return DatasetOut(**dz.change_dataset(root(request), body.config, body.area, body.variant))
+
+
+class RuleRoof(BaseModel):
+    building_id: str
+    x: float
+    y: float
+    lon: float | None
+    lat: float | None
+    roof_height_m: float
+    height_category: str | None
+
+
+class RuleRoofsOut(BaseModel):
+    candidates: list[RuleRoof]
+
+
+@router.post("/rule-roofs", response_model=RuleRoofsOut)
+def list_rule_roofs(body: DesignIn, request: Request) -> RuleRoofsOut:
+    """Where the roofs the site rule accepts are (ws.rule_candidates, tallest first, with its spacing): the candidate
+    roofs of the Studio map."""
+    return RuleRoofsOut(**dz.rule_roof_positions(root(request), body.config))
 
 
 class RuleStationsIn(BaseModel):

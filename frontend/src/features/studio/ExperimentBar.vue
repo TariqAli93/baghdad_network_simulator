@@ -4,17 +4,18 @@
  * configuration), Save (Ctrl+S), the experiment menu (New, Save as, Rename, Duplicate, Delete) and undo/redo.
  * Every action is a backend write through bns.app.experiments (lifecycle.ts).
  */
-import { ChevronDown, Redo2, RotateCcw, Save, Undo2 } from '@lucide/vue'
+import { ChevronDown, FileText, Redo2, RotateCcw, Save, Undo2 } from '@lucide/vue'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import ToolbarSelect from '@/components/ToolbarSelect.vue'
 import { useDesignActions } from '@/features/studio/actions'
-import { changedElsewhere, deletedElsewhere } from '@/features/studio/data'
+import { changedElsewhere, deletedElsewhere, useStudioData } from '@/features/studio/data'
 import { useDesign } from '@/features/studio/design'
 import { useLifecycle } from '@/features/studio/lifecycle'
 import NameDialog from '@/features/studio/NameDialog.vue'
 import { useStudioStore } from '@/features/studio/store'
+import { useUiStore } from '@/stores/ui'
 
 const props = defineProps<{ experiments: { experiment_id: string; name: string; profile: string; enabled_stations: number; runs: number }[] }>()
 const { t } = useI18n()
@@ -22,6 +23,11 @@ const studio = useStudioStore()
 const life = useLifecycle()
 const design = useDesign()
 const actions = useDesignActions()
+const d = useStudioData()
+const ui = useUiStore()
+/** the printable report of this experiment's newest run (GET /runs/{id}/report, in the interface language) */
+const newestRun = computed(() => d.experimentRuns.value[0]?.run_id ?? null)
+const reportHref = computed(() => (newestRun.value ? `/api/v1/runs/${encodeURIComponent(newestRun.value)}/report?lang=${ui.lang === 'en' ? 'en' : 'ar'}` : null))
 
 type Ask = 'new' | 'saveAs' | 'rename' | 'duplicate' | 'duplicate6g' | null
 const ask = ref<Ask>(null)
@@ -116,6 +122,20 @@ const options = computed(() => props.experiments.map((e) => ({ value: e.experime
         <v-list-item min-height="30" :title="t('studio.lifecycle.delete')" :disabled="!studio.saved" base-color="error" data-testid="menu-delete" @click="deleting = true" />
       </v-list>
     </v-menu>
+    <v-btn
+      icon
+      size="small"
+      variant="text"
+      :disabled="!reportHref"
+      :href="reportHref ?? undefined"
+      target="_blank"
+      rel="noopener"
+      :aria-label="t('studio.lifecycle.report')"
+      :title="newestRun ? t('studio.lifecycle.reportOf', { run: newestRun }) : t('studio.lifecycle.noRunYet')"
+      data-testid="experiment-report"
+    >
+      <FileText :size="15" />
+    </v-btn>
     <div class="tw:flex tw:shrink-0 tw:items-center">
       <v-btn icon size="small" variant="text" :disabled="!studio.past.length" :aria-label="t('studio.undo')" :title="`${t('studio.undo')} (Ctrl+Z)`" @click="studio.undo()"><Undo2 :size="16" /></v-btn>
       <v-btn icon size="small" variant="text" :disabled="!studio.future.length" :aria-label="t('studio.redo')" :title="`${t('studio.redo')} (Ctrl+Y)`" @click="studio.redo()"><Redo2 :size="16" /></v-btn>

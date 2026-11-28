@@ -62,6 +62,7 @@ import type {
   ReopenAnswer,
   ResetIn,
   ResetOut,
+  RuleRoofsOut,
   RuleStationsIn,
   RuleStationsOut,
   StationCarriersIn,
@@ -969,6 +970,77 @@ export const useResetToBaseline = <TError = HTTPValidationError,
         TContext
       > => {
       return useMutation(getResetToBaselineMutationOptions(options), queryClient);
+    }
+    /**
+ * Where the roofs the site rule accepts are (ws.rule_candidates, tallest first, with its spacing): the candidate
+ * roofs of the Studio map.
+ * @summary List Rule Roofs
+ */
+export const listRuleRoofs = (
+    designIn: MaybeRefOrGetter<DesignIn>,
+ signal?: AbortSignal
+) => {
+      designIn = toValue(designIn);
+
+      return request<RuleRoofsOut>(
+      {url: `/api/v1/experiments/rule-roofs`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: designIn, signal
+    },
+      );
+    }
+
+
+
+
+export const getListRuleRoofsMutationKey = () => ['listRuleRoofs'] as const;
+
+export const getListRuleRoofsMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof listRuleRoofs>>, TError,ListRuleRoofsMutationVariables, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof listRuleRoofs>>, TError,ListRuleRoofsMutationVariables, TContext> => {
+
+const mutationKey = getListRuleRoofsMutationKey();
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof listRuleRoofs>>, ListRuleRoofsMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  listRuleRoofs(data,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ListRuleRoofsMutationResult = NonNullable<Awaited<ReturnType<typeof listRuleRoofs>>>
+    export type ListRuleRoofsMutationBody = DesignIn
+    export type ListRuleRoofsMutationError = HTTPValidationError
+    export type ListRuleRoofsMutationVariables = {data: DesignIn}
+
+    /**
+ * Where the roofs the site rule accepts are (ws.rule_candidates, tallest first, with its spacing): the candidate
+ * roofs of the Studio map.
+ * @summary List Rule Roofs
+ */
+export const useListRuleRoofs = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof listRuleRoofs>>, TError,ListRuleRoofsMutationVariables, TContext>, }
+ , queryClient?: QueryClient): UseMutationReturnType<
+        Awaited<ReturnType<typeof listRuleRoofs>>,
+        TError,
+        ListRuleRoofsMutationVariables,
+        TContext
+      > => {
+      return useMutation(getListRuleRoofsMutationOptions(options), queryClient);
     }
     /**
  * "Place on N rule roofs" (nothing saved): S1..SN on the first N roofs of the site rule (tallest first, with its

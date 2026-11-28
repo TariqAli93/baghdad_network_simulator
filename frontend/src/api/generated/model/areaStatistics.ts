@@ -18,19 +18,21 @@ export interface AreaStatistics {
   candidates_gate: Gate | null;
   display_category_counts: AreaStatisticsDisplayCategoryCounts;
   external: ExternalEvaluation[];
-  /** bns.app.configuration.study_area_rows (English) */
+  /** bns.app.configuration.study_area_rows as recorded (English), each with `key` and `configuration_key` for translation at display time */
   methodology: AreaStatisticsMethodology;
   /** study district: required observations per priority group (bns.analysis.readiness) */
   observations: ObservationGroup[] | null;
   observations_state: string | null;
   provenance: ProvenanceCounts;
   role: string;
-  /** bns.app.configuration.site_rule_rows (English) */
+  /** bns.app.configuration.site_rule_rows as recorded, with the same keys */
   site_rule: AreaStatisticsSiteRule;
   study_district: boolean;
   /** the 25 tallest buildings with their provenance (shown in the local studio only; never part of an export) */
   tallest: TallBuilding[];
-  /** licence note when heights come from a restricted dataset */
+  /** licence note when heights come from a restricted dataset (English, recorded; the interface shows its own translation) */
   tallest_licence: string | null;
+  /** the variant's heights include GlobalBuildingAtlas values (by its recorded height provenance): shown here only */
+  tallest_restricted?: boolean;
   variant: string;
 }

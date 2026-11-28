@@ -124,6 +124,25 @@ reopened design for every carrier it simulated (the run's arrays are shown as th
 - A site plan opens with its first carrier's selection switched on (as on the legacy page).
 - Research status covers the study district (as the legacy page).
 
+## Independent review: resolutions (2026-11-29)
+
+| Finding | Resolution |
+|---|---|
+| **4** SINR CDFs dropped unreached cells but said "outdoor cells"; Analysis floors them, so one run had two CDFs | every distribution endpoint (runs, evaluations; `api/runs.distribution`, also the legacy import's index) uses `bns.app.results.comparison_cdf` and answers its `rule`, `floored`, `dropped`, `points`, `denominator` and `share_of`; the Studio shows the rule and the counts under each CDF and names the y-axis (share of outdoor cells / of those with a value). Measured case: run `…-standard-1sites-ws-20261127T152310Z`, `c6g_15000`: 161 of 3,826 outdoor cells floored at −40 dB; the Studio's and Analysis's CDFs of every carrier of that run are equal (`test_phase4_studio_cdf.py`) |
+| **5** missing scientific information; serving share per carrier; deviations cut to 3 | the results drawer shows, for the shown carrier, Rx p5, noise power, unreached share, sectors, trace time, the serving share per station and the other-carrier interference note; every deviation (worded by `bns.i18n.deviation_text` in both languages, `design_actions.deviation_texts`; a run's as recorded); the limitations of a run of the design (`design_actions.limitation_texts`, both languages); the generations table gives the share per station (`design_actions.serving_share_per_station`) for the design. A saved run's generations keep the per-carrier share they recorded (labelled): a per-station share of a run would need its arrays read by an endpoint outside this work |
+| m6 absolute paths | script-run log lines and errors, reopen refusals (reason and values) relative to the project (`design.relative`) |
+| m7 late answers undid edits | every design action applies its answer only to the design it was computed for (`stillCurrent`: the configuration's signature); otherwise it is dropped and said so |
+| m8 ids not created exclusively | new core `experiments.save_new` (staged file hard-linked into place; exclusive open where links are missing; a new id on a collision), `duplicate_new`, `save_as_new`; every studio creation (new, duplicate, candidate 6G, save as, from a run) uses them |
+| m11 reopened script runs took today's baseline values | new core `reopen.run_radio`: a workspace run's design values; else the run's overrides, else the values it recorded (`radio_parameters`, the atmosphere's rain rate), and only where it recorded none today's baseline, each with its source; the reopen answer lists the sources, the values from today's baseline and those differing from it, and the reopened design's classification by `ws.classify` (the run keeps its own); the Studio says so. All 38 reopenable runs: 35 recorded or experiment values only, 3 with one value (rain) from today's baseline; none differs from today's baseline |
+| m13 logic in the browser | synthetic heights shown as synthetic (`design_actions.height_display`); candidate 6G from the validation (`candidate_6g`); sector bearings from the core (validation `bearings_deg`, `Station.bearings_deg`; the browser function removed). The result-state order (`design.ts` `resultState`) stays: its inputs are client state (an in-flight check, a result still drawn, the job list), each fact in it comes from the backend, and it is unit-tested in the legacy order. The signature/dirty state stays (a UI comparison of two configurations) |
+| m15 parity | the newest run's report in the experiment bar; the read-only mechanisms and site-rule lines (validation `dataset.mechanisms`, `site_rule`); the candidate-roof toggle on the Studio map (`POST /experiments/rule-roofs`, `ws.rule_candidates`; key C); a Fit tool (key F); the other-carrier note and the limitations (above). **Deferred:** side-by-side band maps on one scale in the Studio (Analysis has side-by-side maps of runs) |
+
+Tests added: core `test_design_actions.py` (+4), `test_reopen.py` (+3), `test_experiments_exclusive.py` (4); backend
+`test_phase4_studio_cdf.py` (3), `test_phase4_studio_actions.py` (+5), `test_phase4_studio_reopen.py` (+2),
+`test_phase4_projects_status.py` (+1), `test_runs.py` distribution test updated to the comparison rule; frontend unit
+`studio-actions.spec.ts` (+1); Playwright `phase4-studio-parity.spec.ts` (+1). The reopen check was run again
+(`phase4-reopen-check.json`: the same 38 / 10 / 0, now with the radio sources).
+
 ## Traceability rows to update (the lead edits `traceability.md`)
 
 U5 (rule roofs in the Studio), P8 (CDFs of evaluations), P16 (limitations in Projects › Research status), C2 (Run

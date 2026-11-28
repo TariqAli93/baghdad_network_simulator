@@ -273,3 +273,70 @@ def test_a_carrier_switched_off_on_several_stations_and_the_mast_of_a_roof(clien
     bad = client.post("/api/v1/experiments/station-carriers", json={
         "config": config, "station_id": roof.station_id, "op": "mast", "value": True}, headers=H)
     assert bad.status_code == 422
+
+
+# ---------------------------------------------------------------- Phase 4 review
+def test_validation_gives_the_limitations_deviations_bearings_and_display_category(client, folder):
+    config = _config(MIXED)
+    v = client.post("/api/v1/experiments/validate", json={"config": config}, headers=H).json()
+    ctx = _ctx(config)
+    assert v["limitations"] == json.loads(json.dumps(da.limitation_texts(ctx.exp)))
+    assert v["limitations"] and all(x["ar"] and x["en"] for x in v["limitations"])
+    assert [x["text"] for x in v["deviation_texts"]] == v["classification"]["deviations"]   # every one, none cut
+    assert v["candidate_6g"] == [c["id"] for c in config["carriers"] if c["preset"].startswith("c6g")]
+    assert v["dataset"]["mechanisms"] == asdict(ctx.exp.config.mechanisms)
+    assert v["dataset"]["site_rule"]["antenna_position"] == ctx.exp.site_rule.get("antenna_position")
+    stations = xp.stations(xp.Experiment.from_dict(config))
+    for got, s in zip(v["stations"], stations, strict=True):
+        assert got["bearings_deg"] == list(s.bearings_deg)
+        b = ctx.building(s.building_id) if s.mount == ws.ROOFTOP else None
+        assert got["height_display"] == (da.height_display(b) if b is not None else None)
+
+
+def test_a_synthetic_roof_is_shown_as_synthetic(client, folder):
+    config = _config()
+    placed = client.post("/api/v1/experiments/rule-stations", json={"config": config, "count": 10}, headers=H).json()
+    v = client.post("/api/v1/experiments/validate", json={"config": {**config, "stations": placed["stations"]}},
+                    headers=H).json()
+    ctx = _ctx(config)
+    shown = {s["station_id"]: s["height_display"] for s in v["stations"]}
+    for s in placed["stations"]:
+        b = ctx.building(s["building_id"])
+        assert shown[s["station_id"]] == da.height_display(b)
+        if b.height.category == "placeholder" and b.height.source.startswith("model:"):
+            assert shown[s["station_id"]] == "synthetic"                      # never "placeholder"
+
+
+def test_the_rule_roofs_of_the_map_are_the_cores(client, folder):
+    config = _config()
+    out = client.post("/api/v1/experiments/rule-roofs", json={"config": config}, headers=H).json()
+    cands = ws.rule_candidates(_ctx(config))
+    assert [(c["building_id"], c["x"], c["y"]) for c in out["candidates"]] == \
+        [(c.building_id, float(c.x), float(c.y)) for c in cands]
+    assert all(c["lon"] is not None for c in out["candidates"])
+
+
+def test_generations_carry_the_serving_share_of_each_station(client, folder):
+    config = _config(MIXED)
+    carrier = next(c["id"] for c in config["carriers"] if c.get("selected", True))
+    r = client.post("/api/v1/experiments/evaluate", json={"config": config, "carrier": carrier}, headers=H)
+    if r.status_code == 409:
+        pytest.skip("the acceptance traces are not cached here")
+    ev = r.json()
+    assert [x["text"] for x in ev["deviation_texts"]] == (ev["classification"] or {}).get("deviations", [])
+    from bns_studio.services import design as dz
+    for g in ev["generations"]:
+        stored = dz.stored(g["evaluation_id"])
+        expected = da.serving_share_per_station(stored.layers["serving_station"], stored.outdoor, ev["station_ids"])
+        assert g["served_share_per_station"] == pytest.approx(expected)
+        assert set(g["served_share_per_station"]) <= set(ev["station_ids"])
+
+
+def test_new_experiments_are_created_exclusively(client, folder, monkeypatch):
+    ids = iter(["exp-fixed-a", "exp-fixed-a", "exp-fixed-b"])
+    monkeypatch.setattr(xp, "new_id", lambda name: next(ids))
+    first = client.post("/api/v1/experiments", json={"name": "same"}, headers=H).json()
+    second = client.post("/api/v1/experiments", json={"name": "same"}, headers=H).json()
+    assert (first["experiment_id"], second["experiment_id"]) == ("exp-fixed-a", "exp-fixed-b")
+    assert json.loads((folder / "exp-fixed-a.json").read_text(encoding="utf-8"))["created_utc"] == \
+        first["config"]["created_utc"]                                     # the first one was not replaced

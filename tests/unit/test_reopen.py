@@ -130,8 +130,11 @@ def test_the_runs_request_is_the_selected_network_and_what_overlaps_the_simulate
 def test_a_script_run_reopens_with_its_sites_carriers_and_exact_job_keys(ctx, exp):
     m = script_manifest(exp, ["way/1", "way/4"])
     e, check = ro.from_run(ROOT, run_of(m), "Opened", context=lambda root, x: ctx)
-    assert check == {"recorded": 30, "reproduced": 30, "identical": 30, "exact": True,
-                     "requested": [sc["id"] for sc in exp.scenarios], "rule": "selected carriers, every station"}
+    assert {k: v for k, v in check.items() if k != "radio"} == {
+        "recorded": 30, "reproduced": 30, "identical": 30, "exact": True,
+        "requested": [sc["id"] for sc in exp.scenarios], "rule": "selected carriers, every station"}
+    assert check["radio"]["from_today"] == ["coverage_threshold", "interference_activity", "noise_figure_db",
+                                            "rain_rate_mm_h"]                 # this manifest records the power only
     assert e.origin == {"opened_from_run": "multi_site-toy"} and e.name == "Opened"
     assert (e.area, e.variant, e.profile, e.backend) == ("toy", "osm", "standard", "cpu")
     assert [c["id"] for c in e.carriers] == [c["id"] for c in ca.presets(ROOT)] and all(c["selected"] for c in e.carriers)
@@ -274,3 +277,50 @@ def test_a_recorded_run_reopened_and_saved_reproduces_its_job_keys(name, tmp_pat
     recorded = [j["key"] for j in run.manifest["jobs"]]
     assert check["exact"] and sorted(reproduced) == sorted(recorded)
     assert back.origin == {"opened_from_run": run.run_id}
+
+
+# ---------------------------------------------------------------- radio values of a reopened run (Phase 4 review, m11)
+def test_a_script_run_reopens_with_the_radio_values_it_recorded_and_says_where_each_came_from(ctx, exp):
+    from bns.analysis import classification as cl
+
+    m = script_manifest(exp, ["way/1"])
+    report = exp.system.status_report(["noise_figure_db", "coverage_threshold", "interference_activity"])
+    report["noise_figure_db"] = {**report["noise_figure_db"], "value": 7.0}       # the run used another value
+    m["radio_parameters"] = {**m["radio_parameters"], **report}
+    m["atmosphere"] = {"baseline": {"include_gas": True, "rain_rate_mm_h": 0.0}}
+    e, check = ro.from_run(ROOT, run_of(m), "x", context=lambda root, x: ctx)
+    base = ws.RadioSettings.baseline(ctx)
+    assert e.radio == {**asdict(base), "noise_figure_db": 7.0}
+    assert check["radio"]["sources"] == {"coverage_threshold": "recorded", "interference_activity": "recorded",
+                                         "noise_figure_db": "recorded", "rain_rate_mm_h": "recorded"}
+    assert check["radio"]["differs_from_baseline"] == ["noise_figure_db"] and check["radio"]["from_today"] == []
+    # classified by bns: the reopened design departs from today's research baseline (the run keeps its own label)
+    c = ws.classify(ctx, xp.stations(e), ws.RadioSettings(**e.radio), [c for c in e.carriers if c["selected"]])
+    assert c.configuration == cl.CUSTOM
+
+
+def test_values_a_run_did_not_record_are_todays_baseline_and_listed_as_such(ctx, exp):
+    m = script_manifest(exp, ["way/1"])
+    m["radio_parameters"] = exp.system.status_report(["tx_power_dbm"])                # power only
+    m["overrides"] = {"coverage_threshold": -5.0}
+    e, check = ro.from_run(ROOT, run_of(m), "x", context=lambda root, x: ctx)
+    assert e.radio["coverage_threshold"] == -5.0
+    assert check["radio"]["sources"]["coverage_threshold"] == "override"
+    assert check["radio"]["from_today"] == ["interference_activity", "noise_figure_db", "rain_rate_mm_h"]
+    assert check["radio"]["differs_from_baseline"] == ["coverage_threshold"]
+
+
+def test_a_workspace_run_reopens_with_its_designs_radio_values(ctx):
+    a = ws.place(ctx, -40, -40, ws.StationTemplate.baseline(ctx), [])
+    radio = {**asdict(ws.RadioSettings.baseline(ctx)), "interference_activity": 0.5}
+    design = config(ctx, [a], radio=radio)
+    carriers = [c for c in design.carriers if c["selected"]]
+    m = {"run_id": "multi_site-ws", "kind": "multi_site", "source": "workspace", "area": {"name": "toy", "variant": "osm"},
+         "profile": {"name": "standard"}, "backend": {"name": "cpu"}, "overrides": {},          # nothing recorded there
+         "experiment": {"id": design.experiment_id, "config": design.to_dict()},
+         "scenarios": [{"id": c["id"], "label": c["label"], "frequency_hz": c["frequency_hz"],
+                        "bandwidth_hz": c["bandwidth_hz"]} for c in carriers],
+         "jobs": [{"scenario": c["id"], "key": sj.job.key()} for c in carriers for sj in ws.jobs(ctx, [a], [c])[c["id"]]]}
+    e, check = ro.from_run(ROOT, run_of(m), "x", context=lambda root, x: ctx)
+    assert e.radio == radio and set(check["radio"]["sources"].values()) == {"experiment"}
+    assert check["radio"]["differs_from_baseline"] == ["interference_activity"]

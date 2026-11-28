@@ -241,14 +241,14 @@ def create(root: Path, db: Database, *, name: str, area: str | None = None, vari
     with WRITE_LOCK:
         if duplicate_of is not None and as_candidate_6g:
             path(root, duplicate_of)
-            saved = _core(xp.save, root, da.as_candidate_6g(root, xp.load(root, duplicate_of), name.strip()))
+            saved = _core(xp.save_new, root, da.as_candidate_6g(root, xp.load(root, duplicate_of), name.strip()))
             action = "duplicate"
         elif duplicate_of is not None:
             path(root, duplicate_of)
-            saved = _core(xp.duplicate, root, duplicate_of, name.strip())
+            saved = _core(xp.duplicate_new, root, duplicate_of, name.strip())
             action = "duplicate"
         else:
-            saved = _core(xp.save, root, dz.baseline_config(root, name.strip(), area, variant))
+            saved = _core(xp.save_new, root, dz.baseline_config(root, name.strip(), area, variant))
             action = "create"
         new = saved.to_dict()
         diff = difference({}, new)
@@ -293,7 +293,7 @@ def save_as(root: Path, db: Database, experiment_id: str, config: dict, name: st
         raise dz.DesignError([dz.Issue("experiment_invalid", f"Not an experiment configuration: {exc}")]) from exc
     _valid(root, mine)
     with WRITE_LOCK:
-        saved = _core(xp.save_as, root, xp.Experiment.from_dict(mine), name.strip()).to_dict()
+        saved = _core(xp.save_as_new, root, xp.Experiment.from_dict(mine), name.strip()).to_dict()
         diff = difference({}, saved)
         mirror = _mirror(db, root, saved["experiment_id"], action="save_as", diff=diff, saved=saved, drop_draft=False)
         return _answer(root, saved["experiment_id"], mirror, diff)
@@ -489,9 +489,10 @@ def saved_run(root: Path, run_id: str) -> results.Run:
     return results.Run(folder, manifest, summary, results.invalidated(root).get(manifest.get("run_id", folder.name)))
 
 
-def _refused(exc: ro.Refused, run_id: str) -> ApiError:
-    return ApiError(422, "reopen_refused", str(exc), {"run_id": run_id, "code": exc.code,
-                                                     **{k: v for k, v in exc.values.items()}})
+def _refused(root: Path, exc: ro.Refused, run_id: str) -> ApiError:
+    return ApiError(422, "reopen_refused", dz.relative(root, str(exc)),
+                    {"run_id": run_id, "code": exc.code,
+                     **{k: dz.relative(root, v) if isinstance(v, str) else v for k, v in exc.values.items()}})
 
 
 def reopen_check(root: Path, run_id: str) -> dict:
@@ -501,9 +502,13 @@ def reopen_check(root: Path, run_id: str) -> dict:
         e, found = ro.from_run(root, run, "check", context=dz.context)
     except ro.Refused as exc:
         return {"run_id": run_id, "reopenable": False, "code": exc.code, "reason": dz.relative(root, str(exc)),
-                "values": dict(exc.values), "check": None, "area": None, "variant": None, "invalid_reason": run.invalid}
+                "values": {k: dz.relative(root, v) if isinstance(v, str) else v for k, v in exc.values.items()},
+                "check": None, "area": None, "variant": None, "invalid_reason": run.invalid, "classification": None}
+    # the reopened design's own classification (bns), with its recorded or today's radio values; the run keeps its own
+    d, _, _ = dz.parse(root, e.to_dict())
+    classification = dz.run_classification(d, [c["id"] for c in d.selected])[0] if d is not None else None
     return {"run_id": run_id, "reopenable": True, "code": None, "reason": None, "values": {}, "check": found,
-            "area": e.area, "variant": e.variant, "invalid_reason": run.invalid}
+            "area": e.area, "variant": e.variant, "invalid_reason": run.invalid, "classification": classification}
 
 
 def from_run(root: Path, db: Database, run_id: str, name: str) -> dict:
@@ -515,10 +520,10 @@ def from_run(root: Path, db: Database, run_id: str, name: str) -> dict:
     try:
         e, found = ro.from_run(root, run, name.strip(), context=dz.context)
     except ro.Refused as exc:
-        raise _refused(exc, run_id) from exc
+        raise _refused(root, exc, run_id) from exc
     _valid(root, e.to_dict())
     with WRITE_LOCK:
-        saved = _core(xp.save, root, e)
+        saved = _core(xp.save_new, root, e)
         new = saved.to_dict()
         diff = difference({}, new)
         mirror = _mirror(db, root, saved.experiment_id, action="create", diff=diff, saved=new, drop_draft=False)

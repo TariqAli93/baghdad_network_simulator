@@ -76,6 +76,9 @@ def check(root: Path) -> dict:
         design, errors, notes = dz.parse(root, saved.to_dict())
         row.update(outcome="reopened", exact=sorted(again) == sorted(recorded), reproduced_jobs=len(again),
                    identical=len(set(again) & set(recorded)), requested=found["requested"], rule=found["rule"],
+                   radio_sources=found["radio"]["sources"],
+                   radio_differs_from_baseline=found["radio"]["differs_from_baseline"],
+                   radio_from_today=found["radio"]["from_today"],
                    stations=len(saved.stations), enabled_stations=sum(1 for s in saved.stations if s.get("enabled")),
                    carriers=[c["id"] for c in saved.carriers if c.get("selected", True)],
                    profile=saved.profile, backend=saved.backend,
@@ -120,7 +123,10 @@ def check(root: Path) -> dict:
                    "workspace_runs_shown_from_their_arrays": sum(
                        1 for r in workspace
                        if r["evaluation_from_run"]["accepted"] == r["evaluation_from_run"]["carriers"]),
-                   "workspace_runs_reopened": len(workspace)},
+                   "workspace_runs_reopened": len(workspace),
+                   "radio_values_from_todays_baseline": sum(len(r["radio_from_today"]) for r in reopened),
+                   "runs_with_radio_differing_from_todays_baseline": sum(
+                       1 for r in reopened if r["radio_differs_from_baseline"])},
         "by_generation": by_generation,
         "refusal_reasons": sorted({(r["code"], r["reason"]) for r in rows if r["outcome"] == "refused"}),
         "runs": rows,

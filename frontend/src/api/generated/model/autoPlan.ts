@@ -6,6 +6,7 @@
  */
 import type { AutoPlanDegradingAdditionsItem } from './autoPlanDegradingAdditionsItem';
 import type { AutoPlanKeptStationsItem } from './autoPlanKeptStationsItem';
+import type { AutoPlanPatch } from './autoPlanPatch';
 import type { AutoPlanRadio } from './autoPlanRadio';
 import type { AutoPlanStepsItem } from './autoPlanStepsItem';
 
@@ -14,11 +15,13 @@ export interface AutoPlan {
   carrier_id: string;
   coverage_after: number[];
   degrading_additions: AutoPlanDegradingAdditionsItem[];
-  /** the design's stations with exactly the plan switched on (bns.app.planning.keep_plan): what 'keep plan' stores */
+  /** the patch applied to the configuration this plan was made for (bns.app.planning.apply_plan) */
   kept_stations: AutoPlanKeptStationsItem[];
   label: string;
   method: string;
   note: string;
+  /** what keeping the plan changes (bns.app.planning.plan_patch): {station id: {carrier id: on}} for the planned carrier only; apply it to the current design with POST /planning/auto/apply */
+  patch: AutoPlanPatch;
   radio: AutoPlanRadio;
   /** station ids in selection order */
   selected: string[];

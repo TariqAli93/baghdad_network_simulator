@@ -4,12 +4,15 @@
  * Baghdad Network Simulator — Local Web Studio
  * OpenAPI spec version: 0.1.0
  */
+import type { ClassificationOut } from './classificationOut';
 import type { ReopenAnswerValues } from './reopenAnswerValues';
 import type { ReopenCheck } from './reopenCheck';
 
 export interface ReopenAnswer {
   area: string | null;
   check: ReopenCheck | null;
+  /** the reopened design's classification (ws.classify); the run keeps its own */
+  classification?: ClassificationOut | null;
   /** why not (bns.app.reopen.Refused: not_a_network, no_area, dataset_unavailable, sectors_unsupported, building_missing, monument, no_jobs, jobs_differ) */
   code: string | null;
   /** configs/invalidated_runs.yaml */

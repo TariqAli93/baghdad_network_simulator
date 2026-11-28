@@ -553,7 +553,7 @@
                 "type": "null"
               }
             ],
-            "description": "bns.app.configuration.study_area_rows (English)",
+            "description": "bns.app.configuration.study_area_rows as recorded (English), each with `key` and `configuration_key` for translation at display time",
             "title": "Methodology"
           },
           "observations": {
@@ -604,7 +604,7 @@
                 "type": "null"
               }
             ],
-            "description": "bns.app.configuration.site_rule_rows (English)",
+            "description": "bns.app.configuration.site_rule_rows as recorded, with the same keys",
             "title": "Site Rule"
           },
           "study_district": {
@@ -628,8 +628,14 @@
                 "type": "null"
               }
             ],
-            "description": "licence note when heights come from a restricted dataset",
+            "description": "licence note when heights come from a restricted dataset (English, recorded; the interface shows its own translation)",
             "title": "Tallest Licence"
+          },
+          "tallest_restricted": {
+            "default": false,
+            "description": "the variant's heights include GlobalBuildingAtlas values (by its recorded height provenance): shown here only",
+            "title": "Tallest Restricted",
+            "type": "boolean"
           },
           "variant": {
             "title": "Variant",
@@ -773,7 +779,7 @@
             "type": "array"
           },
           "kept_stations": {
-            "description": "the design's stations with exactly the plan switched on (bns.app.planning.keep_plan): what 'keep plan' stores",
+            "description": "the patch applied to the configuration this plan was made for (bns.app.planning.apply_plan)",
             "items": {
               "additionalProperties": true,
               "type": "object"
@@ -792,6 +798,17 @@
           "note": {
             "title": "Note",
             "type": "string"
+          },
+          "patch": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "type": "boolean"
+              },
+              "type": "object"
+            },
+            "description": "what keeping the plan changes (bns.app.planning.plan_patch): {station id: {carrier id: on}} for the planned carrier only; apply it to the current design with POST /planning/auto/apply",
+            "title": "Patch",
+            "type": "object"
           },
           "radio": {
             "additionalProperties": true,
@@ -857,10 +874,64 @@
           "method",
           "label",
           "radio",
+          "patch",
           "kept_stations",
           "note"
         ],
         "title": "AutoPlan",
+        "type": "object"
+      },
+      "AutoPlanApplied": {
+        "properties": {
+          "changed": {
+            "description": "station ids whose record changed",
+            "items": {
+              "type": "string"
+            },
+            "title": "Changed",
+            "type": "array"
+          },
+          "stations": {
+            "description": "the design's stations with the patch applied",
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Stations",
+            "type": "array"
+          }
+        },
+        "required": [
+          "stations",
+          "changed"
+        ],
+        "title": "AutoPlanApplied",
+        "type": "object"
+      },
+      "AutoPlanApplyIn": {
+        "properties": {
+          "config": {
+            "additionalProperties": true,
+            "description": "the design as it is now (edits since the plan are kept)",
+            "title": "Config",
+            "type": "object"
+          },
+          "patch": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "type": "boolean"
+              },
+              "type": "object"
+            },
+            "title": "Patch",
+            "type": "object"
+          }
+        },
+        "required": [
+          "config",
+          "patch"
+        ],
+        "title": "AutoPlanApplyIn",
         "type": "object"
       },
       "AutoPlanIn": {
@@ -2712,6 +2783,13 @@
             "title": "Area",
             "type": "string"
           },
+          "mechanisms": {
+            "additionalProperties": true,
+            "default": {},
+            "description": "the propagation mechanisms (read-only, configs/simulation.yaml)",
+            "title": "Mechanisms",
+            "type": "object"
+          },
           "rule_roofs": {
             "description": "roofs the site rule accepts in the receiver area (ws.rule_candidates)",
             "title": "Rule Roofs",
@@ -2766,6 +2844,15 @@
       },
       "DesignStation": {
         "properties": {
+          "bearings_deg": {
+            "default": [],
+            "description": "its own sector bearings (Station.bearings_deg)",
+            "items": {
+              "type": "number"
+            },
+            "title": "Bearings Deg",
+            "type": "array"
+          },
           "carriers_mode": {
             "enum": [
               "all",
@@ -2777,6 +2864,18 @@
           "enabled": {
             "title": "Enabled",
             "type": "boolean"
+          },
+          "height_display": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "its roof's height category as shown: synthetic for a height-model placeholder (design_actions.height_display)",
+            "title": "Height Display"
           },
           "lat": {
             "anyOf": [
@@ -2856,6 +2955,30 @@
           "mast_height_m"
         ],
         "title": "DesignStation",
+        "type": "object"
+      },
+      "DeviationText": {
+        "properties": {
+          "ar": {
+            "title": "Ar",
+            "type": "string"
+          },
+          "en": {
+            "title": "En",
+            "type": "string"
+          },
+          "text": {
+            "description": "as the classification records it (English)",
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "ar",
+          "en"
+        ],
+        "title": "DeviationText",
         "type": "object"
       },
       "DifferenceInfo": {
@@ -2962,6 +3085,18 @@
             "title": "Carrier",
             "type": "string"
           },
+          "denominator": {
+            "default": 0,
+            "description": "F is the share of this many outdoor cells",
+            "title": "Denominator",
+            "type": "integer"
+          },
+          "dropped": {
+            "default": 0,
+            "description": "cells left out of the curve (non-positive rates on the logarithmic axis)",
+            "title": "Dropped",
+            "type": "integer"
+          },
           "f": {
             "items": {
               "type": "number"
@@ -2970,7 +3105,14 @@
             "type": "array"
           },
           "finite_cells": {
+            "description": "outdoor cells with a recorded finite value",
             "title": "Finite Cells",
+            "type": "integer"
+          },
+          "floored": {
+            "default": 0,
+            "description": "cells without a value drawn at the floor (SINR)",
+            "title": "Floored",
             "type": "integer"
           },
           "method": {
@@ -2982,6 +3124,7 @@
             "type": "string"
           },
           "non_finite_cells": {
+            "description": "outdoor cells without one (no propagation path: -Infinity)",
             "title": "Non Finite Cells",
             "type": "integer"
           },
@@ -2989,8 +3132,30 @@
             "title": "Outdoor Cells",
             "type": "integer"
           },
+          "points": {
+            "default": 0,
+            "description": "cells on the curve (before subsampling)",
+            "title": "Points",
+            "type": "integer"
+          },
+          "rule": {
+            "default": "",
+            "description": "bns.app.results.comparison_cdf: what was done with cells without a value",
+            "title": "Rule",
+            "type": "string"
+          },
           "run_id": {
             "title": "Run Id",
+            "type": "string"
+          },
+          "share_of": {
+            "default": "outdoor",
+            "description": "outdoor: F is a share of every outdoor cell; outdoor_with_value: of those with a value",
+            "enum": [
+              "outdoor",
+              "outdoor_with_value"
+            ],
+            "title": "Share Of",
             "type": "string"
           },
           "subsampled": {
@@ -3323,6 +3488,15 @@
             "description": "scope (all | shown), the simulated carriers and the network the classification is for",
             "title": "Classification Scope",
             "type": "object"
+          },
+          "deviation_texts": {
+            "default": [],
+            "description": "the classification's deviations, worded",
+            "items": {
+              "$ref": "#/components/schemas/DeviationText"
+            },
+            "title": "Deviation Texts",
+            "type": "array"
           },
           "evaluation_id": {
             "description": "SHA-256 of the inputs; grids: /evaluations/{id}/grids/{layer}",
@@ -4559,12 +4733,19 @@
             "type": "string"
           },
           "state": {
+            "description": "as recorded (English)",
             "title": "State",
+            "type": "string"
+          },
+          "state_key": {
+            "description": "stable key of the state, for translation at display time",
+            "title": "State Key",
             "type": "string"
           }
         },
         "required": [
           "state",
+          "state_key",
           "detail"
         ],
         "title": "Gate",
@@ -4598,6 +4779,15 @@
             },
             "title": "Layers",
             "type": "array"
+          },
+          "served_share_per_station": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "default": {},
+            "description": "share of outdoor cells each station serves (design_actions)",
+            "title": "Served Share Per Station",
+            "type": "object"
           },
           "summary": {
             "additionalProperties": true,
@@ -6066,6 +6256,35 @@
         "title": "Limitation",
         "type": "object"
       },
+      "LimitationText": {
+        "properties": {
+          "ar": {
+            "title": "Ar",
+            "type": "string"
+          },
+          "en": {
+            "title": "En",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "values": {
+            "additionalProperties": true,
+            "title": "Values",
+            "type": "object"
+          }
+        },
+        "required": [
+          "key",
+          "values",
+          "ar",
+          "en"
+        ],
+        "title": "LimitationText",
+        "type": "object"
+      },
       "Limitations": {
         "properties": {
           "items": {
@@ -6216,6 +6435,11 @@
             "title": "Markdown",
             "type": "array"
           },
+          "package_verified": {
+            "description": "the results name this case's package (package_sha256 = SHA-256 of its receivers.csv and case.json); only verified results can be recorded",
+            "title": "Package Verified",
+            "type": "boolean"
+          },
           "recorded": {
             "title": "Recorded",
             "type": "boolean"
@@ -6253,6 +6477,7 @@
           "source_run",
           "scope_key",
           "has_scope",
+          "package_verified",
           "recorded",
           "statement"
         ],
@@ -9768,6 +9993,12 @@
             },
             "title": "Sites",
             "type": "array"
+          },
+          "todays_values": {
+            "additionalProperties": true,
+            "description": "radio values used today that differ from the run's record (named in the classification's deviations)",
+            "title": "Todays Values",
+            "type": "object"
           }
         },
         "required": [
@@ -9775,6 +10006,7 @@
           "run_id",
           "scenario",
           "label",
+          "todays_values",
           "sites",
           "overrides",
           "sensitivity",
@@ -9894,6 +10126,12 @@
           "target": {
             "title": "Target",
             "type": "number"
+          },
+          "todays_values": {
+            "additionalProperties": true,
+            "description": "radio values that differ today (configs/) from the run's record: a re-evaluation computes with today's values",
+            "title": "Todays Values",
+            "type": "object"
           }
         },
         "required": [
@@ -9912,6 +10150,7 @@
           "parameter_changes",
           "ranges",
           "reproduction",
+          "todays_values",
           "classification",
           "method"
         ],
@@ -9940,6 +10179,17 @@
                 "type": "null"
               }
             ]
+          },
+          "classification": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ClassificationOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "the reopened design's classification (ws.classify); the run keeps its own"
           },
           "code": {
             "anyOf": [
@@ -10024,6 +10274,13 @@
           "identical": {
             "title": "Identical",
             "type": "integer"
+          },
+          "radio": {
+            "additionalProperties": true,
+            "default": {},
+            "description": "bns.app.reopen.run_radio: the source of each radio value, those differing from today's baseline, those from it",
+            "title": "Radio",
+            "type": "object"
           },
           "recorded": {
             "description": "job keys the run recorded",
@@ -10562,6 +10819,86 @@
           "items"
         ],
         "title": "RoadmapStage",
+        "type": "object"
+      },
+      "RuleRoof": {
+        "properties": {
+          "building_id": {
+            "title": "Building Id",
+            "type": "string"
+          },
+          "height_category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Height Category"
+          },
+          "lat": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lat"
+          },
+          "lon": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lon"
+          },
+          "roof_height_m": {
+            "title": "Roof Height M",
+            "type": "number"
+          },
+          "x": {
+            "title": "X",
+            "type": "number"
+          },
+          "y": {
+            "title": "Y",
+            "type": "number"
+          }
+        },
+        "required": [
+          "building_id",
+          "x",
+          "y",
+          "lon",
+          "lat",
+          "roof_height_m",
+          "height_category"
+        ],
+        "title": "RuleRoof",
+        "type": "object"
+      },
+      "RuleRoofsOut": {
+        "properties": {
+          "candidates": {
+            "items": {
+              "$ref": "#/components/schemas/RuleRoof"
+            },
+            "title": "Candidates",
+            "type": "array"
+          }
+        },
+        "required": [
+          "candidates"
+        ],
+        "title": "RuleRoofsOut",
         "type": "object"
       },
       "RuleStationsIn": {
@@ -12326,6 +12663,18 @@
             ],
             "title": "Area"
           },
+          "area_role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "the area's recorded role (study district, provisional study area, ...)",
+            "title": "Area Role"
+          },
           "carrier_5g": {
             "$ref": "#/components/schemas/ReuseCarrier"
           },
@@ -12404,6 +12753,11 @@
               }
             ],
             "title": "Created Utc"
+          },
+          "dataset_class": {
+            "description": "the classification's dataset class (bns.analysis.classification)",
+            "title": "Dataset Class",
+            "type": "string"
           },
           "kind": {
             "title": "Kind",
@@ -12494,6 +12848,11 @@
             "title": "Sites",
             "type": "array"
           },
+          "study_district": {
+            "description": "false: a development dataset, shown after every study-district run",
+            "title": "Study District",
+            "type": "boolean"
+          },
           "variant": {
             "anyOf": [
               {
@@ -12529,7 +12888,10 @@
           "coverage_definition",
           "same_threshold",
           "outdoor_cells",
-          "same_antenna_settings"
+          "same_antenna_settings",
+          "area_role",
+          "dataset_class",
+          "study_district"
         ],
         "title": "SiteReuseRow",
         "type": "object"
@@ -13122,6 +13484,18 @@
           "text": {
             "title": "Text",
             "type": "string"
+          },
+          "token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "version of the stored note (SHA-256 of its entry): send it back as base_token so a save never overwrites a newer note, even in the same second",
+            "title": "Token"
           }
         },
         "required": [
@@ -13132,7 +13506,7 @@
       },
       "StudentNoteIn": {
         "properties": {
-          "base_saved_utc": {
+          "base_token": {
             "anyOf": [
               {
                 "type": "string"
@@ -13141,8 +13515,8 @@
                 "type": "null"
               }
             ],
-            "description": "saved_utc of the note the editor started from (null: none yet)",
-            "title": "Base Saved Utc"
+            "description": "token of the note the editor started from (null: none yet)",
+            "title": "Base Token"
           },
           "text": {
             "maxLength": 20000,
@@ -13152,7 +13526,7 @@
         },
         "required": [
           "text",
-          "base_saved_utc"
+          "base_token"
         ],
         "title": "StudentNoteIn",
         "type": "object"
@@ -13922,6 +14296,15 @@
       },
       "Validation": {
         "properties": {
+          "candidate_6g": {
+            "default": [],
+            "description": "carriers of a candidate 6G preset",
+            "items": {
+              "type": "string"
+            },
+            "title": "Candidate 6G",
+            "type": "array"
+          },
           "carriers": {
             "items": {
               "$ref": "#/components/schemas/DesignCarrier"
@@ -13962,6 +14345,15 @@
             ],
             "description": "the dataset's synthetic-height share and rule roofs"
           },
+          "deviation_texts": {
+            "default": [],
+            "description": "every deviation, worded (bns.i18n)",
+            "items": {
+              "$ref": "#/components/schemas/DeviationText"
+            },
+            "title": "Deviation Texts",
+            "type": "array"
+          },
           "deviations": {
             "description": "departures from the research baseline (recorded in the classification)",
             "items": {
@@ -13976,6 +14368,15 @@
               "$ref": "#/components/schemas/IssueOut"
             },
             "title": "Errors",
+            "type": "array"
+          },
+          "limitations": {
+            "default": [],
+            "description": "the scientific limitations of a run of it (design_actions.limitation_texts)",
+            "items": {
+              "$ref": "#/components/schemas/LimitationText"
+            },
+            "title": "Limitations",
             "type": "array"
           },
           "profile": {
@@ -14572,7 +14973,7 @@
     },
     "/api/v1/analysis/difference/meta": {
       "get": {
-        "description": "How to read the A/B difference grid B - A (bns.app.results.difference_map) and its symmetric colour limit;\n409 grids_differ when the receiver grids are not recorded identically, 422 for a layer that is not in dB.",
+        "description": "How to read the A/B difference grid B - A (bns.app.results.difference_map) and its symmetric colour limit;\n409 areas_differ for different study areas, grids_differ when the receiver grids are not recorded identically,\n422 for a layer that is not in dB.",
         "operationId": "get_difference_meta",
         "parameters": [
           {
@@ -15638,6 +16039,48 @@
           }
         },
         "summary": "Reset To Baseline",
+        "tags": [
+          "experiments"
+        ]
+      }
+    },
+    "/api/v1/experiments/rule-roofs": {
+      "post": {
+        "description": "Where the roofs the site rule accepts are (ws.rule_candidates, tallest first, with its spacing): the candidate\nroofs of the Studio map.",
+        "operationId": "list_rule_roofs",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DesignIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuleRoofsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Rule Roofs",
         "tags": [
           "experiments"
         ]
@@ -17415,7 +17858,7 @@
     },
     "/api/v1/planning/auto": {
       "post": {
-        "description": "The workspace's automatic planning: the interference-aware SINR greedy over every station of the design\n(bns.app.planning.plan_design), from the path-gain cache only; 409 traces_missing with the counts otherwise (no\ntracing). kept_stations is the design with exactly the plan switched on. Nothing is saved.",
+        "description": "The workspace's automatic planning: the interference-aware SINR greedy over every station of the design\n(bns.app.planning.plan_design), from the path-gain cache only; 409 traces_missing with the counts otherwise (no\ntracing). patch is what keeping it changes (the planned carrier only); kept_stations is that patch applied to\nthis configuration. Nothing is saved.",
         "operationId": "auto_plan_design",
         "requestBody": {
           "content": {
@@ -17450,6 +17893,48 @@
           }
         },
         "summary": "Auto Plan Design",
+        "tags": [
+          "analysis"
+        ]
+      }
+    },
+    "/api/v1/planning/auto/apply": {
+      "post": {
+        "description": "A kept plan's patch applied to the design as it is now (bns.app.planning.apply_plan): only the planned carrier's\non/off changes on the patched stations; 409 plan_not_applicable when a patched station no longer exists.",
+        "operationId": "apply_auto_plan",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AutoPlanApplyIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutoPlanApplied"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Apply Auto Plan",
         "tags": [
           "analysis"
         ]
@@ -18616,7 +19101,7 @@
     },
     "/api/v1/runs/{run_id}/distributions/{carrier}/{metric}": {
       "get": {
-        "description": "Empirical CDF over the outdoor cells (bns.app.results.cdf, no floor: non-finite cells are left out and\ncounted). At most 512 points: when more cells are finite, points at evenly spaced indices of the sorted\nvalues are returned (evenly spaced in F, first and last included); x and F of each point are exact.",
+        "description": "Empirical CDF over the outdoor cells by the comparison's rule (bns.app.results.comparison_cdf, as Analysis\ndraws it): SINR with the cells no path reached at the floor (floored), rates positive only for a logarithmic axis\n(dropped), other metrics over the cells with a value; `denominator` and `share_of` say what F is the share of. At\nmost 512 points: when more cells are on the curve, points at evenly spaced indices of the sorted values are\nreturned (evenly spaced in F, first and last included); x and F of each point are exact.",
         "operationId": "get_run_distribution",
         "parameters": [
           {

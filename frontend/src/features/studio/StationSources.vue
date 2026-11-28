@@ -47,6 +47,16 @@ const refused = computed(() => {
   return t(r.key, r.values)
 })
 
+/** where the reopened run's radio values come from (bns.app.reopen.run_radio): recorded, or today's baseline */
+const radioNote = computed(() => {
+  const r = (check.value?.check?.radio ?? null) as { from_today?: string[]; differs_from_baseline?: string[] } | null
+  if (!r) return null
+  const parts: string[] = []
+  if (r.from_today?.length) parts.push(t('studio.reopen.fromToday', { fields: r.from_today.join(', ') }))
+  if (r.differs_from_baseline?.length) parts.push(t('studio.reopen.differs', { fields: r.differs_from_baseline.join(', ') }))
+  return parts.join(' ') || null
+})
+
 async function openRun(): Promise<void> {
   if (!pick.value) return
   if (await actions.openRun(pick.value, t('studio.reopen.name', { run: pick.value.slice(-16) }))) pick.value = null
@@ -74,6 +84,8 @@ async function openRun(): Promise<void> {
       data-testid="reopen-pick"
     />
     <p v-if="check?.reopenable && check.check" class="tw:text-2xs tw:text-ok" data-testid="reopen-ok">{{ t('studio.reopen.exact', { n: check.check.recorded }) }}</p>
+    <p v-if="radioNote" class="tw:text-2xs tw:text-warn" data-testid="reopen-radio">{{ radioNote }}</p>
+    <p v-if="check?.classification" class="tw:text-2xs tw:text-ink-2" data-testid="reopen-class">{{ t('studio.reopen.classified', { label: check.classification.label }) }}</p>
     <p v-if="refused" class="tw:text-2xs tw:text-bad" role="alert" data-testid="reopen-refused">{{ refused }}</p>
     <p v-if="check?.invalid_reason" class="tw:text-2xs tw:text-warn">{{ t('studio.reopen.invalid', { reason: check.invalid_reason }) }}</p>
     <v-btn variant="outlined" :prepend-icon="FolderOpen" :disabled="!pick || !!refused || actions.busy.value" :loading="actions.busy.value" data-testid="reopen-open" @click="openRun">

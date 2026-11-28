@@ -5,6 +5,8 @@ choice of init_state; docs/web-studio/legacy-parity.md, "Logic in UI to move int
 
     run_profile      the run -> experiment mapping: dataset, profile (custom when the run changed the cell size or
                      the ray count), backend, cell size, rays and receiver height
+    run_radio        the radio values the run used, each with its source: a workspace run's design, the run's
+                     overrides, the values it recorded, or (only where it recorded none) today's research baseline
     merged_carriers  the carrier list an experiment is opened with: one row per preset (its edited row if any, else
                      the preset itself, switched off when the experiment lists carriers and leaves it out), then the
                      added carriers
@@ -27,6 +29,8 @@ from __future__ import annotations
 import json
 from dataclasses import asdict, dataclass, replace
 from pathlib import Path
+
+import numpy as np
 
 from bns.analysis import classification
 from bns.app import carriers as ca
@@ -66,7 +70,48 @@ class RunRequest:
     traced: list[dict]
 
 
+RADIO_FIELDS = ("coverage_threshold", "interference_activity", "noise_figure_db", "rain_rate_mm_h")
+
+
 # ---------------------------------------------------------------- mapping
+def run_radio(ctx: ws.Context, manifest: dict) -> tuple[ws.RadioSettings, dict]:
+    """The radio values a run used, and where each comes from (never relabelled: the run keeps its own classification):
+
+        experiment        a workspace run's recorded design (experiment.config.radio)
+        override          the run's overrides (or sensitivity overrides)
+        recorded          the value the run recorded (radio_parameters; the rain rate of its atmosphere)
+        baseline today    the run recorded none: today's research-baseline value (configs/), flagged
+
+    with the fields that differ from today's research baseline (the reopened design is then classified by bns as a
+    custom experiment or a sensitivity case) and those taken from today's baseline."""
+    base = ws.RadioSettings.baseline(ctx)
+    config_radio = ((manifest.get("experiment") or {}).get("config") or {}).get("radio") \
+        if manifest.get("source") == "workspace" else None
+    values, sources = {}, {}
+    if isinstance(config_radio, dict) and all(k in config_radio for k in RADIO_FIELDS):
+        values = {k: float(config_radio[k]) for k in RADIO_FIELDS}
+        sources = {k: "experiment" for k in RADIO_FIELDS}
+    else:
+        overrides = {**(manifest.get("overrides_for_sensitivity") or {}), **(manifest.get("overrides") or {})}
+        params = manifest.get("radio_parameters") or {}
+        atm = manifest.get("atmosphere") if isinstance(manifest.get("atmosphere"), dict) else {}
+        for k in RADIO_FIELDS:
+            recorded = None
+            if k == "rain_rate_mm_h":
+                recorded = atm.get("rain_rate_mm_h", (atm.get("baseline") or {}).get("rain_rate_mm_h"))
+            elif isinstance(params.get(k), dict):
+                recorded = params[k].get("value")
+            if k in overrides:
+                values[k], sources[k] = float(overrides[k]), "override"
+            elif recorded is not None:
+                values[k], sources[k] = float(recorded), "recorded"
+            else:
+                values[k], sources[k] = float(getattr(base, k)), "baseline today"
+    differs = [k for k in RADIO_FIELDS if not np.isclose(values[k], float(getattr(base, k)), rtol=0, atol=1e-9)]
+    return ws.RadioSettings(**values), {"sources": sources, "differs_from_baseline": differs,
+                                        "from_today": [k for k in RADIO_FIELDS if sources[k] == "baseline today"]}
+
+
 def run_profile(root: Path, manifest: dict) -> dict:
     """Dataset and simulation settings of the experiment a run is opened as: its area and variant, its profile
     (custom when the run changed the cell size or the ray count), backend, and the cell size, rays and receiver height
@@ -149,7 +194,8 @@ def from_run(root: Path, run: results.Run, name: str, context=xp.context) -> tup
     """A new experiment holding a saved run's design (its traces are reused): the run's dataset and settings
     (run_profile), its stations (ws.stations_from_run: a workspace run's exact design; a script run's sites with its
     recorded sector antennas; a site plan's candidates, those not selected for its first carrier switched off), its
-    carriers (ws.design_carriers, merged_carriers), its radio values (ws.run_radio) and the research-baseline template;
+    carriers (ws.design_carriers, merged_carriers), its radio values (run_radio, with their sources) and the
+    research-baseline template;
     origin opened_from_run. Verified on the configuration as it is stored: refused (Refused) unless it reproduces the
     run's recorded job keys exactly. `context(root, experiment)` loads the dataset (bns.app.experiments.context)."""
     root = Path(root)
@@ -182,7 +228,8 @@ def from_run(root: Path, run: results.Run, name: str, context=xp.context) -> tup
     except (ValueError, KeyError, IndexError, TypeError) as exc:
         raise Refused("sectors_unsupported", f"The run's stations cannot be described: {exc}") from exc
     presets = ca.presets(root)
-    e = replace(draft, radio=asdict(ws.run_radio(ctx, m)), stations=[asdict(s) for s in stations],
+    radio, radio_info = run_radio(ctx, m)
+    e = replace(draft, radio=asdict(radio), stations=[asdict(s) for s in stations],
                 carriers=merged_carriers(ws.design_carriers(m, presets), presets),
                 template=asdict(ws.StationTemplate.baseline(ctx)))
     # verify the configuration as it is stored and read back (JSON), in the context it loads itself
@@ -194,7 +241,7 @@ def from_run(root: Path, run: results.Run, name: str, context=xp.context) -> tup
                       f"{len(recorded)} recorded ones: not the run's design.", recorded=len(recorded),
                       reproduced=len(rebuilt), identical=identical)
     return stored, {"recorded": len(recorded), "reproduced": len(rebuilt), "identical": identical, "exact": True,
-                    "requested": requested(m), "rule": _rule(m)}
+                    "requested": requested(m), "rule": _rule(m), "radio": radio_info}
 
 
 # ---------------------------------------------------------------- first start

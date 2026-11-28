@@ -308,3 +308,46 @@ def test_traced_k_of_n_counts_the_cached_sector_jobs_of_each_station(ctx, tmp_pa
     out = da.traced_per_station(ctx, [a, b, c], carriers, cache)
     assert out == {"lte_1800": {"S1": (1, 3), "S2": (0, 3), "S3": (0, 0)},
                    "nr_3500": {"S1": (0, 3), "S2": (0, 3), "S3": (0, 0)}}
+
+
+# ---------------------------------------------------------------- texts and figures the Studio shows (Phase 4 review)
+def test_limitation_texts_are_the_experiments_items_in_both_languages_without_the_deviations(exp):
+    from bns import i18n
+
+    out = da.limitation_texts(exp)
+    items = [(k, v) for k, v in ex.limitation_items(exp) if k != "limitations.deviations"]
+    assert [x["key"] for x in out] == [k for k, _ in items]
+    for x, (key, values) in zip(out, items, strict=True):
+        for lang in ("ar", "en"):
+            v = dict(values)
+            if "role" in v:                                 # the area's role in the reader's language
+                v["role"] = i18n.translate(lang, f"common.area_role.{v['role']}")
+            assert x[lang] == i18n.translate(lang, key, **v)
+    assert any(x["key"] == "limitations.not_study_district" for x in out)     # the toy area is not the district
+
+
+def test_recorded_deviations_are_worded_in_both_languages_and_kept_whole():
+    from bns import i18n
+
+    devs = ["S1 tx_power_dbm = 40", "S2 hypothetical location (not a rooftop site)", "something new"]
+    out = da.deviation_texts(devs)
+    assert [x["text"] for x in out] == devs
+    for x in out:
+        assert x["ar"] == i18n.deviation_text(i18n.translator("ar"), x["text"])
+        assert x["en"] == i18n.deviation_text(i18n.translator("en"), x["text"])
+
+
+def test_the_serving_share_is_per_station_over_outdoor_cells():
+    serving = np.array([[0, 0, 1], [1, -1, 2]])
+    outdoor = np.array([[True, True, True], [True, True, False]])
+    # 5 outdoor cells: S1 two, S2 two, none one; S3 serves only an indoor cell
+    assert da.serving_share_per_station(serving, outdoor, ["S1", "S2", "S3"]) == {"S1": 0.4, "S2": 0.4}
+    assert da.serving_share_per_station(serving, np.zeros_like(outdoor), ["S1"]) == {}
+
+
+def test_a_placeholder_height_from_a_height_model_is_shown_as_synthetic():
+    syn = Building("way/9", box(0, 0, 10, 10), {}, HeightRecord(18.0, "placeholder", "model:synthetic_urban:mid",
+                                                                "model", "way/9"))
+    plain = Building("way/8", box(0, 0, 10, 10), {}, HeightRecord(9.0, "placeholder", "placeholder", "rule", "way/8"))
+    assert da.height_display(syn) == "synthetic"
+    assert da.height_display(plain) == "placeholder" and da.height_display(TALL) == "observed"

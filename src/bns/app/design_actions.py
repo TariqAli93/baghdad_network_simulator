@@ -251,3 +251,55 @@ def coverage_target(root: Path, experiment: xp.Experiment) -> float:
     """The coverage target a run of the experiment records (the research baseline's, configs/radio_system.yaml): what
     the workspace passes when it starts a run, and what "run again" passes too."""
     return float(ex.baseline_values(root, xp.base_profile(experiment))["coverage_target"])
+
+
+# ---------------------------------------------------------------- what the Studio shows with a result
+LANGS = ("ar", "en")
+
+
+def limitation_texts(exp) -> list[dict]:
+    """The scientific limitations of a run of this experiment (bns.simulation.experiment.limitation_items) worded in
+    both languages as the legacy page words them (the area's role translated); the deviations item is left out (the
+    deviations are listed one by one, deviation_texts). [{key, values, ar, en}]."""
+    from bns import i18n
+
+    out = []
+    for key, values in ex.limitation_items(exp):
+        if key == "limitations.deviations":
+            continue
+        texts = {}
+        for lang in LANGS:
+            v = dict(values)
+            if "role" in v:
+                v["role"] = i18n.translate(lang, f"common.area_role.{v['role']}")
+            texts[lang] = i18n.translate(lang, key, **v)
+        out.append({"key": key, "values": dict(values), **texts})
+    return out
+
+
+def deviation_texts(deviations) -> list[dict]:
+    """Recorded deviations (English, as the classification records them) worded in both languages
+    (bns.i18n.deviation_text); every one of them, in order. [{text, ar, en}]."""
+    from bns import i18n
+
+    tr = {lang: i18n.translator(lang) for lang in LANGS}
+    return [{"text": d, **{lang: i18n.deviation_text(tr[lang], d) for lang in LANGS}} for d in deviations]
+
+
+def serving_share_per_station(serving, outdoor, station_ids: list[str]) -> dict[str, float]:
+    """The share of outdoor cells each station serves (a serving-station layer: index into station_ids, -1 none), for
+    the stations that serve any (app/views/workspace.py, the generations table)."""
+    import numpy as np
+
+    served = np.asarray(serving)[np.asarray(outdoor, dtype=bool)]
+    if served.size == 0:
+        return {}
+    return {sid: float((served == i).mean()) for i, sid in enumerate(station_ids) if (served == i).any()}
+
+
+def height_display(building) -> str:
+    """The height category a building is shown with: synthetic for a placeholder height from a height model (the
+    Synthetic Urban Model), else its category (observed / estimated / placeholder)."""
+    from bns.app.area_statistics import display_category
+
+    return display_category({"height_category": building.height.category, "height_source": building.height.source})

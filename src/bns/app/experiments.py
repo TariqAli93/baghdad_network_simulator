@@ -92,6 +92,54 @@ def save(root: Path, experiment: Experiment) -> Experiment:
     return saved
 
 
+NEW_ID_ATTEMPTS = 8
+
+
+def save_new(root: Path, experiment: Experiment) -> Experiment:
+    """Write a NEW configuration exclusively: never over a file that exists under its id. The file is staged and then
+    linked into place (a hard link fails when the name exists, so the creation is exclusive and the file appears whole);
+    on a collision (two creations with the same name in the same second and the same random suffix) it is written under
+    a new id. Returns it with its id and modification time."""
+    if not experiment.name.strip():
+        raise ValueError("An experiment needs a name.")
+    e = replace(experiment, name=experiment.name.strip())
+    for _ in range(NEW_ID_ATTEMPTS):
+        saved = replace(e, modified_utc=_now())
+        path = _path(root, saved.experiment_id)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_suffix(f".{secrets.token_hex(4)}.tmp")
+        tmp.write_text(json.dumps(saved.to_dict(), indent=1, ensure_ascii=False), encoding="utf-8")
+        try:
+            try:
+                os.link(tmp, path)
+            except FileExistsError:
+                raise
+            except OSError:                           # no hard links on this file system: exclusive open instead
+                with open(path, "x", encoding="utf-8") as f:
+                    f.write(tmp.read_text(encoding="utf-8"))
+            return saved
+        except FileExistsError:
+            e = replace(e, experiment_id=new_id(e.name))
+        finally:
+            tmp.unlink(missing_ok=True)
+    raise FileExistsError(f"No free experiment id for {e.name!r} after {NEW_ID_ATTEMPTS} attempts.")
+
+
+def duplicate_new(root: Path, experiment_id: str, name: str) -> Experiment:
+    """duplicate, created exclusively (save_new)."""
+    original = load(root, experiment_id)
+    now = _now()
+    return save_new(root, replace(original, experiment_id=new_id(name), name=name, created_utc=now, modified_utc=now,
+                                  origin={"duplicated_from": experiment_id}))
+
+
+def save_as_new(root: Path, experiment: Experiment, name: str) -> Experiment:
+    """save_as, created exclusively (save_new)."""
+    now = _now()
+    return save_new(root, replace(experiment, experiment_id=new_id(name), name=name, created_utc=now, modified_utc=now,
+                                  origin={"saved_as_from": experiment.experiment_id}))
+
+
 def load(root: Path, experiment_id: str) -> Experiment:
     return Experiment.from_dict(json.loads(_path(root, experiment_id).read_text(encoding="utf-8")))
 

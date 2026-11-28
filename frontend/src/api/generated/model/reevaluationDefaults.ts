@@ -9,6 +9,7 @@ import type { ClassificationOut } from './classificationOut';
 import type { ReevaluationDefaultsParameterChanges } from './reevaluationDefaultsParameterChanges';
 import type { ReevaluationDefaultsRanges } from './reevaluationDefaultsRanges';
 import type { ReevaluationDefaultsRecordedOverrides } from './reevaluationDefaultsRecordedOverrides';
+import type { ReevaluationDefaultsTodaysValues } from './reevaluationDefaultsTodaysValues';
 import type { Reproduction } from './reproduction';
 
 export interface ReevaluationDefaults {
@@ -32,4 +33,6 @@ export interface ReevaluationDefaults {
   stopped_because: string | null;
   stopped_because_ar: string | null;
   target: number;
+  /** radio values that differ today (configs/) from the run's record: a re-evaluation computes with today's values */
+  todays_values: ReevaluationDefaultsTodaysValues;
 }

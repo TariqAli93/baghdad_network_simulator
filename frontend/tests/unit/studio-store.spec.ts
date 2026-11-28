@@ -6,7 +6,7 @@ import { onDetail } from '@/features/studio/data'
 import { resultState, type ResultInput } from '@/features/studio/design'
 import { issueText, short } from '@/features/studio/issues'
 import { changes, recoverable, type Difference } from '@/features/studio/lifecycle'
-import { bearings, clone, newCarrier, normalized, onCarrier, setStationCarrier, setStationValue, signature, useStudioStore, type ExperimentConfig, type StationRecord } from '@/features/studio/store'
+import { clone, newCarrier, normalized, onCarrier, setStationCarrier, setStationValue, signature, useStudioStore, type ExperimentConfig, type StationRecord } from '@/features/studio/store'
 
 function station(id: string, extra: Partial<StationRecord> = {}): StationRecord {
   return {
@@ -153,8 +153,6 @@ describe('station values (the workspace data model)', () => {
     expect(onCarrier(own, 'lte_1800')?.azimuth_deg).toBe(15)
     expect(onCarrier(own, 'nr_3500')).toBeNull()
     expect(onCarrier(station('S3', { carriers: [] }), 'lte_1800')).toBeNull()
-    expect(bearings({ pattern: 'tr38901', sectors: 3, azimuth_deg: 300 })).toEqual([300, 60, 180])
-    expect(bearings({ pattern: 'iso', sectors: 1, azimuth_deg: 0 })).toEqual([])
   })
 
   it('reads a station saved without the carriers key (older files) as one on every selected carrier', () => {

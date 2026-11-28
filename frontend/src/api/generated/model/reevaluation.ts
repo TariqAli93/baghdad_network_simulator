@@ -8,6 +8,7 @@ import type { ClassificationOut } from './classificationOut';
 import type { GreedySteps } from './greedySteps';
 import type { ReevaluationNetwork } from './reevaluationNetwork';
 import type { ReevaluationOverrides } from './reevaluationOverrides';
+import type { ReevaluationTodaysValues } from './reevaluationTodaysValues';
 
 export interface Reevaluation {
   classification: ClassificationOut;
@@ -25,4 +26,6 @@ export interface Reevaluation {
   scenario: string;
   sensitivity: boolean;
   sites: string[];
+  /** radio values used today that differ from the run's record (named in the classification's deviations) */
+  todays_values: ReevaluationTodaysValues;
 }

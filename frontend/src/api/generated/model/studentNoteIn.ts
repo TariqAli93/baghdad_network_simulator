@@ -6,8 +6,8 @@
  */
 
 export interface StudentNoteIn {
-  /** saved_utc of the note the editor started from (null: none yet) */
-  base_saved_utc: string | null;
+  /** token of the note the editor started from (null: none yet) */
+  base_token: string | null;
   /** @maxLength 20000 */
   text: string;
 }

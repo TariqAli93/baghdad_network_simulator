@@ -169,12 +169,6 @@ export function onCarrier(s: StationRecord, carrierId: string): Omit<StationCarr
   return e ? { tx_power_dbm: e.tx_power_dbm, pattern: e.pattern, sectors: e.sectors, azimuth_deg: e.azimuth_deg, downtilt_deg: e.downtilt_deg } : null
 }
 
-/** sector bearings as Station.bearings_deg defines them (sector 1 bearing + k·360°/n); none for an isotropic antenna */
-export function bearings(v: { pattern: string; sectors: number; azimuth_deg: number }): number[] {
-  if (v.pattern === 'iso') return []
-  return Array.from({ length: v.sectors }, (_, k) => (v.azimuth_deg + (360 * k) / v.sectors) % 360)
-}
-
 /**
  * A carrier given to a station (bns.app.workspace.new_carrier): the values of its first own carrier that is on,
  * else the station's values. A copy of stored values, nothing computed.

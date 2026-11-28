@@ -5,13 +5,14 @@
  * cache when every trace exists, else stale or "not simulated"), and simulate (a job; progress and the finished run
  * through the event stream). Nothing scientific is computed here.
  */
-import { Box, Copy, Crosshair, Gauge, MousePointer2, Move, Play, Ruler, Square, TowerControl } from '@lucide/vue'
-import { useQueryClient } from '@tanstack/vue-query'
+import { Box, CircleDot, Copy, Crosshair, Gauge, Maximize2, MousePointer2, Move, Play, Ruler, Square, TowerControl } from '@lucide/vue'
+import { useQuery, useQueryClient } from '@tanstack/vue-query'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 
 import { onStreamEvent } from '@/api/events'
+import { listRuleRoofs } from '@/api/generated/experiments/experiments'
 import { getListJobsQueryKey, useListJobs } from '@/api/generated/jobs/jobs'
 import type { Job } from '@/api/generated/model'
 import ClassificationBadge from '@/components/ClassificationBadge.vue'
@@ -39,7 +40,7 @@ import ResultsDrawer from '@/features/studio/ResultsDrawer.vue'
 import ResultState from '@/features/studio/ResultState.vue'
 import RunProgress from '@/features/studio/RunProgress.vue'
 import SimulateDialog from '@/features/studio/SimulateDialog.vue'
-import { bearings, onCarrier, useStudioStore } from '@/features/studio/store'
+import { onCarrier, useStudioStore } from '@/features/studio/store'
 import { useUiStore } from '@/stores/ui'
 
 const { t } = useI18n()
@@ -186,10 +187,28 @@ const markers = computed<StationMarker[]>(() => {
     const p = studio.position(s)
     if (!p) return []
     const v = studio.carrier ? onCarrier(s, studio.carrier) : null
-    const sectors = v && studio.showSectors ? bearings(v).map((b) => ({ bearingDeg: b, color: scenarioColor.value })) : []
+    // the sector bearings the core gives this station on the carrier (Station.bearings_deg, from the validation)
+    const derived = design.validation.value?.stations.find((x) => x.station_id === s.station_id)
+    const core = derived?.on_carriers.find((c) => c.carrier_id === studio.carrier)?.bearings_deg ?? []
+    const sectors = v && studio.showSectors ? core.map((b) => ({ bearingDeg: b, color: scenarioColor.value })) : []
     return [{ id: s.station_id, label: s.station_id, lon: p[0], lat: p[1], enabled: !!v, hypothetical: s.mount !== 'rooftop', sectors, color: siteColors[i % siteColors.length]! }]
   })
 })
+
+// ------------------------------------------------------------------ candidate roofs of the site rule (ws.rule_candidates)
+const ruleRoofs = useQuery({
+  queryKey: ['rule-roofs', computed(() => studio.config?.area), computed(() => studio.config?.variant), computed(() => studio.config?.profile), computed(() => studio.config?.rx_height_m)],
+  enabled: computed(() => studio.showCandidates && !!studio.config),
+  staleTime: 5 * 60_000,
+  retry: false,
+  queryFn: ({ signal }) => listRuleRoofs({ config: studio.config as never }, signal),
+})
+const candidates = computed(() =>
+  studio.showCandidates ? (ruleRoofs.data.value?.candidates ?? []).flatMap((c) => (c.lon == null || c.lat == null ? [] : [{ id: c.building_id, lon: c.lon, lat: c.lat }])) : [],
+)
+function fit(): void {
+  mapRef.value?.fitArea()
+}
 
 // ------------------------------------------------------------------ inspection, placement
 const cell = computed(() => (grid.data.value && studio.inspectAt ? cellAt(grid.data.value.meta, studio.inspectAt.lon, studio.inspectAt.lat) : null))
@@ -235,6 +254,8 @@ useShortcuts([
   { keys: 'g', run: () => (studio.tool = 'move') },
   { keys: 'm', run: () => (studio.tool = 'measure') },
   { keys: 'p', run: () => (studio.view3d = !studio.view3d) },
+  { keys: 'f', run: fit },
+  { keys: 'c', run: () => (studio.showCandidates = !studio.showCandidates) },
   { keys: 'shift+a', run: () => { const c = centre(); if (c) void onAdd(c.lon, c.lat) } },
   { keys: 'i', run: () => { const c = centre(); if (c) onInspect(c.lon, c.lat) } },
   { keys: 'escape', run: () => ((studio.tool = 'select'), (studio.inspectAt = null), studio.select(null)) },
@@ -249,6 +270,8 @@ useShortcuts([
   ...[1, 2, 3, 4, 5].map((n) => ({ keys: `digit${n}`, run: () => { const c = studio.selectedCarriers[n - 1]; if (c) studio.carrier = c.id } })),
 ])
 provideCommands(() => [
+  { id: 'fit', label: t('studio.tools.fit'), hint: 'F', icon: Maximize2, run: fit },
+  { id: 'candidates', label: t('studio.tools.candidatesLabel'), hint: 'C', icon: CircleDot, run: () => (studio.showCandidates = !studio.showCandidates) },
   ...tools.map((tool) => ({ id: `tool-${tool.id}`, label: t(`studio.tools.${tool.id}`), hint: tool.key, icon: tool.icon, run: () => (studio.tool = tool.id) })),
   { id: 'view3d', label: t('studio.view.toggle'), hint: 'P', icon: Box, run: () => (studio.view3d = !studio.view3d) },
   { id: 'add-centre', label: t('studio.keyboard.addCentre'), hint: 'Shift+A', icon: TowerControl, run: () => { const c = centre(); if (c) void onAdd(c.lon, c.lat) } },
@@ -315,6 +338,22 @@ const attribution = computed(() => (d.variant.value.includes('3d_globfp') ? '© 
         >
           {{ t('preview.badge') }}
         </v-btn>
+        <v-btn icon size="small" variant="text" height="28" :title="`${t('studio.tools.fit')} (F)`" :aria-label="t('studio.tools.fit')" data-testid="tool-fit" @click="fit"><Maximize2 :size="15" /></v-btn>
+        <v-btn
+          icon
+          size="small"
+          :variant="studio.showCandidates ? 'flat' : 'text'"
+          :color="studio.showCandidates ? 'secondary' : undefined"
+          height="28"
+          :aria-pressed="studio.showCandidates"
+          :title="`${t('studio.tools.candidates', { n: ruleRoofs.data.value?.candidates.length ?? '…' })} (C)`"
+          :aria-label="t('studio.tools.candidatesLabel')"
+          data-testid="toggle-candidates"
+          :data-count="candidates.length"
+          @click="studio.showCandidates = !studio.showCandidates"
+        >
+          <CircleDot :size="15" />
+        </v-btn>
         <v-btn-toggle v-model="studio.view3d" mandatory class="tw:shrink-0" :aria-label="t('studio.view.toggle')">
           <v-btn :value="false" min-width="34" height="28" :title="`${t('studio.view.2d')} (P)`"><Square :size="14" /></v-btn>
           <v-btn :value="true" min-width="34" height="28" :title="`${t('studio.view.3d')} (P)`"><Box :size="14" /></v-btn>
@@ -360,6 +399,7 @@ const attribution = computed(() => (d.variant.value.includes('3d_globfp') ? '© 
         :tool="studio.tool"
         :attribution="attribution"
         :cell-outline="cell?.outline ?? null"
+        :candidates="candidates"
         @station="(id, additive) => studio.select(id, additive ? 'toggle' : 'replace')"
         @station-moved="onMoved"
         @station-drag="(id, lon, lat) => (dragging = { id, lon, lat })"

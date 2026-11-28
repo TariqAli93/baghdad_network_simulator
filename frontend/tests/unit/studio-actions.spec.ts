@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
 import type { Job } from '@/api/generated/model'
-import { jobRequest, progressView, refusalText, retryAllowance, scheduleIso } from '@/features/studio/actions'
+import { jobRequest, progressView, refusalText, retryAllowance, scheduleIso, stillCurrent } from '@/features/studio/actions'
+import { signature, type ExperimentConfig } from '@/features/studio/store'
 
 const job = (over: Partial<Job>): Job =>
   ({
@@ -67,5 +68,17 @@ describe('scheduling a run (A17)', () => {
     expect(scheduleIso('not a time')).toBeNull()
     expect(jobRequest('e', ['lte_1800'], 0.95, iso).not_before).toBe(iso)
     expect('not_before' in jobRequest('e', ['lte_1800'], 0.95, null)).toBe(false)
+  })
+})
+
+describe('design actions', () => {
+  it('drops an answer computed for an older design (an edit made meanwhile is never undone)', () => {
+    const a = { experiment_id: 'e', name: 'A', stations: [], carriers: [], radio: {}, modified_utc: 't' } as unknown as ExperimentConfig
+    const edited = { ...a, name: 'B' } as ExperimentConfig
+    const touched = { ...a, modified_utc: 'later' } as ExperimentConfig        // times are not part of the design
+    expect(stillCurrent(signature(a), a)).toBe(true)
+    expect(stillCurrent(signature(a), touched)).toBe(true)
+    expect(stillCurrent(signature(a), edited)).toBe(false)
+    expect(stillCurrent(signature(a), null)).toBe(false)
   })
 })

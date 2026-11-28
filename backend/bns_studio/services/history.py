@@ -77,21 +77,26 @@ def research_status(root: Path, lang: str) -> dict:
 
 
 # ---------------------------------------------------------------- script runs (bns.app.control)
-def _script_state(folder: Path) -> dict:
+def _script_state(root: Path, folder: Path) -> dict:
+    """A script run's state; its log lines and error with the project's paths made relative (answers never disclose
+    where the studio's files are)."""
+    from bns_studio.services.design import relative
+
     s = control.state(folder)
     req = s.request
     return {"id": folder.name, "kind": "script", "execution": s.execution, "running": s.running,
             "title": f"{req.get('area')}/{req.get('variant')} · {req.get('profile')}",
             "started_utc": req.get("started_utc"), "progress": list(s.progress) if s.progress else None,
-            "output_run": s.output.name if s.output else None, "error": s.error, "cancelled": s.cancelled,
-            "log_tail": list(s.log_tail)}
+            "output_run": s.output.name if s.output else None,
+            "error": relative(root, s.error) if s.error else None, "cancelled": s.cancelled,
+            "log_tail": [relative(root, line) for line in s.log_tail]}
 
 
 def script_runs(root: Path, limit: int = SCRIPT_RUNS) -> list[dict]:
     out = []
     for folder in control.history(root)[:limit]:
         try:
-            out.append(_script_state(folder))
+            out.append(_script_state(root, folder))
         except (OSError, ValueError, KeyError):        # an unreadable request: listed by name only, nothing inferred
             out.append({"id": folder.name, "kind": "script", "execution": "Unreadable", "running": False,
                         "title": folder.name, "started_utc": None, "progress": None, "output_run": None,
@@ -109,4 +114,4 @@ def cancel_script_run(root: Path, run_id: str) -> dict:
         raise ApiError(409, "not_running", f"The background run {run_id} is not running ({s.execution}).",
                        {"id": run_id, "execution": s.execution})
     control.cancel(folder)
-    return _script_state(folder)
+    return _script_state(root, folder)
