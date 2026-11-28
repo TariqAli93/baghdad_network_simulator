@@ -79,6 +79,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     errors.install(app)
     for module in ROUTERS:
         app.include_router(module.router)
+        if hasattr(module, "install"):          # services of a module: start/stop hooks, state
+            module.install(app)
     _spa(app, Path(settings.static_dir))
     app.add_middleware(GZipMiddleware, minimum_size=1000, compresslevel=6)
     app.add_middleware(Guard, settings=settings, token=token)       # added last: the outermost layer
