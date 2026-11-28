@@ -29,6 +29,7 @@ from bns_studio.api import (
     catalog,
     events,
     experiments,
+    exports,
     geometry,
     jobs,
     migration,
@@ -49,7 +50,7 @@ mimetypes.add_type("text/javascript", ".mjs")
 
 
 ROUTERS = (system, jobs, events, projects, migration, catalog, areas, experiments, runs, analysis, geometry, storage,
-           artifacts, tiles, preview)
+           artifacts, tiles, preview, exports)
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
