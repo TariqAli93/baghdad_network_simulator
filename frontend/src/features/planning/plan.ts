@@ -1,0 +1,79 @@
+/**
+ * Reading a recorded site plan (GET /api/v1/planning/plans) for display: candidate roofs from the run's
+ * candidates.geojson, the coverage curve of the greedy selection, and the additions that would have lowered
+ * coverage. Values are the run's own; nothing is re-evaluated here.
+ */
+import type { PlanBand, SitePlan, SitePlanRow } from '@/api/generated/model'
+
+export interface CandidateRoof {
+  id: string
+  lon: number
+  lat: number
+  buildingId: string | null
+  antennaHeightM: number | null
+  roofHeightM: number | null
+  roofCategory: string | null
+}
+
+type Obj = Record<string, unknown>
+const obj = (v: unknown): Obj | null => (v !== null && typeof v === 'object' && !Array.isArray(v) ? (v as Obj) : null)
+const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null)
+const str = (v: unknown): string | null => (typeof v === 'string' && v ? v : null)
+
+/** candidate roofs of a plan (a GeoJSON FeatureCollection of points); malformed features are skipped */
+export function candidateRoofs(fc: unknown): CandidateRoof[] {
+  const features = obj(fc)?.features
+  if (!Array.isArray(features)) return []
+  return features.flatMap((f) => {
+    const g = obj(obj(f)?.geometry)
+    const p = obj(obj(f)?.properties) ?? {}
+    const c = g?.coordinates
+    const id = str(p.site_id)
+    if (g?.type !== 'Point' || !Array.isArray(c) || num(c[0]) === null || num(c[1]) === null || !id) return []
+    return [{ id, lon: c[0] as number, lat: c[1] as number, buildingId: str(p.building_id), antennaHeightM: num(p.antenna_height_m), roofHeightM: num(p.roof_height_m), roofCategory: str(p.roof_height_category) }]
+  })
+}
+
+/**
+ * Coverage (%) against the number of selected sites: the recorded coverage before the first choice (when the
+ * history has it), then the coverage after each choice.
+ */
+export function coverageCurve(band: Pick<PlanBand, 'coverage_after' | 'steps'>): [number, number][] {
+  const out: [number, number][] = []
+  const before = band.steps[0]?.coverage_before
+  if (typeof before === 'number' && Number.isFinite(before)) out.push([0, before * 100])
+  band.coverage_after.forEach((c, i) => out.push([i + 1, c * 100]))
+  return out
+}
+
+export interface Degrading {
+  step: number | null
+  candidate: string
+  change: number | null
+}
+
+/** evaluated additions that would have lowered coverage (recorded by the greedy; never selected) */
+export function degradingAdditions(band: Pick<PlanBand, 'degrading_additions'>): Degrading[] {
+  return band.degrading_additions.flatMap((d) => {
+    const o = obj(d)
+    if (!o) return []
+    return [{ step: num(o.step), candidate: str(o.candidate) ?? String(o.candidate ?? '—'), change: num(o.change) }]
+  })
+}
+
+/** the selected sites of a band in selection order, with their roof when the plan recorded it */
+export function selectedSites(band: Pick<PlanBand, 'selected'>, roofs: CandidateRoof[]): { order: number; id: string; roof: CandidateRoof | null }[] {
+  const byId = new Map(roofs.map((r) => [r.id, r]))
+  return band.selected.map((id, i) => ({ order: i + 1, id, roof: byId.get(id) ?? null }))
+}
+
+/** SINR threshold, interference load and overrides of a plan, as its summary rows recorded them */
+export function planCriterion(plan: Pick<SitePlan, 'run_id'>, rows: SitePlanRow[]): { thresholdDb: number | null; load: number | null; overrides: boolean } | null {
+  const r = rows.find((x) => x.run === plan.run_id)
+  return r ? { thresholdDb: r.threshold_db, load: r.load, overrides: r.overrides } : null
+}
+
+/** the x-axis extent of the curve chart: at least one site */
+export function maxSites(bands: Pick<PlanBand, 'coverage_after'>[]): number {
+  return Math.max(1, ...bands.map((b) => b.coverage_after.length))
+}

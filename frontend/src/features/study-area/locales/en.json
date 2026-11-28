@@ -1,0 +1,137 @@
+{
+  "area": "Study area",
+  "variant": "Height variant",
+  "defaultVariant": "default variant of this area",
+  "cursor": "Cursor",
+  "showOnMap": "Show on the map",
+  "loadingBuildings": "Loading buildings…",
+  "buildingsError": "The buildings of this variant could not be loaded.",
+  "tabs": {
+    "data": "Data quality",
+    "draw": "Drawing"
+  },
+  "fill": {
+    "label": "Building colour",
+    "toggle": "Colour buildings by height source / by height",
+    "category": "Colour by height source",
+    "height": "Colour by height",
+    "categoryShort": "Source",
+    "heightShort": "Height"
+  },
+  "view": {
+    "2d": "2D map",
+    "3d": "3D: buildings extruded to their recorded heights",
+    "toggle": "Switch 2D / 3D",
+    "note": "Extruded to the recorded heights of this variant"
+  },
+  "tools": {
+    "label": "Drawing tools",
+    "select": "Select and inspect",
+    "polygon": "Draw a polygon",
+    "rectangle": "Draw a rectangle",
+    "circle": "Draw a circle",
+    "delete": "Delete the selected outline"
+  },
+  "hint": {
+    "polygon": "Click to add corners; click the first corner or press Enter to close",
+    "rectangle": "Click one corner, then the opposite corner",
+    "circle": "Click the centre, then click again to set the radius"
+  },
+  "category": {
+    "observed": "Observed",
+    "estimated": "Estimated",
+    "synthetic": "Synthetic",
+    "placeholder": "Placeholder"
+  },
+  "categoryNote": {
+    "observed": "Measured or documented (OSM height tag, field observation)",
+    "estimated": "Storey count or an external height dataset",
+    "synthetic": "Synthetic Urban Model estimate: never a measurement",
+    "placeholder": "No height information: a fixed placeholder value"
+  },
+  "fit": {
+    "title": "Fit for research",
+    "reasons": "Reasons recorded by the data pipeline:"
+  },
+  "quality": {
+    "title": "Building heights",
+    "none": "No data-quality report for this variant.",
+    "buildings": "Buildings: {n}",
+    "heightModel": "Height model",
+    "seed": "seed {seed}",
+    "modelNotApproved": "Height model not approved: results are simulation results, not validated research results",
+    "footprint": "Footprint area",
+    "builtShare": "Built share of the receiver area",
+    "warnings": "Height warnings ({n})"
+  },
+  "observations": {
+    "title": "Field observations",
+    "none": "This dataset has no observation worklist.",
+    "progress": "{observed} of {listed} listed buildings observed",
+    "required": "The worklist must be complete before the district is fit for research.",
+    "unmatched": "Rows matching no building",
+    "insufficient": "Observations with an insufficient method",
+    "missing": "Still to observe ({n})"
+  },
+  "draw": {
+    "note": "Outlines are measured by the local server but not saved. Creating a study area, fetching its buildings and building the scene arrive in phase 3.",
+    "empty": "Draw a polygon (P), rectangle (R) or circle (C) on the map. The local server measures each finished outline.",
+    "shape": "Area {n}",
+    "kinds": {
+      "polygon": "Polygon",
+      "rectangle": "Rectangle",
+      "circle": "Circle"
+    },
+    "checking": "Measuring…",
+    "valid": "Valid",
+    "invalid": "Invalid",
+    "reason": "Reason",
+    "area": "Area",
+    "perimeter": "Perimeter",
+    "radius": "Radius",
+    "centroid": "Centroid",
+    "vertices": "Vertices",
+    "measuredIn": "Measured in",
+    "limits": "Proposed size limits",
+    "warnings": "Server warnings",
+    "remove": "Remove outline",
+    "clear": "Remove all outlines",
+    "failed": "The local server could not measure this outline:",
+    "unsupported": "This shape cannot be sent for measurement",
+    "fetch": "Fetch buildings",
+    "build": "Build scene",
+    "save": "Save as study area"
+  },
+  "inspector": {
+    "title": "Inspector",
+    "empty": "Click a building to see where its height comes from.",
+    "notFound": "This building is not in the selected height variant.",
+    "building": "Building",
+    "recordedCategory": "Recorded category",
+    "source": "Source",
+    "uncertainty": "Uncertainty",
+    "footprint": "Footprint",
+    "heightTag": "OSM height tag",
+    "levelsTag": "OSM levels tag",
+    "conflict": "Conflicting sources",
+    "method": "Method",
+    "reference": "Reference",
+    "alternatives": "Alternative values ({n})",
+    "noAlternatives": "No alternative value recorded.",
+    "warnings": "Warnings",
+    "synthetic": "Synthetic height (Synthetic Urban Model): an estimate for simulation experiments, not a measurement of this building.",
+    "placeholder": "Placeholder height: there is no height information for this building.",
+    "worklist": "On the field-observation worklist: not yet observed"
+  },
+  "legend": {
+    "category": "Height source",
+    "height": "Building height",
+    "clamped": "Buildings taller than {max} m are shown in the end colour",
+    "receiver": "Receiver area",
+    "clip": "Building margin"
+  },
+  "status": {
+    "buildings": "Buildings: {n}",
+    "notSaved": "Drawn outlines are not saved"
+  }
+}

@@ -1,0 +1,83 @@
+{
+  "prototypeNote": "Prototype: a project is a study area. The project register (create, duplicate, import, export) arrives in phases 2 and 5.",
+  "count": "Projects: {n}",
+  "noProjects": "No study area is configured. Study areas come from configs/study_area.yaml.",
+  "chooseProject": "Choose a project in the list.",
+  "new": "New project",
+  "import": "Import",
+  "duplicate": "Duplicate",
+  "export": "Export",
+  "setActive": "Set as active project",
+  "active": "Active",
+  "isActive": "Active project",
+  "openStudio": "Open in Simulation Studio",
+  "openStudyArea": "Study area",
+  "approved": "Approved",
+  "notApproved": "Not approved",
+  "variantsCount": "Height variants: {n}",
+  "experimentsCount": "Experiments: {n}",
+  "runsCount": "Runs: {n}",
+  "developmentData": "Development dataset: never report Baghdad results from it.",
+  "carriersGhz": "Carriers (GHz)",
+  "profileBackend": "Profile · backend",
+  "actions": "Actions",
+  "role": {
+    "study_district": "Study district",
+    "development_fixture": "Development fixture",
+    "provisional_study_area": "Provisional study area"
+  },
+  "facts": {
+    "receiver": "Receiver area",
+    "margin": "Building margin",
+    "centre": "Centre",
+    "snapshot": "OSM snapshot",
+    "primaryVariant": "Default height variant"
+  },
+  "sort": {
+    "asc": "Sorted oldest first: click for newest first",
+    "desc": "Sorted newest first: click for oldest first",
+    "by": "Sort by {column}"
+  },
+  "experiments": {
+    "title": "Experiments",
+    "empty": "No saved experiment for this project. Experiments are created in the Simulation Studio.",
+    "name": "Name",
+    "modified": "Modified (UTC)",
+    "stations": "Stations",
+    "stationsHint": "Enabled stations / all stations",
+    "runs": "Runs",
+    "job": "Simulation",
+    "lastJob": "Last: {state}",
+    "open": "Open"
+  },
+  "runs": {
+    "title": "Runs",
+    "empty": "No run of this project has a manifest yet.",
+    "created": "Created (UTC)",
+    "kind": "Kind",
+    "experiment": "Experiment",
+    "stations": "Stations",
+    "classification": "Classification",
+    "generation": "Manifest",
+    "script": "Script run",
+    "invalid": "Invalid run",
+    "invalidShort": "invalid",
+    "invalidCount": "Invalid: {n}",
+    "open": "Open this run in the Simulation Studio",
+    "kinds": {
+      "multi_site": "Multi-site",
+      "single_site": "Single site",
+      "site_plan": "Site plan",
+      "antenna_placement": "Antenna placement"
+    }
+  },
+  "incomplete": {
+    "title": "Incomplete run folders",
+    "scope": "Every project: without a manifest a folder does not record its study area.",
+    "folder": "Folder",
+    "files": "Files present",
+    "state": "State",
+    "missingManifest": "Manifest missing: listed, never restored",
+    "empty": "No incomplete run folder."
+  }
+}
