@@ -240,3 +240,53 @@ evaluate), `bns.simulation.network.spectral_overlap`; tests `tests/unit/test_mix
 The five presets do not overlap (1.8/20, 3.5/100, 8/400, 15/400 and 28/400 GHz/MHz), so experiments made of
 presets only give exactly the results they gave before: the extra term is zero (tests:
 `test_without_other_carriers_the_results_are_bit_identical`, the demonstration run's values).
+
+## 12. Approximate placement preview (not a result)
+
+While stations are placed or dragged, the Local Web Studio shows an *approximate preview* of received
+power, SINR and serving station on one carrier, computed in tens of milliseconds without ray tracing
+(spec v2.1 §5.1 step 4, U5). Code: `bns.analysis.approximate` (tests `tests/unit/test_approximate.py`),
+served by `backend/bns_studio/api/preview.py`; measurements and the comparison with ray-traced runs in
+`docs/web-studio/phase3-preview.md`. Everything in this section is *provisional*.
+
+**Rule.** A preview is never a result: it is not stored (no run, no database row, no artifact), never
+compared with a run or another preview, never reported, and never shown without its badge "Approximate
+preview (TR 38.901 + footprint blockage), not ray-traced". No coverage figure is derived from it. Results
+come only from ray-traced path gain (`bns.app.workspace.evaluate`).
+
+### 12.1 What replaces the ray-traced path gain
+
+| Assumption | Value used | Status |
+|---|---|---|
+| Path loss | 3GPP TR 38.901 V19.5.0 Table 7.4.1-1 **median** path loss (`bns.validation.tr38901`, the functions of the TR 38.901 validation), LOS or NLOS per cell; shadow fading not included | *provisional* |
+| Scenario | UMa for an antenna at least 25 m above ground (the UMa height of the TR), UMi street canyon below | *provisional* |
+| Heights in the formulas | the actual antenna height of each sector and the experiment's receiver height. The TR states hBS = 25 m (UMa) and 10 m (UMi): other heights are evaluated, not changed, and listed per station in the preview's assumptions (`applicability`) | *provisional*, extrapolation flagged |
+| Distance below 10 m | evaluated at 10 m (the TR's lower bound of d2D), counted per station (`cells_below_min_distance`) | *provisional* |
+| Frequency | 0.5-100 GHz (the TR's range, checked with `tr38901.applicable`); a carrier outside is refused, never extrapolated | technical limit |
+| Antenna gain | the TR 38.901 Table 7.3-1 element (8 dBi, 65°) of the `tr38901` pattern towards each cell, with the sector's bearing and downtilt (`bns.validation.analytic.tr38901_element_gains_dbi`, the function the engine tests compare the traced pattern with); 0 dBi for `iso`. The TR path loss is between isotropic antennas, so the pattern gain is added **once**, where a trace carries it inside its path gain; the power term is the one the core adds to a traced path gain (`bns.app.workspace.radio_inputs`: conducted power for a traced pattern), so no gain is counted twice | rule |
+| Antennas, positions, powers | exactly the propagation jobs `bns.app.workspace.jobs` would trace for the stations on the carrier (`on_carrier`: enabled stations and carriers only; sector bearings, downtilt, roof-edge positions) | rule |
+
+### 12.2 What is the core's own evaluation (called, not re-implemented)
+
+Gas and rain loss (`bns.app.workspace.loss_db`, `bns.propagation.atmosphere`); the strongest sector serves,
+every other sector on the carrier interferes, co-located sectors included, at the experiment's interference
+activity; thermal noise k·T·B plus the noise figure (`bns.simulation.network.network`,
+`bns.analysis.link_budget`); other carriers overlapping in frequency interfere with their spectral-overlap
+share (section 11). Cells outside the experiment's outdoor mask are not estimated.
+
+### 12.3 Line of sight from the footprints
+
+| Assumption | Value used | Status |
+|---|---|---|
+| LOS rule (default) | `height_2_5d`: LOS if the straight line from the sector antenna to the cell (receiver height) stays above every roof it passes over, with the recorded roof heights (flat-roof prisms, the station's own roof included). The TR's LOS probability is not used | *provisional* |
+| Alternative rule | `footprint_2d`: LOS if the 2D segment crosses no footprint (any footprint blocks whatever its height; the station's own building excluded, the antenna stands on it). Selectable (`los_rule`) | *provisional* |
+| Why the height rule is the default | the 2D rule was specified first. Measured against the ray-traced demonstration run (one rooftop station at 58 m, 1.8 GHz), it calls 74 % of the outdoor cells NLOS: received power is underestimated by a median 25.7 dB and 14 % of cells are within 6 dB. The height rule calls 31 % NLOS, median -1.6 dB, 70 % within 6 dB (`docs/web-studio/phase3-preview.md`). A rooftop antenna far above its surroundings is not blocked by a low building in 2D projection | *provisional*, decision of the preview's author, for review |
+| Evaluation | footprints on a 1 m raster (a square belongs to a building when its centre is inside; overlaps keep the taller), every segment sampled at least every 1 m | *provisional* |
+
+### 12.4 What the preview leaves out
+
+Specular reflections and diffraction (the ray tracer's mechanisms): NLOS cells take the TR's statistical
+NLOS median, which in the study district is about 20 dB below the traced power of shadowed street cells
+(median; `docs/web-studio/phase3-preview.md`). Shadow fading. Building materials and the 3D meshes
+(footprints and recorded heights only). Outdoor-to-indoor cells. The preview of a candidate 6G carrier uses
+the same TR 38.901 model (defined up to 100 GHz); the 6G bands stay candidate research assumptions.

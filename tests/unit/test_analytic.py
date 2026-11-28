@@ -108,6 +108,17 @@ def test_tr38901_azimuth_rotation_turns_the_sector():
     assert a.tr38901_element_gain_dbi((np.cos(yaw), np.sin(yaw), 0.0), (yaw, 0.0, 0.0)) == pytest.approx(8.0)
 
 
+def test_tr38901_element_gains_for_many_directions_are_the_single_direction_gain():
+    rng = np.random.default_rng(7)
+    directions = rng.normal(size=(500, 3))
+    for orientation in ((0.0, 0.0, 0.0), (np.radians(120.0), np.radians(10.0), 0.0), (2.0, -0.3, 0.4)):
+        many = a.tr38901_element_gains_dbi(directions, orientation)
+        assert many.shape == (500,)
+        assert many == pytest.approx([a.tr38901_element_gain_dbi(d, orientation) for d in directions], abs=1e-12)
+    grid = directions.reshape(5, 100, 3)                    # any leading shape: [..., 3] -> [...]
+    assert a.tr38901_element_gains_dbi(grid).shape == (5, 100)
+
+
 def test_knife_edge_is_minus_6_db_on_the_shadow_boundary():
     assert linear_to_db(a.knife_edge_gain(0.0)) == pytest.approx(-6.0206, abs=1e-3)
     assert a.knife_edge_loss_db_p526(0.0) == pytest.approx(6.03, abs=0.05)

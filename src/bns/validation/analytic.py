@@ -132,13 +132,19 @@ def tr38901_element_gain_dbi(direction_gcs, orientation_rad=(0.0, 0.0, 0.0)) -> 
     and phi the azimuth angle in the antenna's own frame; a positive downtilt points
     the boresight below the horizon.
     """
-    d = np.asarray(direction_gcs, dtype=float)
-    local = _rotation(orientation_rad).T @ (d / np.linalg.norm(d))
-    theta = np.degrees(np.arccos(np.clip(local[2], -1.0, 1.0)))
-    phi = np.degrees(np.arctan2(local[1], local[0]))
-    a_v = -min(12.0 * ((theta - 90.0) / 65.0) ** 2, 30.0)
-    a_h = -min(12.0 * (phi / 65.0) ** 2, 30.0)
-    return 8.0 - min(-(a_v + a_h), 30.0)
+    return float(tr38901_element_gains_dbi(np.asarray(direction_gcs, dtype=float)[None, :], orientation_rad)[0])
+
+
+def tr38901_element_gains_dbi(directions_gcs, orientation_rad=(0.0, 0.0, 0.0)) -> np.ndarray:
+    """tr38901_element_gain_dbi for many directions at once: shape [..., 3] -> [...] (the same formula)."""
+    d = np.asarray(directions_gcs, dtype=float)
+    local = d @ _rotation(orientation_rad)          # row vectors: (R^T d)^T = d^T R
+    local = local / np.linalg.norm(local, axis=-1, keepdims=True)
+    theta = np.degrees(np.arccos(np.clip(local[..., 2], -1.0, 1.0)))
+    phi = np.degrees(np.arctan2(local[..., 1], local[..., 0]))
+    a_v = -np.minimum(12.0 * ((theta - 90.0) / 65.0) ** 2, 30.0)
+    a_h = -np.minimum(12.0 * (phi / 65.0) ** 2, 30.0)
+    return 8.0 - np.minimum(-(a_v + a_h), 30.0)
 
 
 # --- Diffraction references -------------------------------------------------------
