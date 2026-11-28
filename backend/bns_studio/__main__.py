@@ -61,7 +61,8 @@ def main(argv: list[str] | None = None) -> int:
 
     if not args.no_browser:
         threading.Thread(target=open_when_ready, daemon=True).start()
-    print(f"Baghdad Network Simulator studio: {url}  (Ctrl+C stops the server; closing the browser does not stop a simulation)")
+    print(f"Baghdad Network Simulator studio: {url}")
+    print("Ctrl+C stops the server; closing the browser does not stop a simulation.")
     uvicorn.run(create_app(settings), host=settings.host, port=settings.port, workers=1, log_level="info")
     return 0
 

@@ -288,22 +288,15 @@ function onKey(e: KeyboardEvent, i: number): void {
   color: rgb(var(--v-theme-info));
 }
 
+/* the item's kind is carried by its labelled icon (kind-*); items are separated by hairlines, not stripes */
 .item {
   padding: 0.625rem 0.875rem;
   border: 1px solid rgb(var(--v-theme-border));
-  border-inline-start-width: 3px;
   border-radius: 4px;
   background: rgb(var(--v-theme-surface));
 }
-.item--verified {
-  border-inline-start-color: rgb(var(--v-theme-success));
-}
-.item--result {
-  border-inline-start-color: rgb(var(--v-theme-warning));
-}
 .item--question {
-  border-inline-start-style: dashed;
-  border-inline-start-color: rgb(var(--v-theme-info));
+  border-style: dashed;
   background: rgb(var(--v-theme-surface-sunken));
 }
 
