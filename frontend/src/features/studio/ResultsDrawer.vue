@@ -43,6 +43,9 @@ interface Row {
   missing?: number
 }
 
+/** candidate 6G carriers of the design (bns.app.design_actions.is_candidate_6g, from the validation) */
+const candidate6g = computed(() => new Set((design.validation.value?.carriers ?? []).filter((c) => c.candidate_6g).map((c) => c.carrier_id)))
+
 /** the design's carriers: the shown one's evaluation and the other selected carriers' states (from /evaluate) */
 const designRows = computed<Row[]>(() => {
   const e = design.shown.value
@@ -56,7 +59,7 @@ const designRows = computed<Row[]>(() => {
       frequency_hz: c.frequency_hz,
       bandwidth_hz: c.bandwidth_hz,
       color: colors.value[c.preset] ?? '#888',
-      candidate: c.preset.startsWith('c6g'),
+      candidate: candidate6g.value.has(c.id),
       network: own,
       transmitting: (own?.transmitting_stations as string[] | undefined) ?? tr?.stations ?? [],
       state,
@@ -79,16 +82,38 @@ const runRows = computed<Row[]>(() =>
 const rows = computed(() => (studio.view === 'run' ? runRows.value : designRows.value))
 const stateText = (r: Row) => (r.state === 'current' ? '' : r.state === 'stale' ? t('studio.results.stale') : r.state === 'no_transmitter' ? t('studio.result.noTransmitter') : t('studio.result.notSimulated', { n: r.missing ?? '?' }))
 
-// CDFs come from a saved run (bns.app.results.cdf over outdoor cells)
+// CDFs over outdoor cells (bns.app.results.cdf): of a saved run's recorded arrays, or of the design's current evaluations
+// (the same function through GET /experiments/evaluations/{id}/distributions/{metric})
+interface CdfRow {
+  id: string
+  frequency_hz: number
+  color: string
+  url: string
+}
+const designCdfRows = computed<CdfRow[]>(() => {
+  const e = design.current.value
+  if (!e) return []
+  const others = (e.other_carriers ?? {}) as Record<string, { state: string; evaluation_id?: string }>
+  return studio.selectedCarriers.flatMap((c) => {
+    const id = c.id === e.carrier ? e.evaluation_id : others[c.id]?.state === 'current' ? others[c.id]?.evaluation_id : null
+    return id ? [{ id: c.id, frequency_hz: c.frequency_hz, color: colors.value[c.preset] ?? '#888', url: `/api/v1/experiments/evaluations/${encodeURIComponent(id)}/distributions` }] : []
+  })
+})
+const cdfRows = computed<CdfRow[]>(() =>
+  studio.view === 'run'
+    ? runRows.value.map((c) => ({ id: c.id, frequency_hz: c.frequency_hz, color: c.color, url: `/api/v1/runs/${encodeURIComponent(d.runId.value)}/distributions/${encodeURIComponent(c.id)}` }))
+    : designCdfRows.value,
+)
 function distributions(metric: string) {
   return useQueries({
     queries: computed(() =>
-      tab.value !== 'cdf' || studio.view !== 'run'
+      tab.value !== 'cdf'
         ? []
-        : runRows.value.map((c) => ({
-            queryKey: ['distribution', d.runId.value, c.id, metric],
+        : cdfRows.value.map((c) => ({
+            queryKey: ['distribution', c.url, metric],
             staleTime: Infinity,
-            queryFn: ({ signal }: { signal: AbortSignal }) => api.get<Distribution>(`/api/v1/runs/${encodeURIComponent(d.runId.value)}/distributions/${encodeURIComponent(c.id)}/${metric}`, undefined, signal),
+            retry: false,
+            queryFn: ({ signal }: { signal: AbortSignal }) => api.get<Distribution>(`${c.url}/${metric}`, undefined, signal),
           })),
     ),
   })
@@ -102,7 +127,7 @@ function cdfOption(results: { data?: Distribution }[], scale: number, unit: stri
     yAxis: { type: 'value', min: 0, max: 1, name: 'F', splitNumber: 4 },
     tooltip: { trigger: 'axis', valueFormatter: (v) => (typeof v === 'number' ? v.toFixed(3) : String(v)) },
     series: results.flatMap((r, i) => {
-      const c = runRows.value[i]
+      const c = cdfRows.value[i]
       if (!r.data || !c) return []
       return [{ type: 'line' as const, name: `${ghz(c.frequency_hz)} GHz`, showSymbol: false, step: 'end' as const, lineStyle: { width: 1.6, color: c.color }, itemStyle: { color: c.color }, data: r.data.x.map((x, k) => [x * scale, r.data!.f[k]!]).filter(([x]) => Number.isFinite(x) && (!log || x! > 0)) }]
     }),
@@ -159,19 +184,19 @@ const logText = computed(() => (jobEvents.data.value?.items ?? []).map(logLine).
     <div class="tw:flex tw:shrink-0 tw:items-center tw:gap-3 tw:border-b tw:border-line tw:pe-2">
       <v-tabs v-model="tab" density="compact">
         <v-tab value="metrics">{{ t('studio.results.metrics') }}</v-tab>
-        <v-tab value="cdf">{{ t('studio.results.cdf') }}</v-tab>
+        <v-tab value="cdf" data-testid="tab-cdf">{{ t('studio.results.cdf') }}</v-tab>
         <v-tab value="generations">{{ t('studio.results.generations') }}</v-tab>
         <v-tab value="log">{{ t('studio.results.log') }}</v-tab>
       </v-tabs>
       <div class="tw:flex-1" />
       <v-btn-toggle v-model="studio.view" mandatory density="compact" class="tw:shrink-0" :aria-label="t('studio.results.from')">
         <v-btn value="design" height="26" data-testid="view-design">{{ t('studio.result.design') }}</v-btn>
-        <v-btn value="run" height="26" :disabled="!d.experimentRuns.value.length" data-testid="view-run">{{ t('studio.result.run') }}</v-btn>
+        <v-btn value="run" height="26" :disabled="!d.viewedRuns.value.length" data-testid="view-run">{{ t('studio.result.run') }}</v-btn>
       </v-btn-toggle>
       <ToolbarSelect
-        v-if="studio.view === 'run' && d.experimentRuns.value.length"
+        v-if="studio.view === 'run' && d.viewedRuns.value.length"
         :model-value="d.runId.value"
-        :options="d.experimentRuns.value.map((r) => ({ value: r.run_id, title: `${(r.created_utc ?? '').slice(0, 16).replace('T', ' ')} · ${r.profile ?? ''} · ${r.backend}`, subtitle: r.run_id, ltr: true }))"
+        :options="d.viewedRuns.value.map((r) => ({ value: r.run_id, title: `${(r.created_utc ?? '').slice(0, 16).replace('T', ' ')} · ${r.profile ?? ''} · ${r.backend}`, subtitle: r.run_id, ltr: true }))"
         :label="t('studio.results.from')"
         mono
         max-width="22rem"
@@ -247,10 +272,10 @@ const logText = computed(() => (jobEvents.data.value?.items ?? []).map(logLine).
     </div>
 
     <div v-else-if="tab === 'cdf'" class="tw:grid tw:min-h-0 tw:flex-1 tw:grid-cols-2 tw:gap-2 tw:p-2">
-      <p v-if="studio.view !== 'run'" class="tw:col-span-2 tw:p-2 tw:text-xs tw:text-ink-3">{{ t('studio.result.noCdf') }}</p>
+      <p v-if="!cdfRows.length" class="tw:col-span-2 tw:p-2 tw:text-xs tw:text-ink-3" data-testid="cdf-none">{{ t('studio.result.noCdf') }}</p>
       <template v-else>
-        <figure class="tw:flex tw:min-h-0 tw:flex-col">
-          <figcaption class="tw:px-1 tw:text-2xs tw:text-ink-2">{{ t('studio.results.cdfSinr') }}</figcaption>
+        <figure class="tw:flex tw:min-h-0 tw:flex-col" data-testid="cdf-sinr" :data-carriers="cdfRows.length" :data-source="studio.view">
+          <figcaption class="tw:px-1 tw:text-2xs tw:text-ink-2">{{ t('studio.results.cdfSinr') }}<span v-if="studio.view === 'design'" class="tw:text-ink-3"> · {{ t('studio.result.cache') }}</span></figcaption>
           <Chart :option="sinrOption" class="tw:flex-1" export-name="cdf-sinr" />
         </figure>
         <figure class="tw:flex tw:min-h-0 tw:flex-col">

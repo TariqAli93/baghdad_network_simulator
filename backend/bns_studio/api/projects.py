@@ -5,19 +5,24 @@ database holds them; `last_activity` is the newest recorded time of its experime
 time, legacy_modified_utc) and runs (created_utc), i.e. when the user last worked on it, not when it was
 imported. When the database holds no project yet (no import ran), the list is empty and the Projects screen
 falls back to the study areas of configs/study_area.yaml.
+
+The research status (legacy Research status page) and the background runs of the former Run Simulation page are read
+from the core (bns_studio.services.history); workspace runs are the job API's (/api/v1/jobs).
 """
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from bns_studio.api.common import RUN_ID, checked, root
 from bns_studio.database.models import Building, Experiment, Project, Run, SceneBuild, Station, StudyArea
 from bns_studio.errors import ApiError
+from bns_studio.services import history
 
 router = APIRouter(prefix="/api/v1/projects", tags=["projects"])
 
@@ -178,6 +183,102 @@ def list_projects(request: Request) -> list[ProjectSummary]:
                                study_areas=[ProjectStudyArea(**_area(a)) for a in areas], counts=counts,
                                last_activity=last)
                 for p, areas, counts, last in _summaries(s, projects)]
+
+
+class StatusText(BaseModel):
+    state: str
+    text: str = Field(description="the legacy wording (bns.i18n) in the requested language")
+
+
+class ResearchArea(BaseModel):
+    name: str
+    label: str = Field(description="the area's display name (bns.i18n study_area.names), else its key")
+    role: str | None
+    variant: str | None = Field(description="its primary dataset (configs/study_area.yaml)")
+    receiver_area_m: list[float] | None
+
+
+class ResearchDataset(BaseModel):
+    state: Literal["missing", "synthetic", "plain"]
+    text: str
+    available: bool | None
+    buildings: int | None = None
+    documented: int | None = None
+    synthetic: int | None = None
+    synthetic_percent: float | None = None
+    plain_placeholders: int | None = None
+    fit_for_research: bool | None = None
+    model: str | None = None
+
+
+class ResearchConfiguration(StatusText):
+    baseline: bool = Field(description="the configuration files hold the recorded research baseline")
+
+
+class ResearchValidation(BaseModel):
+    done: bool = Field(description="final-scene convergence and the MATLAB comparison both completed")
+    text: str
+
+
+class ReadinessIndicator(BaseModel):
+    id: str
+    title: str
+    state: str = Field(description="bns.analysis.readiness state (Ready, Completed, Incomplete data, ...)")
+    state_text: str
+    detail: str = Field(description="recorded English detail (shown as recorded)")
+
+
+class Limitation(BaseModel):
+    key: str
+    text: str
+
+
+class ResearchStatus(BaseModel):
+    area: ResearchArea
+    dataset: ResearchDataset
+    configuration: ResearchConfiguration
+    validation: ResearchValidation
+    classification_text: str
+    note: str
+    indicators: list[ReadinessIndicator]
+    limitations: list[Limitation]
+    lang: str
+
+
+@router.get("/research-status", response_model=ResearchStatus)
+def get_research_status(request: Request, lang: Literal["ar", "en"] = "ar") -> ResearchStatus:
+    """The study district's dataset, configuration and validation state, the readiness indicators
+    (bns.analysis.readiness) and the general limitations (bns.app.research_status), worded by bns.i18n. Information
+    only: none of it blocks a simulation; a run's standing is its own classification."""
+    return ResearchStatus(**history.research_status(root(request), lang))
+
+
+class ScriptRun(BaseModel):
+    id: str = Field(description="the run-control folder (outputs/app_runs/<id>)")
+    kind: Literal["script"] = "script"
+    execution: str = Field(description="Running, Completed, Cancelled, Failed (bns.app.control), or Unreadable")
+    running: bool
+    title: str
+    started_utc: str | None
+    progress: list[int] | None = Field(description="[traced, to trace] from the log")
+    output_run: str | None
+    error: str | None
+    cancelled: bool
+    log_tail: list[str]
+
+
+@router.get("/script-runs", response_model=list[ScriptRun])
+def list_script_runs(request: Request) -> list[ScriptRun]:
+    """Background runs of the former Run Simulation page (scripts/run_multi_site.py, bns.app.control), the newest five
+    as the legacy History lists them. Workspace runs are jobs (/api/v1/jobs)."""
+    return [ScriptRun(**r) for r in history.script_runs(root(request))]
+
+
+@router.post("/script-runs/{run_id}/cancel", response_model=ScriptRun)
+def cancel_script_run(run_id: str, request: Request) -> ScriptRun:
+    """Stop a running script run (its cancel file, bns.app.control.cancel); 409 when it is not running."""
+    checked(run_id, RUN_ID, "background run")
+    return ScriptRun(**history.cancel_script_run(root(request), run_id))
 
 
 @router.get("/{project_id}", response_model=ProjectDetail)

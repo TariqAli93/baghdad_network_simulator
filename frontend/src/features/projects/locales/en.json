@@ -48,7 +48,16 @@
     "runs": "Runs",
     "job": "Simulation",
     "lastJob": "Last: {state}",
-    "open": "Open"
+    "open": "Open",
+    "state": "State",
+    "states": {
+      "running": "Running",
+      "queued": "Queued",
+      "completed": "Completed",
+      "ready": "Ready"
+    },
+    "runAgain": "Run again",
+    "runAgainHint": "Queue a run of the saved experiment with its selected carriers and the research baseline's coverage target; cached traces are reused."
   },
   "runs": {
     "title": "Runs",
@@ -69,7 +78,14 @@
       "single_site": "Single site",
       "site_plan": "Site plan",
       "antenna_placement": "Antenna placement"
-    }
+    },
+    "select": "Select for comparison",
+    "view": "View in the Simulation Studio",
+    "reopen": "Open as an experiment (its design rebuilt exactly, or refused with the reason)",
+    "report": "Printable report",
+    "selected": "{n} selected",
+    "compare": "Compare ({n})",
+    "compareHint": "Select two or more runs to compare them in Analysis"
   },
   "incomplete": {
     "title": "Incomplete run folders",
@@ -121,5 +137,39 @@
     "alreadyRunning": "An import is already running; its progress is shown.",
     "failedToStart": "The import could not be started",
     "recordedEnglish": "Messages are shown as the import recorded them (English)."
+  },
+  "history": {
+    "queued": "Run of “{name}” queued",
+    "deleted": "“{name}” moved to the deleted experiments (recoverable)",
+    "deleteText": "“{name}” is moved to outputs/experiments/.deleted/ (recoverable). Its {runs} runs stay in the history."
+  },
+  "processes": {
+    "title": "Background processes",
+    "scope": "Every project: simulations run one at a time and continue when the browser closes.",
+    "none": "No background process yet.",
+    "started": "started {date}",
+    "scripts": "Runs of the former Run Simulation page",
+    "execution": {
+      "running": "Running",
+      "completed": "Completed",
+      "cancelled": "Cancelled",
+      "failed": "Failed",
+      "unreadable": "Unreadable"
+    }
+  },
+  "status": {
+    "title": "Research status",
+    "scope": "The study district: what its results may be used for today.",
+    "area": "Study district:",
+    "primary": "primary dataset",
+    "dataset": "Dataset quality",
+    "configuration": "Configuration",
+    "validation": "Numerical validation",
+    "classification": "How results are classified",
+    "indicators": "Readiness indicators",
+    "item": "Item",
+    "state": "Status",
+    "details": "Technical details (as recorded)",
+    "limitations": "General limitations"
   }
 }

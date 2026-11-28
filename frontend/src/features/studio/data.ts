@@ -141,7 +141,11 @@ export function useStudioData() {
     const ids = new Set(experiment.data.value?.run_ids ?? [])
     return (runs.data.value ?? []).filter((r) => ids.has(r.run_id) && !r.invalid)
   })
-  const runId = computed(() => (studio.runId && experimentRuns.value.some((r) => r.run_id === studio.runId) ? studio.runId : (experimentRuns.value[0]?.run_id ?? '')))
+  /** a saved run chosen elsewhere (Projects: View) that is not of the open experiment: shown with its own stations */
+  const foreignRun = computed(() => (studio.view === 'run' && !!studio.runId && !experimentRuns.value.some((r) => r.run_id === studio.runId) && (runs.data.value ?? []).some((r) => r.run_id === studio.runId) ? studio.runId : null))
+  const runId = computed(() => foreignRun.value ?? (studio.runId && experimentRuns.value.some((r) => r.run_id === studio.runId) ? studio.runId : (experimentRuns.value[0]?.run_id ?? '')))
+  /** the runs the results drawer offers: this experiment's, and a foreign one being shown */
+  const viewedRuns = computed(() => [...experimentRuns.value, ...(runs.data.value ?? []).filter((r) => r.run_id === foreignRun.value)])
   const run = useGetRun(runId, { query: { enabled: computed(() => !!runId.value), ...FOREVER } })
 
   const carriers = computed(() => studio.config?.carriers ?? [])
@@ -169,6 +173,8 @@ export function useStudioData() {
     technologies,
     runs,
     experimentRuns,
+    foreignRun,
+    viewedRuns,
     runId,
     run,
     carriers,

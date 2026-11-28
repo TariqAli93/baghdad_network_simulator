@@ -11,9 +11,10 @@ import { useI18n } from 'vue-i18n'
 import Qty from '@/components/Qty.vue'
 import { useStudioData } from '@/features/studio/data'
 import { useDesign } from '@/features/studio/design'
+import { useDesignActions } from '@/features/studio/actions'
 import IssueList from '@/features/studio/IssueList.vue'
 import { usePlacement } from '@/features/studio/placement'
-import { bearings, newCarrier, onCarrier, setStationCarrier, useStudioStore, type StationCarrierRecord, type StationField, type StationRecord } from '@/features/studio/store'
+import { bearings, onCarrier, useStudioStore, type StationCarrierRecord, type StationField, type StationRecord } from '@/features/studio/store'
 
 const props = defineProps<{ station: StationRecord }>()
 const { t } = useI18n()
@@ -21,6 +22,7 @@ const studio = useStudioStore()
 const d = useStudioData()
 const design = useDesign()
 const placement = usePlacement()
+const actions = useDesignActions()
 
 const s = computed(() => props.station)
 const pos = computed(() => studio.position(s.value))
@@ -72,42 +74,41 @@ function setPattern(p: string): void {
   })
 }
 
-/** antenna height above ground: roof + mast for a rooftop station (Station.mast_height_m), as given otherwise */
+/**
+ * The mast of a rooftop station (the core puts the antenna on roof + mast: bns.app.design_actions.on_mast); the
+ * antenna height above ground of a hypothetical station, as given.
+ */
 function setHeight(raw: unknown): void {
   const v = num(raw)
   if (v === null) return
-  update((x) => (x.antenna_height_m = x.mount === 'rooftop' && x.roof_height_m !== null ? x.roof_height_m + v : v))
+  if (s.value.mount === 'rooftop' && s.value.roof_height_m !== null) void actions.stationCarrier(s.value.station_id, 'mast', undefined, undefined, v)
+  else update((x) => (x.antenna_height_m = v))
 }
 
-function setCarrierValue(cid: string, key: StationField | 'pattern', raw: unknown): void {
-  update((x) => {
-    if (x.carriers == null) x.carriers = listed.value.map((c) => newCarrier(x, c, selectedIds.value.includes(c)))
-    let e = x.carriers.find((c) => c.carrier_id === cid)
-    if (!e) {
-      e = newCarrier(x, cid, false)
-      x.carriers.push(e)
-    }
-    if (key === 'pattern') {
-      e.pattern = String(raw)
-      if (e.pattern === 'iso') e.sectors = 1
-      return
-    }
-    const v = num(raw)
-    if (v !== null) e[key] = key === 'azimuth_deg' ? ((v % 360) + 360) % 360 : key === 'sectors' ? Math.round(v) : v
-  })
+/**
+ * One value of one of the station's carriers, computed by the core (bns.app.design_actions.edit_station_carrier: its
+ * carriers become its own as listed here, a missing one is added switched off; a bearing modulo 360°, one sector for
+ * an isotropic antenna). A field that is empty or not a number changes nothing; the backend checks the range.
+ */
+function setCarrierValue(cid: string, key: StationField | 'pattern' | 'enabled', raw: unknown): void {
+  if (key === 'pattern') return void actions.stationCarrier(s.value.station_id, 'set', cid, 'pattern', String(raw))
+  if (key === 'enabled') return void actions.stationCarrier(s.value.station_id, 'set', cid, 'enabled', !!raw)
+  const v = num(raw)
+  if (v === null || (key === 'sectors' && !Number.isInteger(v))) return
+  void actions.stationCarrier(s.value.station_id, 'set', cid, key, v)
 }
 
+/** its own carriers as it transmits now, or one set of values again (those of its first carrier that is on) */
 function setMode(mode: string): void {
-  update((x) => {
-    if (mode === 'explicit' && x.carriers == null) x.carriers = listed.value.map((c) => newCarrier(x, c, selectedIds.value.includes(c)))
-    if (mode === 'all' && x.carriers != null) {
-      // one set of values again: those of its first carrier that is on (the workspace's "one set")
-      const first = x.carriers.find((c) => c.enabled)
-      if (first) Object.assign(x, { tx_power_dbm: first.tx_power_dbm, pattern: first.pattern, sectors: first.sectors, azimuth_deg: first.azimuth_deg, downtilt_deg: first.downtilt_deg })
-      x.carriers = null
-    }
-  })
+  if (mode === 'explicit' && s.value.carriers == null) void actions.stationCarrier(s.value.station_id, 'own')
+  if (mode === 'all' && s.value.carriers != null) void actions.stationCarrier(s.value.station_id, 'one_set')
 }
+
+/** traced k/n of this station on the shown carrier (its own sector jobs found in the path-gain cache) */
+const traced = computed(() => {
+  const c = design.traces.value?.carriers.find((x) => x.carrier_id === studio.carrier)
+  return c?.per_station?.find((p) => p.station_id === s.value.station_id) ?? null
+})
 
 function entry(cid: string): StationCarrierRecord {
   const own = s.value.carriers?.find((c) => c.carrier_id === cid)
@@ -148,6 +149,10 @@ async function moveTo(): Promise<void> {
         <dd><Qty :value="derived.nearest_station_m.toFixed(0)" unit="m" /></dd>
       </template>
     </dl>
+    <p v-if="traced && studio.carrier" class="tw:mb-2 tw:text-2xs tw:text-ink-2" data-testid="station-traced" :data-cached="traced.cached" :data-jobs="traced.jobs">
+      {{ traced.jobs ? t('studio.station.traced', { have: traced.cached, n: traced.jobs }) : t('studio.station.notOnCarrier') }}
+    </p>
+    <p v-if="actions.error.value" class="tw:mb-2 tw:text-2xs tw:text-bad" role="alert">{{ actions.error.value }}</p>
     <IssueList v-bind="issues" class="tw:mb-3" />
     <form class="tw:mb-3 tw:grid tw:grid-cols-[1fr_1fr_auto] tw:items-end tw:gap-2" @submit.prevent="moveTo">
       <v-text-field v-model="goto.lat" :label="t('studio.station.lat')" inputmode="decimal" dir="ltr" />
@@ -193,7 +198,7 @@ async function moveTo(): Promise<void> {
 
     <section class="tw:mt-3 tw:grid tw:gap-2">
       <div v-for="cid in listed" :key="cid" class="tw:rounded-control tw:border tw:border-line tw:p-2" :data-station-carrier="cid">
-        <v-switch :model-value="entry(cid).enabled" :label="ghz(cid)" @update:model-value="(v) => update((x) => setStationCarrier(x, cid, !!v, listed, selectedIds))" />
+        <v-switch :model-value="entry(cid).enabled" :label="ghz(cid)" :data-testid="`station-carrier-on-${cid}`" @update:model-value="(v) => setCarrierValue(cid, 'enabled', v)" />
         <div v-if="s.carriers != null && entry(cid).enabled" class="tw:mt-2 tw:grid tw:grid-cols-2 tw:gap-2">
           <v-text-field
             v-for="f in fields"

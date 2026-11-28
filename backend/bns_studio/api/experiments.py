@@ -29,6 +29,7 @@ from bns_studio.api.common import (
     CARRIER_ID,
     EXPERIMENT_ID,
     LAYER_ID,
+    RUN_ID,
     ClassificationOut,
     KeyedCache,
     checked,
@@ -75,6 +76,9 @@ class ExperimentSummary(BaseModel):
     carriers: list[CarrierBrief]
     runs: int
     run_ids: list[str] = Field(description="runs made from it, newest first (from the runs' own manifests)")
+    coverage_target: float | None = Field(None, description="the coverage target a run of it records "
+                                                            "(bns.app.design_actions.coverage_target): what Simulate "
+                                                            "and Run again pass to the job")
 
 
 class StationOnCarrier(BaseModel):
@@ -144,7 +148,8 @@ def list_experiments(request: Request) -> list[ExperimentSummary]:
             experiment_id=e.experiment_id, name=e.name, area=e.area, variant=e.variant, profile=e.profile,
             backend=e.backend, created_utc=e.created_utc, modified_utc=e.modified_utc, stations=len(stations),
             enabled_stations=sum(1 for s in stations if s.get("enabled", True)),
-            carriers=[_brief(c) for c in _carriers(base, e)], runs=len(runs), run_ids=runs))
+            carriers=[_brief(c) for c in _carriers(base, e)], runs=len(runs), run_ids=runs,
+            coverage_target=dz.coverage_target(base, e)))
     return out
 
 
@@ -183,6 +188,25 @@ def _settled(fn, *args):
                 raise
             time.sleep(store.SHARING_PAUSE_SECONDS)
     raise AssertionError("unreachable")
+
+
+class FirstRun(BaseModel):
+    run_id: str | None = Field(description="the newest valid multi-site run of the dataset, a research-baseline run "
+                                           "on the CPU preferred (bns.app.reopen.first_run); null when there is none")
+    reopenable: bool
+    code: str | None = Field(description="why it does not open as an experiment (bns.app.reopen.Refused codes)")
+    reason: str | None
+    values: dict[str, Any] = Field(default={}, description="the refusal's values (station, building, counts)")
+
+
+@router.get("/first-run", response_model=FirstRun)
+def get_first_run(request: Request, area: str = Query(...), variant: str = Query(...)) -> FirstRun:
+    """The run the workspace opens on first start (no experiment yet): offered to be opened as an experiment."""
+    base = root(request)
+    issues = dz.dataset_issues(base, area, variant)
+    if issues:
+        raise dz.DesignError(issues)
+    return FirstRun(**store.first_run(base, area, variant))
 
 
 @router.get("/{experiment_id}", response_model=ExperimentDetail)
@@ -317,6 +341,8 @@ class ExperimentCreate(BaseModel):
     variant: str | None = Field(None, description="a built dataset of the area (default: its primary variant)")
     duplicate_of: str | None = Field(None, description="copy this saved experiment instead "
                                                        "(bns.app.experiments.duplicate)")
+    as_candidate_6g: bool = Field(False, description="with duplicate_of: the copy keeps the stations on the two "
+                                                     "candidate 6G presets (bns.app.design_actions.as_candidate_6g)")
 
 
 class ExperimentSave(BaseModel):
@@ -374,7 +400,7 @@ def create_experiment(body: ExperimentCreate, request: Request) -> ExperimentWri
     if body.duplicate_of is not None:
         checked(body.duplicate_of, EXPERIMENT_ID, "experiment")
     return ExperimentWritten(**store.create(base, _db(request), name=body.name, area=body.area, variant=body.variant,
-                                            duplicate_of=body.duplicate_of))
+                                            duplicate_of=body.duplicate_of, as_candidate_6g=body.as_candidate_6g))
 
 
 @router.put("/{experiment_id}", response_model=ExperimentWritten)
@@ -481,6 +507,15 @@ class DesignCarrier(BaseModel):
     carrier_id: str
     transmitting_stations: list[str]
     generation: str
+    candidate_6g: bool = Field(False, description="a candidate 6G preset (bns.app.design_actions.is_candidate_6g)")
+
+
+class DesignDataset(BaseModel):
+    area: str
+    variant: str
+    synthetic_percent: float | None = Field(description="share of synthetic heights (the dataset's quality report)")
+    rule_roofs: int = Field(description="roofs the site rule accepts in the receiver area (ws.rule_candidates)")
+    site_rule: dict[str, Any]
 
 
 class ProfileValues(BaseModel):
@@ -508,6 +543,9 @@ class Validation(BaseModel):
     profiles: dict[str, ProfileValues] = Field(description="preview and standard: cell size, rays and status "
                                                            "(configs/simulation.yaml)")
     profile: ProfileInUse | None = Field(description="the profile the design runs with (custom: its own values)")
+    dataset: DesignDataset | None = Field(None, description="the dataset's synthetic-height share and rule roofs")
+    template: dict[str, Any] | None = Field(None, description="the values a new station takes: the research baseline, "
+                                                              "then the experiment's template (da.template)")
     seconds: float
 
 
@@ -519,6 +557,12 @@ def validate_design(body: DesignIn, request: Request) -> Validation:
     return Validation(**dz.validate(root(request), body.config))
 
 
+class StationTraces(BaseModel):
+    station_id: str
+    cached: int
+    jobs: int = Field(description="0: the station does not transmit on the carrier")
+
+
 class CarrierTraces(BaseModel):
     carrier_id: str
     transmitting: bool
@@ -528,6 +572,8 @@ class CarrierTraces(BaseModel):
     missing: int
     complete: bool
     estimate_seconds: float | None = Field(description="the run's own estimate for these traces at its start")
+    per_station: list[StationTraces] = Field(default=[], description="traced k/n of every station: its own sector "
+                                                                     "jobs on this carrier and how many are cached")
 
 
 class TraceTotals(BaseModel):
@@ -545,6 +591,9 @@ class TraceStatusOut(BaseModel):
     batch_size: int | None = Field(description="workspace_runs.batch_size: 1 = one worker per trace")
     worker_start_seconds: float
     retry_rate: float | None = Field(description="share of worker attempts that failed on this computer")
+    max_retry_rate: float = Field(0.5, description="the estimate never assumes a higher retry rate "
+                                                   "(workspace_runs.MAX_RETRY_RATE)")
+    coverage_target: float | None = Field(None, description="the coverage target a run records (Simulate passes it)")
     profile: dict[str, Any]
     seconds: float
 
@@ -676,3 +725,177 @@ def edit_carriers(body: CarrierEditIn, request: Request) -> CarrierEditOut:
     return CarrierEditOut(**store.carrier_edit(root(request), body.config, body.op, carrier_id=body.carrier_id,
                                                preset=body.preset, frequency_hz=body.frequency_hz,
                                                bandwidth_hz=body.bandwidth_hz))
+
+
+
+# ------------------------------------------------------------------ distributions of an evaluation
+@router.get("/evaluations/{evaluation_id}/distributions/{metric}", response_model=runs_api.Distribution)
+def get_evaluation_distribution(evaluation_id: str, metric: str, request: Request) -> runs_api.Distribution:
+    """Empirical CDF of an evaluation's layer over the outdoor cells, by the same function as a run's
+    (api/runs.distribution: bns.app.results.cdf, no floor; at most 512 points at evenly spaced ranks);
+    run_id = "evaluation:<id>". 404 evaluation_expired when it left memory."""
+    checked(evaluation_id, EVALUATION_ID, "evaluation")
+    if metric not in runs_api.CDF_METRICS:
+        raise ApiError(404, "not_found", f"No distribution {metric!r}", {"metrics": list(runs_api.CDF_METRICS)})
+    item = dz.stored(evaluation_id)
+    if metric not in item.layers:
+        raise not_found("layer", metric)
+    return runs_api.distribution(f"evaluation:{evaluation_id}", item.carrier, metric, item.outdoor, item.layers[metric])
+
+
+# ------------------------------------------------------------------ a saved run opened as an experiment
+class FromRunIn(BaseModel):
+    run_id: str = Field(..., description="a run folder's name (outputs/runs/<mode>/<run id>)")
+    name: str = Field("check", min_length=1, max_length=300, description="the new experiment's name")
+
+
+class ReopenCheck(BaseModel):
+    recorded: int = Field(description="job keys the run recorded")
+    reproduced: int = Field(description="job keys the rebuilt configuration gives for what the run traced")
+    identical: int
+    exact: bool
+    requested: list[str] = Field(description="the carriers the run simulated")
+    rule: str = Field(description="which jobs are compared (a workspace run's carriers as scripts/run_workspace.py "
+                                  "traces them; every station of a script run, every candidate of a plan)")
+
+
+class ReopenAnswer(BaseModel):
+    run_id: str
+    reopenable: bool
+    code: str | None = Field(description="why not (bns.app.reopen.Refused: not_a_network, no_area, "
+                                          "dataset_unavailable, sectors_unsupported, building_missing, monument, "
+                                          "no_jobs, jobs_differ)")
+    reason: str | None
+    values: dict[str, Any]
+    check: ReopenCheck | None
+    area: str | None
+    variant: str | None
+    invalid_reason: str | None = Field(description="configs/invalidated_runs.yaml")
+
+
+class ExperimentReopened(ExperimentWritten):
+    reopen: ReopenCheck
+
+
+@router.post("/from-run/check", response_model=ReopenAnswer)
+def check_from_run(body: FromRunIn, request: Request) -> ReopenAnswer:
+    """Whether a run opens as an experiment (nothing written): bns.app.reopen.from_run rebuilds its design and compares
+    the job keys with the recorded ones; refused with the core's reason otherwise."""
+    return ReopenAnswer(**store.reopen_check(root(request), checked(body.run_id, RUN_ID, "run")))
+
+
+@router.post("/from-run", status_code=201, response_model=ExperimentReopened)
+def create_from_run(body: FromRunIn, request: Request) -> ExperimentReopened:
+    """A new experiment holding a saved run's design (origin opened_from_run): its job keys reproduce the run's
+    exactly, else 422 reopen_refused with the core's code and reason; never approximated. Saved through
+    bns.app.experiments and mirrored."""
+    run_id = checked(body.run_id, RUN_ID, "run")
+    return ExperimentReopened(**store.from_run(root(request), _db(request), run_id, body.name))
+
+
+# ------------------------------------------------------------------ design actions (bns.app.design_actions)
+class DatasetIn(BaseModel):
+    config: dict[str, Any]
+    area: str | None = Field(None, description="another study area (its stations are not taken along)")
+    variant: str | None = Field(None, description="a built dataset of the area (default: its primary variant)")
+
+
+class DatasetOut(BaseModel):
+    config: dict[str, Any] = Field(description="the working configuration on the new dataset")
+    dropped: list[str] = Field(description="stations whose building is not in the new dataset (or is a monument)")
+    cleared: list[str] = Field(description="stations of another area, left behind")
+    dataset: DesignDataset
+
+
+@router.post("/dataset", response_model=DatasetOut)
+def change_dataset(body: DatasetIn, request: Request) -> DatasetOut:
+    """Another dataset (nothing saved): stations re-bound to the same buildings (ws.rebind: the mast on the new roof
+    height), those whose building is missing dropped and reported; the new dataset's synthetic-height share."""
+    return DatasetOut(**dz.change_dataset(root(request), body.config, body.area, body.variant))
+
+
+class RuleStationsIn(BaseModel):
+    config: dict[str, Any]
+    count: int = Field(..., ge=0, le=500, description="0: only how many roofs the rule accepts")
+
+
+class StationsOut(BaseModel):
+    stations: list[dict[str, Any]]
+
+
+class RuleStationsOut(StationsOut):
+    rule_roofs: int
+    placed: int
+
+
+@router.post("/rule-stations", response_model=RuleStationsOut)
+def place_rule_stations(body: RuleStationsIn, request: Request) -> RuleStationsOut:
+    """"Place on N rule roofs" (nothing saved): S1..SN on the first N roofs of the site rule (tallest first, with its
+    spacing) with the experiment's new-station template; they replace the stations. 409 no_rule_roofs."""
+    return RuleStationsOut(**dz.rule_stations(root(request), body.config, body.count))
+
+
+class TemplateIn(BaseModel):
+    config: dict[str, Any]
+    op: Literal["apply_all"]
+
+
+@router.post("/template", response_model=StationsOut)
+def apply_template(body: TemplateIn, request: Request) -> StationsOut:
+    """"Apply to all" (nothing saved): the new-station template's power, sectors, bearing and downtilt on every
+    station and each of its own carriers, its mast on every roof."""
+    return StationsOut(**dz.apply_template(root(request), body.config))
+
+
+class ResetIn(BaseModel):
+    config: dict[str, Any]
+
+
+class ConfigFiles(BaseModel):
+    state: Literal["baseline", "modified"] = Field(description="configs/research_baseline.yaml against the files")
+    modified: list[str]
+
+
+class ResetOut(BaseModel):
+    config: dict[str, Any]
+    configuration_files: ConfigFiles
+
+
+@router.post("/reset", response_model=ResetOut)
+def reset_to_baseline(body: ResetIn, request: Request) -> ResetOut:
+    """The research baseline (nothing saved; bns.app.design_actions.reset_to_baseline): baseline values, standard
+    profile on the CPU, the five presets, every station with the baseline values (own carriers kept as an explicit
+    list); and whether the configuration files still hold the recorded research baseline."""
+    return ResetOut(**dz.reset_to_baseline(root(request), body.config))
+
+
+class StationCarriersIn(BaseModel):
+    config: dict[str, Any]
+    station_id: str = Field(..., min_length=1, max_length=64)
+    station_ids: list[str] | None = Field(None, max_length=500, description="the same operation on several stations "
+                                                                       "(bulk edit; one answer, `stations`)")
+    op: Literal["set", "own", "one_set", "mast"]
+    carrier_id: str | None = Field(None, description="set: the carrier")
+    field: Literal["enabled", "tx_power_dbm", "pattern", "sectors", "azimuth_deg", "downtilt_deg"] | None = None
+    value: bool | float | int | str | None = None
+
+
+class StationCarriersOut(BaseModel):
+    station: dict[str, Any] = Field(description="the (first) station as changed")
+    stations: list[dict[str, Any]] = Field(default=[], description="every station named, as changed")
+    listed: list[str] = Field(description="the carriers the inspector lists for the (last) station")
+
+
+@router.post("/station-carriers", response_model=StationCarriersOut)
+def edit_station_carriers(body: StationCarriersIn, request: Request) -> StationCarriersOut:
+    """One station's carriers (nothing saved; bns.app.design_actions): `set` one value of one carrier (its carriers
+    become its own, as the inspector lists them), `own` (its own carriers, as it transmits now), `one_set` (one set of
+    values on every selected carrier: those of its first carrier that is on), `mast` (value: metres above its roof;
+    the antenna stands on the roof plus the mast)."""
+    if body.carrier_id is not None:
+        checked(body.carrier_id, CARRIER_ID, "carrier")
+    if body.op == "set" and (body.carrier_id is None or body.field is None):
+        raise ApiError(422, "invalid_request", "set needs carrier_id, field and value.")
+    ids = body.station_ids if body.station_ids else body.station_id
+    return StationCarriersOut(**dz.station_carriers(root(request), body.config, ids, body.op, body.carrier_id,
+                                                    body.field, body.value))

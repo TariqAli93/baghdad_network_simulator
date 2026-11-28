@@ -5,7 +5,7 @@
  * study areas. Experiments and runs are still read from their own files through the API; the legacy import panel
  * shows the last import's report and runs it again. Nothing here is computed or restored.
  */
-import { CircleCheck, Download, ExternalLink, FolderInput, FolderPlus, MapPinned, Plus, RadioTower } from '@lucide/vue'
+import { CircleCheck, Download, ExternalLink, FolderInput, FolderPlus, GitCompare, MapPinned, Plus, RadioTower } from '@lucide/vue'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
@@ -13,7 +13,7 @@ import { useRouter } from 'vue-router'
 import { useGetPresentation } from '@/api/generated/catalog/catalog'
 import { useListExperiments } from '@/api/generated/experiments/experiments'
 import { useListJobs } from '@/api/generated/jobs/jobs'
-import type { RunListItem } from '@/api/generated/model'
+import type { ExperimentSummary, RunListItem } from '@/api/generated/model'
 import { useListProjects } from '@/api/generated/projects/projects'
 import { useListIncompleteRuns, useListRuns } from '@/api/generated/runs/runs'
 import { useListStudyAreas } from '@/api/generated/study-areas/study-areas'
@@ -23,13 +23,17 @@ import { provideCommands } from '@/composables/commands'
 import { useScreenActive } from '@/composables/screen'
 import { useShortcuts, type Shortcut } from '@/composables/shortcuts'
 import ExperimentTable from '@/features/projects/ExperimentTable.vue'
+import { useHistoryActions } from '@/features/projects/history'
 import IncompleteRuns from '@/features/projects/IncompleteRuns.vue'
 import MigrationPanel from '@/features/projects/MigrationPanel.vue'
 import PhaseButton from '@/features/projects/PhaseButton.vue'
+import ProcessList from '@/features/projects/ProcessList.vue'
 import ProjectList from '@/features/projects/ProjectList.vue'
 import QueryState from '@/features/projects/QueryState.vue'
+import ResearchStatus from '@/features/projects/ResearchStatus.vue'
 import RunTable from '@/features/projects/RunTable.vue'
 import { countsByArea, defaultRow, keyOf, receiverKm2, rowsFromAreas, rowsFromProjects } from '@/features/projects/util'
+import NameDialog from '@/features/studio/NameDialog.vue'
 import { useStudioStore } from '@/features/studio/store'
 import { useUiStore } from '@/stores/ui'
 
@@ -88,8 +92,31 @@ function openStudio(experimentId?: string, runId?: string | null): void {
   }
   void router.push('/studio')
 }
-function openRun(r: RunListItem): void {
-  if (r.experiment_id) openStudio(r.experiment_id, r.run_id)
+// ------------------------------------------------------------------ history (legacy History page)
+const history = useHistoryActions()
+const selectedRuns = ref<string[]>([])
+watch(selectedName, () => (selectedRuns.value = []))
+type Ask = { kind: 'rename' | 'duplicate'; e: ExperimentSummary } | null
+const ask = ref<Ask>(null)
+const deleting = ref<ExperimentSummary | null>(null)
+async function submitName(name: string): Promise<void> {
+  const a = ask.value
+  if (!a) return
+  const ok = a.kind === 'rename' ? await history.rename(a.e, name) : await history.duplicate(a.e, name)
+  if (ok) ask.value = null
+}
+async function confirmDelete(): Promise<void> {
+  if (deleting.value && (await history.remove(deleting.value))) deleting.value = null
+}
+async function runAgain(e: ExperimentSummary): Promise<void> {
+  // as the legacy History: queue the run (with its coverage target), then show the experiment in the Studio
+  if ((await history.runAgain(e)) && area.value) history.openStudio(area.value.name, e.experiment_id)
+}
+function viewRun(r: RunListItem): void {
+  if (area.value) history.viewRun(r, area.value.name, experiments.data.value ?? [])
+}
+function reopenRun(r: RunListItem): void {
+  if (area.value) void history.openAsExperiment(r, area.value.name)
 }
 function openStudyArea(): void {
   if (!area.value) return
@@ -203,7 +230,17 @@ provideCommands(commands)
               <span v-if="experiments.data.value" class="num tw:text-2xs tw:text-ink-3">{{ areaExperiments.length }}</span>
             </div>
             <QueryState :loading="experiments.isLoading.value" :error="experiments.error.value" :empty="!areaExperiments.length" :empty-text="t('projects.experiments.empty')" compact @retry="experiments.refetch()">
-              <ExperimentTable :experiments="areaExperiments" :colors="colors" :jobs="jobs.data.value ?? []" @open="(id) => openStudio(id)" />
+              <ExperimentTable
+                :experiments="areaExperiments"
+                :colors="colors"
+                :jobs="jobs.data.value ?? []"
+                :busy="history.busy.value"
+                @open="(id) => openStudio(id)"
+                @run-again="runAgain"
+                @rename="(e) => (ask = { kind: 'rename', e })"
+                @duplicate="(e) => (ask = { kind: 'duplicate', e })"
+                @remove="(e) => (deleting = e)"
+              />
             </QueryState>
           </section>
 
@@ -212,12 +249,33 @@ provideCommands(commands)
               <h3 id="prj-runs" class="tw:text-xs tw:font-semibold tw:text-ink-2">{{ t('projects.runs.title') }}</h3>
               <span v-if="runs.data.value" class="num tw:text-2xs tw:text-ink-3">{{ areaRuns.length }}</span>
               <span v-if="invalidRuns" class="tw:text-2xs tw:text-warn">{{ t('projects.runs.invalidCount', { n: invalidRuns }) }}</span>
+              <div class="tw:flex-1" />
+              <span v-if="selectedRuns.length" class="num tw:text-2xs tw:text-ink-3">{{ t('projects.runs.selected', { n: selectedRuns.length }) }}</span>
+              <v-btn size="x-small" variant="outlined" :prepend-icon="GitCompare" :disabled="selectedRuns.length < 2" :title="t('projects.runs.compareHint')" data-testid="runs-compare" @click="history.compare(selectedRuns)">
+                {{ t('projects.runs.compare', { n: selectedRuns.length }) }}
+              </v-btn>
             </div>
             <QueryState :loading="runs.isLoading.value" :error="runs.error.value" :empty="!areaRuns.length" :empty-text="t('projects.runs.empty')" compact @retry="runs.refetch()">
-              <RunTable :runs="areaRuns" :colors="colors" :experiments="experiments.data.value ?? []" @open="openRun" />
+              <RunTable v-model:selected="selectedRuns" :runs="areaRuns" :colors="colors" :experiments="experiments.data.value ?? []" :lang="ui.lang" :busy="history.busy.value" @view="viewRun" @reopen="reopenRun" />
             </QueryState>
           </section>
         </template>
+
+        <section class="tw:pb-2" aria-labelledby="prj-processes">
+          <div class="tw:flex tw:flex-wrap tw:items-baseline tw:gap-x-2 tw:px-4 tw:pt-4 tw:pb-1.5">
+            <h3 id="prj-processes" class="tw:text-xs tw:font-semibold tw:text-ink-2">{{ t('projects.processes.title') }}</h3>
+            <span class="tw:text-2xs tw:text-ink-3">{{ t('projects.processes.scope') }}</span>
+          </div>
+          <ProcessList :jobs="jobs.data.value ?? []" />
+        </section>
+
+        <section class="tw:pb-2" aria-labelledby="prj-status">
+          <div class="tw:flex tw:flex-wrap tw:items-baseline tw:gap-x-2 tw:px-4 tw:pt-4 tw:pb-1.5">
+            <h3 id="prj-status" class="tw:text-xs tw:font-semibold tw:text-ink-2">{{ t('projects.status.title') }}</h3>
+            <span class="tw:text-2xs tw:text-ink-3">{{ t('projects.status.scope') }}</span>
+          </div>
+          <ResearchStatus />
+        </section>
 
         <section class="tw:pb-2" aria-labelledby="prj-migration">
           <div class="tw:flex tw:flex-wrap tw:items-baseline tw:gap-x-2 tw:px-4 tw:pt-4 tw:pb-1.5">
@@ -239,6 +297,28 @@ provideCommands(commands)
         </section>
       </div>
     </WorkspaceLayout>
+
+    <NameDialog
+      :open="ask !== null"
+      :title="ask?.kind === 'rename' ? t('studio.lifecycle.renameTitle') : t('studio.lifecycle.duplicateTitle')"
+      :note="ask?.kind === 'duplicate' ? t('studio.lifecycle.duplicateNote') : ''"
+      :initial="ask ? (ask.kind === 'rename' ? ask.e.name : t('studio.lifecycle.copyOf', { name: ask.e.name })) : ''"
+      :action="ask?.kind === 'rename' ? t('studio.lifecycle.ok') : t('studio.lifecycle.create')"
+      :busy="!!history.busy.value"
+      @update:open="(v) => !v && (ask = null)"
+      @submit="submitName"
+    />
+    <v-dialog :model-value="!!deleting" max-width="440" @update:model-value="(v) => !v && (deleting = null)">
+      <v-card class="tw:border tw:border-line" data-testid="history-delete-dialog">
+        <div class="tw:border-b tw:border-line tw:px-4 tw:py-2.5 tw:text-sm tw:font-semibold">{{ t('studio.lifecycle.deleteTitle') }}</div>
+        <v-card-text class="tw:text-xs">{{ t('projects.history.deleteText', { name: deleting?.name ?? '', runs: deleting?.runs ?? 0 }) }}</v-card-text>
+        <v-card-actions class="tw:justify-end tw:gap-2 tw:px-4 tw:pb-3">
+          <v-btn variant="text" @click="deleting = null">{{ t('common.cancel') }}</v-btn>
+          <v-btn color="error" :loading="!!history.busy.value" data-testid="history-delete-confirm" @click="confirmDelete">{{ t('studio.lifecycle.deleteConfirm') }}</v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
+    <v-snackbar :model-value="!!history.message.value" :color="history.message.value?.error ? 'error' : undefined" data-testid="history-snack" @update:model-value="history.message.value = null">{{ history.message.value?.text }}</v-snackbar>
   </div>
 </template>
 

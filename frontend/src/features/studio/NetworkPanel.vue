@@ -8,6 +8,7 @@ import { useStudioData } from '@/features/studio/data'
 import { useDesign } from '@/features/studio/design'
 import { usePlacement } from '@/features/studio/placement'
 import SettingsPanel from '@/features/studio/SettingsPanel.vue'
+import StationSources from '@/features/studio/StationSources.vue'
 import { onCarrier, useStudioStore } from '@/features/studio/store'
 
 const { t } = useI18n()
@@ -37,7 +38,7 @@ function pick(id: string, e: MouseEvent | KeyboardEvent): void {
 <template>
   <div class="tw:flex tw:h-full tw:min-h-0 tw:flex-col">
     <v-tabs v-model="tab" class="tw:shrink-0 tw:border-b tw:border-line" density="compact">
-      <v-tab value="network">{{ t('studio.panel.network') }}</v-tab>
+      <v-tab value="network" data-testid="tab-network">{{ t('studio.panel.network') }}</v-tab>
       <v-tab value="carriers" data-testid="tab-carriers">{{ t('studio.panel.carriers') }}</v-tab>
       <v-tab value="settings" data-testid="tab-settings">{{ t('studio.settings.tab') }}</v-tab>
       <v-tab value="display">{{ t('studio.panel.display') }}</v-tab>
@@ -87,6 +88,7 @@ function pick(id: string, e: MouseEvent | KeyboardEvent): void {
         <v-btn type="submit" size="small" variant="outlined" height="36" :loading="placement.busy.value" data-testid="add-at">{{ t('studio.station.add') }}</v-btn>
       </form>
       <p v-if="placement.message.value" class="tw:mx-3 tw:mb-2 tw:text-2xs tw:text-bad" role="alert" data-testid="placement-message">{{ placement.message.value }}</p>
+      <StationSources />
     </div>
 
     <div v-else-if="tab === 'carriers'" class="tw:min-h-0 tw:flex-1 tw:overflow-auto"><CarriersPanel /></div>

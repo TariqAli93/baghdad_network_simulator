@@ -35,9 +35,12 @@ from pathlib import Path
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from bns.app import design_actions as da
 from bns.app import experiments as xp
+from bns.app import reopen as ro
+from bns.app import results
 from bns.app import workspace as ws
-from bns_studio.api.common import EXPERIMENT_ID, checked, not_found
+from bns_studio.api.common import EXPERIMENT_ID, checked, not_found, read_json
 from bns_studio.database import Database
 from bns_studio.database import models as m
 from bns_studio.database.events import publish
@@ -227,13 +230,20 @@ def _answer(root: Path, experiment_id: str, mirror: dict, diff: dict | None) -> 
 
 # ---------------------------------------------------------------- writes
 def create(root: Path, db: Database, *, name: str, area: str | None = None, variant: str | None = None,
-           duplicate_of: str | None = None) -> dict:
-    """A new experiment from the research baseline (design.baseline_config), or a copy of a saved one
-    (bns.app.experiments.duplicate)."""
+           duplicate_of: str | None = None, as_candidate_6g: bool = False) -> dict:
+    """A new experiment from the research baseline (design.baseline_config), a copy of a saved one
+    (bns.app.experiments.duplicate) or a copy on the two candidate 6G presets (bns.app.design_actions.as_candidate_6g:
+    "duplicate as candidate 6G")."""
     if not name or not name.strip():
         raise ApiError(422, "name_required", "An experiment needs a name.")
+    if as_candidate_6g and duplicate_of is None:
+        raise ApiError(422, "invalid_request", "as_candidate_6g copies a saved experiment: name it in duplicate_of.")
     with WRITE_LOCK:
-        if duplicate_of is not None:
+        if duplicate_of is not None and as_candidate_6g:
+            path(root, duplicate_of)
+            saved = _core(xp.save, root, da.as_candidate_6g(root, xp.load(root, duplicate_of), name.strip()))
+            action = "duplicate"
+        elif duplicate_of is not None:
             path(root, duplicate_of)
             saved = _core(xp.duplicate, root, duplicate_of, name.strip())
             action = "duplicate"
@@ -456,11 +466,7 @@ def carrier_edit(root: Path, config: dict, op: str, *, carrier_id: str | None = 
             new = ca.remove(rows, carrier_id)
             stations = ws.without_carrier(stations, carrier_id)
         elif op == "reset":
-            selected = {c["preset"]: c.get("selected", True) for c in rows if not c.get("added")}
-            for c in rows:
-                stations = (ws.without_carrier(stations, c["id"]) if c.get("added")
-                            else ws.rename_carrier(stations, c["id"], c["preset"]))
-            new = [{**c, "selected": selected.get(c["id"], True)} for c in ca.presets(root)]
+            new, stations = da.reset_carriers(root, rows, stations)
         else:
             raise ApiError(422, "invalid_request", f"Unknown carrier operation {op!r}")
     except ca.CarrierError as exc:
@@ -470,3 +476,60 @@ def carrier_edit(root: Path, config: dict, op: str, *, carrier_id: str | None = 
     except (TypeError, ValueError) as exc:
         raise ApiError(422, "invalid_request", str(exc)) from exc
     return {"carriers": json.loads(json.dumps(new, ensure_ascii=False)), "stations": _as_dicts(stations)}
+
+
+# ---------------------------------------------------------------- a saved run opened as an experiment
+def saved_run(root: Path, run_id: str) -> results.Run:
+    """A run folder with a manifest, as recorded (its summary when it has one; the invalidation reason)."""
+    from bns_studio.api import runs as runs_api
+
+    folder = runs_api.run_folder(Path(root), run_id)          # an exact run key under outputs/runs/<mode>/ only
+    manifest = copy.deepcopy(read_json(folder / "manifest.json"))
+    summary = copy.deepcopy(read_json(folder / "summary.json")) if (folder / "summary.json").is_file() else {}
+    return results.Run(folder, manifest, summary, results.invalidated(root).get(manifest.get("run_id", folder.name)))
+
+
+def _refused(exc: ro.Refused, run_id: str) -> ApiError:
+    return ApiError(422, "reopen_refused", str(exc), {"run_id": run_id, "code": exc.code,
+                                                     **{k: v for k, v in exc.values.items()}})
+
+
+def reopen_check(root: Path, run_id: str) -> dict:
+    """Whether the run opens as an experiment (bns.app.reopen.from_run, nothing written): the check, or the refusal."""
+    run = saved_run(root, run_id)
+    try:
+        e, found = ro.from_run(root, run, "check", context=dz.context)
+    except ro.Refused as exc:
+        return {"run_id": run_id, "reopenable": False, "code": exc.code, "reason": dz.relative(root, str(exc)),
+                "values": dict(exc.values), "check": None, "area": None, "variant": None, "invalid_reason": run.invalid}
+    return {"run_id": run_id, "reopenable": True, "code": None, "reason": None, "values": {}, "check": found,
+            "area": e.area, "variant": e.variant, "invalid_reason": run.invalid}
+
+
+def from_run(root: Path, db: Database, run_id: str, name: str) -> dict:
+    """A new experiment holding the run's design (bns.app.reopen.from_run: its job keys reproduce the run's exactly,
+    else 422 reopen_refused with the core's code), saved through bns.app.experiments and mirrored."""
+    if not name or not name.strip():
+        raise ApiError(422, "name_required", "An experiment needs a name.")
+    run = saved_run(root, run_id)
+    try:
+        e, found = ro.from_run(root, run, name.strip(), context=dz.context)
+    except ro.Refused as exc:
+        raise _refused(exc, run_id) from exc
+    _valid(root, e.to_dict())
+    with WRITE_LOCK:
+        saved = _core(xp.save, root, e)
+        new = saved.to_dict()
+        diff = difference({}, new)
+        mirror = _mirror(db, root, saved.experiment_id, action="create", diff=diff, saved=new, drop_draft=False)
+        return {**_answer(root, saved.experiment_id, mirror, diff), "reopen": found}
+
+
+def first_run(root: Path, area: str, variant: str) -> dict:
+    """The run the workspace opens on first start (bns.app.reopen.first_run) and whether it opens as an experiment."""
+    run = ro.first_run(results.list_runs(root), area, variant)
+    if run is None:
+        return {"run_id": None, "reopenable": False, "code": None, "reason": None, "values": {}}
+    found = reopen_check(root, run.path.name)
+    return {"run_id": run.path.name, "reopenable": found["reopenable"], "code": found["code"],
+            "reason": found["reason"], "values": found["values"]}

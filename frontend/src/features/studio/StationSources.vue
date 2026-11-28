@@ -1,0 +1,90 @@
+<script setup lang="ts">
+/**
+ * Where stations come from besides the map (legacy workspace, "Stations"): place on the first N roofs of the site rule
+ * (with its spacing), open a saved run of the area as a new experiment (its design rebuilt by the core; refused with
+ * the reason when its job keys are not reproduced), or clear the stations. Each is one undoable edit, except opening a
+ * run, which creates a new saved experiment.
+ */
+import { FolderOpen, LandPlot, Trash2 } from '@lucide/vue'
+import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+
+import { checkFromRun } from '@/api/generated/experiments/experiments'
+import type { ReopenAnswer } from '@/api/generated/model'
+import { refusalText, useDesignActions } from '@/features/studio/actions'
+import { useStudioData } from '@/features/studio/data'
+import { useDesign } from '@/features/studio/design'
+import { useStudioStore } from '@/features/studio/store'
+
+const { t } = useI18n()
+const studio = useStudioStore()
+const d = useStudioData()
+const design = useDesign()
+const actions = useDesignActions()
+
+const roofs = computed(() => design.validation.value?.dataset?.rule_roofs ?? null)
+const count = ref('4')
+const n = computed(() => Math.max(1, Math.min(Math.round(Number(count.value) || 1), roofs.value ?? 1)))
+
+/** the area's network runs (multi-site runs and site plans), newest first */
+const runs = computed(() => (d.runs.data.value ?? []).filter((r) => r.area === studio.config?.area && (r.kind === 'multi_site' || r.kind === 'site_plan')))
+const pick = ref<string | null>(null)
+const check = ref<ReopenAnswer | null>(null)
+watch(pick, async (id) => {
+  check.value = null
+  if (!id) return
+  try {
+    const c = await checkFromRun({ run_id: id })
+    if (pick.value === id) check.value = c
+  } catch {
+    /* the check failed: opening reports the reason */
+  }
+})
+const refused = computed(() => {
+  const c = check.value
+  if (!c || c.reopenable) return null
+  const r = refusalText(c.code, c.values as Record<string, unknown>)
+  return t(r.key, r.values)
+})
+
+async function openRun(): Promise<void> {
+  if (!pick.value) return
+  if (await actions.openRun(pick.value, t('studio.reopen.name', { run: pick.value.slice(-16) }))) pick.value = null
+}
+</script>
+
+<template>
+  <section class="tw:mx-3 tw:mb-3 tw:grid tw:gap-2 tw:border-t tw:border-line tw:pt-3" data-testid="station-sources">
+    <h3 class="tw:text-xs tw:font-semibold tw:text-ink-2">{{ t('studio.stations.sources') }}</h3>
+    <div class="tw:grid tw:grid-cols-[5rem_1fr] tw:items-end tw:gap-1.5">
+      <v-text-field v-model="count" type="number" :label="t('studio.stations.count')" :min="1" :max="roofs ?? undefined" dir="ltr" data-testid="rule-count" />
+      <v-btn variant="outlined" height="36" :prepend-icon="LandPlot" :disabled="!roofs || actions.busy.value" :loading="actions.busy.value" data-testid="rule-place" @click="actions.ruleRoofs(n)">
+        {{ t('studio.stations.ruleRoofs', { n: roofs ?? 0 }) }}
+      </v-btn>
+    </div>
+    <p class="tw:text-2xs tw:text-ink-3">{{ t('studio.stations.ruleNote', { spacing: design.validation.value?.dataset?.site_rule?.min_spacing_m ?? '—' }) }}</p>
+
+    <v-select
+      v-model="pick"
+      :items="runs.map((r) => ({ value: r.run_id, title: `${(r.created_utc ?? '').slice(0, 16).replace('T', ' ')} · ${r.kind} · ${r.profile ?? ''} · ${r.stations}` }))"
+      :label="t('studio.reopen.pick')"
+      :no-data-text="t('studio.reopen.none')"
+      clearable
+      dir="ltr"
+      data-testid="reopen-pick"
+    />
+    <p v-if="check?.reopenable && check.check" class="tw:text-2xs tw:text-ok" data-testid="reopen-ok">{{ t('studio.reopen.exact', { n: check.check.recorded }) }}</p>
+    <p v-if="refused" class="tw:text-2xs tw:text-bad" role="alert" data-testid="reopen-refused">{{ refused }}</p>
+    <p v-if="check?.invalid_reason" class="tw:text-2xs tw:text-warn">{{ t('studio.reopen.invalid', { reason: check.invalid_reason }) }}</p>
+    <v-btn variant="outlined" :prepend-icon="FolderOpen" :disabled="!pick || !!refused || actions.busy.value" :loading="actions.busy.value" data-testid="reopen-open" @click="openRun">
+      {{ t('studio.reopen.open') }}
+    </v-btn>
+    <p class="tw:text-2xs tw:text-ink-3">{{ t('studio.reopen.note') }}</p>
+
+    <v-btn variant="text" color="error" :prepend-icon="Trash2" :disabled="!studio.stations.length" data-testid="stations-clear" @click="studio.edit((x) => (x.stations = [])); studio.select(null)">
+      {{ t('studio.stations.clear') }}
+    </v-btn>
+    <p v-if="actions.note.value" class="tw:text-2xs tw:text-ink-2" role="status" data-testid="sources-note">{{ actions.note.value }}</p>
+    <p v-if="actions.error.value" class="tw:text-2xs tw:text-bad" role="alert" data-testid="sources-error">{{ actions.error.value }}</p>
+  </section>
+</template>

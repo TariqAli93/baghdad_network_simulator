@@ -65,7 +65,10 @@
     "completed": "Run completed: {run}",
     "failed": "Run failed: {error}",
     "cancelled": "Run cancelled; committed traces stay in the cache",
-    "blocked": "Fix the errors before simulating"
+    "blocked": "Fix the errors before simulating",
+    "allowance": "Retry allowance included: {pct} % of worker attempts failed on this computer.",
+    "target": "Coverage target recorded with the run: {pct} %",
+    "commitNote": "Traces are committed one worker at a time: a cancelled run keeps every committed trace."
   },
   "panel": {
     "network": "Network",
@@ -110,7 +113,8 @@
     "checks": "Checks of this station",
     "nearestLabel": "Nearest station",
     "add": "Add",
-    "addAt": "Add a station at coordinates (the core places it on the roof)"
+    "addAt": "Add a station at coordinates (the core places it on the roof)",
+    "notOnCarrier": "Not on this carrier: nothing to trace"
   },
   "carriers": {
     "frequency": "Frequency",
@@ -254,7 +258,11 @@
     "refused": "Not saved: the configuration has errors",
     "changedElsewhere": "Saved elsewhere since you opened it (another tab or the Streamlit workspace): saving will show the difference.",
     "deletedElsewhere": "Deleted elsewhere (another tab or the Streamlit workspace). Your edits are kept here: save them as a new experiment.",
-    "saveAsKeep": "Save as…"
+    "saveAsKeep": "Save as…",
+    "duplicate6g": "Duplicate as candidate 6G…",
+    "duplicate6gTitle": "Duplicate on the candidate 6G presets",
+    "duplicate6gNote": "A copy of the saved experiment with the same stations on the two candidate 6G presets (8 and 15 GHz) only: a research assumption, not a 6G specification.",
+    "copyOf6g": "{name} (candidate 6G)"
   },
   "conflict": {
     "title": "Saved elsewhere since you opened it",
@@ -394,8 +402,75 @@
     "run": "Saved run",
     "showDesign": "Show this design",
     "staleNote": "The dimmed result belongs to the configuration before your last edit.",
-    "noCdf": "Distributions come with a saved run: simulate to record one.",
+    "noCdf": "No current result: distributions come from the current evaluation or a saved run.",
     "scopeAll": "classified as a run of {carriers} would be",
-    "notInGeneration": "without a result, not included: {carriers}"
+    "notInGeneration": "without a result, not included: {carriers}",
+    "foreignRun": "(not of this experiment: its own stations are shown)"
+  },
+  "dataset": {
+    "title": "Dataset",
+    "variant": "Height variant of the area",
+    "rebindNote": "Another dataset re-binds every rooftop station to the same building (its mast on the new roof height); a station whose building is missing there is dropped.",
+    "synthetic": "{pct} % of the building heights of this dataset come from the Synthetic Urban Model (estimated, not measured): results are simulation results.",
+    "dropped": "Dropped (their building is not in this dataset): {stations}"
+  },
+  "template": {
+    "title": "New stations",
+    "note": "The values a new station takes (the research baseline unless changed).",
+    "allowHypothetical": "Allow hypothetical stations on open ground",
+    "hypPlaceholder": "required for open ground",
+    "applyAll": "Apply to all stations",
+    "applyAllNote": "Power, sectors, sector-1 bearing and downtilt on every station (and on each of its own carriers), the mast on every roof. One step: undo restores the stations."
+  },
+  "reset": {
+    "title": "Reset",
+    "baseline": "Reset to the research baseline",
+    "baselineNote": "Standard profile on the CPU, the baseline radio and station values, the five preset carriers; stations keep their place, a station with its own carriers keeps its list.",
+    "undoNote": "One step: undo restores the previous configuration.",
+    "done": "Reset to the research baseline (the configuration files hold the recorded baseline).",
+    "filesModified": "Reset to the configuration files' values; they differ from the recorded research baseline in: {items}"
+  },
+  "stations": {
+    "sources": "Stations from the site rule or a saved run",
+    "count": "Roofs",
+    "ruleRoofs": "Place on rule roofs ({n} available)",
+    "ruleNote": "The first roofs the site rule accepts in the receiver area, tallest first, at least {spacing} m apart; they replace the stations.",
+    "clear": "Remove every station",
+    "placedRule": "{n} stations placed on rule roofs"
+  },
+  "reopen": {
+    "pick": "Saved run of this area",
+    "none": "No saved network run of this area",
+    "exact": "Opens with its design: all {n} recorded traces reproduced.",
+    "invalid": "Invalid run: {reason}",
+    "open": "Open as a new experiment",
+    "note": "A new experiment holding the run's stations, carriers and settings; its traces are reused. A run whose design cannot be rebuilt exactly is refused.",
+    "name": "From run {run}",
+    "opened": "Opened run {run} as a new experiment ({n} traces reproduced)",
+    "refused": {
+      "not_a_network": "Not a network design: only multi-site runs and site plans open as experiments.",
+      "no_area": "The run records no study area.",
+      "dataset_unavailable": "Its dataset cannot be loaded on this computer ({area}/{variant}).",
+      "sectors_unsupported": "Its sector antennas cannot be described by a station (not evenly spaced).",
+      "building_missing": "{station}: building {building} is not in the dataset.",
+      "monument": "{station} stands on {building}, a monument, memorial or artwork: never a transmitter site.",
+      "no_jobs": "The run records no traces to verify its design against.",
+      "jobs_differ": "The rebuilt design gives {identical} of the run's {recorded} traces: not the run's design (refused, never approximated).",
+      "other": "The run cannot be opened as an experiment."
+    }
+  },
+  "progress": {
+    "current": "Tracing {carrier}, station {station}, sector {sector}",
+    "counts": "{cached} cached · {toTrace} new · {committed} committed · {left} left",
+    "elapsed": "{s} s elapsed",
+    "remaining": "about {m} min left"
+  },
+  "firstRun": {
+    "title": "No experiment in this project yet",
+    "offer": "Open the newest saved run of the primary dataset as an experiment:",
+    "open": "Open this run",
+    "name": "First experiment",
+    "none": "No saved run of the primary dataset.",
+    "baseline": "New experiment from the research baseline"
   }
 }

@@ -9,6 +9,7 @@ import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import ToolbarSelect from '@/components/ToolbarSelect.vue'
+import { useDesignActions } from '@/features/studio/actions'
 import { changedElsewhere, deletedElsewhere } from '@/features/studio/data'
 import { useDesign } from '@/features/studio/design'
 import { useLifecycle } from '@/features/studio/lifecycle'
@@ -20,8 +21,9 @@ const { t } = useI18n()
 const studio = useStudioStore()
 const life = useLifecycle()
 const design = useDesign()
+const actions = useDesignActions()
 
-type Ask = 'new' | 'saveAs' | 'rename' | 'duplicate' | null
+type Ask = 'new' | 'saveAs' | 'rename' | 'duplicate' | 'duplicate6g' | null
 const ask = ref<Ask>(null)
 const deleting = ref(false)
 const name = computed(() => studio.config?.name ?? '')
@@ -36,6 +38,8 @@ const dialog = computed(() => {
       return { title: t('studio.lifecycle.renameTitle'), note: '', initial: name.value, action: t('studio.lifecycle.ok') }
     case 'duplicate':
       return { title: t('studio.lifecycle.duplicateTitle'), note: t('studio.lifecycle.duplicateNote'), initial: t('studio.lifecycle.copyOf', { name: name.value }), action: t('studio.lifecycle.create') }
+    case 'duplicate6g':
+      return { title: t('studio.lifecycle.duplicate6gTitle'), note: t('studio.lifecycle.duplicate6gNote'), initial: t('studio.lifecycle.copyOf6g', { name: name.value }), action: t('studio.lifecycle.create') }
     default:
       return { title: '', note: '', initial: '', action: '' }
   }
@@ -43,7 +47,18 @@ const dialog = computed(() => {
 
 async function submit(value: string): Promise<void> {
   const what = ask.value
-  const ok = what === 'new' ? await life.create(value) : what === 'saveAs' ? await life.saveAs(value) : what === 'rename' ? await life.rename(value) : what === 'duplicate' ? await life.duplicate(value) : false
+  const ok =
+    what === 'new'
+      ? await life.create(value)
+      : what === 'saveAs'
+        ? await life.saveAs(value)
+        : what === 'rename'
+          ? await life.rename(value)
+          : what === 'duplicate'
+            ? await life.duplicate(value)
+            : what === 'duplicate6g'
+              ? await actions.duplicate6g(value)
+              : false
   if (ok) ask.value = null
 }
 
@@ -96,6 +111,7 @@ const options = computed(() => props.experiments.map((e) => ({ value: e.experime
         <v-list-item min-height="30" :title="t('studio.lifecycle.saveAs')" :disabled="!studio.config || blocked" data-testid="menu-save-as" @click="ask = 'saveAs'" />
         <v-list-item min-height="30" :title="t('studio.lifecycle.rename')" :disabled="!studio.saved" data-testid="menu-rename" @click="ask = 'rename'" />
         <v-list-item min-height="30" :title="t('studio.lifecycle.duplicate')" :disabled="!studio.saved" data-testid="menu-duplicate" @click="ask = 'duplicate'" />
+        <v-list-item min-height="30" :title="t('studio.lifecycle.duplicate6g')" :disabled="!studio.saved" data-testid="menu-duplicate-6g" @click="ask = 'duplicate6g'" />
         <v-divider class="tw:my-1" />
         <v-list-item min-height="30" :title="t('studio.lifecycle.delete')" :disabled="!studio.saved" base-color="error" data-testid="menu-delete" @click="deleting = true" />
       </v-list>
@@ -106,7 +122,8 @@ const options = computed(() => props.experiments.map((e) => ({ value: e.experime
       <v-btn v-if="studio.dirty" icon size="small" variant="text" :aria-label="t('studio.revert')" :title="t('studio.revert')" @click="studio.revert()"><RotateCcw :size="15" /></v-btn>
     </div>
 
-    <NameDialog :open="ask !== null" :title="dialog.title" :note="dialog.note" :initial="dialog.initial" :action="dialog.action" :busy="life.busy.value" @update:open="(v) => !v && (ask = null)" @submit="submit" />
+    <NameDialog :open="ask !== null" :title="dialog.title" :note="dialog.note" :initial="dialog.initial" :action="dialog.action" :busy="life.busy.value || actions.busy.value" @update:open="(v) => !v && (ask = null)" @submit="submit" />
+    <span v-if="actions.error.value" class="tw:text-2xs tw:text-bad" role="alert">{{ actions.error.value }}</span>
     <v-dialog v-model="deleting" max-width="440">
       <v-card class="tw:border tw:border-line" data-testid="delete-dialog">
         <div class="tw:border-b tw:border-line tw:px-4 tw:py-2.5 tw:text-sm tw:font-semibold">{{ t('studio.lifecycle.deleteTitle') }}</div>

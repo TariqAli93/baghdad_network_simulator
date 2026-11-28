@@ -1,21 +1,29 @@
 <script setup lang="ts">
 /**
  * A project's runs as their own manifests describe them (GET /api/v1/runs): classification from the backend,
- * invalid runs flagged with the recorded reason. Nothing is recomputed.
+ * invalid runs flagged with the recorded reason. Nothing is recomputed. The legacy History's actions: view in the
+ * Studio, open as an experiment (the core rebuilds its design or says why not), the printable report, and a selection
+ * of two or more runs to compare (the parent opens Analysis with them).
  */
-import { ExternalLink, TriangleAlert } from '@lucide/vue'
+import { Eye, FileText, FolderOpen, TriangleAlert } from '@lucide/vue'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import type { ExperimentSummary, RunListItem } from '@/api/generated/model'
 import ClassificationBadge from '@/components/ClassificationBadge.vue'
 import CarrierChips from '@/features/projects/CarrierChips.vue'
+import { reopenable, reportUrl } from '@/features/projects/history'
 import SortButton from '@/features/projects/SortButton.vue'
 import { carrierColor, sortRows, stamp, type SortDir } from '@/features/projects/util'
 
-const props = defineProps<{ runs: RunListItem[]; colors: Record<string, string> | undefined; experiments: ExperimentSummary[] }>()
-const emit = defineEmits<{ open: [run: RunListItem] }>()
+const props = defineProps<{ runs: RunListItem[]; colors: Record<string, string> | undefined; experiments: ExperimentSummary[]; lang: string; busy?: string | null }>()
+const emit = defineEmits<{ view: [run: RunListItem]; reopen: [run: RunListItem] }>()
+const selected = defineModel<string[]>('selected', { default: () => [] })
 const { t, te } = useI18n()
+
+function toggle(id: string, on: boolean): void {
+  selected.value = on ? [...new Set([...selected.value, id])] : selected.value.filter((x) => x !== id)
+}
 
 const sortDir = ref<SortDir>('desc')
 const rows = computed(() => sortRows(props.runs, (r) => r.created_utc, sortDir.value))
@@ -40,7 +48,8 @@ function kind(k: string): string {
     <table class="tbl tw:w-full tw:text-xs">
       <thead class="tw:bg-surface-variant tw:text-ink-2">
         <tr>
-          <th class="tw:ps-3 tw:pe-2 tw:py-1.5 tw:text-start" :aria-sort="sortDir === 'asc' ? 'ascending' : 'descending'">
+          <th class="tw:ps-3 tw:pe-0 tw:py-1.5"><span class="tw:sr-only">{{ t('projects.runs.select') }}</span></th>
+          <th class="tw:ps-1 tw:pe-2 tw:py-1.5 tw:text-start" :aria-sort="sortDir === 'asc' ? 'ascending' : 'descending'">
             <SortButton :label="t('projects.runs.created')" active :dir="sortDir" @toggle="sortDir = sortDir === 'asc' ? 'desc' : 'asc'" />
           </th>
           <th class="tw:px-2 tw:text-start tw:font-medium">{{ t('projects.runs.kind') }}</th>
@@ -53,8 +62,18 @@ function kind(k: string): string {
         </tr>
       </thead>
       <tbody>
-        <tr v-for="r in rows" :key="r.run_id" class="tbl__row" :class="{ 'tbl__row--invalid': r.invalid }">
-          <td class="tw:ps-3 tw:pe-2 tw:py-1.5">
+        <tr v-for="r in rows" :key="r.run_id" class="tbl__row" :class="{ 'tbl__row--invalid': r.invalid }" :data-run="r.run_id">
+          <td class="tw:ps-3 tw:pe-0">
+            <input
+              type="checkbox"
+              class="tw:size-3.5 tw:accent-primary"
+              :checked="selected.includes(r.run_id)"
+              :aria-label="`${t('projects.runs.select')}: ${stamp(r.created_utc)}`"
+              data-testid="run-select"
+              @change="(ev) => toggle(r.run_id, (ev.target as HTMLInputElement).checked)"
+            />
+          </td>
+          <td class="tw:ps-1 tw:pe-2 tw:py-1.5">
             <span class="tw:inline-flex tw:items-center tw:gap-1.5">
               <v-tooltip v-if="r.invalid" :text="`${t('projects.runs.invalid')}: ${r.invalid_reason ?? '—'}`" max-width="420">
                 <template #activator="{ props: tip }">
@@ -83,16 +102,43 @@ function kind(k: string): string {
           </td>
           <td class="tw:pe-3 tw:ps-2 tw:text-end">
             <v-btn
-              v-if="r.experiment_id && !r.invalid"
               icon
               size="x-small"
               variant="text"
               color="primary"
-              :aria-label="`${t('projects.openStudio')}: ${stamp(r.created_utc)}`"
-              :title="t('projects.runs.open')"
-              @click="emit('open', r)"
+              :disabled="r.kind === 'antenna_placement'"
+              :aria-label="`${t('projects.runs.view')}: ${stamp(r.created_utc)}`"
+              :title="t('projects.runs.view')"
+              data-testid="run-view"
+              @click="emit('view', r)"
             >
-              <ExternalLink :size="14" />
+              <Eye :size="14" />
+            </v-btn>
+            <v-btn
+              icon
+              size="x-small"
+              variant="text"
+              :disabled="!reopenable(r)"
+              :loading="busy === `reopen:${r.run_id}`"
+              :aria-label="`${t('projects.runs.reopen')}: ${stamp(r.created_utc)}`"
+              :title="t('projects.runs.reopen')"
+              data-testid="run-reopen"
+              @click="emit('reopen', r)"
+            >
+              <FolderOpen :size="14" />
+            </v-btn>
+            <v-btn
+              icon
+              size="x-small"
+              variant="text"
+              :href="reportUrl(r.run_id, lang)"
+              target="_blank"
+              rel="noopener"
+              :aria-label="`${t('projects.runs.report')}: ${stamp(r.created_utc)}`"
+              :title="t('projects.runs.report')"
+              data-testid="run-report"
+            >
+              <FileText :size="14" />
             </v-btn>
           </td>
         </tr>

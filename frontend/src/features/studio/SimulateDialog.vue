@@ -11,6 +11,7 @@ import { useI18n } from 'vue-i18n'
 import { createJob, getListJobsQueryKey } from '@/api/generated/jobs/jobs'
 import type { Job } from '@/api/generated/model'
 import { ApiError } from '@/api/http'
+import { jobRequest, retryAllowance } from '@/features/studio/actions'
 import { useDesign } from '@/features/studio/design'
 import { useLifecycle } from '@/features/studio/lifecycle'
 import { useStudioStore } from '@/features/studio/store'
@@ -30,6 +31,9 @@ const shown = computed(() => design.shownTraces.value)
 const counts = computed(() => (scope.value === 'all' ? traces.value?.all : shown.value) ?? null)
 const blocked = computed(() => design.errors.value.length > 0)
 const carriers = computed(() => (scope.value === 'all' ? studio.selectedCarriers.map((c) => c.id) : studio.carrier ? [studio.carrier] : []))
+/** the coverage target the run records (the research baseline's, from the backend): passed with the job */
+const target = computed(() => traces.value?.coverage_target ?? null)
+const allowance = computed(() => retryAllowance(traces.value?.retry_rate, traces.value?.max_retry_rate))
 
 async function start(): Promise<void> {
   if (!studio.config || !carriers.value.length || blocked.value) return
@@ -37,7 +41,7 @@ async function start(): Promise<void> {
   try {
     if (studio.dirty && !(await life.save())) return
     const before = new Set((client.getQueryData<Job[]>(getListJobsQueryKey({ limit: 20 })) ?? []).map((j) => j.job_id))
-    const job = await createJob({ experiment_id: studio.config.experiment_id, carriers: carriers.value, kind: 'workspace_run' })
+    const job = await createJob(jobRequest(studio.config.experiment_id, carriers.value, target.value))
     void client.invalidateQueries({ queryKey: getListJobsQueryKey() })
     open.value = false
     emit('started', job, before.has(job.job_id))
@@ -67,6 +71,9 @@ async function start(): Promise<void> {
         </p>
         <p v-if="counts?.missing && counts.estimate_seconds" class="tw:text-xs tw:text-ink-2">{{ t('studio.run.estimate', { m: (counts.estimate_seconds / 60).toFixed(1) }) }}</p>
         <p v-else-if="counts?.missing" class="tw:text-xs tw:text-ink-3">{{ t('studio.run.noEstimate') }}</p>
+        <p v-if="counts?.missing && allowance !== null" class="tw:text-2xs tw:text-ink-3" data-testid="simulate-allowance">{{ t('studio.run.allowance', { pct: allowance }) }}</p>
+        <p v-if="target !== null" class="tw:text-2xs tw:text-ink-3" data-testid="simulate-target">{{ t('studio.run.target', { pct: (target * 100).toFixed(0) }) }}</p>
+        <p class="tw:text-2xs tw:text-ink-3">{{ t('studio.run.commitNote') }}</p>
         <p v-if="studio.dirty" class="tw:text-xs tw:text-warn">{{ t('studio.run.needsSave') }}</p>
         <p v-if="blocked" class="tw:text-xs tw:text-bad" role="alert">{{ t('studio.run.blocked') }}</p>
       </v-card-text>

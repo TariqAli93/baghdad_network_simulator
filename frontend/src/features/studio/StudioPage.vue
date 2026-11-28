@@ -9,6 +9,7 @@ import { Box, Copy, Crosshair, Gauge, MousePointer2, Move, Play, Ruler, Square, 
 import { useQueryClient } from '@tanstack/vue-query'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useRoute, useRouter } from 'vue-router'
 
 import { onStreamEvent } from '@/api/events'
 import { getListJobsQueryKey, useListJobs } from '@/api/generated/jobs/jobs'
@@ -28,6 +29,7 @@ import ConflictDialog from '@/features/studio/ConflictDialog.vue'
 import { cellAt, useGrid, useStudioData, type GridSource } from '@/features/studio/data'
 import { ACTIVE_JOB, provideDesign } from '@/features/studio/design'
 import ExperimentBar from '@/features/studio/ExperimentBar.vue'
+import FirstRunOffer from '@/features/studio/FirstRunOffer.vue'
 import InspectorPanel from '@/features/studio/InspectorPanel.vue'
 import { provideLifecycle } from '@/features/studio/lifecycle'
 import MapLegend from '@/features/studio/MapLegend.vue'
@@ -35,6 +37,7 @@ import NetworkPanel from '@/features/studio/NetworkPanel.vue'
 import { usePlacement } from '@/features/studio/placement'
 import ResultsDrawer from '@/features/studio/ResultsDrawer.vue'
 import ResultState from '@/features/studio/ResultState.vue'
+import RunProgress from '@/features/studio/RunProgress.vue'
 import SimulateDialog from '@/features/studio/SimulateDialog.vue'
 import { bearings, onCarrier, useStudioStore } from '@/features/studio/store'
 import { useUiStore } from '@/stores/ui'
@@ -47,6 +50,33 @@ const life = provideLifecycle()
 const d = useStudioData()
 const queryClient = useQueryClient()
 const active = useScreenActive()
+const route = useRoute()
+const router = useRouter()
+
+// /studio?run=<id>: show that saved run (from the Projects screen), also one that is not of the open experiment. It is
+// applied once the experiment being opened has loaded (loading an experiment shows its design).
+const pendingRun = ref<string | null>(null)
+watch(
+  () => route.query.run,
+  (run) => {
+    if (typeof run !== 'string' || !run) return
+    pendingRun.value = run
+    void router.replace({ query: { ...route.query, run: undefined } })
+  },
+  { immediate: true },
+)
+watch(
+  [pendingRun, () => studio.saved?.config.experiment_id ?? null, () => d.experiments.data.value] as const,
+  ([run, loaded, list]) => {
+    if (!run) return
+    const loading = !!studio.experimentId && loaded !== studio.experimentId
+    if (loading && (list?.length ?? 0) > 0) return
+    studio.runId = run
+    studio.view = 'run'
+    pendingRun.value = null
+  },
+  { immediate: true },
+)
 
 const cursor = ref<{ lon: number; lat: number } | null>(null)
 const mapRef = ref<InstanceType<typeof StudioMap> | null>(null)
@@ -136,7 +166,21 @@ const scenarioColor = computed(() => {
   const c = d.carriers.value.find((x) => x.id === studio.carrier)
   return colors[c?.preset ?? c?.id ?? ''] ?? '#4146c8'
 })
+/** a saved run's own stations (its recorded positions; sector wedges only where the run recorded bearings) */
+const runMarkers = computed<StationMarker[] | null>(() => {
+  const r = d.run.data.value
+  if (studio.view !== 'run' || !r || r.run_id !== d.runId.value) return null
+  const siteColors = d.presentation.data.value?.site_colors ?? ['#2a6f97']
+  return r.stations.flatMap((s, i) => {
+    if (s.lon == null || s.lat == null) return []
+    const per = (s.carrier_antennas as Record<string, { sector_bearings_deg?: number[] | null }> | null)?.[studio.carrier ?? '']
+    const recorded = s.carrier_antennas ? (per?.sector_bearings_deg ?? []) : (s.sector_bearings_deg ?? [])
+    const sectors = studio.showSectors && s.in_run ? recorded.map((b) => ({ bearingDeg: b, color: scenarioColor.value })) : []
+    return [{ id: s.station_id, label: s.station_id, lon: s.lon, lat: s.lat, enabled: s.in_run, hypothetical: s.mount === 'hypothetical', sectors, color: siteColors[i % siteColors.length]! }]
+  })
+})
 const markers = computed<StationMarker[]>(() => {
+  if (runMarkers.value) return runMarkers.value
   const siteColors = d.presentation.data.value?.site_colors ?? ['#2a6f97']
   return studio.stations.flatMap((s, i) => {
     const p = studio.position(s)
@@ -338,6 +382,8 @@ const attribution = computed(() => (d.variant.value.includes('3d_globfp') ? '© 
 
       <div class="overlay tw:pointer-events-none tw:absolute tw:inset-x-3 tw:top-3 tw:flex tw:flex-wrap tw:items-start tw:gap-2">
         <ResultState v-if="studio.view === 'design'" class="tw:pointer-events-auto" :kind="kind" :job="runningJob" />
+        <RunProgress v-if="runningJob" class="tw:pointer-events-auto tw:w-80" :job="runningJob" />
+        <FirstRunOffer v-if="!studio.config && d.area.value && d.experiments.data.value && !d.areaExperiments.value.length" class="tw:pointer-events-auto" :area="d.area.value.name" :variant="d.area.value.primary_variant ?? ''" />
         <PreviewBadge
           v-if="showPreview"
           class="tw:pointer-events-auto"
@@ -348,8 +394,10 @@ const attribution = computed(() => (d.variant.value.includes('3d_globfp') ? '© 
           :los-rule="preview.info.value?.los_rule ?? null"
           data-testid="preview-badge"
         />
-        <div v-else class="tw:pointer-events-auto tw:rounded-panel tw:border tw:border-line tw:bg-surface/95 tw:px-2 tw:py-1 tw:text-2xs">
+        <!-- the saved run being shown (Phase 3 had it as the v-else of the preview badge: shown in design view too) -->
+        <div v-if="studio.view === 'run'" class="tw:pointer-events-auto tw:rounded-panel tw:border tw:border-line tw:bg-surface/95 tw:px-2 tw:py-1 tw:text-2xs" data-testid="run-banner">
           {{ t('studio.result.run') }} · <bdi dir="ltr" class="mono">{{ d.runId.value }}</bdi>
+          <span v-if="d.foreignRun.value" class="tw:ms-1 tw:text-warn" data-testid="foreign-run">{{ t('studio.result.foreignRun') }}</span>
           <button type="button" class="tw:ms-2 tw:underline" @click="studio.view = 'design'">{{ t('studio.result.showDesign') }}</button>
         </div>
         <div v-if="classification" class="tw:pointer-events-auto tw:flex tw:items-center tw:gap-2 tw:rounded-panel tw:border tw:border-line tw:bg-surface/95 tw:px-2 tw:py-1 tw:text-2xs">

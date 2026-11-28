@@ -2,18 +2,21 @@
 /**
  * Bulk edit of the selected stations (Shift/Ctrl-click in the list or on the map): power, sectors, bearing,
  * downtilt, on/off and per-carrier on/off. Each action is one undoable edit of every selected station (a station
- * with its own carriers gets the value on each of them, as the workspace's "apply to all").
+ * with its own carriers gets the value on each of them, as the workspace's "apply to all"). A carrier switched on or
+ * off is computed by the core (bns.app.design_actions.edit_station_carrier: the station's carriers become its own).
  */
 import { Trash2 } from '@lucide/vue'
-import { computed, ref } from 'vue'
+import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import { useDesignActions } from '@/features/studio/actions'
 import { useStudioData } from '@/features/studio/data'
-import { setStationCarrier, setStationValue, useStudioStore, type StationField, type StationRecord } from '@/features/studio/store'
+import { setStationValue, useStudioStore, type StationField, type StationRecord } from '@/features/studio/store'
 
 const { t } = useI18n()
 const studio = useStudioStore()
 const d = useStudioData()
+const actions = useDesignActions()
 const fields: { key: StationField; label: string; unit: string; step: number }[] = [
   { key: 'tx_power_dbm', label: 'power', unit: 'dBm', step: 1 },
   { key: 'sectors', label: 'sectors', unit: '', step: 1 },
@@ -36,7 +39,6 @@ function apply(key: StationField): void {
   typed.value = { ...typed.value, [key]: '' }
 }
 
-const listed = computed(() => studio.selectedCarriers.map((c) => c.id))
 const ghz = (hz: number) => (hz / 1e9).toFixed(hz % 1e8 === 0 ? 1 : 2)
 </script>
 
@@ -70,8 +72,8 @@ const ghz = (hz: number) => (hz / 1e9).toFixed(hz % 1e8 === 0 ? 1 : 2)
     <ul class="tw:grid tw:gap-1">
       <li v-for="c in studio.selectedCarriers" :key="c.id" class="tw:flex tw:items-center tw:gap-2 tw:text-xs">
         <span class="tw:flex-1 tw:truncate"><bdi dir="ltr" class="num">{{ ghz(c.frequency_hz) }} GHz</bdi> · {{ c.label ?? c.id }}</span>
-        <v-btn size="x-small" variant="outlined" @click="studio.editSelected((s) => setStationCarrier(s, c.id, true, listed, listed))">{{ t('studio.bulk.carrierOn') }}</v-btn>
-        <v-btn size="x-small" variant="outlined" :data-testid="`bulk-carrier-off-${c.id}`" @click="studio.editSelected((s) => setStationCarrier(s, c.id, false, listed, listed))">{{ t('studio.bulk.carrierOff') }}</v-btn>
+        <v-btn size="x-small" variant="outlined" @click="actions.bulkCarrier([...studio.selected], c.id, true)">{{ t('studio.bulk.carrierOn') }}</v-btn>
+        <v-btn size="x-small" variant="outlined" :data-testid="`bulk-carrier-off-${c.id}`" @click="actions.bulkCarrier([...studio.selected], c.id, false)">{{ t('studio.bulk.carrierOff') }}</v-btn>
       </li>
     </ul>
     <v-btn class="tw:mt-4" size="small" color="error" variant="text" :prepend-icon="Trash2" @click="studio.removeSelected()">{{ t('studio.bulk.remove', { n: studio.selected.length }) }}</v-btn>

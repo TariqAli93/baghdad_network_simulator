@@ -1,16 +1,20 @@
 <script setup lang="ts">
-/** A project's saved experiments, with the state of their simulations (GET /api/v1/jobs). */
-import { ExternalLink, LoaderCircle } from '@lucide/vue'
+/**
+ * A project's saved experiments, with the state of their simulations (GET /api/v1/jobs) and the legacy History's
+ * actions: open in the Studio, run again, rename, duplicate, delete (to .deleted/). The actions are the parent's.
+ */
+import { EllipsisVertical, ExternalLink, LoaderCircle, Play } from '@lucide/vue'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import type { ExperimentSummary, Job } from '@/api/generated/model'
 import CarrierChips from '@/features/projects/CarrierChips.vue'
+import { experimentState } from '@/features/projects/history'
 import SortButton from '@/features/projects/SortButton.vue'
 import { carrierColor, sortRows, stamp, type SortDir } from '@/features/projects/util'
 
-const props = defineProps<{ experiments: ExperimentSummary[]; colors: Record<string, string> | undefined; jobs: Job[] }>()
-const emit = defineEmits<{ open: [id: string] }>()
+const props = defineProps<{ experiments: ExperimentSummary[]; colors: Record<string, string> | undefined; jobs: Job[]; busy?: string | null }>()
+const emit = defineEmits<{ open: [id: string]; runAgain: [e: ExperimentSummary]; rename: [e: ExperimentSummary]; duplicate: [e: ExperimentSummary]; remove: [e: ExperimentSummary] }>()
 const { t } = useI18n()
 
 const sortKey = ref<'modified' | 'name'>('modified')
@@ -36,7 +40,7 @@ const jobByExperiment = computed(() => {
 const rows = computed(() =>
   sortRows(props.experiments, (e) => (sortKey.value === 'name' ? e.name.toLowerCase() : e.modified_utc), sortDir.value).map((e) => {
     const job = jobByExperiment.value.get(e.experiment_id) ?? null
-    return { e, job, running: !!job && !FINISHED.has(job.execution) }
+    return { e, job, running: !!job && !FINISHED.has(job.execution), state: experimentState(e, props.jobs) }
   }),
 )
 function chips(e: ExperimentSummary) {
@@ -62,12 +66,13 @@ function ariaSort(key: string): 'ascending' | 'descending' | 'none' {
           <th class="tw:px-2 tw:text-start tw:font-medium">{{ t('projects.carriersGhz') }}</th>
           <th class="tw:px-2 tw:text-start tw:font-medium">{{ t('projects.profileBackend') }}</th>
           <th class="tw:px-2 tw:text-end tw:font-medium">{{ t('projects.experiments.runs') }}</th>
+          <th class="tw:px-2 tw:text-start tw:font-medium">{{ t('projects.experiments.state') }}</th>
           <th class="tw:px-2 tw:text-start tw:font-medium">{{ t('projects.experiments.job') }}</th>
           <th class="tw:pe-3 tw:ps-2"><span class="tw:sr-only">{{ t('projects.actions') }}</span></th>
         </tr>
       </thead>
       <tbody>
-        <tr v-for="{ e, job, running } in rows" :key="e.experiment_id" class="tbl__row">
+        <tr v-for="{ e, job, running, state } in rows" :key="e.experiment_id" class="tbl__row" :data-experiment="e.experiment_id">
           <td class="tw:ps-3 tw:pe-2 tw:py-1.5">
             <div class="name tw:truncate tw:font-medium tw:text-ink" dir="auto" :title="`${e.name} · ${e.experiment_id}`">{{ e.name }}</div>
             <bdi dir="ltr" class="mono tw:block tw:truncate tw:text-2xs! tw:text-ink-3" :title="e.variant">{{ e.variant }}</bdi>
@@ -77,6 +82,7 @@ function ariaSort(key: string): 'ascending' | 'descending' | 'none' {
           <td class="tw:px-2"><CarrierChips :carriers="chips(e)" /></td>
           <td class="tw:px-2"><bdi dir="ltr" class="mono tw:text-2xs!">{{ e.profile }} · {{ e.backend }}</bdi></td>
           <td class="tw:px-2 tw:text-end"><span class="num">{{ e.runs }}</span></td>
+          <td class="tw:px-2" :data-state="state">{{ t(`projects.experiments.states.${state}`) }}</td>
           <td class="tw:px-2">
             <span v-if="job && running" class="tw:inline-flex tw:items-center tw:gap-1 tw:text-accent" :title="job.job_id">
               <LoaderCircle :size="13" class="spin" aria-hidden="true" />
@@ -89,9 +95,33 @@ function ariaSort(key: string): 'ascending' | 'descending' | 'none' {
             <span v-else class="tw:text-ink-3">—</span>
           </td>
           <td class="tw:pe-3 tw:ps-2 tw:text-end">
-            <v-btn size="x-small" variant="text" color="primary" :prepend-icon="ExternalLink" :aria-label="`${t('projects.openStudio')}: ${e.name}`" @click="emit('open', e.experiment_id)">
+            <v-btn size="x-small" variant="text" color="primary" :prepend-icon="ExternalLink" :aria-label="`${t('projects.openStudio')}: ${e.name}`" data-testid="experiment-open" @click="emit('open', e.experiment_id)">
               {{ t('projects.experiments.open') }}
             </v-btn>
+            <v-btn
+              size="x-small"
+              variant="text"
+              :prepend-icon="Play"
+              :disabled="state === 'running' || state === 'queued' || !e.carriers.some((c) => c.selected) || !e.enabled_stations"
+              :loading="busy === `run:${e.experiment_id}`"
+              :title="t('projects.experiments.runAgainHint')"
+              :aria-label="`${t('projects.experiments.runAgain')}: ${e.name}`"
+              data-testid="experiment-run-again"
+              @click="emit('runAgain', e)"
+            >
+              {{ t('projects.experiments.runAgain') }}
+            </v-btn>
+            <v-menu location="bottom end">
+              <template #activator="{ props: menu }">
+                <v-btn v-bind="menu" icon size="x-small" variant="text" :aria-label="`${t('projects.actions')}: ${e.name}`" data-testid="experiment-menu"><EllipsisVertical :size="14" /></v-btn>
+              </template>
+              <v-list density="compact" class="tw:border tw:border-line tw:py-1" min-width="180">
+                <v-list-item min-height="30" :title="t('studio.lifecycle.rename')" data-testid="experiment-rename" @click="emit('rename', e)" />
+                <v-list-item min-height="30" :title="t('studio.lifecycle.duplicate')" data-testid="experiment-duplicate" @click="emit('duplicate', e)" />
+                <v-divider class="tw:my-1" />
+                <v-list-item min-height="30" :title="t('studio.lifecycle.delete')" base-color="error" data-testid="experiment-delete" @click="emit('remove', e)" />
+              </v-list>
+            </v-menu>
           </td>
         </tr>
       </tbody>

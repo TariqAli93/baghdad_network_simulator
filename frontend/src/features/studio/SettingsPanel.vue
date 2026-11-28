@@ -9,6 +9,7 @@ import { useI18n } from 'vue-i18n'
 
 import Qty from '@/components/Qty.vue'
 import { useDesign } from '@/features/studio/design'
+import DesignSection from '@/features/studio/DesignSection.vue'
 import IssueList from '@/features/studio/IssueList.vue'
 import { useStudioStore, type RadioValues } from '@/features/studio/store'
 
@@ -64,6 +65,7 @@ const traces = computed(() => design.traces.value)
 
 <template>
   <div v-if="c" class="tw:grid tw:content-start tw:gap-4 tw:p-3" data-testid="settings-panel">
+    <DesignSection />
     <section class="tw:grid tw:gap-2">
       <h3 class="tw:flex tw:items-center tw:gap-2 tw:text-xs tw:font-semibold tw:text-ink-2">{{ t('studio.settings.radio') }}<span class="tag tag--instant">{{ t('studio.settings.instant') }}</span></h3>
       <template v-for="r in radio" :key="r.key">

@@ -37,6 +37,7 @@ import numpy as np
 from shapely.geometry import Point
 
 from bns.app import carriers as ca
+from bns.app import design_actions as da
 from bns.app import experiments as xp
 from bns.app import workspace as ws
 from bns.app import workspace_runs as wr
@@ -617,7 +618,7 @@ def validate(root: Path, config: dict) -> dict:
     d, errors, notes = parse(root, config)
     out = {"valid": not errors, "errors": [e.out() for e in errors], "warnings": [n.out() for n in notes],
            "classification": None, "classification_note": None, "deviations": [], "stations": [], "carriers": [],
-           "profiles": profiles(root), "profile": None}
+           "profiles": profiles(root), "profile": None, "dataset": None, "template": None}
     if d is None:
         out["seconds"] = round(time.perf_counter() - t0, 4)
         return out
@@ -659,7 +660,7 @@ def validate(root: Path, config: dict) -> dict:
     for c in d.selected:
         on = ws.transmitting(d.stations, c["id"])
         out["carriers"].append({"carrier_id": c["id"], "transmitting_stations": [v.station_id for _, v in on],
-                                "generation": ws.generation(c)})
+                                "generation": ws.generation(c), "candidate_6g": da.is_candidate_6g(c)})
         if d.stations and not on:
             warnings.append(Issue("no_transmitter", f"No enabled station transmits on {c['id']}.", carrier=c["id"]))
     try:
@@ -669,6 +670,8 @@ def validate(root: Path, config: dict) -> dict:
     out["stations"] = [_station_view(d, s, ll) for s, ll in zip(d.stations, lonlat, strict=True)]
     out["profile"] = {"name": exp.profile.name, "cell_size_m": float(exp.profile.cell_size_m),
                       "rays_per_site": int(exp.profile.rays_per_site), "outdoor_cells": int(exp.outdoor.sum())}
+    out["dataset"] = dataset_info(d.ctx)
+    out["template"] = asdict(da.template(d.ctx, d.experiment.template))
     classification, _ = run_classification(d, [c["id"] for c in d.selected])
     if classification is not None:
         out["classification"] = classification
@@ -731,6 +734,7 @@ def trace_status(root: Path, config: dict) -> dict:
     first = [sj.job for js in design_jobs.values() for sj in js][:1]
     expected, basis = expected_seconds(root, first)
     rate = retry_rate(root)
+    per_station = da.traced_per_station(d.ctx, d.stations, selected, reader) if d.stations else {}
     carriers = []
     for c in selected:
         st = status.get(c["id"])
@@ -738,13 +742,16 @@ def trace_status(root: Path, config: dict) -> dict:
         n = st.missing if st else 0
         carriers.append({"carrier_id": c["id"], "transmitting": bool(on), "stations": [v.station_id for _, v in on],
                          "jobs": st.jobs if st else 0, "cached": st.cached if st else 0, "missing": n,
-                         "complete": bool(st and st.complete), "estimate_seconds": estimate_seconds(n, expected, rate)})
+                         "complete": bool(st and st.complete), "estimate_seconds": estimate_seconds(n, expected, rate),
+                         "per_station": [{"station_id": sid, "cached": k, "jobs": jn}
+                                         for sid, (k, jn) in (per_station.get(c["id"]) or {}).items()]})
     return {"carriers": carriers,
             "all": {"jobs": len(every), "cached": len(every) - len(missing_all), "missing": len(missing_all),
                     "estimate_seconds": estimate_seconds(len(missing_all), expected, rate)},
             "expected_trace_seconds": expected, "basis": basis,
             "batch_size": wr.batch_size(expected) if missing_all else None,
             "worker_start_seconds": wr.WORKER_START_SECONDS, "retry_rate": rate,
+            "max_retry_rate": wr.MAX_RETRY_RATE, "coverage_target": coverage_target(root, d.experiment),
             "profile": {"name": d.ctx.exp.profile.name, "cell_size_m": d.ctx.exp.profile.cell_size_m,
                         "rays_per_site": d.ctx.exp.profile.rays_per_site,
                         "outdoor_cells": int(d.ctx.exp.outdoor.sum()), "backend": d.ctx.exp.backend},
@@ -988,3 +995,159 @@ def baseline_config(root: Path, name: str, area: str | None = None, variant: str
     e.radio = asdict(ws.RadioSettings.baseline(ctx))
     e.template = asdict(ws.StationTemplate.baseline(ctx))
     return e
+
+
+# -------------------------------------------------------- design actions (bns.app.design_actions, nothing saved)
+_RULE_ROOFS = KeyedCache(size=6)
+
+
+def working(root: Path, config: dict) -> tuple[xp.Experiment, list[ws.Station]]:
+    """A working configuration read for an action: its shape and dataset checked as identifiers first (never a path from
+    a raw value), its stations read by the core; 422 otherwise."""
+    if not isinstance(config, dict):
+        raise DesignError([Issue("experiment_invalid", "The configuration is not an object.")])
+    try:
+        e = xp.Experiment.from_dict(json.loads(json.dumps(config)))
+    except (TypeError, ValueError) as exc:
+        raise DesignError([Issue("experiment_invalid", f"Not an experiment configuration: {exc}")]) from exc
+    issues = dataset_issues(root, e.area, e.variant) + structure_issues(e)
+    if issues:
+        raise DesignError(issues)
+    try:
+        return e, xp.stations(e)
+    except (TypeError, ValueError, AttributeError) as exc:
+        raise DesignError([Issue("stations_invalid", f"Not a station list: {exc}", "stations")]) from exc
+
+
+def _context(root: Path, e: xp.Experiment) -> ws.Context:
+    try:
+        return context(root, e)
+    except ex.ExperimentError as exc:
+        raise ApiError(422, "experiment_unavailable", relative(root, str(exc))) from exc
+
+
+def _station_dicts(stations: list[ws.Station]) -> list[dict]:
+    return json.loads(json.dumps([asdict(s) for s in stations], ensure_ascii=False))
+
+
+def rule_roofs(ctx: ws.Context) -> int:
+    """How many roofs the site rule accepts in the receiver area (ws.rule_candidates, with its spacing)."""
+    key = (ctx.exp.area.name, ctx.exp.variant, ctx.scene_fingerprint,
+           json.dumps(ctx.exp.candidate_rule, sort_keys=True, default=str))
+    return _RULE_ROOFS.get(key, lambda: len(ws.rule_candidates(ctx)))
+
+
+def dataset_info(ctx: ws.Context) -> dict:
+    """The dataset of a design: the share of synthetic heights (its quality report), the roofs the site rule accepts
+    and the rule's thresholds."""
+    exp = ctx.exp
+    return {"area": exp.area.name, "variant": exp.variant, "synthetic_percent": da.synthetic_percent(ctx),
+            "rule_roofs": rule_roofs(ctx),
+            "site_rule": {k: exp.candidate_rule.get(k) for k in ("min_roof_height_m", "min_roof_area_m2",
+                                                                  "min_spacing_m")}}
+
+
+def change_dataset(root: Path, config: dict, area: str | None, variant: str | None) -> dict:
+    """Another dataset (variant, or another area) for the working configuration: da.change_dataset (stations re-bound to
+    the same buildings, those whose building is missing dropped; another area takes no station). Without a variant the
+    area's primary variant (configs/study_area.yaml)."""
+    e, _ = working(root, config)
+    area = area if area is not None else e.area
+    if variant is None:
+        issues = dataset_issues(root, area, "unchecked")
+        if issues and issues[0].code == "area_unknown":
+            raise DesignError(issues)
+        variant = default_variant(root, area)
+    issues = dataset_issues(root, area, variant)
+    if issues:
+        raise DesignError(issues)
+    try:
+        out = da.change_dataset(root, e, area, variant, context=context)
+    except ex.ExperimentError as exc:
+        raise ApiError(422, "experiment_unavailable", relative(root, str(exc))) from exc
+    ctx = _context(root, out.experiment)
+    return {"config": json.loads(json.dumps(out.experiment.to_dict(), ensure_ascii=False)), "dropped": out.dropped,
+            "cleared": out.cleared, "dataset": dataset_info(ctx)}
+
+
+def rule_stations(root: Path, config: dict, count: int) -> dict:
+    """"Place on N rule roofs": stations S1..SN on the first N roofs of the site rule with the experiment's template
+    (da.rule_stations; they replace the stations). count 0: only how many roofs the rule gives."""
+    e, stations = working(root, config)
+    ctx = _context(root, e)
+    total = rule_roofs(ctx)
+    if count == 0:
+        return {"stations": _station_dicts(stations), "rule_roofs": total, "placed": 0}
+    if total == 0:
+        raise ApiError(409, "no_rule_roofs", "The site rule accepts no roof in the receiver area.", {"rule_roofs": 0})
+    placed = da.rule_stations(ctx, da.template(ctx, e.template), count)
+    return {"stations": _station_dicts(placed), "rule_roofs": total, "placed": len(placed)}
+
+
+def apply_template(root: Path, config: dict) -> dict:
+    """"Apply to all": the new-station template's values on every station (da.apply_template)."""
+    e, stations = working(root, config)
+    ctx = _context(root, e)
+    return {"stations": _station_dicts(da.apply_template(stations, da.template(ctx, e.template)))}
+
+
+def reset_to_baseline(root: Path, config: dict) -> dict:
+    """The research baseline (da.reset_to_baseline) and whether the configuration files still hold the recorded
+    research baseline (bns.analysis.research_baseline: configs/research_baseline.yaml)."""
+    from bns.analysis import research_baseline
+
+    e, _ = working(root, config)
+    try:
+        out = da.reset_to_baseline(root, e, context=context)
+    except ex.ExperimentError as exc:
+        raise ApiError(422, "experiment_unavailable", relative(root, str(exc))) from exc
+    modified = [i.name for i in research_baseline.modified(root)]
+    return {"config": json.loads(json.dumps(out.to_dict(), ensure_ascii=False)),
+            "configuration_files": {"state": "modified" if modified else "baseline", "modified": modified}}
+
+
+STATION_OPS = ("set", "own", "one_set", "mast")
+
+
+def station_carriers(root: Path, config: dict, station_id: str | list[str], op: str, carrier_id: str | None = None,
+                     field_name: str | None = None, value=None) -> dict:
+    """One station's carriers (bns.app.design_actions): set one value of one of its carriers (its carriers become its
+    own, as the inspector lists them), give it its own carriers, one set of values on every selected carrier, or its
+    antenna on a mast of `value` metres above its roof (da.on_mast; a hypothetical station keeps its height)."""
+    e, stations = working(root, config)
+    ids = [station_id] if isinstance(station_id, str) else list(station_id)
+    if not ids:
+        raise ApiError(422, "invalid_request", "Name at least one station.")
+    carriers = carriers_of(root, e)
+    out, listed = [], []
+    for sid in ids:
+        s = next((x for x in stations if x.station_id == sid), None)
+        if s is None:
+            raise ApiError(404, "not_found", f"No station {sid!r} in the configuration", {"station": sid})
+        listed, selected = da.listed_carriers(s, carriers)
+        try:
+            if op == "set":
+                out.append(da.edit_station_carrier(s, listed, selected, str(carrier_id), str(field_name), value))
+            elif op == "own":
+                out.append(da.own_carriers(s, listed, selected))
+            elif op == "one_set":
+                out.append(da.one_set(s))
+            elif op == "mast":
+                if isinstance(value, bool) or not isinstance(value, (int, float)):
+                    raise ValueError("The mast height must be a number.")
+                out.append(da.on_mast(s, float(value)))
+            else:
+                raise ApiError(422, "invalid_request", f"Unknown station operation {op!r}")
+        except ValueError as exc:
+            raise ApiError(422, "invalid_request", str(exc)) from exc
+    done = _station_dicts(out)
+    return {"station": done[0], "stations": done, "listed": listed}
+
+
+def coverage_target(root: Path, e: xp.Experiment) -> float | None:
+    """The coverage target a run of the experiment records (da.coverage_target), cached with the configuration files."""
+    key = ("target", str(root), xp.base_profile(e), signature((Path(root) / "configs").glob("*.yaml")))
+    try:
+        return _timed(key, lambda: da.coverage_target(root, e))
+    except (KeyError, OSError, ValueError):
+        return None
