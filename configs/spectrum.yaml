@@ -1,0 +1,13 @@
+# Spectrum references used by checks (not by the simulation). Every band cites a docs/references.md id.
+#
+# WRC-27 agenda item 1.7: bands under study for IMT identification in ITU Region 1, which includes Iraq
+# (docs/references.md section 2, `ITU-RES256`). A candidate 6G carrier outside them is a WARNING (requirement A6),
+# never a refusal: the candidate 6G scenarios are research assumptions, and studies are not allocations.
+wrc27_region1_imt_study_bands:
+  region: 1
+  source: ITU-RES256
+  bands:
+    - {low_hz: 4.4e+9, high_hz: 4.8e+9}
+    - {low_hz: 7.125e+9, high_hz: 7.25e+9}
+    - {low_hz: 7.75e+9, high_hz: 8.4e+9}
+    - {low_hz: 14.8e+9, high_hz: 15.35e+9}
