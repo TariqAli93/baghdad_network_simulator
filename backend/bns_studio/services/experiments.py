@@ -230,7 +230,7 @@ def _answer(root: Path, experiment_id: str, mirror: dict, diff: dict | None) -> 
 
 # ---------------------------------------------------------------- writes
 def create(root: Path, db: Database, *, name: str, area: str | None = None, variant: str | None = None,
-           duplicate_of: str | None = None, as_candidate_6g: bool = False) -> dict:
+           duplicate_of: str | None = None, as_candidate_6g: bool = False, template: str | None = None) -> dict:
     """A new experiment from the research baseline (design.baseline_config), a copy of a saved one
     (bns.app.experiments.duplicate) or a copy on the two candidate 6G presets (bns.app.design_actions.as_candidate_6g:
     "duplicate as candidate 6G")."""
@@ -238,6 +238,8 @@ def create(root: Path, db: Database, *, name: str, area: str | None = None, vari
         raise ApiError(422, "name_required", "An experiment needs a name.")
     if as_candidate_6g and duplicate_of is None:
         raise ApiError(422, "invalid_request", "as_candidate_6g copies a saved experiment: name it in duplicate_of.")
+    if template is not None and duplicate_of is not None:
+        raise ApiError(422, "invalid_request", "A template starts from the research baseline, not from a copy.")
     with WRITE_LOCK:
         if duplicate_of is not None and as_candidate_6g:
             path(root, duplicate_of)
@@ -247,6 +249,9 @@ def create(root: Path, db: Database, *, name: str, area: str | None = None, vari
             path(root, duplicate_of)
             saved = _core(xp.duplicate_new, root, duplicate_of, name.strip())
             action = "duplicate"
+        elif template is not None:
+            saved = _core(xp.save_new, root, dz.from_template(root, name.strip(), template, area, variant))
+            action = "create"
         else:
             saved = _core(xp.save_new, root, dz.baseline_config(root, name.strip(), area, variant))
             action = "create"

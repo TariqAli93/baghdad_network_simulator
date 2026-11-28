@@ -4,10 +4,12 @@
  * configuration), Save (Ctrl+S), the experiment menu (New, Save as, Rename, Duplicate, Delete) and undo/redo.
  * Every action is a backend write through bns.app.experiments (lifecycle.ts).
  */
-import { ChevronDown, FileText, Redo2, RotateCcw, Save, Undo2 } from '@lucide/vue'
+import { ChevronDown, ChevronRight, FileText, Redo2, RotateCcw, Save, Undo2 } from '@lucide/vue'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import { useListTemplates } from '@/api/generated/experiments/experiments'
+import type { ExperimentTemplate } from '@/api/generated/model'
 import ToolbarSelect from '@/components/ToolbarSelect.vue'
 import { useDesignActions } from '@/features/studio/actions'
 import { changedElsewhere, deletedElsewhere, useStudioData } from '@/features/studio/data'
@@ -15,6 +17,7 @@ import { useDesign } from '@/features/studio/design'
 import { useLifecycle } from '@/features/studio/lifecycle'
 import NameDialog from '@/features/studio/NameDialog.vue'
 import { useStudioStore } from '@/features/studio/store'
+import { templateName, templateTitle } from '@/features/studio/templates'
 import { useUiStore } from '@/stores/ui'
 
 const props = defineProps<{ experiments: { experiment_id: string; name: string; profile: string; enabled_stations: number; runs: number }[] }>()
@@ -29,8 +32,16 @@ const ui = useUiStore()
 const newestRun = computed(() => d.experimentRuns.value[0]?.run_id ?? null)
 const reportHref = computed(() => (newestRun.value ? `/api/v1/runs/${encodeURIComponent(newestRun.value)}/report?lang=${ui.lang === 'en' ? 'en' : 'ar'}` : null))
 
-type Ask = 'new' | 'saveAs' | 'rename' | 'duplicate' | 'duplicate6g' | null
+type Ask = 'new' | 'saveAs' | 'rename' | 'duplicate' | 'duplicate6g' | 'template' | null
 const ask = ref<Ask>(null)
+/** templates of a new experiment (A13): the research baseline and the recorded sensitivity cases, classified by bns */
+const templateArea = computed(() => studio.config?.area ?? d.area.value?.name ?? '')
+const templateList = useListTemplates(computed(() => ({ area: templateArea.value })), { query: { enabled: computed(() => !!templateArea.value), staleTime: 5 * 60_000 } })
+const chosen = ref<ExperimentTemplate | null>(null)
+function fromTemplate(tpl: ExperimentTemplate): void {
+  chosen.value = tpl
+  ask.value = 'template'
+}
 const deleting = ref(false)
 const name = computed(() => studio.config?.name ?? '')
 const blocked = computed(() => design.errors.value.length > 0)
@@ -46,6 +57,15 @@ const dialog = computed(() => {
       return { title: t('studio.lifecycle.duplicateTitle'), note: t('studio.lifecycle.duplicateNote'), initial: t('studio.lifecycle.copyOf', { name: name.value }), action: t('studio.lifecycle.create') }
     case 'duplicate6g':
       return { title: t('studio.lifecycle.duplicate6gTitle'), note: t('studio.lifecycle.duplicate6gNote'), initial: t('studio.lifecycle.copyOf6g', { name: name.value }), action: t('studio.lifecycle.create') }
+    case 'template': {
+      const tpl = chosen.value
+      if (!tpl) return { title: '', note: '', initial: '', action: '' }
+      const note =
+        tpl.kind === 'baseline'
+          ? t('studio.templates.baselineNote', { label: tpl.classification.label })
+          : t('studio.templates.sensitivityNote', { label: tpl.classification.label, source: tpl.source ?? '', recorded: tpl.recorded_in ?? '' })
+      return { title: templateTitle(t, tpl), note, initial: templateName(t, tpl), action: t('studio.lifecycle.create') }
+    }
     default:
       return { title: '', note: '', initial: '', action: '' }
   }
@@ -64,7 +84,9 @@ async function submit(value: string): Promise<void> {
             ? await life.duplicate(value)
             : what === 'duplicate6g'
               ? await actions.duplicate6g(value)
-              : false
+              : what === 'template' && chosen.value
+                ? await life.create(value, templateArea.value, chosen.value.id)
+                : false
   if (ok) ask.value = null
 }
 
@@ -114,10 +136,29 @@ const options = computed(() => props.experiments.map((e) => ({ value: e.experime
       </template>
       <v-list density="compact" class="tw:border tw:border-line tw:py-1" min-width="200">
         <v-list-item min-height="30" :title="t('studio.lifecycle.new')" data-testid="menu-new" @click="ask = 'new'" />
+        <v-menu location="end" submenu>
+          <template #activator="{ props: sub }">
+            <v-list-item v-bind="sub" min-height="30" :title="t('studio.templates.from')" data-testid="menu-from-template">
+              <template #append><ChevronRight :size="14" /></template>
+            </v-list-item>
+          </template>
+          <v-list density="compact" class="tw:border tw:border-line tw:py-1" min-width="260" data-testid="template-list">
+            <v-list-item
+              v-for="tpl in templateList.data.value?.templates ?? []"
+              :key="tpl.id"
+              min-height="30"
+              :title="templateTitle(t, tpl)"
+              :subtitle="tpl.classification.label"
+              :data-testid="`template-${tpl.id}`"
+              @click="fromTemplate(tpl)"
+            />
+            <v-divider class="tw:my-1" />
+            <v-list-item min-height="30" :title="t('studio.lifecycle.duplicate6g')" :disabled="!studio.saved" data-testid="menu-duplicate-6g" @click="ask = 'duplicate6g'" />
+          </v-list>
+        </v-menu>
         <v-list-item min-height="30" :title="t('studio.lifecycle.saveAs')" :disabled="!studio.config || blocked" data-testid="menu-save-as" @click="ask = 'saveAs'" />
         <v-list-item min-height="30" :title="t('studio.lifecycle.rename')" :disabled="!studio.saved" data-testid="menu-rename" @click="ask = 'rename'" />
         <v-list-item min-height="30" :title="t('studio.lifecycle.duplicate')" :disabled="!studio.saved" data-testid="menu-duplicate" @click="ask = 'duplicate'" />
-        <v-list-item min-height="30" :title="t('studio.lifecycle.duplicate6g')" :disabled="!studio.saved" data-testid="menu-duplicate-6g" @click="ask = 'duplicate6g'" />
         <v-divider class="tw:my-1" />
         <v-list-item min-height="30" :title="t('studio.lifecycle.delete')" :disabled="!studio.saved" base-color="error" data-testid="menu-delete" @click="deleting = true" />
       </v-list>

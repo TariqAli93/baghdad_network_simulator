@@ -351,3 +351,48 @@ def test_a_placeholder_height_from_a_height_model_is_shown_as_synthetic():
     plain = Building("way/8", box(0, 0, 10, 10), {}, HeightRecord(9.0, "placeholder", "placeholder", "rule", "way/8"))
     assert da.height_display(syn) == "synthetic"
     assert da.height_display(plain) == "placeholder" and da.height_display(TALL) == "observed"
+
+
+# ---------------------------------------------------------------- Phase 5: WRC-27 band check (A6), templates (A13)
+def test_only_candidate_6g_carriers_outside_the_wrc27_bands_are_warned(ctx):
+    from bns.app import spectrum
+
+    presets = {c["id"]: {**c, "selected": True} for c in ca.presets(ROOT)}
+    moved = {**ca.customize(presets["c6g_8000"], frequency_hz=8.45e9, bandwidth_hz=200e6, scene_dir=ctx.exp.scene_dir),
+             "selected": True}                                        # 8.35-8.55 GHz: beyond 7.75-8.4 GHz
+    far_5g = {**ca.customize(presets["nr_28000"], frequency_hz=26e9, bandwidth_hz=400e6, scene_dir=ctx.exp.scene_dir),
+              "selected": True}                                       # not a candidate 6G carrier: never checked
+    out = da.spectrum_warnings(ROOT, [*presets.values(), moved, far_5g])
+    assert [w["carrier"] for w in out] == [moved["id"]]               # both candidate presets lie inside their bands
+    w = out[0]
+    ref = spectrum.wrc27_check(ROOT, moved["frequency_hz"], moved["bandwidth_hz"])
+    assert w["code"] == "carrier_outside_wrc27" and w["severity"] == "warning"
+    assert w["values"]["channel_hz"] == ref["channel_hz"] == [8.35e9, 8.55e9]
+    assert (w["values"]["nearest"]["low_hz"], w["values"]["nearest"]["high_hz"]) == (7.75e9, 8.4e9)
+    assert w["values"]["source"] == "ITU-RES256" and w["values"]["region"] == 1
+
+
+def test_the_sensitivity_templates_are_the_recorded_rain_cases():
+    from bns.propagation import atmosphere as atm
+
+    _, cases = atm.load_conditions(ROOT / "configs" / "atmosphere.yaml")
+    out = da.sensitivity_templates(ROOT)
+    assert [(t["parameter"], t["value"], t["approved"], t["label"], t["source"]) for t in out] == \
+        [("rain_rate_mm_h", c["conditions"].rain_rate_mm_h, c["approved"], c["label"], c["source"]) for c in cases]
+    assert len({t["id"] for t in out}) == len(out)
+    assert all(t["dimension"] == "rain" and t["recorded_in"] == "configs/atmosphere.yaml" for t in out)
+
+
+def test_a_sensitivity_experiment_varies_exactly_one_value_and_is_a_sensitivity_analysis(ctx):
+    base = config(ctx, [])
+    template = next(t for t in da.sensitivity_templates(ROOT) if t["approved"])
+    e = da.sensitivity_experiment(base, template)
+    changed = {k for k in e.radio if e.radio[k] != base.radio[k]}
+    assert changed == {template["parameter"]} and e.radio[template["parameter"]] == template["value"]
+    assert (e.stations, e.carriers, e.profile, e.template) == (base.stations, base.carriers, base.profile, base.template)
+    assert e.origin == {"template": template["id"]}
+    c = ws.classify(ctx, [], ws.RadioSettings(**e.radio), [c for c in e.carriers if c["selected"]])
+    assert c.configuration == cl.SENSITIVITY
+    assert [d for d in c.deviations if not d.startswith("profile")] == [f"{template['parameter']} = {template['value']}"]
+    with pytest.raises(ValueError):
+        da.sensitivity_experiment(base, {**template, "parameter": "tx_power_dbm"})   # not a sensitivity dimension

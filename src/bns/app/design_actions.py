@@ -303,3 +303,55 @@ def height_display(building) -> str:
     from bns.app.area_statistics import display_category
 
     return display_category({"height_category": building.height.category, "height_source": building.height.source})
+
+
+# ---------------------------------------------------------------- WRC-27 band check (A6): a warning, never an error
+def spectrum_warnings(root: Path, carriers: list[dict]) -> list[dict]:
+    """Candidate 6G carriers (is_candidate_6g: their preset, also when customised) whose channel does not lie in one
+    band under study for IMT in Region 1 at WRC-27 (bns.app.spectrum.wrc27_check, configs/spectrum.yaml, ITU-RES256).
+    Each is a warning (code carrier_outside_wrc27) with the channel, the nearest band and the source; never a refusal:
+    the candidate 6G scenarios are research assumptions and a study is not an allocation."""
+    from bns.app import spectrum
+
+    out = []
+    for c in carriers:
+        if not is_candidate_6g(c):
+            continue
+        r = spectrum.wrc27_check(root, float(c["frequency_hz"]), float(c["bandwidth_hz"]))
+        if r["inside"]:
+            continue
+        out.append({"code": "carrier_outside_wrc27", "severity": "warning", "carrier": c["id"],
+                    "values": {"channel_hz": list(r["channel_hz"]), "nearest": dict(r["nearest"]),
+                               "region": r["region"], "source": r["source"]}})
+    return out
+
+
+# ---------------------------------------------------------------- sensitivity templates (A13)
+SENSITIVITY_SOURCES = {"rain_rate_mm_h": "configs/atmosphere.yaml"}
+
+
+def sensitivity_templates(root: Path) -> list[dict]:
+    """The sensitivity experiments the core records values for: the rain cases of configs/atmosphere.yaml (each with its
+    label, approval state and source; rain is a sensitivity dimension of bns.analysis.classification). Nothing else is
+    offered: the other sensitivity dimensions (threshold, target, load) have no recorded case values, and a
+    height-model variant is a dataset (chosen in the dataset section, classified by its dataset)."""
+    from bns.propagation import atmosphere as atm
+
+    _, cases = atm.load_conditions(Path(root) / "configs" / "atmosphere.yaml")
+    return [{"id": f"rain_rate_mm_h:{c['conditions'].rain_rate_mm_h:g}", "dimension": "rain",
+             "parameter": "rain_rate_mm_h", "value": float(c["conditions"].rain_rate_mm_h), "label": c["label"],
+             "approved": bool(c["approved"]), "source": c["source"], "recorded_in": SENSITIVITY_SOURCES["rain_rate_mm_h"]}
+            for c in cases]
+
+
+def sensitivity_experiment(experiment: xp.Experiment, template: dict) -> xp.Experiment:
+    """The experiment with exactly the template's one value changed (its radio value) and the template recorded in its
+    origin; ws.classify then makes it a Sensitivity Analysis (the value is a sensitivity dimension). Refused for a
+    parameter that is not a recorded sensitivity dimension."""
+    from bns.analysis import classification
+
+    param = template.get("parameter")
+    if param not in SENSITIVITY_SOURCES or param not in classification.SENSITIVITY_KEYS:
+        raise ValueError(f"{param!r} is not a recorded sensitivity dimension.")
+    return replace(experiment, radio={**(experiment.radio or {}), param: float(template["value"])},
+                   origin={"template": str(template["id"])})

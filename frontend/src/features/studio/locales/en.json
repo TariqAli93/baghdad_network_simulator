@@ -352,7 +352,8 @@
     "below_rule_height": "{station}: roof {roof_height_m} m, below the site rule's {min_roof_height_m} m.",
     "site_rule_flag_differs": "{station}: the recorded site-rule flag differs from this dataset's roof.",
     "spacing": "{station}: {distance_m} m from the nearest station, closer than the site rule's {min_spacing_m} m.",
-    "no_transmitter": "No enabled station transmits on {carrier}."
+    "no_transmitter": "No enabled station transmits on {carrier}.",
+    "carrier_outside_wrc27": "{carrier}: channel {channel_low_mhz}–{channel_high_mhz} MHz is outside the bands under study for IMT in ITU Region {region} at WRC-27 (nearest {nearest_low_mhz}–{nearest_high_mhz} MHz; {source}). A warning only: candidate 6G bands are research assumptions."
   },
   "settings": {
     "tab": "Settings",
@@ -526,5 +527,18 @@
     "readOnly": "From the configuration files; changing them is a configuration change, not an experiment setting.",
     "yes": "yes",
     "no": "no"
+  },
+  "templates": {
+    "from": "From template",
+    "baseline": "Research baseline (standard profile, CPU)",
+    "baselineName": "Research baseline",
+    "baselineNote": "The research baseline's values on the area's primary dataset, standard profile on the CPU; no station yet. bns classifies it: {label}.",
+    "rain": "Sensitivity: rain {value} mm/h",
+    "rainName": "Sensitivity: rain {value} mm/h",
+    "other": "Sensitivity: {parameter} = {value}",
+    "otherName": "Sensitivity: {parameter} = {value}",
+    "approved": "approved as a sensitivity case",
+    "notApproved": "not approved",
+    "sensitivityNote": "The research baseline with exactly this one recorded value changed ({recorded}; source: {source}); no station yet. bns classifies it: {label}. A sensitivity case is never the baseline."
   }
 }

@@ -166,10 +166,11 @@ function createLifecycle() {
     refreshLists()
   }
 
-  async function create(name: string, area?: string): Promise<boolean> {
+  /** a new experiment: from the research baseline (preview profile), or from a template (A13: GET /templates) */
+  async function create(name: string, area?: string, template?: string): Promise<boolean> {
     busy.value = true
     try {
-      const w = await createExperiment({ name, area: area ?? studio.config?.area ?? undefined })
+      const w = await createExperiment({ name, area: area ?? studio.config?.area ?? undefined, ...(template ? { template } : {}) })
       await open(w.experiment_id, written(w))
       message.value = { text: 'studio.lifecycle.created', params: { name } }
       return true

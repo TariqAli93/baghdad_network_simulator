@@ -190,6 +190,33 @@ def _settled(fn, *args):
     raise AssertionError("unreachable")
 
 
+class ExperimentTemplate(BaseModel):
+    kind: Literal["baseline", "sensitivity"]
+    id: str
+    dimension: str | None = None
+    parameter: str | None = Field(None, description="the one value a sensitivity template sets")
+    value: float | None = None
+    label: str | None = Field(None, description="as recorded (English)")
+    approved: bool | None = Field(None, description="approved as a sensitivity case (configs/atmosphere.yaml)")
+    source: str | None = None
+    recorded_in: str | None = None
+    classification: ClassificationOut = Field(description="what bns gives a new experiment from it (ws.classify)")
+
+
+class ExperimentTemplates(BaseModel):
+    area: str
+    variant: str
+    templates: list[ExperimentTemplate]
+
+
+@router.get("/templates", response_model=ExperimentTemplates)
+def list_templates(request: Request, area: str | None = Query(None)) -> ExperimentTemplates:
+    """New-experiment templates (A13): the research baseline and the recorded sensitivity cases
+    (bns.app.design_actions.sensitivity_templates: the rain cases of configs/atmosphere.yaml), each classified by bns.
+    "Duplicate as candidate 6G" copies a saved experiment (POST /experiments with as_candidate_6g)."""
+    return ExperimentTemplates(**dz.templates(root(request), area))
+
+
 class FirstRun(BaseModel):
     run_id: str | None = Field(description="the newest valid multi-site run of the dataset, a research-baseline run "
                                            "on the CPU preferred (bns.app.reopen.first_run); null when there is none")
@@ -341,6 +368,8 @@ class ExperimentCreate(BaseModel):
     variant: str | None = Field(None, description="a built dataset of the area (default: its primary variant)")
     duplicate_of: str | None = Field(None, description="copy this saved experiment instead "
                                                        "(bns.app.experiments.duplicate)")
+    template: str | None = Field(None, max_length=64, description="a sensitivity template id (GET "
+                                                                   "/experiments/templates): the baseline, one value")
     as_candidate_6g: bool = Field(False, description="with duplicate_of: the copy keeps the stations on the two "
                                                      "candidate 6G presets (bns.app.design_actions.as_candidate_6g)")
 
@@ -400,7 +429,8 @@ def create_experiment(body: ExperimentCreate, request: Request) -> ExperimentWri
     if body.duplicate_of is not None:
         checked(body.duplicate_of, EXPERIMENT_ID, "experiment")
     return ExperimentWritten(**store.create(base, _db(request), name=body.name, area=body.area, variant=body.variant,
-                                            duplicate_of=body.duplicate_of, as_candidate_6g=body.as_candidate_6g))
+                                            duplicate_of=body.duplicate_of, as_candidate_6g=body.as_candidate_6g,
+                                            template=body.template))
 
 
 @router.put("/{experiment_id}", response_model=ExperimentWritten)

@@ -666,6 +666,7 @@ def validate(root: Path, config: dict) -> dict:
                                 "generation": ws.generation(c), "candidate_6g": da.is_candidate_6g(c)})
         if d.stations and not on:
             warnings.append(Issue("no_transmitter", f"No enabled station transmits on {c['id']}.", carrier=c["id"]))
+    warnings += spectrum_issues(root, d.carriers)                       # A6: a warning, never an error
     try:
         lonlat = to_wgs84(exp.area, [s.x for s in d.stations], [s.y for s in d.stations])
     except Exception:                                   # noqa: BLE001 - positions are a convenience of the map
@@ -698,6 +699,24 @@ def profiles(root: Path) -> dict:
         base = ex.baseline_values(root, name)
         out[name] = {"cell_size_m": float(base["cell_size_m"]), "rays_per_site": int(base["rays_per_site"]),
                      "status": str(((sim.get("profiles") or {}).get(name) or {}).get("status", ""))}
+    return out
+
+
+def spectrum_issues(root: Path, carriers: list[dict]) -> list[Issue]:
+    """The WRC-27 band check of the candidate 6G carriers (bns.app.design_actions.spectrum_warnings) as validation
+    warnings: the channel, the nearest band under study and the source, in MHz for the sentence (the band edges are
+    whole MHz; never an error)."""
+    out = []
+    for w in da.spectrum_warnings(root, carriers):
+        v = w["values"]
+        lo, hi = v["channel_hz"]
+        n = v["nearest"]
+        out.append(Issue(w["code"], f"{w['carrier']}: channel {lo / 1e6:g}-{hi / 1e6:g} MHz is outside the bands under "
+                         f"study for IMT in ITU Region {v['region']} at WRC-27 (nearest {n['low_hz'] / 1e6:g}-"
+                         f"{n['high_hz'] / 1e6:g} MHz; {v['source']}).", "carriers", carrier=w["carrier"],
+                         values={"channel_low_mhz": lo / 1e6, "channel_high_mhz": hi / 1e6,
+                                 "nearest_low_mhz": n["low_hz"] / 1e6, "nearest_high_mhz": n["high_hz"] / 1e6,
+                                 "region": v["region"], "source": v["source"]}))
     return out
 
 
@@ -981,6 +1000,44 @@ def default_variant(root: Path, area: str) -> str:
     if not built:
         raise ApiError(422, "variant_unknown", f"No built dataset for {area}.", {"area": area})
     return built[0]
+
+
+def templates(root: Path, area: str | None = None) -> dict:
+    """The templates of a new experiment (A13): the research baseline (its standard profile on the CPU, unlike a plain
+    New experiment, which starts on the preview profile), and one sensitivity experiment per recorded case
+    (bns.app.design_actions.sensitivity_templates), each with the classification bns gives a new experiment from it on
+    the area's primary dataset (ws.classify; no station yet)."""
+    area = area or default_area(root)
+    if not isinstance(area, str) or not AREA_ID.fullmatch(area) or area not in study_areas(root):
+        raise DesignError([Issue("area_unknown", f"Unknown study area {_shown(area)}.", "area",
+                                 values={"area": _shown(area)})])
+    base = baseline_config(root, "template", area, profile=TEMPLATE_PROFILE)
+    ctx = context(root, base)
+    carriers = [c for c in base.carriers if c.get("selected", True)]
+
+    def classified(e: xp.Experiment) -> dict:
+        return classification_out(ws.classify(ctx, [], ws.RadioSettings(**e.radio), carriers)).model_dump()
+
+    out = [{"kind": "baseline", "id": "research_baseline", "classification": classified(base)}]
+    for t in da.sensitivity_templates(root):
+        out.append({"kind": "sensitivity", **t, "classification": classified(da.sensitivity_experiment(base, t))})
+    return {"area": area, "variant": base.variant, "templates": out}
+
+
+def from_template(root: Path, name: str, template_id: str, area: str | None = None,
+                  variant: str | None = None) -> xp.Experiment:
+    """A new experiment from a template: the research baseline (standard profile on the CPU), with a sensitivity
+    template's one value (design_actions.sensitivity_experiment)."""
+    base = baseline_config(root, name, area, variant, profile=TEMPLATE_PROFILE)
+    if template_id == "research_baseline":
+        return base
+    found = next((t for t in da.sensitivity_templates(root) if t["id"] == template_id), None)
+    if found is None:
+        raise ApiError(404, "not_found", f"No template {template_id!r}", {"template": template_id})
+    return da.sensitivity_experiment(base, found)
+
+
+TEMPLATE_PROFILE = "standard"          # the research baseline's profile (configs/simulation.yaml: approved)
 
 
 def baseline_config(root: Path, name: str, area: str | None = None, variant: str | None = None,

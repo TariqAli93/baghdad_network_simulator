@@ -188,6 +188,7 @@ test('a saved run opens as a new experiment with its job keys reproduced; duplic
   await expect(page.getByTestId('result-state')).toHaveAttribute('data-kind', 'current', { timeout: 30_000 })
 
   await page.getByTestId('experiment-menu').click()
+  await page.getByTestId('menu-from-template').click()                 // Phase 5: New > From template
   await page.getByTestId('menu-duplicate-6g').click()
   const dup = page.waitForResponse((r) => r.url().endsWith('/api/v1/experiments') && r.request().method() === 'POST')
   await page.getByTestId('name-submit').click()

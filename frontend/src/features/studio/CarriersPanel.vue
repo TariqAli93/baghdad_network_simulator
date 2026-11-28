@@ -16,6 +16,7 @@ import { ApiError } from '@/api/http'
 import Qty from '@/components/Qty.vue'
 import { useStudioData } from '@/features/studio/data'
 import { useDesign } from '@/features/studio/design'
+import IssueList from '@/features/studio/IssueList.vue'
 import { issueText } from '@/features/studio/issues'
 import { clone, useStudioStore, type CarrierRecord, type StationRecord } from '@/features/studio/store'
 
@@ -98,6 +99,7 @@ function startEdit(c: CarrierRecord): void {
         <p v-if="(design.validation.value?.candidate_6g ?? []).includes(c.id)" class="tw:mt-0.5 tw:text-2xs tw:text-class-custom" data-testid="carrier-candidate-6g">{{ t('studio.carriers.candidate6g') }}</p>
         <p v-else-if="status(c) === 'assumed'" class="tw:mt-0.5 tw:text-2xs tw:text-warn">{{ t('studio.carriers.assumed') }}</p>
         <p v-if="c.custom" class="tw:mt-0.5 tw:text-2xs tw:text-ink-3">{{ t('studio.carriers.customNote') }}</p>
+        <IssueList class="tw:mt-0.5" :warnings="design.warnings.value.filter((w) => w.carrier === c.id && w.code === 'carrier_outside_wrc27')" data-testid="carrier-wrc27" />
         <p v-if="c.selected !== false && transmitters(c.id) !== null" class="tw:mt-0.5 tw:text-2xs tw:text-ink-3">{{ t('studio.carriers.stations', { n: transmitters(c.id) }) }}</p>
       </li>
     </ul>
