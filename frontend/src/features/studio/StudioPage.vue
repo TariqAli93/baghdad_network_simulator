@@ -5,7 +5,7 @@
  * cache when every trace exists, else stale or "not simulated"), and simulate (a job; progress and the finished run
  * through the event stream). Nothing scientific is computed here.
  */
-import { Box, Copy, Crosshair, MousePointer2, Move, Play, Ruler, Square, TowerControl } from '@lucide/vue'
+import { Box, Copy, Crosshair, Gauge, MousePointer2, Move, Play, Ruler, Square, TowerControl } from '@lucide/vue'
 import { useQueryClient } from '@tanstack/vue-query'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -22,6 +22,8 @@ import { useScreenActive } from '@/composables/screen'
 import { useShortcuts } from '@/composables/shortcuts'
 import { scaleFor, useRasterImage } from '@/features/map/raster'
 import StudioMap, { type MapTool, type StationMarker } from '@/features/map/StudioMap.vue'
+import { PREVIEW_LAYERS, usePreview, type DragPosition, type PreviewConfig, type PreviewLayer } from '@/features/preview/preview'
+import PreviewBadge from '@/features/preview/PreviewBadge.vue'
 import ConflictDialog from '@/features/studio/ConflictDialog.vue'
 import { cellAt, useGrid, useStudioData, type GridSource } from '@/features/studio/data'
 import { ACTIVE_JOB, provideDesign } from '@/features/studio/design'
@@ -98,6 +100,23 @@ const stale = computed(() => studio.view === 'design' && !!design.shown.value &&
 const layers = computed(() => (studio.view === 'run' ? (d.runCarrier.value?.layers ?? []) : (design.shown.value?.layers ?? [])))
 const layerName = computed(() => (layers.value.includes(studio.layer) ? studio.layer : null))
 const grid = useGrid(source, computed(() => studio.carrier), layerName)
+
+// ------------------------------------------------------------------ approximate preview (never a result)
+// TR 38.901 + footprint blockage while stations are placed (bns.analysis.approximate): shown on the map with its
+// badge only, never in the inspector, the results drawer, metrics or comparisons.
+const previewOn = ref(false)
+const dragging = ref<DragPosition | null>(null)
+const showPreview = computed(() => previewOn.value && studio.view === 'design' && !!studio.config)
+const previewLayer = computed<PreviewLayer>(() => ((PREVIEW_LAYERS as readonly string[]).includes(studio.layer) ? (studio.layer as PreviewLayer) : 'sinr_db'))
+const preview = usePreview({
+  config: () => studio.config as PreviewConfig | null,
+  carrier: () => studio.carrier,
+  layer: previewLayer,
+  presentation: () => d.presentation.data.value,
+  dragging,
+  opacity: () => studio.rasterOpacity,
+  enabled: showPreview,
+})
 const layerSpec = computed(() => d.presentation.data.value?.layers.find((l) => l.name === layerName.value || (layerName.value === 'serving_station' && l.name === 'serving_site')))
 const scale = computed(() => (grid.data.value && d.presentation.data.value ? scaleFor(layerSpec.value, grid.data.value.meta, d.presentation.data.value, studio.rangeMode) : null))
 const opacity = computed(() => (stale.value ? studio.rasterOpacity * 0.45 : studio.rasterOpacity))
@@ -108,6 +127,7 @@ const raster = useRasterImage(
   opacity,
 )
 const rasterLayer = computed(() => (raster.url.value && grid.data.value ? { url: raster.url.value, corners: grid.data.value.meta.corners_wgs84 as [number, number][], opacity: opacity.value } : null))
+const mapRaster = computed(() => (showPreview.value ? preview.rasterLayer.value : rasterLayer.value))
 const classification = computed(() => (studio.view === 'run' ? (d.run.data.value?.classification ?? null) : (design.validation.value?.classification ?? null)))
 
 // ------------------------------------------------------------------ stations on the map
@@ -147,6 +167,7 @@ async function onAdd(lon: number, lat: number): Promise<void> {
   if (await placement.add(lon, lat)) studio.tool = 'select'
 }
 async function onMoved(id: string, lon: number, lat: number): Promise<void> {
+  dragging.value = null
   if (!(await placement.move(id, lon, lat))) mapRef.value?.syncMarkers()
 }
 /** keyboard alternatives to pointer-only map actions: act at the map centre */
@@ -237,6 +258,19 @@ const attribution = computed(() => (d.variant.value.includes('3d_globfp') ? '© 
           class="tw:min-w-24 tw:shrink-0"
           compact
         />
+        <v-btn
+          :variant="previewOn ? 'flat' : 'text'"
+          :color="previewOn ? 'secondary' : undefined"
+          :prepend-icon="Gauge"
+          height="28"
+          class="tw:shrink-0"
+          :aria-pressed="previewOn"
+          :title="t('preview.note')"
+          data-testid="preview-toggle"
+          @click="previewOn = !previewOn"
+        >
+          {{ t('preview.badge') }}
+        </v-btn>
         <v-btn-toggle v-model="studio.view3d" mandatory class="tw:shrink-0" :aria-label="t('studio.view.toggle')">
           <v-btn :value="false" min-width="34" height="28" :title="`${t('studio.view.2d')} (P)`"><Square :size="14" /></v-btn>
           <v-btn :value="true" min-width="34" height="28" :title="`${t('studio.view.3d')} (P)`"><Box :size="14" /></v-btn>
@@ -273,7 +307,7 @@ const attribution = computed(() => (d.variant.value.includes('3d_globfp') ? '© 
         :height-lut="d.presentation.data.value?.colormaps.sequential ?? []"
         :height-range="[0, 45]"
         :view3d="studio.view3d"
-        :raster="rasterLayer"
+        :raster="mapRaster"
         :stations="markers"
         :selected-station="studio.primary"
         :selected-stations="studio.selected"
@@ -284,6 +318,7 @@ const attribution = computed(() => (d.variant.value.includes('3d_globfp') ? '© 
         :cell-outline="cell?.outline ?? null"
         @station="(id, additive) => studio.select(id, additive ? 'toggle' : 'replace')"
         @station-moved="onMoved"
+        @station-drag="(id, lon, lat) => (dragging = { id, lon, lat })"
         @add="onAdd"
         @inspect="onInspect"
         @building="(id) => (studio.selectedBuilding = id)"
@@ -303,6 +338,16 @@ const attribution = computed(() => (d.variant.value.includes('3d_globfp') ? '© 
 
       <div class="overlay tw:pointer-events-none tw:absolute tw:inset-x-3 tw:top-3 tw:flex tw:flex-wrap tw:items-start tw:gap-2">
         <ResultState v-if="studio.view === 'design'" class="tw:pointer-events-auto" :kind="kind" :job="runningJob" />
+        <PreviewBadge
+          v-if="showPreview"
+          class="tw:pointer-events-auto"
+          :state="preview.state.value"
+          :latency-ms="preview.latencyMs.value"
+          :code="preview.code.value"
+          :error="preview.error.value"
+          :los-rule="preview.info.value?.los_rule ?? null"
+          data-testid="preview-badge"
+        />
         <div v-else class="tw:pointer-events-auto tw:rounded-panel tw:border tw:border-line tw:bg-surface/95 tw:px-2 tw:py-1 tw:text-2xs">
           {{ t('studio.result.run') }} · <bdi dir="ltr" class="mono">{{ d.runId.value }}</bdi>
           <button type="button" class="tw:ms-2 tw:underline" @click="studio.view = 'design'">{{ t('studio.result.showDesign') }}</button>
@@ -318,7 +363,8 @@ const attribution = computed(() => (d.variant.value.includes('3d_globfp') ? '© 
         </div>
         <div v-if="hint" class="tw:pointer-events-auto tw:ms-auto tw:me-12 tw:rounded-panel tw:bg-ink tw:px-2.5 tw:py-1 tw:text-2xs tw:text-surface">{{ hint }}</div>
       </div>
-      <MapLegend v-if="scale && layerName" class="tw:absolute tw:bottom-3 tw:start-3" :scale="scale" :layer="layerName" :no-path="d.presentation.data.value?.colormaps.sequential_bad ?? '#e9e8e3'" :clamped="raster.clamped.value.low + raster.clamped.value.high > 0" :run-range="studio.rangeMode === 'run'" />
+      <MapLegend v-if="showPreview && preview.scale.value" class="tw:absolute tw:bottom-3 tw:start-3" :scale="preview.scale.value" :layer="previewLayer" :no-path="d.presentation.data.value?.colormaps.sequential_bad ?? '#e9e8e3'" :clamped="preview.clamped.value.low + preview.clamped.value.high > 0" :run-range="false" />
+      <MapLegend v-else-if="scale && layerName" class="tw:absolute tw:bottom-3 tw:start-3" :scale="scale" :layer="layerName" :no-path="d.presentation.data.value?.colormaps.sequential_bad ?? '#e9e8e3'" :clamped="raster.clamped.value.low + raster.clamped.value.high > 0" :run-range="studio.rangeMode === 'run'" />
 
       <template #end><InspectorPanel :cell="cell" :grid="grid.data.value ?? null" :source="source" :layers="layers" :stale="stale" /></template>
       <template #bottom><ResultsDrawer /></template>

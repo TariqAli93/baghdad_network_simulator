@@ -105,6 +105,8 @@ const emit = defineEmits<{
   /** additive: Shift, Ctrl or Cmd was held (toggle the station in a multi-selection) */
   station: [id: string, additive: boolean]
   stationMoved: [id: string, lon: number, lat: number]
+  /** while a station marker is dragged: its pointer position (the approximate preview follows it) */
+  stationDrag: [id: string, lon: number, lat: number]
   add: [lon: number, lat: number]
   inspect: [lon: number, lat: number]
   cursor: [pos: { lon: number; lat: number } | null]
@@ -298,6 +300,10 @@ function syncMarkers(): void {
     let marker = markers.get(s.id)
     if (!marker) {
       marker = new maplibregl.Marker({ element: markerElement(), anchor: 'center' }).setLngLat([s.lon, s.lat]).addTo(m)
+      marker.on('drag', () => {
+        const p = marker!.getLngLat()
+        emit('stationDrag', s.id, p.lng, p.lat)
+      })
       marker.on('dragend', () => {
         const p = marker!.getLngLat()
         emit('stationMoved', s.id, p.lng, p.lat)
