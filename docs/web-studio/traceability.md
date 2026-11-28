@@ -10,7 +10,7 @@ updated at every phase gate; "planned (Pn)" means not started. Evidence is named
 Roadmap revised 2026-11-28: P5 advanced features, P6 optimisation, **P7 UI/UX redesign** (visual approval), P8
 release; the Phase 1 visual design is a prototype only (`deferred-ui-redesign.md`).
 
-Last update: end of Phase 4, 2026-11-28 (gate: `phase4-parity.md`; Phase 3: `phase3-studio.md`; Phase 2: `phase2-backend.md`). "Prototype (P1)" = shown with real data in the Phase 1 prototype; editing there is local and unsaved.
+Last update: Phase 4 accepted after review, 2026-11-29 (gate and review: `phase4-parity.md`; Phase 3: `phase3-studio.md`; Phase 2: `phase2-backend.md`). "Prototype (P1)" = shown with real data in the Phase 1 prototype; editing there is local and unsaved.
 
 ## P — project description
 
@@ -68,7 +68,7 @@ Last update: end of Phase 4, 2026-11-28 (gate: `phase4-parity.md`; Phase 3: `pha
 | A3 | `.bnsproj` project import/export | no | P5 | planned |
 | A4 | Station import: CSV, GeoJSON, KML | no | P5 | planned |
 | A5 | GeoTIFF grids, GeoJSON stations | partial (`sites.geojson`, `candidates.geojson`, cell CSV with lon/lat) | P4 | done (P4): GeoTIFF in the grid's own transverse Mercator (bit-identical read-back), GeoJSON stations and sites |
-| A6 | Live validation (placement, duplicates, unsupported settings, geometry, comparability); warnings vs errors | partial (`PlacementError`: outside, monument, rooftop_only, height_needed; carrier range refusals; comparability warnings) | P3 | done (P3): errors block Save and Simulate, warnings and the classification preview; geometry validation for areas |
+| A6 | Live validation (placement, duplicates, unsupported settings, geometry, comparability); warnings vs errors | partial (`PlacementError`: outside, monument, rooftop_only, height_needed; carrier range refusals; comparability warnings) | P3 | done (P3) except the WRC-27 range check: core done (P5, `bns.app.spectrum`, `configs/spectrum.yaml`, ITU-RES256), wiring into the live validation in P5 |
 | A7 | Keyboard shortcuts, command palette | partial (map: Delete, Escape) | P1 (prototype), P3 | prototype (P1): palette Ctrl+K, Alt+1–7, V/A/G/M tools, P 3D, Delete, Ctrl+Z/Y, Ctrl+Enter, 1–5 carriers, [ ] B panels |
 | A8 | Audit log with structured differences | no | P2 | done (P3): audit rows with structured differences for every studio write (experiments) |
 | A9 | Autosave and recovery | no (explicit Save; runs survive reloads) | P2, P3 | done (P3): autosaved drafts with recovery; runs read saved experiments only |

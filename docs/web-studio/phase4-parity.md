@@ -38,3 +38,54 @@ are recorded by read-only tools in `backend/tools/` and kept beside this documen
   page did; never exported): a decision for the project owner.
 - `importer.parse_registry` duplicates `bns.app.sources.registry`.
 - Re-evaluation grids and evaluations live in server memory (rebuilt on demand after a restart).
+
+## Independent review of Phase 4 (2026-11-29)
+
+A read-only review (`861c6d4..586c755`; parity item by item against `legacy-parity.md`, scientific integrity,
+GlobalBuildingAtlas, security, data integrity, the evidence tools) found 1 critical, 6 major and 15 minor findings.
+Parity: 87 items, 59 provided, 23 different, 5 missing (all 5 since provided). Verified correct: the GeoTIFF
+georeferencing (decoded independently), GBA exports, the security of every new route, the refactors, the yaw
+conversion, the site-reuse indicator, "open as experiment" never overwriting, A17 persistence and double-start
+protection. Resolutions:
+
+| Finding | Severity | Resolution |
+|---|---|---|
+| A MATLAB results file of NAN/inf passed B1 | critical | finite numbers only (empty or nan = not reached), B1 fails without reached cells or with a non-finite median, no default tolerance (`83bfc9b`) |
+| Partial, duplicated or foreign MATLAB results recorded | major | exactly one row per receiver and frequency; package checksum written by `run_case.m` and verified; strict JSON (`83bfc9b`) |
+| Recording overwrote `matlab_results.csv`; shared `.part` file | major | 409 when any file exists; exclusive creation under thread and OS locks outside `validation/matlab` (`83bfc9b`) |
+| "Keep plan" switched off stations of other generations; restored an old snapshot | major | the core's patch changes only the planned carrier, applied to the design as it is now (`83bfc9b`, `e2475d8`) |
+| SINR CDFs dropped unreached cells (two different CDFs of one run) | major | one rule everywhere (`comparison_cdf`, floor −40 dB), counts and share stated (`e2475d8`, `1ebeed8`) |
+| Scientific information missing from the Studio | major | Rx p5, noise, unreached share, sectors, trace time, per-station serving share, other-carrier note, all deviations, limitations (`e2475d8`) |
+| A17 duplicate detection ignored the schedule | major | same schedule = same job, otherwise 409 `duplicate_scheduled` (`892ac05`) |
+| GBA per-building values newly committed | minor, treated as major | removed from repository files; allowlisted aggregates; provenance-based `gba_derived`; result figures only for GBA runs (`1ebeed8`) |
+| Evidence tools partly compared code with itself | minor | every tool reads `summary.json` itself; the regression check no longer skips keys (`d15e7a9`, `83bfc9b`, `1ebeed8`) |
+| Artifact store keyed on content only | minor | a record per content, name and metadata (`48d60db`) |
+| Other minors (figure colours, note token, paths, late answers, exclusive ids, difference map across areas, B1 tolerance, today's values labelled, browser logic, parity gaps) | minor | fixed (`83bfc9b`, `1ebeed8`, `e2475d8`); deferred: side-by-side band maps, a pinned reference, the LOS-probability figure, the per-station serving share of a saved run's generations |
+
+**Not changed, for the project owner:** `docs/building-height-data.md` (commit `e0d8a8e`, an earlier evaluation)
+quotes two per-building GBA heights; whether to replace them is the owner's decision.
+
+## Closure (acceptance conditions of 2026-11-29)
+
+- **Refused reopenings** (`phase4-refusal-check.json`): all 10 refusals are runs the legacy workspace did not offer
+  either: 8 invalidated with a site on a monument (the legacy core rebuilds their job keys; the page filters invalid
+  runs), 1 single-site run the legacy core cannot read, 1 antenna-placement run without a summary. No regression.
+- **Cached re-evaluation vs ray-tracing reproducibility.** `phase4-regression-check.json` re-evaluates STORED path
+  gain (26 runs, 637 arrays bit-identical, 0 value mismatches over 1,665 values; 20 fields only recorded by newer
+  code in 5 runs before `836d031`). `phase4-retrace-check.json` traces 3 recorded jobs AGAIN with the real engine:
+  not bit-identical (two re-traces also differ from each other); per sector median |diff| ≤ 0.016 dB, p95 ≤ 0.62 dB,
+  p99 ≤ 1.9 dB, ≤ 3.2 % of cells beyond 1 dB; on the run's results coverage identical, median SINR 26.512 vs
+  26.522 dB. The cause (the random diffraction part, parallel accumulation) is not verified. The validation records
+  keep the two kinds of evidence apart.
+- **Registry parsers**: kept separate (the importer records the registry as it is; the core answers what an id
+  cites); differences pinned by `test_registry_parsers.py`; both give the same ids and URLs on the real registry.
+- **Concurrency**: `test_concurrency.py` (a real server, requests released together) and
+  `concurrency-multitab.spec.ts` (two tabs on one experiment): one save wins and the other gets 409 and the conflict
+  dialog; identical simulations make one job; one study area of a name; every artifact recorded. Playwright runs
+  its files one after another only because the files share one server; concurrency is tested explicitly here.
+- **Scheduled jobs (A17)**: persistence across a restart, a late start after downtime, one start with two servers,
+  cancellation, time zones (+03:00, Z, −05:00), impossible times (422) — `test_jobs_manager.py`.
+
+Checks after all fixes (2026-11-29): `uv run pytest` 1,299 passed (+3 perf, engine 7, Streamlit 66); ruff clean;
+frontend typecheck and lint clean, `pnpm test` 147, `vite build` ok; Playwright 55 passed, 6 skipped (opt-in
+real-run gate; temporary-root and job-list specs, run on their own servers), no server error.
