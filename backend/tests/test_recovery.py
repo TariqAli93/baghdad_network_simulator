@@ -146,7 +146,8 @@ def test_the_command_line_refuses_a_database_a_live_server_uses(db, monkeypatch,
     assert "uses" in capsys.readouterr().err
     monkeypatch.setattr(control, "_alive", lambda pid, started: False)          # the server has stopped
     assert supmod.server_holding(db) is None
-    assert revision_before == "0005"
+    from bns_studio.database.engine import head_revision
+    assert revision_before == head_revision()
 
 
 # ------------------------------------------------------------------ completed jobs never linked

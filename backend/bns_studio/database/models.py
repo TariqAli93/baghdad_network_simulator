@@ -181,6 +181,7 @@ class BuildingObservation(Base):
     levels: Mapped[int | None] = mapped_column(Integer)
     # measured | documented | storey_count | visual_estimate (the core's method classes)
     method_class: Mapped[str] = mapped_column(String(24))
+    method: Mapped[str] = mapped_column(Text, default="", server_default="")   # how, in words (laser, drawing ...)
     uncertainty_m: Mapped[float | None] = mapped_column(Float)
     source: Mapped[str] = mapped_column(Text, default="")
     note: Mapped[str] = mapped_column(Text, default="")
@@ -488,6 +489,8 @@ class Job(Base):
     resumed_from: Mapped[str | None] = mapped_column(ForeignKey("jobs.id", ondelete="SET NULL"))
     error: Mapped[str | None] = mapped_column(Text)
     cancel_requested_at: Mapped[str | None] = mapped_column(String(40))
+    # a scheduled job (A17) is not started before this time (UTC); null = as soon as nothing else runs
+    not_before: Mapped[str | None] = mapped_column(String(40))
     created_at: Mapped[str] = _created()
     started_at: Mapped[str | None] = mapped_column(String(40))
     finished_at: Mapped[str | None] = mapped_column(String(40))
