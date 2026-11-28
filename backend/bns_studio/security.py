@@ -22,7 +22,7 @@ UNSAFE = {"POST", "PUT", "PATCH", "DELETE"}
 CSRF_HEADER = b"x-csrf-token"
 
 CSP = ("default-src 'self'; img-src 'self' data: blob:; worker-src 'self' blob:; child-src 'self' blob:; "
-       "style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; font-src 'self' data:; "
+       "style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' blob:; font-src 'self' data:; "
        "object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'")
 HEADERS = [
     (b"x-content-type-options", b"nosniff"),

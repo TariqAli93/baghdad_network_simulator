@@ -6,6 +6,7 @@ non-API path answers the application's index.html so client-side routes survive 
 
 from __future__ import annotations
 
+import mimetypes
 from pathlib import Path
 
 from fastapi import FastAPI
@@ -19,6 +20,10 @@ from bns_studio import errors
 from bns_studio.api import analysis, areas, catalog, experiments, geometry, jobs, runs, storage, system
 from bns_studio.security import Guard, new_token
 from bns_studio.settings import Settings
+
+# module workers (MapLibre's worker is an .mjs file) must be served as JavaScript; the Windows registry often has
+# no type for .mjs, and browsers refuse a module script served as text/plain
+mimetypes.add_type("text/javascript", ".mjs")
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:

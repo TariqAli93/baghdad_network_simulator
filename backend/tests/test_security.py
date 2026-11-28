@@ -68,3 +68,15 @@ def test_only_the_build_folder_is_served(client, settings):
         r = client.get(path)
         assert "baghdad-network-simulator" not in r.text
     assert client.get("/api/v1/nothing").status_code == 404
+
+
+def test_module_workers_are_served_as_javascript(client, settings):
+    (settings.static_dir / "assets").mkdir(parents=True)
+    (settings.static_dir / "index.html").write_text("<!doctype html>", encoding="utf-8")
+    (settings.static_dir / "assets" / "worker.mjs").write_text("export {}", encoding="utf-8")
+    from fastapi.testclient import TestClient
+
+    from bns_studio.main import create_app
+    with TestClient(create_app(settings), base_url="http://127.0.0.1:8600") as c:
+        r = c.get("/assets/worker.mjs")
+    assert r.status_code == 200 and r.headers["content-type"].startswith("text/javascript")
