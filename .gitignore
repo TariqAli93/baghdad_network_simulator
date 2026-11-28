@@ -66,3 +66,5 @@ outputs/screenshots/
 /frontend/playwright-report/
 # offline map archives (prepared once with the tile tool; ODbL/third-party data, not part of the repository)
 /data/tiles/*.pmtiles
+# their preparation records (source, build, box, zoom range, tile count, size, SHA-256) are kept
+!/data/tiles/*.json

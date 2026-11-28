@@ -1,0 +1,53 @@
+{
+  "archive": "baghdad.pmtiles",
+  "bytes": 3166964,
+  "sha256": "727db5973af93d1075a87968ccf15c1749d88fa0988133dca3410e78629b34ca",
+  "source": {
+    "url": "https://build.protomaps.com/20261127.pmtiles",
+    "build": "20261127",
+    "build_date": "2026-11-27",
+    "schema_version": "4.15.2",
+    "name": "Protomaps Basemap",
+    "osm_replication_time": "2026-11-27T04:00:00Z",
+    "etag": "\"0040af3080483f264a76233640c82d34-521\"",
+    "bytes": 139845132696,
+    "index_record": {
+      "key": "20261127.pmtiles",
+      "size": 139845132696,
+      "md5sum": "oT9Gf+K/f0Q0+cFyK5YWdQ==",
+      "b3sum": "a925846f17cb29eebc893211d1e0b4011990e7710b461b11297849eebd8bb2c4",
+      "uploaded": "2026-11-27T09:04:43.998Z",
+      "version": "4.15.2"
+    }
+  },
+  "bbox": [
+    44.369312,
+    33.295084,
+    44.447717,
+    33.360903
+  ],
+  "bbox_basis": "tahrir_bab_al_sharqi_study clip box (receiver area + margin, configs/study_area.yaml) + 3000 m",
+  "min_zoom": 0,
+  "max_zoom": 15,
+  "requested_max_zoom": 16,
+  "tile_type": "mvt",
+  "tile_compression": "gzip",
+  "tiles": {
+    "addressed": 109,
+    "entries": 109,
+    "contents": 109,
+    "missing_in_source": 0,
+    "leaf_directories": 0
+  },
+  "schema": "protomaps-basemap",
+  "licence": "Open Database License 1.0 (ODbL): a Produced Work of OpenStreetMap data; Protomaps basemap schema",
+  "attribution": "Basemap: Protomaps · © OpenStreetMap contributors (ODbL)",
+  "prepared": {
+    "at": "2026-11-28T02:29:09Z",
+    "tool": "bns_studio.tiles.prepare",
+    "requests": 32,
+    "downloaded_bytes": 4512647,
+    "extract_seconds": 11.13,
+    "total_seconds": 11.15
+  }
+}
