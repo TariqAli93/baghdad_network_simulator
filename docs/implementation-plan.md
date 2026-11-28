@@ -1324,3 +1324,23 @@ Record and gate: `docs/web-studio/phase2-backend.md`. Data protection first (`da
 - Open for Phase 3: importer versioning (a newer importer must complete an older import); GlobalBuildingAtlas
   heights are in the (git-ignored) database and must be excluded from any export.
 - Gate: met (table in `phase2-backend.md`). Next: Phase 3, the complete Simulation Studio.
+
+## Defect fix: shadowing count for the fieldwork priorities (2026-11-28)
+
+Found by the Phase 3 preview work. `bns.geospatial.sites.shadowing_buildings` tested the antenna-receiver line's
+height only where it enters a footprint; a line from a rooftop antenna down to a street receiver is lowest where it
+leaves, so a building that the line enters above the roof and leaves below it was not counted, and the first
+blocker was ordered by the entry point instead of the first point below a roof. Fixed (the line is straight: it is
+below a roof somewhere in a footprint exactly when it is below at the entry or the exit; the blocking point is
+where it first drops below the roof), with two analytical tests (`tests/unit/test_geospatial_pipeline.py`).
+
+Measured effect on the study district's fieldwork inputs (`fieldwork_package.py` logic for
+`osm+fp_3d_globfp`, recomputed in a scratch script; nothing in the repository regenerated): blocked
+antenna-receiver lines 895 → 1,837; the shadowing-based P2 set 34 → 25 buildings (22 in both, 12 only in the old,
+3 only in the new: `way/1537439405`, `way/763390922`, `way/901843554`). The committed P2 list equals the old
+recomputation exactly.
+
+**Not changed:** the approved initial fieldwork (81 buildings, `configs/study_area.yaml` → the committed
+`observation_priorities.csv`, reported approval 2026-11-27) is kept as approved. Regenerating the package with the
+corrected function would change the P2 stage; that is for the project owner to decide (the configuration already
+allows the supervisor to extend the list after the stage-1 results).

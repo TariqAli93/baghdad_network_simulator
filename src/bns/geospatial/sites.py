@@ -125,9 +125,15 @@ def shadowing_buildings(buildings: list[Building], antennas_xyz: list[tuple[floa
                     coords = np.asarray(piece.coords) if hasattr(piece, "coords") else np.empty((0, 2))
                     if coords.size == 0:
                         continue
-                    d = float(np.min(np.hypot(coords[:, 0] - ax, coords[:, 1] - ay)))
-                    z = az + (receiver_height_m - az) * d / length     # line height where it enters
-                    if z < buildings[i].height.height_m and (first is None or d < first[0]):
+                    ds = np.hypot(coords[:, 0] - ax, coords[:, 1] - ay)
+                    d0, d1 = float(ds.min()), float(ds.max())                  # where the line enters and leaves
+                    z0 = az + (receiver_height_m - az) * d0 / length
+                    z1 = az + (receiver_height_m - az) * d1 / length
+                    h = buildings[i].height.height_m
+                    if min(z0, z1) >= h:                       # the line is straight: lowest at one end
+                        continue
+                    d = d0 if z0 < h else d0 + (d1 - d0) * (z0 - h) / (z0 - z1)   # first point below the roof
+                    if first is None or d < first[0]:
                         first = (d, buildings[i].building_id)
             if first is not None:
                 counts[first[1]] = counts.get(first[1], 0) + 1

@@ -541,6 +541,35 @@ def test_shadowing_counts_only_buildings_tall_enough_to_cut_the_line_first():
     assert hits == {"high_mid": 1}
 
 
+def test_shadowing_counts_a_line_that_enters_over_the_roof_and_dips_below_it():
+    """A line from a rooftop antenna down to a street receiver is lowest where it leaves a footprint: antenna 30 m,
+    receiver 1.5 m at 100 m, a 19 m building from 30 to 40 m. The line is at 21.45 m where it enters (above the
+    roof) and 18.6 m where it leaves (inside the building), so the building blocks it."""
+    from shapely.geometry import box
+
+    from bns.geospatial.sites import shadowing_buildings
+
+    rec = ht.HeightRecord(19.0, ht.OBSERVED, "osm:height", "tag", "x")
+    hits = shadowing_buildings([ht.Building("dip", box(30, -5, 40, 5), {}, rec)], [(0.0, 0.0, 30.0)],
+                               [(100.0, 0.0)], receiver_height_m=1.5)
+    assert hits == {"dip": 1}
+
+
+def test_shadowing_orders_buildings_by_where_the_line_first_meets_a_roof():
+    """The first blocker is where the line first drops below a roof, not where it enters a footprint: it enters
+    the near building (20 m roof, 30-38 m) above the roof at 21.45 m and is below it from 35.1 m on; it enters the
+    far building (19 m roof, 40-48 m) already below the roof at 40 m. The near building blocks first."""
+    from shapely.geometry import box
+
+    from bns.geospatial.sites import shadowing_buildings
+
+    near = ht.HeightRecord(20.0, ht.OBSERVED, "osm:height", "tag", "x")
+    far = ht.HeightRecord(19.0, ht.OBSERVED, "osm:height", "tag", "x")
+    blds = [ht.Building("near", box(30, -5, 38, 5), {}, near), ht.Building("far", box(40, -5, 48, 5), {}, far)]
+    hits = shadowing_buildings(blds, [(0.0, 0.0, 30.0)], [(100.0, 0.0)], receiver_height_m=1.5)
+    assert hits == {"near": 1}
+
+
 def test_monuments_memorials_and_artworks_are_never_transmitter_candidates():
     from shapely.geometry import box
 
