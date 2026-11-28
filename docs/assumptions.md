@@ -290,3 +290,25 @@ NLOS median, which in the study district is about 20 dB below the traced power o
 (median; `docs/web-studio/phase3-preview.md`). Shadow fading. Building materials and the 3D meshes
 (footprints and recorded heights only). Outdoor-to-indoor cells. The preview of a candidate 6G carrier uses
 the same TR 38.901 model (defined up to 100 GHz); the 6G bands stay candidate research assumptions.
+
+## 13. Study areas created in the studio (Phase 3, 2026-11-28)
+
+The Local Web Studio's Study Area screen creates study areas, imports their OpenStreetMap data, builds their
+scenes with the unchanged `scripts/build_dataset.py` and records building observations
+(`docs/web-studio/phase3-studio.md`, "Study Area"). Code: `bns.geospatial.area_outline`, `bns.geospatial.osm_xml`,
+`osm_source.store_snapshot`, `heights.write_observations_csv`; `backend/bns_studio/services/areas.py` and
+`dataset_builds.py`. Tests: `tests/unit/test_area_outline.py`, `test_osm_files.py`, `test_observation_export.py`,
+`backend/tests/test_areas_*.py`.
+
+| Assumption | Value used | Status |
+|---|---|---|
+| Simulated area of a drawn outline | the core's study area is a rectangle, so a drawn polygon, rectangle or circle becomes its **enclosing local rectangle**: the axis-aligned rectangle (x east, y north) of the local transverse Mercator frame centred on the rectangle itself (found from the outline's centroid, then re-centred until the outline is symmetric to 0.1 mm), the frame the core uses for the area. A circle of radius r becomes 2r × 2r around its centre; a centre and size typed in are the core's rectangle as entered. The whole rectangle is simulated; the outline is kept for display only (`outputs/studio/areas/<name>.json`) and never masks results | *provisional* |
+| Values written to `configs/study_area.yaml` | centre rounded to 1e-7° (about 1 cm); sizes enlarged by twice the shift that rounding caused, then rounded up to 0.1 m, so the rectangle still contains the outline | rule |
+| Size limits | refused: a side under 100 m (fewer than ten 10 m cells) or over 4,000 m, or more than 4 km² (the proposed maximum of `api/geometry.py`, enforced as a refusal: traces were measured only on the 1 km² area, `docs/benchmarks.md` §4.1: 0.85 GB peak, time proportional to the rays). Warnings: below 0.25 km² (proposed minimum), above 1 km² (the profiles' ray counts were measured on the 1 km² area, `docs/convergence.md`; receivers farther from a site than measured), the outline covering less than half of its rectangle, overlap with a configured area. Latitude within ±84° | technical, *provisional* |
+| Building margin | 0–1,000 m, 150 m by default (every configured area uses 150 m); a smaller margin is a warning | *provisional* |
+| Role of a new area | `provisional study area`, `approved: false`, snapshot named after the area; existing entries are never changed or deleted (editing an area means creating a new one) | rule |
+| A local OpenStreetMap file | stored as the area's new snapshot with its SHA-256 (never overwriting one). Overpass JSON is stored byte for byte; an `.osm` XML file is converted to the Overpass form the pipeline reads (buildings only, coordinates from the file's own nodes, nothing repaired: a way or member missing from the file stays without geometry and is counted by the parser) and kept beside it (`<name>.source.osm`, own SHA-256). The file is taken to be OpenStreetMap data (ODbL, recorded as such). A file whose outermost buildings stop more than 100 m short of a side of the area's box is a warning (it may have been cut smaller than the area) | *provisional* |
+| Online download | only on an explicit confirmation; `osm_source.fetch_snapshot` for the area's box plus 20 m (as `build_dataset.py --fetch`) | rule |
+| Observations recorded in the studio | one per building and area; method classes and the accepted classes per worklist priority as `configs/study_area.yaml` (measured/documented = observed, storey count/visual estimate = estimated); a storey count without a height becomes storeys × 3.0 m when a scene is built (the core's rule). They never change an existing scene. The studio records no free-text `method` column: the exported `method` is empty, so a height's method reads "<class>:  by <observer>" and the instrument or document goes into `source` and `notes` | rule; limitation |
+| Applying observations | every current observation of the area is written to a new file `data/raw/heights/<area>/studio-<UTC>.csv` (the fieldwork template's columns), and a new variant is built from it with the base variant's height model, seed and datasets (read from the variant name). The same observations give the same file content and therefore the same variant: applying them again is refused | rule |
+| Scene builds | one at a time, never while a simulation is queued or running (they share the CPU); a variant that exists is never rebuilt in place | rule |

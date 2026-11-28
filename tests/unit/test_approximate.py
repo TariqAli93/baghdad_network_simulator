@@ -374,6 +374,7 @@ def synthetic_city(rng, extent_m=1300.0, pitch_m=26.0, open_share=0.45):
     return out
 
 
+@pytest.mark.perf
 @pytest.mark.parametrize("profile, shape, budget_s", [("preview", (40, 40), 0.3), ("standard", (100, 100), 1.0)])
 def test_four_three_sector_stations_are_previewed_within_the_budget(tmp_path, profile, shape, budget_s):
     rng = np.random.default_rng(42)

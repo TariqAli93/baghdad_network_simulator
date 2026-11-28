@@ -167,6 +167,7 @@ def test_nothing_is_written(client):
 
 
 # ---------------------------------------------------------------- latency (measured on this PC)
+@pytest.mark.perf
 def test_preview_profile_answers_within_150_ms(client):
     needs(FILE, "the demonstration experiment")
     config = json.loads(FILE.read_text(encoding="utf-8"))

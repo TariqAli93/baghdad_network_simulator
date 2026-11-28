@@ -82,6 +82,61 @@ def fetch_snapshot(raw_dir: Path, name: str, bbox, area_info: dict | None = None
     return meta
 
 
+def store_snapshot(raw_dir: Path, name: str, raw: bytes, *, source: dict, area_info: dict | None = None,
+                   bbox=None) -> dict:
+    """Store an Overpass JSON snapshot that did not come from fetch_snapshot (a local file, or the conversion of
+    an .osm file by bns.geospatial.osm_xml): the bytes exactly as given, with their SHA-256 and `source` (what the
+    file was, its own checksum, a converter). Never overwrites: a snapshot or metadata file of that name refuses
+    the call. load_snapshot reads it like a downloaded one."""
+    raw_dir = Path(raw_dir)
+    data_path, meta_path = raw_dir / f"{name}.json", raw_dir / f"{name}.meta.json"
+    if data_path.exists() or meta_path.exists():
+        raise FileExistsError(
+            f"Snapshot '{name}' already exists in {raw_dir}. Snapshots are never overwritten: use a new name.")
+    try:
+        data = json.loads(raw)
+    except ValueError as exc:
+        raise ValueError(f"Not an Overpass JSON snapshot: {exc}") from None
+    if not isinstance(data, dict) or not isinstance(data.get("elements"), list):
+        raise ValueError("Not an Overpass JSON snapshot: an object with a list of 'elements' is required.")
+    base = data.get("osm3s") if isinstance(data.get("osm3s"), dict) else {}
+    meta = {"area": area_info or {"name": name},
+            "bbox_south_west_north_east": None if bbox is None else list(bbox), "query": None,
+            "imported_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "osm_base_utc": base.get("timestamp_osm_base"), "source": source,
+            "sha256": hashlib.sha256(raw).hexdigest(), "licence": LICENCE}
+    raw_dir.mkdir(parents=True, exist_ok=True)
+    with open(data_path, "xb") as handle:          # exclusive: a concurrent store of the same name fails here
+        handle.write(raw)
+    try:
+        with open(meta_path, "x", encoding="utf-8") as handle:
+            handle.write(json.dumps(meta, indent=2))
+    except BaseException:
+        data_path.unlink(missing_ok=True)
+        raise
+    return meta
+
+
+def building_extent(overpass_json: dict) -> dict:
+    """How many building elements a snapshot holds and the WGS84 bounds of their coordinates (west, south, east,
+    north; None without coordinates): a check that a file covers the intended area before it is stored."""
+    lons, lats, buildings = [], [], 0
+    elements = overpass_json.get("elements", [])
+    for element in elements:
+        if not isinstance(element, dict) or "building" not in (element.get("tags") or {}):
+            continue
+        buildings += 1
+        points = list(element.get("geometry") or [])
+        for m in element.get("members") or []:
+            points += m.get("geometry") or []
+        for p in points:
+            if isinstance(p, dict) and "lat" in p and "lon" in p:
+                lats.append(float(p["lat"]))
+                lons.append(float(p["lon"]))
+    bounds = [min(lons), min(lats), max(lons), max(lats)] if lons else None
+    return {"elements": len(elements), "buildings": buildings, "bounds_west_south_east_north": bounds}
+
+
 def load_snapshot(raw_dir: Path, name: str) -> tuple[dict, dict]:
     """Read a stored snapshot and check it against its recorded hash."""
     data_path = Path(raw_dir) / f"{name}.json"

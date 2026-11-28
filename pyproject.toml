@@ -41,8 +41,9 @@ packages = ["src/bns", "backend/bns_studio"]
 [tool.pytest.ini_options]
 testpaths = ["tests", "backend/tests"]
 markers = ["engine: runs the real Sionna RT engine on the CPU (slow)",
-           "app: runs every application page headless on the saved development data"]
-addopts = "-m 'not engine and not app'"
+           "app: runs every application page headless on the saved development data",
+           "perf: wall-clock budgets (run alone on an idle machine: uv run pytest -m perf)"]
+addopts = "-m 'not engine and not app and not perf'"
 # pyshp warns about the size field of files written by its own writer in the tests.
 filterwarnings = ["ignore::shapefile.PossiblyCorruptFileHeader"]
 

@@ -260,6 +260,67 @@ def apply_manual_observations(buildings: list[Building], rows: list[dict], sourc
     return updated, [i for i in parsed if i not in known]
 
 
+# The columns of the fieldwork template (scripts/fieldwork_package.py, TEMPLATE_FIELDS): the file that
+# scripts/build_dataset.py --observations reads (lines starting with '#' are comments).
+OBSERVATION_FIELDS = ("building_id", "priority", "map_no", "method_class", "height_m", "storeys", "method",
+                      "source", "date", "uncertainty_m", "observer", "notes")
+
+
+def _cell(value) -> str:
+    if value is None:
+        return ""
+    if isinstance(value, bool):
+        raise ValueError("observation values are numbers or text, not booleans")
+    if isinstance(value, float):
+        if value != value or value in (float("inf"), float("-inf")):
+            raise ValueError("observation numbers must be finite")
+        return repr(value)
+    return str(value)
+
+
+def write_observations_csv(path: Path, rows: list[dict], *, comment: str) -> str:
+    """Write observation rows as the fieldwork template (one '#' comment line, the header, one row per building)
+    to a NEW file and return its SHA-256. Refuses an existing file, unknown columns, a missing building id or
+    method class, and any value the build script's line-based reader would misread (line breaks, a row that
+    starts with '#')."""
+    import hashlib
+
+    raw = render_observations_csv(rows, comment=comment)
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path, "xb") as handle:               # never overwrite an observation file
+        handle.write(raw)
+    return hashlib.sha256(raw).hexdigest()
+
+
+def render_observations_csv(rows: list[dict], *, comment: str) -> bytes:
+    """The bytes write_observations_csv writes (UTF-8, '\\n' line ends): the same rows give the same bytes."""
+    if "\n" in comment or "\r" in comment:
+        raise ValueError("the comment must be one line")
+    lines = []
+    for row in rows:
+        unknown = set(row) - set(OBSERVATION_FIELDS)
+        if unknown:
+            raise ValueError(f"unknown observation columns: {sorted(unknown)}")
+        cells = {k: _cell(row.get(k)) for k in OBSERVATION_FIELDS}
+        if not cells["building_id"] or cells["building_id"].startswith("#"):
+            raise ValueError(f"invalid building id {cells['building_id']!r}")
+        if cells["method_class"] not in METHOD_CLASSES:
+            raise ValueError(f"{cells['building_id']}: method_class must be one of {sorted(METHOD_CLASSES)}")
+        if any("\n" in v or "\r" in v for v in cells.values()):
+            raise ValueError(f"{cells['building_id']}: values must not contain line breaks")
+        lines.append(cells)
+    import csv
+    import io
+
+    buffer = io.StringIO()
+    buffer.write(f"# {comment}\n")
+    writer = csv.DictWriter(buffer, fieldnames=list(OBSERVATION_FIELDS), lineterminator="\n")
+    writer.writeheader()
+    writer.writerows(lines)
+    return buffer.getvalue().encode("utf-8")
+
+
 def _informative(records) -> tuple[HeightRecord, ...]:
     """Records that carry information about the building itself (not models, not defaults)."""
     seen, kept = set(), []
