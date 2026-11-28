@@ -63,7 +63,10 @@ def main(argv: list[str] | None = None) -> int:
         threading.Thread(target=open_when_ready, daemon=True).start()
     print(f"Baghdad Network Simulator studio: {url}")
     print("Ctrl+C stops the server; closing the browser does not stop a simulation.")
-    uvicorn.run(create_app(settings), host=settings.host, port=settings.port, workers=1, log_level="info")
+    # open event streams (GET /api/v1/events) never end by themselves: after 3 s of graceful shutdown uvicorn
+    # cancels them, then the application stops its services (the simulation process keeps running)
+    uvicorn.run(create_app(settings), host=settings.host, port=settings.port, workers=1, log_level="info",
+                timeout_graceful_shutdown=3)
     return 0
 
 

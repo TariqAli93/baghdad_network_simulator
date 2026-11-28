@@ -26,8 +26,9 @@ from fastapi.testclient import TestClient
 from bns_studio.main import create_app
 from bns_studio.settings import Settings
 tmp = Path(tempfile.mkdtemp())
+# entered, so the application starts as it does in production (database migrated, job supervisor running)
 c = TestClient(create_app(Settings(data_dir=tmp / 'studio', static_dir=tmp / 'dist', session_token='t')),
-               base_url='http://127.0.0.1:8600')
+               base_url='http://127.0.0.1:8600').__enter__()
 def ok(url):
     r = c.get(url)
     assert r.status_code == 200, (url, r.status_code, r.text[:300])

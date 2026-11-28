@@ -1,30 +1,30 @@
-"""Simulation jobs (Phase 0: the existing workspace run control behind REST).
+"""Simulation jobs (Phase 2): a durable job table over the existing run control.
 
-A job is a run of scripts/run_workspace.py started by bns.app.workspace_runs, in its own process
-group: it survives a closed or refreshed browser and a restarted server, traces through the isolated
-workers with their retries, and commits traces to the path-gain cache as workers exit cleanly. Its
-state is read back from the run's own log (workspace_runs.state), so the server keeps no state a
-restart could lose. Phase 2 adds the SQLite job table, events and recovery on top of the same calls.
+A job is a run of scripts/run_workspace.py started by bns.app.workspace_runs, in its own process group: it
+survives a closed or refreshed browser and a restarted server, traces through the isolated workers with their
+retries, and commits traces to the path-gain cache as workers exit cleanly. The job table (bns_studio.jobs) queues
+jobs, starts one at a time, follows the run's log, records every state change with a job event and a stream event
+(GET /api/v1/events), and recovers after a restart (a live run is re-attached; a dead one is settled from its log or
+marked interrupted). Runs started by the Streamlit page appear here as adopted jobs.
 """
 
 from __future__ import annotations
 
 import re
-import threading
-from pathlib import Path
+from typing import Any, Literal, get_args
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, FastAPI, Header, Query, Request
 from pydantic import BaseModel, Field
 
-from bns.app import experiments as xp
-from bns.app import workspace_runs as wr
 from bns_studio.errors import ApiError
+from bns_studio.jobs import JobError, JobManager, RequestError, Supervisor, instance_id
+from bns_studio.jobs import requests as rq
+from bns_studio.jobs.states import STATES
 
 router = APIRouter(prefix="/api/v1/jobs", tags=["jobs"])
-JOB_ID = re.compile(r"\d{8}T\d{12}Z")
-# the legacy UI enforced "one run at a time" by hiding its buttons; here the check and the start are one
-# step (workspace_runs.start writes request.json after the process starts, so two requests could both pass)
-_START = threading.Lock()
+JOB_REF = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}|\d{8}T\d{12}Z")
+JobState = Literal["queued", "running", "cancelling", "completed", "failed", "cancelled", "interrupted"]
+assert set(get_args(JobState)) == set(STATES)
 
 
 class JobRequest(BaseModel):
@@ -35,112 +35,171 @@ class JobRequest(BaseModel):
     coverage_target: float | None = Field(None, gt=0, le=1)
 
 
+class JobCheckpoint(BaseModel):
+    ts: str
+    traces_committed: int = Field(description="traces this run committed to the path-gain cache so far")
+    cached: int = Field(description="traces of the run that were already cached when it started (WORKLOAD)")
+    to_trace: int = Field(description="traces the run had to compute when it started (WORKLOAD)")
+
+
 class Job(BaseModel):
-    job_id: str
-    execution: str                  # Running | Completed | Cancelled | Failed (the legacy run states)
-    experiment: dict
+    job_id: str = Field(description="UUIDv7")
+    kind: str
+    state: JobState
+    execution: str = Field(description="the state's display name: Queued, Running, Cancelling, Completed, Failed, "
+                                       "Cancelled, Interrupted")
+    experiment: dict = Field(description="{id, name} of the experiment")
     carriers: list[str]
+    coverage_target: float | None = None
     done: int
     total: int
     committed: int
     retries: int
     evaluating: bool
     current: dict | None
-    attempts: list[dict]
-    elapsed_seconds: float
+    attempts: list[dict] = Field(description="worker attempts: batch, jobs, attempt, exit_code (0 = committed), "
+                                             "seconds")
+    elapsed_seconds: float | None
     remaining_seconds: float | None
-    output_run: str | None
+    output_run: str | None = Field(description="the run folder written by a completed job")
+    run_id: str | None = Field(description="the imported run (studio database), when imported")
     error: str | None
     log_tail: list[str]
+    input_hash: str = Field(description="SHA-256 of the canonical JSON of the effective input")
+    resumed_from: str | None
+    resumed_by: str | None = Field(description="the job that resumed this one, if any")
+    resumable: bool
+    legacy_folder: str | None = Field(description="the run's state folder (outputs/app_runs/workspace/<id>)")
+    pid: int | None
+    owner: str | None = Field(description="the server instance supervising the job")
+    created_at: str
+    started_at: str | None
+    finished_at: str | None
+    heartbeat_at: str | None
+    cancel_requested_at: str | None
+    revision: int
+    checkpoints: list[JobCheckpoint]
 
 
-def _folder(request: Request, job_id: str) -> Path:
-    if not JOB_ID.fullmatch(job_id):
+class JobEventItem(BaseModel):
+    id: int
+    ts: str
+    type: str = Field(description="state, started, log, progress, attempt, error, note, adopted, reattached, "
+                                  "run_linked")
+    payload: dict[str, Any]
+
+
+class JobEventPage(BaseModel):
+    items: list[JobEventItem]
+    next_after: int = Field(description="pass as `after` for the next page")
+    has_more: bool
+
+
+def install(app: FastAPI) -> None:
+    """The job manager on app.state.jobs; its supervisor starts with the application and stops with it (the run
+    processes continue)."""
+    manager = JobManager(app.state.db, app.state.settings.root, owner=instance_id())
+    supervisor = Supervisor(manager)
+    app.state.jobs, app.state.job_supervisor = manager, supervisor
+
+    def start(app: FastAPI) -> None:
+        if getattr(app.state, "jobs_autostart", True):
+            supervisor.start()
+
+    app.state.on_start.append(start)
+    app.state.on_stop.append(lambda app: supervisor.stop())
+
+
+def _manager(request: Request) -> JobManager:
+    return request.app.state.jobs
+
+
+def _api_error(exc: JobError | RequestError) -> ApiError:
+    return ApiError(exc.status, exc.code, exc.message, exc.details)
+
+
+def _ref(job_id: str) -> str:
+    if not JOB_REF.fullmatch(job_id):
         raise ApiError(404, "not_found", f"No job {job_id!r}")
-    folder = wr.folder_root(request.app.state.settings.root) / job_id
-    if not (folder / "request.json").exists():
-        raise ApiError(404, "not_found", f"No job {job_id!r}")
-    return folder
+    return job_id
 
 
-def _job(state: wr.RunState) -> Job:
-    return Job(job_id=state.folder.name, execution=state.execution, experiment=state.request.get("experiment", {}),
-               carriers=state.request.get("carriers", []), done=state.done, total=state.total,
-               committed=state.committed, retries=state.retries, evaluating=state.evaluating,
-               current=state.current, attempts=state.attempts, elapsed_seconds=state.elapsed_seconds,
-               remaining_seconds=state.remaining_seconds, output_run=state.output.name if state.output else None,
-               error=state.error, log_tail=state.log_tail)
-
-
-def _check_inline(root: Path, experiment: dict) -> None:
-    """An unsaved configuration names only things that exist: a configured area, a built dataset of it, a known
-    profile and backend (they reach the run process and its file paths)."""
-    from bns_studio.api.common import AREA_ID, EXPERIMENT_ID, VARIANT_ID, study_areas
-    area, variant = str(experiment.get("area", "")), str(experiment.get("variant", ""))
-    problems = []
-    if not AREA_ID.fullmatch(area) or area not in study_areas(root):
-        problems.append("area")
-    if not VARIANT_ID.fullmatch(variant) or not (root / "data" / "scenes" / area / variant / "scene.xml").is_file():
-        problems.append("variant")
-    if experiment.get("profile") not in ("preview", "standard", "custom"):
-        problems.append("profile")
-    if experiment.get("backend") not in ("cpu", "gpu"):
-        problems.append("backend")
-    if not EXPERIMENT_ID.fullmatch(str(experiment.get("experiment_id", ""))):
-        problems.append("experiment_id")
-    if problems:
-        raise ApiError(422, "invalid_experiment", "Unknown or invalid values in the configuration",
-                       {"fields": problems})
+def _one(m: JobManager, job) -> Job:
+    return Job(**m.describe([job])[0])
 
 
 @router.post("", status_code=202, response_model=Job)
-def create_job(body: JobRequest, request: Request) -> Job:
-    root = request.app.state.settings.root
-    if (body.experiment_id is None) == (body.experiment is None):
-        raise ApiError(422, "invalid_request", "Give either experiment_id or experiment")
-    if body.experiment_id is not None:
-        try:
-            experiment = xp.load(root, body.experiment_id).to_dict()
-        except (FileNotFoundError, ValueError) as exc:
-            raise ApiError(404, "not_found", f"No experiment {body.experiment_id!r}") from exc
-    else:
-        try:
-            experiment = xp.Experiment.from_dict(body.experiment or {}).to_dict()
-        except TypeError as exc:      # a required field is missing
-            raise ApiError(422, "invalid_experiment", str(exc)) from exc
-        _check_inline(root, experiment)
-    known = {c["id"] for c in experiment.get("carriers", [])}
-    unknown = [c for c in body.carriers if c not in known]
-    if unknown:
-        raise ApiError(422, "unknown_carrier", "Carriers not in the experiment", {"carriers": unknown})
-    with _START:
-        running = wr.active(root)
-        if running is not None:        # one run at a time: traces share every core (docs/benchmarks.md)
-            raise ApiError(409, "job_running", "A simulation is already running", {"job_id": running.folder.name})
-        folder = wr.start(root, experiment, body.carriers, target=body.coverage_target)
-    return _job(wr.state(folder))
+def create_job(body: JobRequest, request: Request,
+               idempotency_key: str | None = Header(None, alias="Idempotency-Key", max_length=128,
+                                                    pattern=r"^[\x21-\x7e]+$")) -> Job:
+    """Queue a simulation (202). The same Idempotency-Key returns the job it created (a different body under that
+    key is refused, 409); a queued or running job with the same input is returned instead of a duplicate. Jobs run
+    one at a time, oldest first."""
+    m = _manager(request)
+    try:
+        stored = rq.resolve(request.app.state.settings.root, experiment_id=body.experiment_id,
+                            experiment=body.experiment, carriers=body.carriers,
+                            coverage_target=body.coverage_target, kind=body.kind)
+        job, _ = m.submit(stored, idempotency_key)
+    except (JobError, RequestError) as exc:
+        raise _api_error(exc) from exc
+    return _one(m, job)
 
 
 @router.get("", response_model=list[Job])
-def list_jobs(request: Request, limit: int = 20) -> list[Job]:
-    out = []
-    for folder in wr.history(request.app.state.settings.root)[:max(1, min(limit, 200))]:
-        try:
-            out.append(_job(wr.state(folder)))
-        except (OSError, ValueError, KeyError):
-            continue
-    return out
+def list_jobs(request: Request, limit: int = Query(20, ge=1, le=200), state: JobState | None = None) -> list[Job]:
+    """Newest first."""
+    m = _manager(request)
+    return [Job(**d) for d in m.describe(m.list(limit, state))]
 
 
 @router.get("/{job_id}", response_model=Job)
 def get_job(job_id: str, request: Request) -> Job:
-    return _job(wr.state(_folder(request, job_id)))
+    """A job by its id (or by the legacy run id, the state folder's name)."""
+    m = _manager(request)
+    try:
+        return _one(m, m.get(_ref(job_id)))
+    except JobError as exc:
+        raise _api_error(exc) from exc
 
 
 @router.post("/{job_id}/cancel", response_model=Job)
 def cancel_job(job_id: str, request: Request) -> Job:
-    """Idempotent: asks the run to stop; committed traces stay in the cache."""
-    folder = _folder(request, job_id)
-    if wr.state(folder).running:
-        wr.cancel(folder)
-    return _job(wr.state(folder))
+    """Idempotent. A queued job is cancelled at once. A running job becomes `cancelling` and the run's cancel file
+    is written: the worker in progress is stopped (its traces are discarded) and the run ends as `cancelled`; every
+    trace committed before stays in the path-gain cache, so a resumed job skips it. The cancel file is honoured
+    only while a worker traces: evaluation (after the last trace) is not interruptible, and a job cancelled then
+    completes."""
+    m = _manager(request)
+    try:
+        return _one(m, m.cancel(_ref(job_id)))
+    except JobError as exc:
+        raise _api_error(exc) from exc
+
+
+@router.post("/{job_id}/resume", status_code=202, response_model=Job)
+def resume_job(job_id: str, request: Request,
+               idempotency_key: str | None = Header(None, alias="Idempotency-Key", max_length=128,
+                                                    pattern=r"^[\x21-\x7e]+$")) -> Job:
+    """A new queued job with the same request as a failed, cancelled or interrupted one (`resumed_from`). The run
+    traces only what is not cached yet: its first checkpoint reports `cached` and `to_trace`."""
+    m = _manager(request)
+    try:
+        job, _ = m.resume(_ref(job_id), idempotency_key)
+    except JobError as exc:
+        raise _api_error(exc) from exc
+    return _one(m, job)
+
+
+@router.get("/{job_id}/events", response_model=JobEventPage)
+def list_job_events(job_id: str, request: Request, after: int = Query(0, ge=0),
+                    limit: int = Query(200, ge=1, le=1000)) -> JobEventPage:
+    """The job's own record, oldest first: state changes, every log line of the run (attempts with exit codes,
+    progress, errors) and notes."""
+    m = _manager(request)
+    try:
+        rows, more = m.job_events(_ref(job_id), after, limit)
+    except JobError as exc:
+        raise _api_error(exc) from exc
+    items = [JobEventItem(id=e.id, ts=e.ts, type=e.type, payload=e.payload or {}) for e in rows]
+    return JobEventPage(items=items, next_after=items[-1].id if items else after, has_more=more)

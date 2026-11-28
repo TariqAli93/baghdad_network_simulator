@@ -1,0 +1,427 @@
+{
+ "date": "2026-11-28T05:46:01+0300",
+ "port": 8612,
+ "data_dir": "D:\\dev_projects\\baghdad_network_simulator\\outputs\\studio\\phase2-jobs-check",
+ "configurations": {
+  "A": {
+   "bearing_deg": 23.0,
+   "missing_before": {
+    "lte_1800": 3
+   }
+  },
+  "B": {
+   "bearing_deg": 29.0,
+   "missing_before": {
+    "lte_1800": 3,
+    "nr_3500": 3
+   }
+  },
+  "C": {
+   "bearing_deg": 31.0,
+   "missing_before": {
+    "lte_1800": 3
+   }
+  },
+  "D": {
+   "bearing_deg": 37.0,
+   "missing_before": {
+    "lte_1800": 3
+   }
+  }
+ },
+ "server_start_seconds": 7.96,
+ "A": {
+  "job": {
+   "job_id": "01a2200b-c1e3-7207-9539-1c6da5d101f4",
+   "state": "completed",
+   "done": 3,
+   "total": 3,
+   "committed": 3,
+   "retries": 1,
+   "output_run": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T024708Z",
+   "run_id": null,
+   "resumed_from": null,
+   "input_hash": "e4dac4f20faeac93e98a40700c3d7b244d789297b7c4c6ac9648e10bdaf377fd",
+   "checkpoints": [
+    {
+     "ts": "2026-11-28T02:46:13.334+00:00",
+     "traces_committed": 0,
+     "cached": 0,
+     "to_trace": 3
+    },
+    {
+     "ts": "2026-11-28T02:47:09.273+00:00",
+     "traces_committed": 3,
+     "cached": 0,
+     "to_trace": 3
+    }
+   ],
+   "error": null,
+   "elapsed_seconds": 59.044,
+   "attempt_exit_codes": [
+    3221226356,
+    0
+   ]
+  },
+  "http": [
+   202,
+   202,
+   202
+  ],
+  "same_key_other_body_http": 409,
+  "same_key_same_job": true,
+  "duplicate_same_job": true,
+  "queued_to_running_s": 0.37,
+  "running_to_completed_s": 58.8,
+  "run_folder_exists": true,
+  "events": {
+   "count": 17,
+   "by_type": {
+    "job.created": 1,
+    "job.state": 2,
+    "job.started": 1,
+    "job.checkpoint": 2,
+    "job.progress": 9,
+    "job.attempt": 2
+   },
+   "states": [
+    "queued",
+    "running",
+    "completed"
+   ],
+   "seconds": 58.8
+  },
+  "missing_after": {
+   "lte_1800": 0
+  }
+ },
+ "B": {
+  "job": {
+   "job_id": "01a2200c-aa89-73da-bbed-ea04f25aa96f",
+   "state": "cancelled",
+   "done": 3,
+   "total": 6,
+   "committed": 3,
+   "retries": 0,
+   "output_run": null,
+   "run_id": null,
+   "resumed_from": null,
+   "input_hash": "d2b23291b0b94ff50eb811b7028225ab2d20744f4247296b0b157ab3ab7fab60",
+   "checkpoints": [
+    {
+     "ts": "2026-11-28T02:47:13.415+00:00",
+     "traces_committed": 0,
+     "cached": 0,
+     "to_trace": 6
+    },
+    {
+     "ts": "2026-11-28T02:47:41.020+00:00",
+     "traces_committed": 3,
+     "cached": 0,
+     "to_trace": 6
+    }
+   ],
+   "error": null,
+   "elapsed_seconds": 35.164,
+   "attempt_exit_codes": [
+    0
+   ]
+  },
+  "cancel_http": [
+   200,
+   200
+  ],
+  "cancel_states": [
+   "cancelling",
+   "cancelling"
+  ],
+  "cancel_revisions": [
+   8,
+   8
+  ],
+  "cancel_to_cancelled_s": 1.48,
+  "missing_after_cancel": {
+   "lte_1800": 0,
+   "nr_3500": 3
+  },
+  "events": {
+   "count": 12,
+   "by_type": {
+    "job.created": 1,
+    "job.state": 3,
+    "job.started": 1,
+    "job.checkpoint": 2,
+    "job.progress": 4,
+    "job.attempt": 1
+   },
+   "states": [
+    "queued",
+    "running",
+    "cancelling",
+    "cancelled"
+   ],
+   "seconds": 36.1
+  },
+  "resume": {
+   "job": {
+    "job_id": "01a2200d-3a46-71cd-ab56-458c7df9ae5f",
+    "state": "completed",
+    "done": 3,
+    "total": 3,
+    "committed": 3,
+    "retries": 0,
+    "output_run": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T024818Z",
+    "run_id": null,
+    "resumed_from": "01a2200c-aa89-73da-bbed-ea04f25aa96f",
+    "input_hash": "d2b23291b0b94ff50eb811b7028225ab2d20744f4247296b0b157ab3ab7fab60",
+    "checkpoints": [
+     {
+      "ts": "2026-11-28T02:47:49.572+00:00",
+      "traces_committed": 0,
+      "cached": 3,
+      "to_trace": 3
+     },
+     {
+      "ts": "2026-11-28T02:48:18.303+00:00",
+      "traces_committed": 3,
+      "cached": 3,
+      "to_trace": 3
+     }
+    ],
+    "error": null,
+    "elapsed_seconds": 32.826,
+    "attempt_exit_codes": [
+     0
+    ]
+   },
+   "http": 202,
+   "first_checkpoint": {
+    "traces_committed": 0,
+    "state": "running",
+    "execution": "Running",
+    "done": 0,
+    "total": 3,
+    "committed": 0,
+    "retries": 0,
+    "experiment_id": "phase2-jobs-b",
+    "output_run": null,
+    "run_id": null,
+    "resumed_from": "01a2200c-aa89-73da-bbed-ea04f25aa96f",
+    "error": null
+   },
+   "running_to_completed_s": 31.6,
+   "events": {
+    "count": 12,
+    "by_type": {
+     "job.created": 1,
+     "job.state": 2,
+     "job.started": 1,
+     "job.checkpoint": 2,
+     "job.progress": 5,
+     "job.attempt": 1
+    },
+    "states": [
+     "queued",
+     "running",
+     "completed"
+    ],
+    "seconds": 33.7
+   }
+  },
+  "missing_after_resume": {
+   "lte_1800": 0,
+   "nr_3500": 0
+  }
+ },
+ "C": {
+  "job": {
+   "job_id": "01a2200d-c182-718f-874c-63c09fc5f206",
+   "state": "completed",
+   "done": 3,
+   "total": 3,
+   "committed": 3,
+   "retries": 5,
+   "output_run": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T024928Z",
+   "run_id": null,
+   "resumed_from": null,
+   "input_hash": "282094c5d4b9de60635960b88ae99e5097caff0d268872e661642bf062547c47",
+   "checkpoints": [
+    {
+     "ts": "2026-11-28T02:48:23.411+00:00",
+     "traces_committed": 0,
+     "cached": 0,
+     "to_trace": 3
+    },
+    {
+     "ts": "2026-11-28T02:49:28.812+00:00",
+     "traces_committed": 3,
+     "cached": 0,
+     "to_trace": 3
+    }
+   ],
+   "error": null,
+   "elapsed_seconds": 68.477,
+   "attempt_exit_codes": [
+    3221226505,
+    3221226505,
+    3221225477,
+    3221226505,
+    3221226356,
+    0
+   ]
+  },
+  "pid": 20796,
+  "run_alive_after_server_kill": true,
+  "progress_at_kill": [
+   1,
+   3
+  ],
+  "restart_s": 12.06,
+  "kill_to_reattached_s": 15.8,
+  "owner_before": "studio-32124-5b7ccfae1150",
+  "owner_after": "studio-34408-8bcb224143be",
+  "log_lines_recorded": 27,
+  "log_lines_unique_contiguous": true,
+  "completed_after_restart_s": 31.5,
+  "events": {
+   "count": 25,
+   "by_type": {
+    "job.created": 1,
+    "job.state": 2,
+    "job.started": 1,
+    "job.checkpoint": 2,
+    "job.progress": 12,
+    "job.attempt": 6,
+    "job.reattached": 1
+   },
+   "states": [
+    "queued",
+    "running",
+    "completed"
+   ],
+   "seconds": 69.1
+  }
+ },
+ "D": {
+  "job": {
+   "job_id": "01a2200e-cfb8-73f0-ab36-798f67a5b252",
+   "state": "interrupted",
+   "done": 1,
+   "total": 3,
+   "committed": 0,
+   "retries": 0,
+   "output_run": null,
+   "run_id": null,
+   "resumed_from": null,
+   "input_hash": "0f20451d46566fafe7ccd2cb73afcac37263e3f5b8b69aad56ebf6171f8f962a",
+   "checkpoints": [
+    {
+     "ts": "2026-11-28T02:49:32.926+00:00",
+     "traces_committed": 0,
+     "cached": 0,
+     "to_trace": 3
+    }
+   ],
+   "error": "the run process ended while the server was stopped, without a final log line",
+   "elapsed_seconds": 25.629,
+   "attempt_exit_codes": []
+  },
+  "reason": "the run process ended while the server was stopped, without a final log line",
+  "resume": {
+   "job": {
+    "job_id": "01a2200f-4183-716e-abcb-950e3200ab89",
+    "state": "completed",
+    "done": 3,
+    "total": 3,
+    "committed": 3,
+    "retries": 3,
+    "output_run": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T025131Z",
+    "run_id": null,
+    "resumed_from": "01a2200e-cfb8-73f0-ab36-798f67a5b252",
+    "input_hash": "0f20451d46566fafe7ccd2cb73afcac37263e3f5b8b69aad56ebf6171f8f962a",
+    "checkpoints": [
+     {
+      "ts": "2026-11-28T02:50:02.694+00:00",
+      "traces_committed": 0,
+      "cached": 0,
+      "to_trace": 3
+     },
+     {
+      "ts": "2026-11-28T02:51:31.299+00:00",
+      "traces_committed": 3,
+      "cached": 0,
+      "to_trace": 3
+     }
+    ],
+    "error": null,
+    "elapsed_seconds": 92.728,
+    "attempt_exit_codes": [
+     3221225477,
+     3221226505,
+     3221226356,
+     0
+    ]
+   },
+   "http": 202,
+   "first_checkpoint": {
+    "traces_committed": 0,
+    "state": "running",
+    "execution": "Running",
+    "done": 0,
+    "total": 3,
+    "committed": 0,
+    "retries": 0,
+    "experiment_id": "phase2-jobs-d",
+    "output_run": null,
+    "run_id": null,
+    "resumed_from": "01a2200e-cfb8-73f0-ab36-798f67a5b252",
+    "error": null
+   },
+   "running_to_completed_s": 90.9
+  },
+  "events": {
+   "count": 8,
+   "by_type": {
+    "job.created": 1,
+    "job.state": 2,
+    "job.started": 1,
+    "job.checkpoint": 1,
+    "job.progress": 3
+   },
+   "states": [
+    "queued",
+    "running",
+    "interrupted"
+   ],
+   "seconds": 28.5
+  }
+ },
+ "stream": {
+  "connections": [
+   {
+    "at": 1795833969.6437507,
+    "status": 200,
+    "last_event_id": null,
+    "content_encoding": null
+   },
+   {
+    "at": 1795834139.43787,
+    "status": 200,
+    "last_event_id": 174,
+    "content_encoding": null
+   },
+   {
+    "at": 1795834199.9495769,
+    "status": 200,
+    "last_event_id": 191,
+    "content_encoding": null
+   }
+  ],
+  "frames": 99,
+  "by_event": {
+   "hello": 3,
+   "job": 96
+  },
+  "ids_strictly_increasing": true
+ }
+}
