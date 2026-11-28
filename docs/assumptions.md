@@ -246,13 +246,17 @@ presets only give exactly the results they gave before: the extra term is zero (
 While stations are placed or dragged, the Local Web Studio shows an *approximate preview* of received
 power, SINR and serving station on one carrier, computed in tens of milliseconds without ray tracing
 (spec v2.1 §5.1 step 4, U5). Code: `bns.analysis.approximate` (tests `tests/unit/test_approximate.py`),
-served by `backend/bns_studio/api/preview.py`; measurements and the comparison with ray-traced runs in
-`docs/web-studio/phase3-preview.md`. Everything in this section is *provisional*.
+served by `backend/bns_studio/api/preview.py`; speed and the offline error assessment in
+`docs/web-studio/phase3-preview.md` (recorded by `backend/tools/phase3_preview_check.py` in
+`docs/web-studio/phase3-preview-check.json`). Everything in this section is *provisional*.
 
-**Rule.** A preview is never a result: it is not stored (no run, no database row, no artifact), never
-compared with a run or another preview, never reported, and never shown without its badge "Approximate
-preview (TR 38.901 + footprint blockage), not ray-traced". No coverage figure is derived from it. Results
-come only from ray-traced path gain (`bns.app.workspace.evaluate`).
+**Rule.** A preview is never a result. It is not stored (no run, no database row, no artifact). In the
+application it is never compared with a run or another preview, ranked or reported as a result, and it is never
+shown without its badge "Approximate preview (TR 38.901 + footprint blockage), not ray-traced". No coverage
+figure is derived from it. Results come only from ray-traced path gain (`bns.app.workspace.evaluate`).
+
+The offline error assessment in `docs/web-studio/phase3-preview.md` compares the preview with ray-traced runs, but
+only to measure how rough it is. It is not a validation of either model, and its numbers are not results.
 
 ### 12.1 What replaces the ray-traced path gain
 
