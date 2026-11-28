@@ -10,10 +10,14 @@ from __future__ import annotations
 import base64
 import html
 import json
+import math
 import re
 from pathlib import Path
 
-LIMITATION_KEYS = ("heights", "validated", "shannon", "greedy", "validation_scope", "candidate_6g")
+# the fixed limitations section (P16): simulation not measurement, candidate 6G, building heights (accuracy and
+# synthetic heights), 3.5 GHz assumed for Iraq; then the method limits every result shares
+LIMITATION_KEYS = ("simulation", "heights", "candidate_6g", "band_3500", "validated", "shannon", "greedy",
+                   "validation_scope")
 
 
 def limitations(lang: str = "en") -> list[str]:
@@ -129,10 +133,128 @@ def _class_texts(lang: str, c) -> tuple[str, str, str]:
                              dataset=dataset, validation=validation)
 
 
+def gba_derived(manifest: dict) -> bool:
+    """The run's dataset uses GlobalBuildingAtlas heights (CC BY-NC 4.0): its per-building heights stay local."""
+    text = json.dumps(manifest.get("area") or {}).lower()
+    return "gba" in text or "globalbuildingatlas" in text
+
+
+def _fmt(value, kind: str) -> str:
+    """A recorded number as the report prints it (data-value keeps the recorded value itself)."""
+    if value is None:
+        return "—"
+    v = float(value)
+    if not math.isfinite(v):
+        return "−∞" if v < 0 else ("∞" if v > 0 else "—")
+    if kind == "share":
+        return f"{v * 100:.1f} %"
+    if kind == "rate":
+        return f"{v / 1e6:.1f} Mbit/s"
+    if kind == "density":
+        return f"{v:.1f} /km²"
+    if kind == "count":
+        return f"{int(v)}"
+    return f"{v:.1f} {kind}"
+
+
+NOTE_FILES = ("summary.md", "sensitivity.md", "backend_agreement.md", "near_site_nr_28000.md")
+GENERATION_KEYS = ("coverage_fraction", "sinr_db_median", "sinr_db_p5", "rate_p5_bps", "rate_median_bps")
+STAT_COLUMNS = (("coverage_fraction", "coverage", "share"), ("rx_power_dbm_median", "rx_median", "dBm"),
+                ("sinr_db_median", "sinr_median", "dB"), ("sinr_db_p5", "sinr_p5", "dB"),
+                ("rate_p5_bps", "rate_p5", "rate"), ("rate_median_bps", "rate_median", "rate"),
+                ("rate_3gpp_p5_bps", "mapped_p5", "rate"))
+
+
+def _cell(key: str, value, kind: str) -> str:
+    raw = "" if value is None else repr(float(value))
+    return (f"<td class='num ltr' data-key='{key}' data-value='{raw}'>{html.escape(_fmt(value, kind))}</td>")
+
+
+def _carrier_summary(manifest: dict, summary: dict, cid: str) -> dict:
+    r = (summary.get("results") or {}).get(cid) or {}
+    kind = manifest.get("kind", "single_site")
+    if kind == "multi_site":
+        return r.get("network") or {}
+    if kind == "site_plan":
+        return r.get("final") or {}
+    return r
+
+
+def _statistics(manifest: dict, summary: dict, lang: str) -> list[str]:
+    """Statistics per carrier, by generation and the site plans, from the run's summary.json (recorded values)."""
+    from bns.i18n import recorded_text, translate, translator
+
+    tr = translator(lang)
+
+    def T(key: str, **values) -> str:
+        return translate(lang, key, **values)
+
+    E = html.escape
+    scen = manifest.get("scenarios") or []
+    if not summary.get("results") or not scen:
+        return []
+    C = "report.stats_columns."
+    head = "".join(f"<th>{E(T(C + name))}</th>" for name in ("carrier", "band", "status")) + "".join(
+        f"<th>{E(T(C + col))}</th>" for _, col, _ in STAT_COLUMNS)
+    body, thresholds = [], set()
+
+    def term(group: str, value: str) -> str:
+        return T(f"common.{group}.{value}") if tr.has(f"common.{group}.{value}") else value
+
+    def name(g: str) -> str:
+        return T(f"report.generation_names.{g}") if tr.has(f"report.generation_names.{g}") else g
+
+    for sc in scen:
+        s = _carrier_summary(manifest, summary, sc["id"])
+        if s.get("coverage_threshold") is not None:
+            thresholds.add(float(s["coverage_threshold"]))
+        status = sc.get("status", "")
+        label = sc.get("label", sc["id"]) + (" *" if sc.get("custom") else "")
+        body.append(f"<tr data-carrier='{E(sc['id'])}'><td><bdi lang='en'>{E(label)}</bdi></td>"
+                    f"<td class='ltr'>{float(sc['frequency_hz']) / 1e9:g} GHz / "
+                    f"{float(sc['bandwidth_hz']) / 1e6:g} MHz</td><td>{E(term('scenario_status', status))}</td>"
+                    + "".join(_cell(key, s.get(key), kind) for key, _, kind in STAT_COLUMNS) + "</tr>")
+    limit = ", ".join(f"{t:g}" for t in sorted(thresholds)) or "—"
+    out = [f"<h2>{E(T('report.statistics'))}</h2><table class='stats'><tr>{head}</tr>{''.join(body)}</table>",
+           f"<p class='note'>{E(T('report.stats_note', threshold=limit))}"
+           + (f" {E(T('report.custom_note'))}" if any(sc.get("custom") for sc in scen) else "") + "</p>"]
+    gens = summary.get("generations") or {}
+    if gens:
+        G = "report.generation_columns."
+        rows = "".join(
+            f"<tr data-generation='{E(g)}'><td>{E(name(g))}</td>"
+            f"<td class='ltr'>{E(', '.join(s.get('carriers') or []))}</td>"
+            + "".join(_cell(key, s.get(key), kind) for key, _, kind in STAT_COLUMNS if key in GENERATION_KEYS)
+            + "</tr>" for g, s in gens.items())
+        heads = "".join(f"<th>{E(T(C + col))}</th>" for key, col, _ in STAT_COLUMNS if key in GENERATION_KEYS)
+        out.append(f"<h2>{E(T('report.generations'))}</h2><table class='generations'><tr>"
+                   f"<th>{E(T(G + 'generation'))}</th><th>{E(T(G + 'carriers'))}</th>{heads}</tr>{rows}</table>")
+    if manifest.get("kind") == "site_plan":
+        P = "report.plan_columns."
+        rows = []
+        for sc in scen:
+            r = (summary.get("results") or {}).get(sc["id"]) or {}
+            cov = (r.get("coverage_after") or [None])[-1]
+            rows.append(f"<tr data-plan='{E(sc['id'])}'><td><bdi lang='en'>{E(sc.get('label', sc['id']))}</bdi></td>"
+                        f"<td class='ltr'>{E(', '.join(r.get('selected') or []))}</td>"
+                        + _cell("sites", r.get("sites"), "count") + _cell("coverage_after", cov, "share")
+                        + f"<td>{E(str(recorded_text(tr, r.get('stopped_because')) or '—'))}</td>"
+                        + _cell("uncovered_outdoor_cells", r.get("uncovered_outdoor_cells"), "count")
+                        + _cell("site_density_per_km2", r.get("site_density_per_km2"), "density") + "</tr>")
+        cols = ("carrier", "selected", "sites", "coverage", "stop", "uncovered", "density")
+        out.append(f"<h2>{E(T('report.plans'))}</h2><table class='plans'><tr>"
+                   + "".join(f"<th>{E(T(P + c))}</th>" for c in cols) + f"</tr>{''.join(rows)}</table>"
+                   f"<p class='note'>{E(T('report.plan_note'))}</p>")
+    return out
+
+
 def build_html(run_dir: Path, *, extra_markdown: dict[str, str] | None = None,
-               invalid_reason: str | None = None, lang: str = "en") -> str:
+               invalid_reason: str | None = None, lang: str = "en",
+               references: dict[str, dict] | None = None) -> str:
     """The report in English (default) or Arabic (right-to-left). Saved notes and figures are the run's
-    English records; in Arabic they stay left-to-right with a note saying so."""
+    English records; in Arabic they stay left-to-right with a note saying so. `references` (registry id ->
+    {title, check}, bns.app.sources.registry) names the cited sources; without it the ids are listed.
+    Runs on GlobalBuildingAtlas heights leave out their recorded notes (they name per-building heights)."""
     from bns.analysis.classification import from_manifest
     from bns.i18n import LANGUAGES, RTL, recorded_text, translate, translator
 
@@ -190,17 +312,34 @@ def build_html(run_dir: Path, *, extra_markdown: dict[str, str] | None = None,
                                           if k in ("sionna-rt", "mitsuba", "drjit", "python")))]
     parts.append(f"<h2>{E(T('report.configuration'))}</h2><table>"
                  + "".join(f"<tr><th>{E(k)}</th><td>{E(str(v))}</td></tr>" for k, v in rows) + "</table>")
+    gba = gba_derived(manifest)
+    if gba:                             # CC BY-NC 4.0: per-building values never leave the local files
+        parts.insert(3, f"<div class='label' data-gba='1'>{E(T('report.gba_licence'))}</div>")
     params = manifest.get("radio_parameters") or {}
+    cited: list[str] = []
     if params:
         C = "report.radio_columns."
-        parts.append(f"<h2>{E(T('report.radio'))}</h2><table><tr><th>{E(T(C + 'parameter'))}</th>"
-                     f"<th>{E(T(C + 'value'))}</th><th>{E(T(C + 'source'))}</th></tr>" + "".join(
+        for v in params.values():
+            cited += [str(s) for s in (v.get("sources") or []) if isinstance(v, dict)]
+        parts.append(f"<h2>{E(T('report.radio'))}</h2><table class='radio'><tr><th>{E(T(C + 'parameter'))}</th>"
+                     f"<th>{E(T(C + 'value'))}</th><th>{E(T(C + 'source'))}</th><th>{E(T(C + 'unit'))}</th>"
+                     f"<th>{E(T(C + 'sources'))}</th></tr>" + "".join(
                          f"<tr><td>{E(k)}</td><td>{E(str(v.get('value', v) if isinstance(v, dict) else v))}</td>"
-                         f"<td>{E(value_source(manifest, k, lang))}</td></tr>"
+                         f"<td>{E(value_source(manifest, k, lang))}</td>"
+                         f"<td class='ltr'>{E(str(v.get('unit') or '') if isinstance(v, dict) else '')}</td>"
+                         f"<td class='ltr'>"
+                         f"{E(', '.join(map(str, v.get('sources') or [])) if isinstance(v, dict) else '')}</td></tr>"
                          for k, v in params.items()) + "</table>")
-    notes = [(name, (run_dir / name).read_text(encoding="utf-8"))
-             for name in ("summary.md", "sensitivity.md", "backend_agreement.md", "near_site_nr_28000.md")
-             if (run_dir / name).exists()] + list((extra_markdown or {}).items())
+    summary_path = run_dir / "summary.json"
+    summary = json.loads(summary_path.read_text(encoding="utf-8")) if summary_path.exists() else {}
+    parts += _statistics(manifest, summary, lang)
+    for sc in manifest.get("scenarios") or []:
+        cited += [str(s) for s in sc.get("sources") or []]
+    notes = [] if gba else [(name, (run_dir / name).read_text(encoding="utf-8")) for name in NOTE_FILES
+                            if (run_dir / name).exists()]
+    notes += list((extra_markdown or {}).items())
+    if gba:
+        parts.append(f"<p class='note'>{E(T('report.gba_notes_left_out'))}</p>")
     if notes and T("report.notes_english"):
         parts.append(f"<p class='note'>{E(T('report.notes_english'))}</p>")
     for title, md in notes:
@@ -214,6 +353,16 @@ def build_html(run_dir: Path, *, extra_markdown: dict[str, str] | None = None,
     for png in pngs:
         data = base64.b64encode(png.read_bytes()).decode("ascii")
         parts.append(f"<h3 class='ltr'>{E(png.name)}</h3><img alt='{E(png.name)}' src='data:image/png;base64,{data}'>")
+    cited = list(dict.fromkeys(cited))
+    if cited:
+        S = "report.source_columns."
+        refs = references or {}
+        parts.append(f"<h2>{E(T('report.sources'))}</h2><table class='sources'><tr><th>{E(T(S + 'id'))}</th>"
+                     f"<th>{E(T(S + 'document'))}</th><th>{E(T(S + 'check'))}</th></tr>" + "".join(
+                         f"<tr data-ref='{E(i)}'><td class='ltr'><code>{E(i)}</code></td>"
+                         f"<td class='source'>{E((refs.get(i) or {}).get('title') or T('report.source_unknown'))}</td>"
+                         f"<td class='ltr'>{E((refs.get(i) or {}).get('check') or '')}</td></tr>" for i in cited)
+                     + f"</table><p class='note'>{E(T('report.sources_note'))}</p>")
     parts.append(f"<h2>{E(T('report.limitations'))}</h2><ul>"
                  + "".join(f"<li>{E(text)}</li>" for text in limitations(lang)) + "</ul>")
     parts.append(f"<div class='label'>{E(label)}<span>{E(detail)}</span></div></body></html>")

@@ -2,10 +2,11 @@
 /**
  * 6G Roadmap (screen 6): the four stages of configs/roadmap.yaml as a timeline that follows the reading direction,
  * and the selected stage's items — verified evidence (with registry sources), provisional results filled from saved
- * records, open questions — beside the student's own recommendation (read-only in the prototype). No date is a
- * confirmed deployment date; nothing here is generated as a conclusion.
+ * records, open questions — beside the student's own recommendation (edited and saved: StudentNotes) and the 5G
+ * site-reuse indicator (SiteReuse, recorded runs only). No date is a confirmed deployment date; nothing here is
+ * generated as a conclusion.
  */
-import { BadgeCheck, CircleHelp, FlaskConical, PencilLine, Recycle } from '@lucide/vue'
+import { BadgeCheck, CircleHelp, FlaskConical } from '@lucide/vue'
 import { computed, nextTick, onActivated, onDeactivated, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -16,6 +17,8 @@ import { ApiError } from '@/api/http'
 import ToolbarSelect from '@/components/ToolbarSelect.vue'
 import { classKind, defaultBandRun, networkRuns, stamp } from '@/features/analysis/runs'
 import RoadmapResult from '@/features/roadmap/RoadmapResult.vue'
+import SiteReuse from '@/features/roadmap/SiteReuse.vue'
+import StudentNotes from '@/features/roadmap/StudentNotes.vue'
 import { itemText, noteText, stageText } from '@/features/roadmap/text'
 import { useUiStore } from '@/stores/ui'
 import '@/features/analysis/sheet.css'
@@ -180,34 +183,8 @@ function onKey(e: KeyboardEvent, i: number): void {
           </section>
 
           <aside class="rm-aside tw:min-w-0">
-            <section class="tw:border-b tw:border-line tw:pb-4" aria-labelledby="rm-notes">
-              <div class="tw:flex tw:items-center tw:justify-between tw:gap-2 tw:pe-3">
-                <h2 id="rm-notes" class="an-sect">{{ t('roadmap.notes.title') }}</h2>
-                <v-tooltip :text="t('common.comingInPhase', { phase: 4 })" location="bottom">
-                  <template #activator="{ props: tip }">
-                    <span v-bind="tip"><v-btn size="small" variant="text" disabled :prepend-icon="PencilLine">{{ t('roadmap.notes.edit') }}</v-btn></span>
-                  </template>
-                </v-tooltip>
-              </div>
-              <div class="tw:mx-4 tw:rounded-control tw:border tw:border-line tw:bg-surface-sunken tw:p-3 tw:text-xs">
-                <p v-if="note?.text" class="tw:whitespace-pre-wrap tw:text-ink">{{ note.text }}</p>
-                <p v-else class="tw:text-ink-3">{{ t('roadmap.notes.empty') }}</p>
-              </div>
-              <p class="tw:px-4 tw:pt-2 tw:text-2xs tw:text-ink-3">
-                <template v-if="note?.saved_utc">{{ t('roadmap.notes.saved', { date: stamp(note.saved_utc) }) }} · </template>{{ t('roadmap.notes.readonly') }}
-              </p>
-            </section>
-
-            <section class="tw:pb-4" aria-labelledby="rm-reuse">
-              <h2 id="rm-reuse" class="an-sect tw:flex tw:items-center tw:gap-1.5"><Recycle :size="13" aria-hidden="true" />{{ t('roadmap.reuse.title') }}</h2>
-              <div class="tw:mx-4 tw:grid tw:gap-2 tw:rounded-control tw:border tw:border-dashed tw:border-line-strong tw:p-3 tw:text-xs">
-                <div class="tw:flex tw:flex-wrap tw:items-center tw:gap-2">
-                  <span class="an-tag an-tag--warn">{{ t('roadmap.reuse.status') }}</span>
-                  <span class="an-tag">{{ t('roadmap.reuse.gap') }}</span>
-                </div>
-                <p class="tw:leading-relaxed tw:text-ink-2">{{ t('roadmap.reuse.body') }}</p>
-              </div>
-            </section>
+            <StudentNotes :stage="stage.id" :note="note" :problem="roadmap.data.value?.notes_problem ?? null" />
+            <SiteReuse :evidence-run="evidenceRun" />
           </aside>
         </div>
       </div>

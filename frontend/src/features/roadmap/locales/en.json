@@ -56,13 +56,38 @@
     "empty": "No recommendation written for this stage yet.",
     "saved": "Last saved {date} UTC",
     "edit": "Edit",
-    "readonly": "The student's own text (outputs/roadmap/student_recommendations.json), shown read-only."
+    "save": "Save",
+    "cancel": "Cancel",
+    "saving": "Saving…",
+    "savedNow": "Saved.",
+    "placeholder": "Your recommendation for this stage, based on the evidence and results above.",
+    "conflict": "This recommendation was saved again elsewhere since you opened it. The saved text is shown below; copy what you need, then edit again.",
+    "failed": "Could not save: {message}",
+    "readonly": "The student's own text, stored in outputs/roadmap/student_recommendations.json (as the legacy page stores it); nothing here writes or changes it for you.",
+    "unreadable": "The notes file could not be read and is not overwritten: {problem}"
   },
   "reuse": {
     "title": "5G site reuse at the upper mid-band",
-    "status": "Not computed",
-    "body": "The share of 5G mid-band sites that could also carry an 8 GHz candidate 6G carrier. The simulation core has no such indicator yet (traceability gap P13); it will be computed from recorded runs, never estimated in the interface.",
-    "gap": "Traceability P13: partial"
+    "status": "Provisional indicator",
+    "assumption": "Definition: docs/assumptions.md §14 (provisional).",
+    "body": "What the 5G mid-band site set reaches on a candidate 6G carrier: the recorded 6G coverage and 5th-percentile Shannon rate of runs in which exactly the same stations carry 3.5 GHz and 8 or 15 GHz. Read from recorded runs only.",
+    "none": "Not available: no run with both carriers on the same sites.",
+    "fromRun": "From the evidence run",
+    "fromBest": "From the best-classified qualifying run (the evidence run does not carry both carriers on the same sites)",
+    "others": "{n} other qualifying run(s)",
+    "sites": "Sites",
+    "carrier": "6G carrier",
+    "coverage6": "6G coverage",
+    "rate6": "6G rate p5",
+    "coverage5": "5G coverage",
+    "rate5": "5G rate p5",
+    "change": "Coverage change",
+    "points": "pt",
+    "mapped": "mapped p5 (NR-based approximation)",
+    "custom": "custom carrier",
+    "antennas": "The 6G carrier used other antenna settings (bearings, tilt or power) on these sites.",
+    "threshold": "Thresholds of the two carriers differ: compare with care.",
+    "shannon": "Shannon rates are upper bounds; candidate 6G bands are research assumptions; 3.5 GHz for Iraq is assumed."
   },
   "stages": {
     "preparation": {

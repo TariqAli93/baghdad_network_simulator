@@ -2,6 +2,7 @@
 
 import json
 
+from bns.i18n import translate
 from bns.reporting.report import build_html, markdown_to_html
 
 
@@ -51,3 +52,66 @@ def test_report_of_an_invalid_run_says_so_at_the_top(tmp_path):
                                                         "run_id": "r1"}), encoding="utf-8")
     page = build_html(tmp_path, invalid_reason="monument sites")
     assert page.index("INVALID FOR RESEARCH INTERPRETATION") < page.index("<h1>") and "monument sites" in page
+
+
+def _multi_site(tmp_path, variant="synthetic_urban-seed42+fp_3d_globfp"):
+    from bns.analysis import classification as cl
+
+    c = cl.Classification(cl.BASELINE, cl.ESTIMATED, cl.PENDING)
+    (tmp_path / "manifest.json").write_text(json.dumps({
+        "label": c.label, "classification": c.as_dict(), "run_id": "r4", "kind": "multi_site", "overrides": {},
+        "area": {"name": "a", "variant": variant},
+        "profile": {"name": "standard", "cell_size_m": 10, "rays_per_site": 1e9},
+        "radio_parameters": {"tx_power_dbm": {"value": 46.0, "unit": "dBm per sector carrier",
+                                              "sources": ["3GPP-TR38914", "ITU-M2292"]}},
+        "scenarios": [{"id": "nr_3500", "label": "5G NR mid-band", "frequency_hz": 3.5e9, "bandwidth_hz": 1e8,
+                       "status": "assumed", "sources": ["IRQ-CMC-WP"]},
+                      {"id": "c6g_8000.f8000b100", "label": "Candidate 6G upper mid-band", "frequency_hz": 8e9,
+                       "bandwidth_hz": 1e8, "status": "candidate", "custom": True}]}), encoding="utf-8")
+    net = {"coverage_fraction": 0.98765, "rx_power_dbm_median": -54.94, "sinr_db_median": 4.8956, "sinr_db_p5": -1.82,
+           "rate_p5_bps": 291631583.78, "rate_median_bps": 812437349.49, "rate_3gpp_p5_bps": None,
+           "coverage_threshold": -10.0}
+    (tmp_path / "summary.json").write_text(json.dumps({"results": {
+        "nr_3500": {"network": net}, "c6g_8000.f8000b100": {"network": {**net, "coverage_fraction": 1.0}}},
+        "generations": {"5g": {"carriers": ["nr_3500"], "coverage_fraction": 0.98765, "rate_p5_bps": 291631583.78}}}),
+        encoding="utf-8")
+    (tmp_path / "summary.md").write_text("# x\n\n- S1 rooftop on way/1 (roof 23.4 m)\n", encoding="utf-8")
+
+
+def test_statistics_carry_the_recorded_values_and_the_fixed_limitations(tmp_path):
+    _multi_site(tmp_path)
+    page = build_html(tmp_path, references={"3GPP-TR38914": {"title": "TR 38.914 doc", "check": "Read"}})
+    assert "<tr data-carrier='nr_3500'>" in page and "data-key='coverage_fraction' data-value='0.98765'>98.8 %" in page
+    assert "data-key='rate_p5_bps' data-value='291631583.78'>291.6 Mbit/s" in page
+    assert "data-key='rate_3gpp_p5_bps' data-value=''>—" in page                 # not recorded: never filled
+    assert "Candidate 6G upper mid-band *" in page and "custom carrier" in page
+    assert "<tr data-generation='5g'>" in page
+    assert "<td class='ltr'>dBm per sector carrier</td><td class='ltr'>3GPP-TR38914, ITU-M2292</td>" in page
+    assert "<tr data-ref='3GPP-TR38914'>" in page and "TR 38.914 doc" in page and "not in the source registry" in page
+    for key in ("simulation", "heights", "candidate_6g", "band_3500"):           # P16, the fixed section
+        assert " ".join(translate("en", f"limitations.general.{key}").split()) in page
+    assert page.rindex("<h2>") == page.index("<h2>Scientific limitations</h2>")  # limitations stay last
+    assert "roof 23.4 m" in page and "data-gba" not in page
+
+
+def test_runs_on_globalbuildingatlas_heights_leave_their_notes_out(tmp_path):
+    _multi_site(tmp_path, variant="osm+gba")
+    for lang in ("en", "ar"):
+        page = build_html(tmp_path, lang=lang)
+        assert "data-gba='1'" in page and "CC BY-NC 4.0" in page
+        assert "roof 23.4 m" not in page and "way/1" not in page
+
+
+def test_site_plan_reports_list_the_selection_with_its_recorded_stop_reason(tmp_path):
+    (tmp_path / "manifest.json").write_text(json.dumps({
+        "run_id": "p", "kind": "site_plan", "area": {}, "profile": {},
+        "scenarios": [{"id": "nr_3500", "label": "5G NR mid-band", "frequency_hz": 3.5e9, "bandwidth_hz": 1e8,
+                       "status": "assumed"}]}), encoding="utf-8")
+    (tmp_path / "summary.json").write_text(json.dumps({"results": {"nr_3500": {
+        "selected": ["site-003", "site-001"], "sites": 2, "coverage_after": [0.9, 0.97],
+        "stopped_because": "target reached",
+        "uncovered_outdoor_cells": 12, "site_density_per_km2": 2.0, "final": {"coverage_fraction": 0.97}}}}),
+        encoding="utf-8")
+    page = build_html(tmp_path, lang="ar")
+    assert "<tr data-plan='nr_3500'>" in page and "site-003, site-001" in page
+    assert "data-key='coverage_after' data-value='0.97'>97.0 %" in page and "target reached" not in page

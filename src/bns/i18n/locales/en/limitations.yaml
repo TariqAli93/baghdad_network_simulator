@@ -7,6 +7,12 @@ deviations: "differs from the research baseline: {items}"
 validation_pending: validation pending (final-scene convergence, MATLAB comparison)
 dataset_note: "{text}"
 general:
+  simulation: >-
+    Every result is a ray-tracing simulation of an assumed network, not a measurement: no field
+    measurement has been made in Baghdad.
+  band_3500: >-
+    The 3.5 GHz band for 5G in Iraq is an assumption: no 5G spectrum had been assigned there as of
+    November 2026.
   heights: >-
     Building heights: real footprints and coordinates; heights are documented only for a few
     buildings. Runs on the Synthetic Urban Model use estimated heights (modelling assumptions,

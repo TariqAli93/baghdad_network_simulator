@@ -1,20 +1,11 @@
 <script setup lang="ts">
 /**
  * Reports & Export (screen 7): the real printable report of a saved run (bns.reporting.report.build_html, served by
- * /runs/{id}/report and framed from the same origin), its classification and scientific limitations up front, and
- * the export formats. In the prototype only the printable HTML opens; the other formats arrive in phase 4.
+ * /runs/{id}/report and framed from the same origin), its classification and scientific limitations up front, the
+ * exports (ExportPanel: report file, ZIP, CSV/JSON, GeoJSON, GeoTIFF, figures, recorded files) and the parameters
+ * with their sources (ParametersSection, P17).
  */
-import {
-  Archive,
-  Braces,
-  ExternalLink,
-  FileDown,
-  FileSpreadsheet,
-  Globe,
-  Grid3x3,
-  Image,
-  TriangleAlert,
-} from '@lucide/vue'
+import { ExternalLink, TriangleAlert } from '@lucide/vue'
 import { computed, onActivated, onDeactivated, onMounted, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -25,7 +16,9 @@ import ToolbarSelect from '@/components/ToolbarSelect.vue'
 import WorkspaceLayout from '@/components/WorkspaceLayout.vue'
 import { provideCommands } from '@/composables/commands'
 import { classKind, reportableRuns, stamp } from '@/features/analysis/runs'
+import ExportPanel from '@/features/reports/ExportPanel.vue'
 import { readOutline, reportUrl, scrollToSection, type ReportOutline } from '@/features/reports/outline'
+import ParametersSection from '@/features/reports/ParametersSection.vue'
 import { useUiStore } from '@/stores/ui'
 import '@/features/analysis/sheet.css'
 
@@ -106,17 +99,9 @@ function goTo(index: number): void {
   if (doc) scrollToSection(doc, index)
 }
 
-// ------------------------------------------------------------------ informational section list and exports
-const SECTIONS = ['configuration', 'provenance', 'radio', 'statistics', 'plans', 'validation', 'limitations'] as const
-const EXPORTS = [
-  { id: 'pdf', icon: FileDown },
-  { id: 'csv', icon: FileSpreadsheet },
-  { id: 'json', icon: Braces },
-  { id: 'geojson', icon: Globe },
-  { id: 'geotiff', icon: Grid3x3 },
-  { id: 'figures', icon: Image },
-  { id: 'zip', icon: Archive },
-] as const
+// ------------------------------------------------------------------ the report's sections (all of them, always)
+const SECTIONS = ['configuration', 'provenance', 'radio', 'statistics', 'generations', 'plans', 'validation', 'notes', 'figures', 'sources', 'limitations'] as const
+const view = ref<'preview' | 'parameters'>('preview')
 const gba = computed(() => (item.value?.variant ?? '').toLowerCase().includes('gba'))
 const listError = computed(() => {
   const e = runs.error.value
@@ -196,7 +181,7 @@ provideCommands(() => (active.value && url.value ? [{ id: 'reports-open', label:
             <p class="tw:px-4 tw:pt-2 tw:text-2xs tw:text-ink-3">{{ t('reports.limitations.source') }}</p>
           </section>
 
-          <!-- sections (informational in the prototype) -->
+          <!-- sections: every report holds each section the run has data for -->
           <section class="tw:border-b tw:border-line tw:pb-3" aria-labelledby="rep-sections">
             <h2 id="rep-sections" class="an-sect">{{ t('reports.sections.title') }}</h2>
             <ul class="tw:list-none tw:grid tw:gap-0.5 tw:px-4">
@@ -218,32 +203,25 @@ provideCommands(() => (active.value && url.value ? [{ id: 'reports-open', label:
             </template>
           </section>
 
-          <!-- exports -->
-          <section class="tw:pb-4" aria-labelledby="rep-export">
-            <h2 id="rep-export" class="an-sect">{{ t('reports.export.title') }}</h2>
-            <div class="tw:grid tw:gap-1 tw:px-4">
-              <v-btn variant="outlined" class="exp" :prepend-icon="ExternalLink" :disabled="!url" @click="openPrintable">{{ t('reports.export.open') }}</v-btn>
-              <v-tooltip v-for="e in EXPORTS" :key="e.id" :text="t('common.comingInPhase', { phase: 4 })" location="end">
-                <template #activator="{ props: tip }">
-                  <span v-bind="tip" class="tw:block"><v-btn variant="text" class="exp tw:w-full" :prepend-icon="e.icon" disabled>{{ t(`reports.export.${e.id}`) }}</v-btn></span>
-                </template>
-              </v-tooltip>
-            </div>
-            <p class="tw:px-4 tw:pt-2 tw:text-2xs tw:text-ink-3">{{ t('reports.export.note') }}</p>
-          </section>
+          <!-- exports: every file built by the backend from the run's records -->
+          <ExportPanel v-if="runId" :run-id="runId" :lang="lang" />
         </div>
       </template>
 
-      <!-- live preview of the real printable report -->
+      <!-- live preview of the real printable report, or the parameters with their sources -->
       <div class="tw:flex tw:h-full tw:min-h-0 tw:flex-col tw:bg-surface-sunken">
         <div class="tw:flex tw:h-9 tw:shrink-0 tw:items-center tw:gap-3 tw:border-b tw:border-line tw:bg-surface tw:px-3 tw:text-2xs tw:text-ink-3">
-          <span class="tw:font-semibold tw:text-ink-2">{{ t('reports.preview.title') }}</span>
+          <v-btn-toggle v-model="view" mandatory density="compact" :aria-label="t('reports.view')">
+            <v-btn value="preview" height="26" class="tw:text-2xs" data-testid="view-preview">{{ t('reports.preview.title') }}</v-btn>
+            <v-btn value="parameters" height="26" class="tw:text-2xs" data-testid="view-parameters">{{ t('reports.params.title') }}</v-btn>
+          </v-btn-toggle>
           <span>{{ lang === 'ar' ? 'العربية' : 'English' }}</span>
           <bdi dir="ltr" class="mono tw:min-w-0 tw:truncate" :title="runId ?? ''">{{ runId }}</bdi>
           <span class="tw:flex-1" />
           <span v-if="state === 'loading'" role="status">{{ t('reports.preview.loading') }}</span>
         </div>
-        <div class="tw:relative tw:min-h-0 tw:flex-1">
+        <ParametersSection v-if="view === 'parameters'" class="tw:min-h-0 tw:flex-1" />
+        <div v-show="view === 'preview'" class="tw:relative tw:min-h-0 tw:flex-1">
           <iframe
             v-if="url"
             :key="`${url}#${reloads}`"

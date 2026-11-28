@@ -1,0 +1,2000 @@
+{
+  "check": "phase 4 reports and exports against the runs' own files",
+  "recorded_utc": "2026-11-28T11:21:59+00:00",
+  "commit": "861c6d4",
+  "working_tree": "uncommitted changes of the Phase 4 reports-and-export work",
+  "python": "3.13.9",
+  "platform": "Windows-11-10.0.26300-SP0",
+  "runs_listed": 47,
+  "verdict": {
+    "geotiff": true,
+    "zip_csv": true,
+    "gba": true,
+    "report_numbers": true
+  },
+  "geotiff": {
+    "grids": [
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-standard-1sites-ws-20261127T162816Z",
+        "carrier": "lte_1800",
+        "layer": "sinr_db",
+        "shape": [
+          100,
+          100
+        ],
+        "masked": true,
+        "api_sha256": "d4acaa732b97239156bb3f33a5db1c794d7eef88dec8196e5d11e9b675140d6d",
+        "geotiff_sha256": "43518bd14da3954143f68a7e425debf8e8f91f2472bb7c819bc84dbc87199d82",
+        "geotiff_bytes": 41368,
+        "pillow_bits_identical": true,
+        "bns_reader_bits_identical": true,
+        "nan_cells": 6174,
+        "neg_inf_cells": 0,
+        "tie_point": [
+          0.0,
+          99.0,
+          0.0,
+          -495.0,
+          -495.0,
+          0.0
+        ],
+        "pixel_scale": [
+          10.0,
+          10.0,
+          0.0
+        ],
+        "grid_x0_y0_cell": [
+          -495.0,
+          -495.0,
+          10.0
+        ],
+        "tie_point_equal": true,
+        "pixel_scale_equal": true,
+        "geokeys": {
+          "model_type": 1,
+          "raster_type": 2,
+          "projected_cs": 32767,
+          "coord_trans": 1,
+          "nat_origin_lat": 33.328,
+          "nat_origin_lon": 44.4085,
+          "scale": 1.0,
+          "false_easting": 0.0,
+          "false_northing": 0.0,
+          "geographic": 4326
+        },
+        "grid_proj": "+proj=tmerc +lat_0=33.328 +lon_0=44.4085 +k=1 +x_0=0 +y_0=0 +datum=WGS84 +units=m +no_defs",
+        "projection_equal": true,
+        "origin_equal_area_centre": true
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-standard-1sites-ws-20261127T162816Z",
+        "carrier": "nr_3500",
+        "layer": "sinr_db",
+        "shape": [
+          100,
+          100
+        ],
+        "masked": true,
+        "api_sha256": "122b4afb6f27f125851256fa210e22eb84d7b1a8207914b436f3860dbc65bf91",
+        "geotiff_sha256": "991d89ab2b1bae0fb4a612b52a3daf4121630a08cf2197afc4c7ccc514e265a2",
+        "geotiff_bytes": 41368,
+        "pillow_bits_identical": true,
+        "bns_reader_bits_identical": true,
+        "nan_cells": 6174,
+        "neg_inf_cells": 0,
+        "tie_point": [
+          0.0,
+          99.0,
+          0.0,
+          -495.0,
+          -495.0,
+          0.0
+        ],
+        "pixel_scale": [
+          10.0,
+          10.0,
+          0.0
+        ],
+        "grid_x0_y0_cell": [
+          -495.0,
+          -495.0,
+          10.0
+        ],
+        "tie_point_equal": true,
+        "pixel_scale_equal": true,
+        "geokeys": {
+          "model_type": 1,
+          "raster_type": 2,
+          "projected_cs": 32767,
+          "coord_trans": 1,
+          "nat_origin_lat": 33.328,
+          "nat_origin_lon": 44.4085,
+          "scale": 1.0,
+          "false_easting": 0.0,
+          "false_northing": 0.0,
+          "geographic": 4326
+        },
+        "grid_proj": "+proj=tmerc +lat_0=33.328 +lon_0=44.4085 +k=1 +x_0=0 +y_0=0 +datum=WGS84 +units=m +no_defs",
+        "projection_equal": true,
+        "origin_equal_area_centre": true
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-standard-1sites-ws-20261127T162816Z",
+        "carrier": "c6g_8000",
+        "layer": "sinr_db",
+        "shape": [
+          100,
+          100
+        ],
+        "masked": true,
+        "api_sha256": "17b89658a1c699842df4ec22c0d3740c13a5c2e83eec6bf57546d139063ba24f",
+        "geotiff_sha256": "c353d77e278678e159e141a78620dfc46b3789f79bb66861060c6071d457a806",
+        "geotiff_bytes": 41368,
+        "pillow_bits_identical": true,
+        "bns_reader_bits_identical": true,
+        "nan_cells": 6174,
+        "neg_inf_cells": 0,
+        "tie_point": [
+          0.0,
+          99.0,
+          0.0,
+          -495.0,
+          -495.0,
+          0.0
+        ],
+        "pixel_scale": [
+          10.0,
+          10.0,
+          0.0
+        ],
+        "grid_x0_y0_cell": [
+          -495.0,
+          -495.0,
+          10.0
+        ],
+        "tie_point_equal": true,
+        "pixel_scale_equal": true,
+        "geokeys": {
+          "model_type": 1,
+          "raster_type": 2,
+          "projected_cs": 32767,
+          "coord_trans": 1,
+          "nat_origin_lat": 33.328,
+          "nat_origin_lon": 44.4085,
+          "scale": 1.0,
+          "false_easting": 0.0,
+          "false_northing": 0.0,
+          "geographic": 4326
+        },
+        "grid_proj": "+proj=tmerc +lat_0=33.328 +lon_0=44.4085 +k=1 +x_0=0 +y_0=0 +datum=WGS84 +units=m +no_defs",
+        "projection_equal": true,
+        "origin_equal_area_centre": true
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-standard-1sites-ws-20261127T162816Z",
+        "carrier": "c6g_15000",
+        "layer": "sinr_db",
+        "shape": [
+          100,
+          100
+        ],
+        "masked": true,
+        "api_sha256": "00aa6967edd1f5b3f8acabbc48895adb1a611d695248b63f79aeec032016440e",
+        "geotiff_sha256": "91dc62aabb7650a89f43589de357764e69aee1d929221e0cd9d9af33ee86798d",
+        "geotiff_bytes": 41376,
+        "pillow_bits_identical": true,
+        "bns_reader_bits_identical": true,
+        "nan_cells": 6174,
+        "neg_inf_cells": 0,
+        "tie_point": [
+          0.0,
+          99.0,
+          0.0,
+          -495.0,
+          -495.0,
+          0.0
+        ],
+        "pixel_scale": [
+          10.0,
+          10.0,
+          0.0
+        ],
+        "grid_x0_y0_cell": [
+          -495.0,
+          -495.0,
+          10.0
+        ],
+        "tie_point_equal": true,
+        "pixel_scale_equal": true,
+        "geokeys": {
+          "model_type": 1,
+          "raster_type": 2,
+          "projected_cs": 32767,
+          "coord_trans": 1,
+          "nat_origin_lat": 33.328,
+          "nat_origin_lon": 44.4085,
+          "scale": 1.0,
+          "false_easting": 0.0,
+          "false_northing": 0.0,
+          "geographic": 4326
+        },
+        "grid_proj": "+proj=tmerc +lat_0=33.328 +lon_0=44.4085 +k=1 +x_0=0 +y_0=0 +datum=WGS84 +units=m +no_defs",
+        "projection_equal": true,
+        "origin_equal_area_centre": true
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-standard-1sites-ws-20261127T162816Z",
+        "carrier": "nr_28000",
+        "layer": "sinr_db",
+        "shape": [
+          100,
+          100
+        ],
+        "masked": true,
+        "api_sha256": "53c7521ec32eb9a9d4ff9f63f0f293f0460344798deb0f96f67136e61a69fe84",
+        "geotiff_sha256": "fbbbebc23b86f6a4081b3d094905996c2a4adf1cf9b0e83a2a67c8f944723e28",
+        "geotiff_bytes": 41368,
+        "pillow_bits_identical": true,
+        "bns_reader_bits_identical": true,
+        "nan_cells": 6174,
+        "neg_inf_cells": 0,
+        "tie_point": [
+          0.0,
+          99.0,
+          0.0,
+          -495.0,
+          -495.0,
+          0.0
+        ],
+        "pixel_scale": [
+          10.0,
+          10.0,
+          0.0
+        ],
+        "grid_x0_y0_cell": [
+          -495.0,
+          -495.0,
+          10.0
+        ],
+        "tie_point_equal": true,
+        "pixel_scale_equal": true,
+        "geokeys": {
+          "model_type": 1,
+          "raster_type": 2,
+          "projected_cs": 32767,
+          "coord_trans": 1,
+          "nat_origin_lat": 33.328,
+          "nat_origin_lon": 44.4085,
+          "scale": 1.0,
+          "false_easting": 0.0,
+          "false_northing": 0.0,
+          "geographic": 4326
+        },
+        "grid_proj": "+proj=tmerc +lat_0=33.328 +lon_0=44.4085 +k=1 +x_0=0 +y_0=0 +datum=WGS84 +units=m +no_defs",
+        "projection_equal": true,
+        "origin_equal_area_centre": true
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-4sites-ws-20261127T205522Z",
+        "carrier": "lte_1800",
+        "layer": "sinr_db",
+        "shape": [
+          40,
+          40
+        ],
+        "masked": true,
+        "api_sha256": "0686acf6fc6db36ad2356c56dbba93b6e1614445b56b87526b6228dd69b574f7",
+        "geotiff_sha256": "7fb5cbb797eea7fb366bbdbb1f395ed87dda25a36e71a7c9f26f1c7e05efcc40",
+        "geotiff_bytes": 7752,
+        "pillow_bits_identical": true,
+        "bns_reader_bits_identical": true,
+        "nan_cells": 1195,
+        "neg_inf_cells": 0,
+        "tie_point": [
+          0.0,
+          39.0,
+          0.0,
+          -487.5,
+          -487.5,
+          0.0
+        ],
+        "pixel_scale": [
+          25.0,
+          25.0,
+          0.0
+        ],
+        "grid_x0_y0_cell": [
+          -487.5,
+          -487.5,
+          25.0
+        ],
+        "tie_point_equal": true,
+        "pixel_scale_equal": true,
+        "geokeys": {
+          "model_type": 1,
+          "raster_type": 2,
+          "projected_cs": 32767,
+          "coord_trans": 1,
+          "nat_origin_lat": 33.328,
+          "nat_origin_lon": 44.4085,
+          "scale": 1.0,
+          "false_easting": 0.0,
+          "false_northing": 0.0,
+          "geographic": 4326
+        },
+        "grid_proj": "+proj=tmerc +lat_0=33.328 +lon_0=44.4085 +k=1 +x_0=0 +y_0=0 +datum=WGS84 +units=m +no_defs",
+        "projection_equal": true,
+        "origin_equal_area_centre": true
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-4sites-ws-20261127T205522Z",
+        "carrier": "nr_3500",
+        "layer": "sinr_db",
+        "shape": [
+          40,
+          40
+        ],
+        "masked": true,
+        "api_sha256": "1f27202d0f770df58379ce3000f40bba17910da8e48b757945dbcafd0d77c0c6",
+        "geotiff_sha256": "b247d1e476b1635d9b51a8089f685cae06dcc355420206ceaf623d3ebc92e53b",
+        "geotiff_bytes": 7744,
+        "pillow_bits_identical": true,
+        "bns_reader_bits_identical": true,
+        "nan_cells": 1195,
+        "neg_inf_cells": 0,
+        "tie_point": [
+          0.0,
+          39.0,
+          0.0,
+          -487.5,
+          -487.5,
+          0.0
+        ],
+        "pixel_scale": [
+          25.0,
+          25.0,
+          0.0
+        ],
+        "grid_x0_y0_cell": [
+          -487.5,
+          -487.5,
+          25.0
+        ],
+        "tie_point_equal": true,
+        "pixel_scale_equal": true,
+        "geokeys": {
+          "model_type": 1,
+          "raster_type": 2,
+          "projected_cs": 32767,
+          "coord_trans": 1,
+          "nat_origin_lat": 33.328,
+          "nat_origin_lon": 44.4085,
+          "scale": 1.0,
+          "false_easting": 0.0,
+          "false_northing": 0.0,
+          "geographic": 4326
+        },
+        "grid_proj": "+proj=tmerc +lat_0=33.328 +lon_0=44.4085 +k=1 +x_0=0 +y_0=0 +datum=WGS84 +units=m +no_defs",
+        "projection_equal": true,
+        "origin_equal_area_centre": true
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-4sites-ws-20261127T205522Z",
+        "carrier": "c6g_8000",
+        "layer": "sinr_db",
+        "shape": [
+          40,
+          40
+        ],
+        "masked": true,
+        "api_sha256": "fd88ad221a7e407bfa8e287b9c20c9ec7c1b37869b531c10f7c2e34445c3f0a2",
+        "geotiff_sha256": "3c20c0f428eecea429f6a7f4ca8810b43d6c935e2a3be68ffef9d1c9df7845c3",
+        "geotiff_bytes": 7752,
+        "pillow_bits_identical": true,
+        "bns_reader_bits_identical": true,
+        "nan_cells": 1195,
+        "neg_inf_cells": 0,
+        "tie_point": [
+          0.0,
+          39.0,
+          0.0,
+          -487.5,
+          -487.5,
+          0.0
+        ],
+        "pixel_scale": [
+          25.0,
+          25.0,
+          0.0
+        ],
+        "grid_x0_y0_cell": [
+          -487.5,
+          -487.5,
+          25.0
+        ],
+        "tie_point_equal": true,
+        "pixel_scale_equal": true,
+        "geokeys": {
+          "model_type": 1,
+          "raster_type": 2,
+          "projected_cs": 32767,
+          "coord_trans": 1,
+          "nat_origin_lat": 33.328,
+          "nat_origin_lon": 44.4085,
+          "scale": 1.0,
+          "false_easting": 0.0,
+          "false_northing": 0.0,
+          "geographic": 4326
+        },
+        "grid_proj": "+proj=tmerc +lat_0=33.328 +lon_0=44.4085 +k=1 +x_0=0 +y_0=0 +datum=WGS84 +units=m +no_defs",
+        "projection_equal": true,
+        "origin_equal_area_centre": true
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-4sites-ws-20261127T205522Z",
+        "carrier": "nr_28000",
+        "layer": "sinr_db",
+        "shape": [
+          40,
+          40
+        ],
+        "masked": true,
+        "api_sha256": "d65cf8ba99f3446dffd0351e5450af45641bb0b62304c800c6c4150cdc3ba0db",
+        "geotiff_sha256": "367eccd52f6d127e4ae1ea7b3cedefe050e482f9c01feffdcba91274a4974298",
+        "geotiff_bytes": 7752,
+        "pillow_bits_identical": true,
+        "bns_reader_bits_identical": true,
+        "nan_cells": 1195,
+        "neg_inf_cells": 0,
+        "tie_point": [
+          0.0,
+          39.0,
+          0.0,
+          -487.5,
+          -487.5,
+          0.0
+        ],
+        "pixel_scale": [
+          25.0,
+          25.0,
+          0.0
+        ],
+        "grid_x0_y0_cell": [
+          -487.5,
+          -487.5,
+          25.0
+        ],
+        "tie_point_equal": true,
+        "pixel_scale_equal": true,
+        "geokeys": {
+          "model_type": 1,
+          "raster_type": 2,
+          "projected_cs": 32767,
+          "coord_trans": 1,
+          "nat_origin_lat": 33.328,
+          "nat_origin_lon": 44.4085,
+          "scale": 1.0,
+          "false_easting": 0.0,
+          "false_northing": 0.0,
+          "geographic": 4326
+        },
+        "grid_proj": "+proj=tmerc +lat_0=33.328 +lon_0=44.4085 +k=1 +x_0=0 +y_0=0 +datum=WGS84 +units=m +no_defs",
+        "projection_equal": true,
+        "origin_equal_area_centre": true
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-4sites-ws-20261127T205522Z",
+        "carrier": "nr_3500.f3550b100",
+        "layer": "sinr_db",
+        "shape": [
+          40,
+          40
+        ],
+        "masked": true,
+        "api_sha256": "50b8978effca7cf0136746c47807e5bd258635edcd29e3b5ba1892536851122f",
+        "geotiff_sha256": "b8a9381e0a4080d6111f6808ad59937670bbd3367a2ffcb735ce7631eb59dcce",
+        "geotiff_bytes": 7760,
+        "pillow_bits_identical": true,
+        "bns_reader_bits_identical": true,
+        "nan_cells": 1195,
+        "neg_inf_cells": 0,
+        "tie_point": [
+          0.0,
+          39.0,
+          0.0,
+          -487.5,
+          -487.5,
+          0.0
+        ],
+        "pixel_scale": [
+          25.0,
+          25.0,
+          0.0
+        ],
+        "grid_x0_y0_cell": [
+          -487.5,
+          -487.5,
+          25.0
+        ],
+        "tie_point_equal": true,
+        "pixel_scale_equal": true,
+        "geokeys": {
+          "model_type": 1,
+          "raster_type": 2,
+          "projected_cs": 32767,
+          "coord_trans": 1,
+          "nat_origin_lat": 33.328,
+          "nat_origin_lon": 44.4085,
+          "scale": 1.0,
+          "false_easting": 0.0,
+          "false_northing": 0.0,
+          "geographic": 4326
+        },
+        "grid_proj": "+proj=tmerc +lat_0=33.328 +lon_0=44.4085 +k=1 +x_0=0 +y_0=0 +datum=WGS84 +units=m +no_defs",
+        "projection_equal": true,
+        "origin_equal_area_centre": true
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-4sites-ws-20261127T205522Z",
+        "carrier": "generation_4g",
+        "layer": "sinr_db",
+        "shape": [
+          40,
+          40
+        ],
+        "masked": true,
+        "api_sha256": "0686acf6fc6db36ad2356c56dbba93b6e1614445b56b87526b6228dd69b574f7",
+        "geotiff_sha256": "658ad9e342f7a221a16a957a17a2292b9645ec18acffd173d9bfd2662de2dd28",
+        "geotiff_bytes": 7752,
+        "pillow_bits_identical": true,
+        "bns_reader_bits_identical": true,
+        "nan_cells": 1195,
+        "neg_inf_cells": 0,
+        "tie_point": [
+          0.0,
+          39.0,
+          0.0,
+          -487.5,
+          -487.5,
+          0.0
+        ],
+        "pixel_scale": [
+          25.0,
+          25.0,
+          0.0
+        ],
+        "grid_x0_y0_cell": [
+          -487.5,
+          -487.5,
+          25.0
+        ],
+        "tie_point_equal": true,
+        "pixel_scale_equal": true,
+        "geokeys": {
+          "model_type": 1,
+          "raster_type": 2,
+          "projected_cs": 32767,
+          "coord_trans": 1,
+          "nat_origin_lat": 33.328,
+          "nat_origin_lon": 44.4085,
+          "scale": 1.0,
+          "false_easting": 0.0,
+          "false_northing": 0.0,
+          "geographic": 4326
+        },
+        "grid_proj": "+proj=tmerc +lat_0=33.328 +lon_0=44.4085 +k=1 +x_0=0 +y_0=0 +datum=WGS84 +units=m +no_defs",
+        "projection_equal": true,
+        "origin_equal_area_centre": true
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-4sites-ws-20261127T205522Z",
+        "carrier": "generation_5g",
+        "layer": "sinr_db",
+        "shape": [
+          40,
+          40
+        ],
+        "masked": true,
+        "api_sha256": "20d51f3be9486485ae048756e446ea1baffa5a7e5ec28a55cf232f3616c9fcad",
+        "geotiff_sha256": "cb2d2f3c07529b9d2b5f3ba1faf1e9c3ba2502955c9289d19e65ccd75c82eb9b",
+        "geotiff_bytes": 7752,
+        "pillow_bits_identical": true,
+        "bns_reader_bits_identical": true,
+        "nan_cells": 1195,
+        "neg_inf_cells": 0,
+        "tie_point": [
+          0.0,
+          39.0,
+          0.0,
+          -487.5,
+          -487.5,
+          0.0
+        ],
+        "pixel_scale": [
+          25.0,
+          25.0,
+          0.0
+        ],
+        "grid_x0_y0_cell": [
+          -487.5,
+          -487.5,
+          25.0
+        ],
+        "tie_point_equal": true,
+        "pixel_scale_equal": true,
+        "geokeys": {
+          "model_type": 1,
+          "raster_type": 2,
+          "projected_cs": 32767,
+          "coord_trans": 1,
+          "nat_origin_lat": 33.328,
+          "nat_origin_lon": 44.4085,
+          "scale": 1.0,
+          "false_easting": 0.0,
+          "false_northing": 0.0,
+          "geographic": 4326
+        },
+        "grid_proj": "+proj=tmerc +lat_0=33.328 +lon_0=44.4085 +k=1 +x_0=0 +y_0=0 +datum=WGS84 +units=m +no_defs",
+        "projection_equal": true,
+        "origin_equal_area_centre": true
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-4sites-ws-20261127T205522Z",
+        "carrier": "generation_6g",
+        "layer": "sinr_db",
+        "shape": [
+          40,
+          40
+        ],
+        "masked": true,
+        "api_sha256": "fd88ad221a7e407bfa8e287b9c20c9ec7c1b37869b531c10f7c2e34445c3f0a2",
+        "geotiff_sha256": "50ed19bf0eaa3669eef3595639be0008491e8192abbf96516c3f38be618f6424",
+        "geotiff_bytes": 7752,
+        "pillow_bits_identical": true,
+        "bns_reader_bits_identical": true,
+        "nan_cells": 1195,
+        "neg_inf_cells": 0,
+        "tie_point": [
+          0.0,
+          39.0,
+          0.0,
+          -487.5,
+          -487.5,
+          0.0
+        ],
+        "pixel_scale": [
+          25.0,
+          25.0,
+          0.0
+        ],
+        "grid_x0_y0_cell": [
+          -487.5,
+          -487.5,
+          25.0
+        ],
+        "tie_point_equal": true,
+        "pixel_scale_equal": true,
+        "geokeys": {
+          "model_type": 1,
+          "raster_type": 2,
+          "projected_cs": 32767,
+          "coord_trans": 1,
+          "nat_origin_lat": 33.328,
+          "nat_origin_lon": 44.4085,
+          "scale": 1.0,
+          "false_easting": 0.0,
+          "false_northing": 0.0,
+          "geographic": 4326
+        },
+        "grid_proj": "+proj=tmerc +lat_0=33.328 +lon_0=44.4085 +k=1 +x_0=0 +y_0=0 +datum=WGS84 +units=m +no_defs",
+        "projection_equal": true,
+        "origin_equal_area_centre": true
+      }
+    ],
+    "all_pass": true,
+    "checked": 13,
+    "reader": "Pillow (pixels and tags, independent of the writer) and bns.reporting.geotiff.read_geotiff; projection compared with pyproj CRS.equals"
+  },
+  "zip_csv": {
+    "runs": [
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T054056Z",
+        "zip_entries": 9,
+        "files_identical": true,
+        "names_equal": true,
+        "checksums_equal": true,
+        "cell_csvs": 1,
+        "cell_csvs_identical": true,
+        "statistics_rows": 2,
+        "statistics_values_compared": 14,
+        "statistics_mismatches": [],
+        "classification_line": true
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T054042Z",
+        "zip_entries": 9,
+        "files_identical": true,
+        "names_equal": true,
+        "checksums_equal": true,
+        "cell_csvs": 1,
+        "cell_csvs_identical": true,
+        "statistics_rows": 2,
+        "statistics_values_compared": 14,
+        "statistics_mismatches": [],
+        "classification_line": true
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T053744Z",
+        "zip_entries": 9,
+        "files_identical": true,
+        "names_equal": true,
+        "checksums_equal": true,
+        "cell_csvs": 1,
+        "cell_csvs_identical": true,
+        "statistics_rows": 2,
+        "statistics_values_compared": 14,
+        "statistics_mismatches": [],
+        "classification_line": true
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T053533Z",
+        "zip_entries": 9,
+        "files_identical": true,
+        "names_equal": true,
+        "checksums_equal": true,
+        "cell_csvs": 1,
+        "cell_csvs_identical": true,
+        "statistics_rows": 2,
+        "statistics_values_compared": 14,
+        "statistics_mismatches": [],
+        "classification_line": true
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T053525Z",
+        "zip_entries": 9,
+        "files_identical": true,
+        "names_equal": true,
+        "checksums_equal": true,
+        "cell_csvs": 1,
+        "cell_csvs_identical": true,
+        "statistics_rows": 2,
+        "statistics_values_compared": 14,
+        "statistics_mismatches": [],
+        "classification_line": true
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T052814Z",
+        "zip_entries": 9,
+        "files_identical": true,
+        "names_equal": true,
+        "checksums_equal": true,
+        "cell_csvs": 1,
+        "cell_csvs_identical": true,
+        "statistics_rows": 2,
+        "statistics_values_compared": 14,
+        "statistics_mismatches": [],
+        "classification_line": true
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T052610Z",
+        "zip_entries": 9,
+        "files_identical": true,
+        "names_equal": true,
+        "checksums_equal": true,
+        "cell_csvs": 1,
+        "cell_csvs_identical": true,
+        "statistics_rows": 2,
+        "statistics_values_compared": 14,
+        "statistics_mismatches": [],
+        "classification_line": true
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T052539Z",
+        "zip_entries": 9,
+        "files_identical": true,
+        "names_equal": true,
+        "checksums_equal": true,
+        "cell_csvs": 1,
+        "cell_csvs_identical": true,
+        "statistics_rows": 2,
+        "statistics_values_compared": 14,
+        "statistics_mismatches": [],
+        "classification_line": true
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T031824Z",
+        "zip_entries": 9,
+        "files_identical": true,
+        "names_equal": true,
+        "checksums_equal": true,
+        "cell_csvs": 1,
+        "cell_csvs_identical": true,
+        "statistics_rows": 2,
+        "statistics_values_compared": 14,
+        "statistics_mismatches": [],
+        "classification_line": true
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T025131Z",
+        "zip_entries": 9,
+        "files_identical": true,
+        "names_equal": true,
+        "checksums_equal": true,
+        "cell_csvs": 1,
+        "cell_csvs_identical": true,
+        "statistics_rows": 2,
+        "statistics_values_compared": 14,
+        "statistics_mismatches": [],
+        "classification_line": true
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T024928Z",
+        "zip_entries": 9,
+        "files_identical": true,
+        "names_equal": true,
+        "checksums_equal": true,
+        "cell_csvs": 1,
+        "cell_csvs_identical": true,
+        "statistics_rows": 2,
+        "statistics_values_compared": 14,
+        "statistics_mismatches": [],
+        "classification_line": true
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T024818Z",
+        "zip_entries": 10,
+        "files_identical": true,
+        "names_equal": true,
+        "checksums_equal": true,
+        "cell_csvs": 2,
+        "cell_csvs_identical": true,
+        "statistics_rows": 4,
+        "statistics_values_compared": 28,
+        "statistics_mismatches": [],
+        "classification_line": true
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T024708Z",
+        "zip_entries": 9,
+        "files_identical": true,
+        "names_equal": true,
+        "checksums_equal": true,
+        "cell_csvs": 1,
+        "cell_csvs_identical": true,
+        "statistics_rows": 2,
+        "statistics_values_compared": 14,
+        "statistics_mismatches": [],
+        "classification_line": true
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T024429Z",
+        "zip_entries": 9,
+        "files_identical": true,
+        "names_equal": true,
+        "checksums_equal": true,
+        "cell_csvs": 1,
+        "cell_csvs_identical": true,
+        "statistics_rows": 2,
+        "statistics_values_compared": 14,
+        "statistics_mismatches": [],
+        "classification_line": true
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T024031Z",
+        "zip_entries": 9,
+        "files_identical": true,
+        "names_equal": true,
+        "checksums_equal": true,
+        "cell_csvs": 1,
+        "cell_csvs_identical": true,
+        "statistics_rows": 2,
+        "statistics_values_compared": 14,
+        "statistics_mismatches": [],
+        "classification_line": true
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T023905Z",
+        "zip_entries": 9,
+        "files_identical": true,
+        "names_equal": true,
+        "checksums_equal": true,
+        "cell_csvs": 1,
+        "cell_csvs_identical": true,
+        "statistics_rows": 2,
+        "statistics_values_compared": 14,
+        "statistics_mismatches": [],
+        "classification_line": true
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T023757Z",
+        "zip_entries": 10,
+        "files_identical": true,
+        "names_equal": true,
+        "checksums_equal": true,
+        "cell_csvs": 2,
+        "cell_csvs_identical": true,
+        "statistics_rows": 4,
+        "statistics_values_compared": 28,
+        "statistics_mismatches": [],
+        "classification_line": true
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T023610Z",
+        "zip_entries": 9,
+        "files_identical": true,
+        "names_equal": true,
+        "checksums_equal": true,
+        "cell_csvs": 1,
+        "cell_csvs_identical": true,
+        "statistics_rows": 2,
+        "statistics_values_compared": 14,
+        "statistics_mismatches": [],
+        "classification_line": true
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261127T230617Z",
+        "zip_entries": 9,
+        "files_identical": true,
+        "names_equal": true,
+        "checksums_equal": true,
+        "cell_csvs": 1,
+        "cell_csvs_identical": true,
+        "statistics_rows": 2,
+        "statistics_values_compared": 14,
+        "statistics_mismatches": [],
+        "classification_line": true
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261127T230616Z",
+        "zip_entries": 9,
+        "files_identical": true,
+        "names_equal": true,
+        "checksums_equal": true,
+        "cell_csvs": 1,
+        "cell_csvs_identical": true,
+        "statistics_rows": 2,
+        "statistics_values_compared": 14,
+        "statistics_mismatches": [],
+        "classification_line": true
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-4sites-ws-20261127T205522Z",
+        "zip_entries": 13,
+        "files_identical": true,
+        "names_equal": true,
+        "checksums_equal": true,
+        "cell_csvs": 5,
+        "cell_csvs_identical": true,
+        "statistics_rows": 8,
+        "statistics_values_compared": 56,
+        "statistics_mismatches": [],
+        "classification_line": true
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-standard-1sites-ws-20261127T162816Z",
+        "zip_entries": 13,
+        "files_identical": true,
+        "names_equal": true,
+        "checksums_equal": true,
+        "cell_csvs": 5,
+        "cell_csvs_identical": true,
+        "statistics_rows": 5,
+        "statistics_values_compared": 35,
+        "statistics_mismatches": [],
+        "classification_line": true
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-standard-1sites-ws-20261127T152310Z",
+        "zip_entries": 9,
+        "files_identical": true,
+        "names_equal": true,
+        "checksums_equal": true,
+        "cell_csvs": 1,
+        "cell_csvs_identical": true,
+        "statistics_rows": 1,
+        "statistics_values_compared": 7,
+        "statistics_mismatches": [],
+        "classification_line": true
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-2sites-ws-20261127T150920Z",
+        "zip_entries": 9,
+        "files_identical": true,
+        "names_equal": true,
+        "checksums_equal": true,
+        "cell_csvs": 1,
+        "cell_csvs_identical": true,
+        "statistics_rows": 1,
+        "statistics_values_compared": 7,
+        "statistics_mismatches": [],
+        "classification_line": true
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-2sites-ws-20261127T150723Z",
+        "zip_entries": 10,
+        "files_identical": true,
+        "names_equal": true,
+        "checksums_equal": true,
+        "cell_csvs": 2,
+        "cell_csvs_identical": true,
+        "statistics_rows": 2,
+        "statistics_values_compared": 14,
+        "statistics_mismatches": [],
+        "classification_line": true
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-standard-2sites-ws-20261127T150254Z",
+        "zip_entries": 9,
+        "files_identical": true,
+        "names_equal": true,
+        "checksums_equal": true,
+        "cell_csvs": 1,
+        "cell_csvs_identical": true,
+        "statistics_rows": 1,
+        "statistics_values_compared": 7,
+        "statistics_mismatches": [],
+        "classification_line": true
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-standard-1sites-20261127T121824Z",
+        "zip_entries": 14,
+        "files_identical": true,
+        "names_equal": true,
+        "checksums_equal": true,
+        "cell_csvs": 5,
+        "cell_csvs_identical": true,
+        "statistics_rows": 5,
+        "statistics_values_compared": 35,
+        "statistics_mismatches": [],
+        "classification_line": true
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-20261127T013103Z",
+        "zip_entries": 14,
+        "files_identical": true,
+        "names_equal": true,
+        "checksums_equal": true,
+        "cell_csvs": 5,
+        "cell_csvs_identical": true,
+        "statistics_rows": 5,
+        "statistics_values_compared": 35,
+        "statistics_mismatches": [],
+        "classification_line": true
+      },
+      {
+        "run_id": "site_plan-tahrir_bab_al_sharqi_study-synthetic_urban_high-seed42+fp_3d_globfp-preview-33cand-gpu-20261127T012932Z",
+        "zip_entries": 13,
+        "files_identical": true,
+        "names_equal": true,
+        "checksums_equal": true,
+        "cell_csvs": 5,
+        "cell_csvs_identical": true,
+        "statistics_rows": 5,
+        "statistics_values_compared": 35,
+        "statistics_mismatches": [],
+        "classification_line": true
+      },
+      {
+        "run_id": "site_plan-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-30cand-gpu-20261127T012216Z",
+        "zip_entries": 13,
+        "files_identical": true,
+        "names_equal": true,
+        "checksums_equal": true,
+        "cell_csvs": 5,
+        "cell_csvs_identical": true,
+        "statistics_rows": 5,
+        "statistics_values_compared": 35,
+        "statistics_mismatches": [],
+        "classification_line": true
+      },
+      {
+        "run_id": "site_plan-tahrir_bab_al_sharqi_study-synthetic_urban_low-seed42+fp_3d_globfp-preview-29cand-gpu-20261127T011533Z",
+        "zip_entries": 13,
+        "files_identical": true,
+        "names_equal": true,
+        "checksums_equal": true,
+        "cell_csvs": 5,
+        "cell_csvs_identical": true,
+        "statistics_rows": 5,
+        "statistics_values_compared": 35,
+        "statistics_mismatches": [],
+        "classification_line": true
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_v2-osm-preview-1sites-20261127T001247Z",
+        "zip_entries": 14,
+        "files_identical": true,
+        "names_equal": true,
+        "checksums_equal": true,
+        "cell_csvs": 5,
+        "cell_csvs_identical": true,
+        "statistics_rows": 5,
+        "statistics_values_compared": 35,
+        "statistics_mismatches": [],
+        "classification_line": true
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-osm+fp_3d_globfp-standard-1sites-20261126T235539Z",
+        "zip_entries": 14,
+        "files_identical": true,
+        "names_equal": true,
+        "checksums_equal": true,
+        "cell_csvs": 5,
+        "cell_csvs_identical": true,
+        "statistics_rows": 5,
+        "statistics_values_compared": 35,
+        "statistics_mismatches": [],
+        "classification_line": true
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-osm+fp_3d_globfp-preview-1sites-20261126T235306Z",
+        "zip_entries": 14,
+        "files_identical": true,
+        "names_equal": true,
+        "checksums_equal": true,
+        "cell_csvs": 5,
+        "cell_csvs_identical": true,
+        "statistics_rows": 5,
+        "statistics_values_compared": 35,
+        "statistics_mismatches": [],
+        "classification_line": true
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_v2-osm-preview-1sites-20261126T235144Z",
+        "zip_entries": 14,
+        "files_identical": true,
+        "names_equal": true,
+        "checksums_equal": true,
+        "cell_csvs": 5,
+        "cell_csvs_identical": true,
+        "statistics_rows": 5,
+        "statistics_values_compared": 35,
+        "statistics_mismatches": [],
+        "classification_line": true
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_v2-osm-preview-1sites-20261126T142806Z",
+        "zip_entries": 16,
+        "files_identical": true,
+        "names_equal": true,
+        "checksums_equal": true,
+        "cell_csvs": 5,
+        "cell_csvs_identical": true,
+        "statistics_rows": 5,
+        "statistics_values_compared": 35,
+        "statistics_mismatches": [],
+        "classification_line": true
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_v2-osm-preview-1sites-20261126T142746Z",
+        "zip_entries": 14,
+        "files_identical": true,
+        "names_equal": true,
+        "checksums_equal": true,
+        "cell_csvs": 5,
+        "cell_csvs_identical": true,
+        "statistics_rows": 5,
+        "statistics_values_compared": 35,
+        "statistics_mismatches": [],
+        "classification_line": true
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_v2-osm-preview-1sites-20261126T113843Z",
+        "zip_entries": 14,
+        "files_identical": true,
+        "names_equal": true,
+        "checksums_equal": true,
+        "cell_csvs": 5,
+        "cell_csvs_identical": true,
+        "statistics_rows": 5,
+        "statistics_values_compared": 35,
+        "statistics_mismatches": [],
+        "classification_line": true
+      },
+      {
+        "run_id": "single_site-tahrir_bab_al_sharqi_v2-osm-standard-20261126T105044Z",
+        "zip_entries": 15,
+        "files_identical": true,
+        "names_equal": true,
+        "checksums_equal": true,
+        "cell_csvs": 0,
+        "cell_csvs_identical": true,
+        "statistics_rows": 5,
+        "statistics_values_compared": 35,
+        "statistics_mismatches": [],
+        "classification_line": true
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-osm+fp_3d_globfp-preview-4sites-20261126T150702Z",
+        "zip_entries": 14,
+        "files_identical": true,
+        "names_equal": true,
+        "checksums_equal": true,
+        "cell_csvs": 5,
+        "cell_csvs_identical": true,
+        "statistics_rows": 5,
+        "statistics_values_compared": 35,
+        "statistics_mismatches": [],
+        "classification_line": true
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_v2-osm-preview-4sites-20261126T121714Z",
+        "zip_entries": 14,
+        "files_identical": true,
+        "names_equal": true,
+        "checksums_equal": true,
+        "cell_csvs": 5,
+        "cell_csvs_identical": true,
+        "statistics_rows": 5,
+        "statistics_values_compared": 35,
+        "statistics_mismatches": [],
+        "classification_line": true
+      },
+      {
+        "run_id": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120705Z",
+        "zip_entries": 13,
+        "files_identical": true,
+        "names_equal": true,
+        "checksums_equal": true,
+        "cell_csvs": 5,
+        "cell_csvs_identical": true,
+        "statistics_rows": 5,
+        "statistics_values_compared": 35,
+        "statistics_mismatches": [],
+        "classification_line": true
+      },
+      {
+        "run_id": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120657Z",
+        "zip_entries": 13,
+        "files_identical": true,
+        "names_equal": true,
+        "checksums_equal": true,
+        "cell_csvs": 5,
+        "cell_csvs_identical": true,
+        "statistics_rows": 5,
+        "statistics_values_compared": 35,
+        "statistics_mismatches": [],
+        "classification_line": true
+      },
+      {
+        "run_id": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120649Z",
+        "zip_entries": 13,
+        "files_identical": true,
+        "names_equal": true,
+        "checksums_equal": true,
+        "cell_csvs": 5,
+        "cell_csvs_identical": true,
+        "statistics_rows": 5,
+        "statistics_values_compared": 35,
+        "statistics_mismatches": [],
+        "classification_line": true
+      },
+      {
+        "run_id": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120641Z",
+        "zip_entries": 13,
+        "files_identical": true,
+        "names_equal": true,
+        "checksums_equal": true,
+        "cell_csvs": 5,
+        "cell_csvs_identical": true,
+        "statistics_rows": 5,
+        "statistics_values_compared": 35,
+        "statistics_mismatches": [],
+        "classification_line": true
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_v2-osm-preview-4sites-20261126T115405Z",
+        "zip_entries": 16,
+        "files_identical": true,
+        "names_equal": true,
+        "checksums_equal": true,
+        "cell_csvs": 5,
+        "cell_csvs_identical": true,
+        "statistics_rows": 5,
+        "statistics_values_compared": 35,
+        "statistics_mismatches": [],
+        "classification_line": true
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_v2-osm-preview-4sites-20261126T113044Z",
+        "zip_entries": 17,
+        "files_identical": true,
+        "names_equal": true,
+        "checksums_equal": true,
+        "cell_csvs": 5,
+        "cell_csvs_identical": true,
+        "statistics_rows": 5,
+        "statistics_values_compared": 35,
+        "statistics_mismatches": [],
+        "classification_line": true
+      }
+    ],
+    "checked": 47,
+    "failing_runs": [],
+    "all_pass": true
+  },
+  "gba": {
+    "method": "Reference: every GlobalBuildingAtlas height held on this computer (data/raw/heights/gba/*.json, outputs/datasets/*/gba_buildings.csv, GBA-sourced heights and alternatives of every scene variant), by building id. Scanned: every file of each run's ZIP (= every exportable recorded file), the station GeoJSON, the statistics CSV and JSON, the Arabic and English reports and the GeoTIFF description. A leak is a GBA building id paired, in the same JSON record (height fields, antenna heights excepted) or text record (a line, table cell, HTML element text or '; ' part; lengths in m), with a value equal to one of its GBA heights at the written precision and not equal to the height of that building in the run's own dataset variant. Mentions count the words GlobalBuildingAtlas / GBA (allowed: licence notices). PNG files are binary renderings of arrays: only their text chunks are scanned (for markers).",
+    "reference_buildings": 646,
+    "reference_values": 1292,
+    "runs_scanned": 47,
+    "text_files_scanned": 670,
+    "binary_files_scanned": 152,
+    "bytes_scanned": 76146121,
+    "gba_derived_runs": 0,
+    "leaks": [],
+    "leak_count": 0,
+    "gba_mentions": 0,
+    "runs": [
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T054056Z",
+        "gba_derived": false,
+        "exports_scanned": 15,
+        "leaks": 0,
+        "gba_mentions": 0
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T054042Z",
+        "gba_derived": false,
+        "exports_scanned": 15,
+        "leaks": 0,
+        "gba_mentions": 0
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T053744Z",
+        "gba_derived": false,
+        "exports_scanned": 15,
+        "leaks": 0,
+        "gba_mentions": 0
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T053533Z",
+        "gba_derived": false,
+        "exports_scanned": 15,
+        "leaks": 0,
+        "gba_mentions": 0
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T053525Z",
+        "gba_derived": false,
+        "exports_scanned": 15,
+        "leaks": 0,
+        "gba_mentions": 0
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T052814Z",
+        "gba_derived": false,
+        "exports_scanned": 15,
+        "leaks": 0,
+        "gba_mentions": 0
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T052610Z",
+        "gba_derived": false,
+        "exports_scanned": 15,
+        "leaks": 0,
+        "gba_mentions": 0
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T052539Z",
+        "gba_derived": false,
+        "exports_scanned": 15,
+        "leaks": 0,
+        "gba_mentions": 0
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T031824Z",
+        "gba_derived": false,
+        "exports_scanned": 15,
+        "leaks": 0,
+        "gba_mentions": 0
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T025131Z",
+        "gba_derived": false,
+        "exports_scanned": 15,
+        "leaks": 0,
+        "gba_mentions": 0
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T024928Z",
+        "gba_derived": false,
+        "exports_scanned": 15,
+        "leaks": 0,
+        "gba_mentions": 0
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T024818Z",
+        "gba_derived": false,
+        "exports_scanned": 16,
+        "leaks": 0,
+        "gba_mentions": 0
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T024708Z",
+        "gba_derived": false,
+        "exports_scanned": 15,
+        "leaks": 0,
+        "gba_mentions": 0
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T024429Z",
+        "gba_derived": false,
+        "exports_scanned": 15,
+        "leaks": 0,
+        "gba_mentions": 0
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T024031Z",
+        "gba_derived": false,
+        "exports_scanned": 15,
+        "leaks": 0,
+        "gba_mentions": 0
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T023905Z",
+        "gba_derived": false,
+        "exports_scanned": 15,
+        "leaks": 0,
+        "gba_mentions": 0
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T023757Z",
+        "gba_derived": false,
+        "exports_scanned": 16,
+        "leaks": 0,
+        "gba_mentions": 0
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T023610Z",
+        "gba_derived": false,
+        "exports_scanned": 15,
+        "leaks": 0,
+        "gba_mentions": 0
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261127T230617Z",
+        "gba_derived": false,
+        "exports_scanned": 15,
+        "leaks": 0,
+        "gba_mentions": 0
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261127T230616Z",
+        "gba_derived": false,
+        "exports_scanned": 15,
+        "leaks": 0,
+        "gba_mentions": 0
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-4sites-ws-20261127T205522Z",
+        "gba_derived": false,
+        "exports_scanned": 19,
+        "leaks": 0,
+        "gba_mentions": 0
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-standard-1sites-ws-20261127T162816Z",
+        "gba_derived": false,
+        "exports_scanned": 19,
+        "leaks": 0,
+        "gba_mentions": 0
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-standard-1sites-ws-20261127T152310Z",
+        "gba_derived": false,
+        "exports_scanned": 15,
+        "leaks": 0,
+        "gba_mentions": 0
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-2sites-ws-20261127T150920Z",
+        "gba_derived": false,
+        "exports_scanned": 15,
+        "leaks": 0,
+        "gba_mentions": 0
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-2sites-ws-20261127T150723Z",
+        "gba_derived": false,
+        "exports_scanned": 16,
+        "leaks": 0,
+        "gba_mentions": 0
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-standard-2sites-ws-20261127T150254Z",
+        "gba_derived": false,
+        "exports_scanned": 15,
+        "leaks": 0,
+        "gba_mentions": 0
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-standard-1sites-20261127T121824Z",
+        "gba_derived": false,
+        "exports_scanned": 20,
+        "leaks": 0,
+        "gba_mentions": 0
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-20261127T013103Z",
+        "gba_derived": false,
+        "exports_scanned": 20,
+        "leaks": 0,
+        "gba_mentions": 0
+      },
+      {
+        "run_id": "site_plan-tahrir_bab_al_sharqi_study-synthetic_urban_high-seed42+fp_3d_globfp-preview-33cand-gpu-20261127T012932Z",
+        "gba_derived": false,
+        "exports_scanned": 19,
+        "leaks": 0,
+        "gba_mentions": 0
+      },
+      {
+        "run_id": "site_plan-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-30cand-gpu-20261127T012216Z",
+        "gba_derived": false,
+        "exports_scanned": 19,
+        "leaks": 0,
+        "gba_mentions": 0
+      },
+      {
+        "run_id": "site_plan-tahrir_bab_al_sharqi_study-synthetic_urban_low-seed42+fp_3d_globfp-preview-29cand-gpu-20261127T011533Z",
+        "gba_derived": false,
+        "exports_scanned": 19,
+        "leaks": 0,
+        "gba_mentions": 0
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_v2-osm-preview-1sites-20261127T001247Z",
+        "gba_derived": false,
+        "exports_scanned": 20,
+        "leaks": 0,
+        "gba_mentions": 0
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-osm+fp_3d_globfp-standard-1sites-20261126T235539Z",
+        "gba_derived": false,
+        "exports_scanned": 20,
+        "leaks": 0,
+        "gba_mentions": 0
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-osm+fp_3d_globfp-preview-1sites-20261126T235306Z",
+        "gba_derived": false,
+        "exports_scanned": 20,
+        "leaks": 0,
+        "gba_mentions": 0
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_v2-osm-preview-1sites-20261126T235144Z",
+        "gba_derived": false,
+        "exports_scanned": 20,
+        "leaks": 0,
+        "gba_mentions": 0
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_v2-osm-preview-1sites-20261126T142806Z",
+        "gba_derived": false,
+        "exports_scanned": 22,
+        "leaks": 0,
+        "gba_mentions": 0
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_v2-osm-preview-1sites-20261126T142746Z",
+        "gba_derived": false,
+        "exports_scanned": 20,
+        "leaks": 0,
+        "gba_mentions": 0
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_v2-osm-preview-1sites-20261126T113843Z",
+        "gba_derived": false,
+        "exports_scanned": 20,
+        "leaks": 0,
+        "gba_mentions": 0
+      },
+      {
+        "run_id": "single_site-tahrir_bab_al_sharqi_v2-osm-standard-20261126T105044Z",
+        "gba_derived": false,
+        "exports_scanned": 21,
+        "leaks": 0,
+        "gba_mentions": 0
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-osm+fp_3d_globfp-preview-4sites-20261126T150702Z",
+        "gba_derived": false,
+        "exports_scanned": 20,
+        "leaks": 0,
+        "gba_mentions": 0
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_v2-osm-preview-4sites-20261126T121714Z",
+        "gba_derived": false,
+        "exports_scanned": 20,
+        "leaks": 0,
+        "gba_mentions": 0
+      },
+      {
+        "run_id": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120705Z",
+        "gba_derived": false,
+        "exports_scanned": 19,
+        "leaks": 0,
+        "gba_mentions": 0
+      },
+      {
+        "run_id": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120657Z",
+        "gba_derived": false,
+        "exports_scanned": 19,
+        "leaks": 0,
+        "gba_mentions": 0
+      },
+      {
+        "run_id": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120649Z",
+        "gba_derived": false,
+        "exports_scanned": 19,
+        "leaks": 0,
+        "gba_mentions": 0
+      },
+      {
+        "run_id": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120641Z",
+        "gba_derived": false,
+        "exports_scanned": 19,
+        "leaks": 0,
+        "gba_mentions": 0
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_v2-osm-preview-4sites-20261126T115405Z",
+        "gba_derived": false,
+        "exports_scanned": 22,
+        "leaks": 0,
+        "gba_mentions": 0
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_v2-osm-preview-4sites-20261126T113044Z",
+        "gba_derived": false,
+        "exports_scanned": 23,
+        "leaks": 0,
+        "gba_mentions": 0
+      }
+    ],
+    "positive_control": {
+      "run": "multi_site-tahrir_bab_al_sharqi_v2-osm+gba-preview-1sites-20261127T001247Z",
+      "planted_height_m": 5.43,
+      "leaks_in_run_folder": {
+        "cells_c6g_15000.csv": 0,
+        "cells_c6g_8000.csv": 0,
+        "cells_lte_1800.csv": 0,
+        "cells_nr_28000.csv": 0,
+        "cells_nr_3500.csv": 0,
+        "manifest.json": 1,
+        "sites.geojson": 1,
+        "summary.json": 0,
+        "summary.md": 1
+      },
+      "found_in_folder": true,
+      "leaks_in_exports": {
+        "zip/cells_c6g_15000.csv": 0,
+        "zip/cells_c6g_8000.csv": 0,
+        "zip/cells_lte_1800.csv": 0,
+        "zip/cells_nr_28000.csv": 0,
+        "zip/cells_nr_3500.csv": 0,
+        "zip/summary.json": 0,
+        "zip/EXPORT.json": 0,
+        "stations.geojson": 0,
+        "statistics.json": 0,
+        "report-en.html": 0,
+        "report-ar.html": 0
+      },
+      "exports_clean": true,
+      "zip_left_out": [
+        {
+          "name": "manifest.json",
+          "reason": "GlobalBuildingAtlas building heights (CC BY-NC 4.0, non-commercial use only): per-building heights stay on this computer and are left out of every export (docs/licensing.md)"
+        },
+        {
+          "name": "sites.geojson",
+          "reason": "GlobalBuildingAtlas building heights (CC BY-NC 4.0, non-commercial use only): per-building heights stay on this computer and are left out of every export (docs/licensing.md)"
+        },
+        {
+          "name": "summary.md",
+          "reason": "GlobalBuildingAtlas building heights (CC BY-NC 4.0, non-commercial use only): per-building heights stay on this computer and are left out of every export (docs/licensing.md)"
+        },
+        {
+          "name": "*.npz",
+          "reason": "result arrays (the API grids and the GeoTIFF export hold them)"
+        }
+      ],
+      "manifest_download_status": 409
+    },
+    "all_pass": true
+  },
+  "report_numbers": {
+    "runs": [
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T054056Z",
+        "kind": "multi_site",
+        "cells_checked": 24,
+        "mismatches": []
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T054042Z",
+        "kind": "multi_site",
+        "cells_checked": 24,
+        "mismatches": []
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T053744Z",
+        "kind": "multi_site",
+        "cells_checked": 24,
+        "mismatches": []
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T053533Z",
+        "kind": "multi_site",
+        "cells_checked": 24,
+        "mismatches": []
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T053525Z",
+        "kind": "multi_site",
+        "cells_checked": 24,
+        "mismatches": []
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T052814Z",
+        "kind": "multi_site",
+        "cells_checked": 24,
+        "mismatches": []
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T052610Z",
+        "kind": "multi_site",
+        "cells_checked": 24,
+        "mismatches": []
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T052539Z",
+        "kind": "multi_site",
+        "cells_checked": 24,
+        "mismatches": []
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T031824Z",
+        "kind": "multi_site",
+        "cells_checked": 24,
+        "mismatches": []
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T025131Z",
+        "kind": "multi_site",
+        "cells_checked": 24,
+        "mismatches": []
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T024928Z",
+        "kind": "multi_site",
+        "cells_checked": 24,
+        "mismatches": []
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T024818Z",
+        "kind": "multi_site",
+        "cells_checked": 48,
+        "mismatches": []
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T024708Z",
+        "kind": "multi_site",
+        "cells_checked": 24,
+        "mismatches": []
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T024429Z",
+        "kind": "multi_site",
+        "cells_checked": 24,
+        "mismatches": []
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T024031Z",
+        "kind": "multi_site",
+        "cells_checked": 24,
+        "mismatches": []
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T023905Z",
+        "kind": "multi_site",
+        "cells_checked": 24,
+        "mismatches": []
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T023757Z",
+        "kind": "multi_site",
+        "cells_checked": 48,
+        "mismatches": []
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261128T023610Z",
+        "kind": "multi_site",
+        "cells_checked": 24,
+        "mismatches": []
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261127T230617Z",
+        "kind": "multi_site",
+        "cells_checked": 24,
+        "mismatches": []
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-ws-20261127T230616Z",
+        "kind": "multi_site",
+        "cells_checked": 24,
+        "mismatches": []
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-4sites-ws-20261127T205522Z",
+        "kind": "multi_site",
+        "cells_checked": 100,
+        "mismatches": []
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-standard-1sites-ws-20261127T162816Z",
+        "kind": "multi_site",
+        "cells_checked": 70,
+        "mismatches": []
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-standard-1sites-ws-20261127T152310Z",
+        "kind": "multi_site",
+        "cells_checked": 14,
+        "mismatches": []
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-2sites-ws-20261127T150920Z",
+        "kind": "multi_site",
+        "cells_checked": 14,
+        "mismatches": []
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-2sites-ws-20261127T150723Z",
+        "kind": "multi_site",
+        "cells_checked": 28,
+        "mismatches": []
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-standard-2sites-ws-20261127T150254Z",
+        "kind": "multi_site",
+        "cells_checked": 14,
+        "mismatches": []
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-standard-1sites-20261127T121824Z",
+        "kind": "multi_site",
+        "cells_checked": 70,
+        "mismatches": []
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-1sites-20261127T013103Z",
+        "kind": "multi_site",
+        "cells_checked": 70,
+        "mismatches": []
+      },
+      {
+        "run_id": "site_plan-tahrir_bab_al_sharqi_study-synthetic_urban_high-seed42+fp_3d_globfp-preview-33cand-gpu-20261127T012932Z",
+        "kind": "site_plan",
+        "cells_checked": 110,
+        "mismatches": []
+      },
+      {
+        "run_id": "site_plan-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-30cand-gpu-20261127T012216Z",
+        "kind": "site_plan",
+        "cells_checked": 110,
+        "mismatches": []
+      },
+      {
+        "run_id": "site_plan-tahrir_bab_al_sharqi_study-synthetic_urban_low-seed42+fp_3d_globfp-preview-29cand-gpu-20261127T011533Z",
+        "kind": "site_plan",
+        "cells_checked": 110,
+        "mismatches": []
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_v2-osm-preview-1sites-20261127T001247Z",
+        "kind": "multi_site",
+        "cells_checked": 70,
+        "mismatches": []
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-osm+fp_3d_globfp-standard-1sites-20261126T235539Z",
+        "kind": "multi_site",
+        "cells_checked": 70,
+        "mismatches": []
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-osm+fp_3d_globfp-preview-1sites-20261126T235306Z",
+        "kind": "multi_site",
+        "cells_checked": 70,
+        "mismatches": []
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_v2-osm-preview-1sites-20261126T235144Z",
+        "kind": "multi_site",
+        "cells_checked": 70,
+        "mismatches": []
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_v2-osm-preview-1sites-20261126T142806Z",
+        "kind": "multi_site",
+        "cells_checked": 70,
+        "mismatches": []
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_v2-osm-preview-1sites-20261126T142746Z",
+        "kind": "multi_site",
+        "cells_checked": 70,
+        "mismatches": []
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_v2-osm-preview-1sites-20261126T113843Z",
+        "kind": "multi_site",
+        "cells_checked": 70,
+        "mismatches": []
+      },
+      {
+        "run_id": "single_site-tahrir_bab_al_sharqi_v2-osm-standard-20261126T105044Z",
+        "kind": "single_site",
+        "cells_checked": 70,
+        "mismatches": []
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_study-osm+fp_3d_globfp-preview-4sites-20261126T150702Z",
+        "kind": "multi_site",
+        "cells_checked": 70,
+        "mismatches": []
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_v2-osm-preview-4sites-20261126T121714Z",
+        "kind": "multi_site",
+        "cells_checked": 70,
+        "mismatches": []
+      },
+      {
+        "run_id": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120705Z",
+        "kind": "site_plan",
+        "cells_checked": 110,
+        "mismatches": []
+      },
+      {
+        "run_id": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120657Z",
+        "kind": "site_plan",
+        "cells_checked": 110,
+        "mismatches": []
+      },
+      {
+        "run_id": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120649Z",
+        "kind": "site_plan",
+        "cells_checked": 110,
+        "mismatches": []
+      },
+      {
+        "run_id": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120641Z",
+        "kind": "site_plan",
+        "cells_checked": 110,
+        "mismatches": []
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_v2-osm-preview-4sites-20261126T115405Z",
+        "kind": "multi_site",
+        "cells_checked": 70,
+        "mismatches": []
+      },
+      {
+        "run_id": "multi_site-tahrir_bab_al_sharqi_v2-osm-preview-4sites-20261126T113044Z",
+        "kind": "multi_site",
+        "cells_checked": 70,
+        "mismatches": []
+      }
+    ],
+    "reports_checked": 47,
+    "cells_checked": 2518,
+    "failing_runs": [],
+    "all_pass": true
+  }
+}

@@ -25,7 +25,7 @@ from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from bns import i18n
-from bns.app import evidence, results
+from bns.app import evidence, results, sources
 from bns.app import workspace as ws
 from bns.reporting.report import build_html
 from bns_studio.api.catalog import raw_unit
@@ -695,7 +695,8 @@ def distribution(run_id: str, carrier: str, metric: str, outdoor, layer) -> Dist
 @router.get("/{run_id}/report", response_class=HTMLResponse)
 def get_run_report(run_id: str, request: Request, lang: Literal["ar", "en"] = "ar") -> HTMLResponse:
     """The printable report (bns.reporting.report.build_html), with the latest TR 38.901 summary appended as
-    app/views/reports.py does. Self-contained HTML (inline CSS, data: images); may be framed by this origin."""
+    app/views/reports.py does and the cited sources named from the registry. Self-contained HTML (inline CSS,
+    data: images); may be framed by this origin. POST /exports/runs/{id}/report publishes the same page as a file."""
     base = root(request)
     run = load(base, run_id)
     if run.kind not in ("single_site", "multi_site", "site_plan"):
@@ -704,6 +705,7 @@ def get_run_report(run_id: str, request: Request, lang: Literal["ar", "en"] = "a
     note = validation["folder"] / "summary.md" if validation else None
     extra = ({i18n.translate(lang, "report.validation_extra"): note.read_text(encoding="utf-8")}
              if note is not None and note.is_file() else {})
-    html = build_html(run.path, extra_markdown=extra, invalid_reason=run.invalid, lang=lang)
+    html = build_html(run.path, extra_markdown=extra, invalid_reason=run.invalid, lang=lang,
+                      references=sources.registry(base))           # cited sources named from docs/references.md
     return HTMLResponse(html, headers={"Cache-Control": "no-cache", "Content-Security-Policy": REPORT_CSP,
                                        "X-Frame-Options": "SAMEORIGIN"})

@@ -27,7 +27,48 @@ heights:
   model: "height model '{name}' (seed {seed}) for buildings without heights"
   default: documented heights where available, placeholders elsewhere
 radio: Radio parameters used
-radio_columns: {parameter: Parameter, value: Value, source: Value from}
+radio_columns: {parameter: Parameter, value: Value, source: Value from, unit: Unit, sources: Sources (registry)}
+gba_licence: >-
+  This run uses GlobalBuildingAtlas building heights (CC BY-NC 4.0, non-commercial use only). Per-building
+  heights are not part of this report or of any export; see docs/licensing.md before sharing results.
+gba_notes_left_out: >-
+  The recorded notes of this run are left out of the report: they name per-building GlobalBuildingAtlas heights.
+statistics: Coverage and rate statistics
+stats_columns:
+  carrier: Carrier
+  band: Frequency / bandwidth
+  status: Status
+  coverage: Coverage
+  rx_median: Received power median
+  sinr_median: SINR median
+  sinr_p5: SINR 5th percentile
+  rate_p5: Shannon rate 5th percentile
+  rate_median: Shannon rate median
+  mapped_p5: Mapped rate 5th percentile
+stats_note: >-
+  Recorded values over the outdoor receiver cells (summary.json); coverage threshold {threshold} dB. Shannon
+  rates are theoretical upper bounds; mapped rates follow the 3GPP mapping of each band (an NR-based
+  approximation for candidate 6G).
+custom_note: "* custom carrier: its frequency or bandwidth differs from the preset."
+generations: Results by generation (the carrier with the best SINR in each cell)
+generation_columns: {generation: Generation, carriers: Carriers}
+generation_names: {4g: 4G, 5g: 5G, 6g: Candidate 6G}
+plans: Site plans
+plan_columns:
+  carrier: Carrier
+  selected: Selected sites
+  sites: Sites
+  coverage: Coverage reached
+  stop: Stopped because
+  uncovered: Uncovered outdoor cells
+  density: Site density
+plan_note: Greedy SINR selection over the candidate roofs, a sufficient set and never a proven minimum site count.
+sources: Sources cited
+source_columns: {id: Registry ID, document: Document, check: How it was checked}
+source_unknown: not in the source registry
+sources_note: >-
+  Registry docs/references.md. Open every source at its address and confirm the quoted clause before citing it
+  in the thesis.
 notes_english: ""
 old_figures: Figures saved before 2026-11-27 keep the title written at run time; that run-time label corresponds to the class Preliminary Simulation.
 figures_english: ""

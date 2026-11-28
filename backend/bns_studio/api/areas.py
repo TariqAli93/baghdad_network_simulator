@@ -401,6 +401,108 @@ def get_quality(area: str, variant: str, request: Request) -> QualityOut:
                       buildings=sum(counts.values()), display_category_counts=counts)
 
 
+# ------------------------------------------------------------------ statistics (phase 4, legacy Study area page)
+class ProvenanceCounts(BaseModel):
+    buildings: int
+    documented: int = Field(description="observed + estimated")
+    synthetic: int = Field(description="Synthetic Urban Model draws (estimated building heights, never observations)")
+    placeholder: int
+    observed: int
+    estimated: int
+    shares: dict[str, float | None]
+    seed: int | None
+
+
+class TallBuilding(BaseModel):
+    building_id: str
+    height_m: float
+    category: str
+    source: str | None
+    method: str | None
+    alternatives: list[dict[str, Any]]
+
+
+class ObservationGroup(BaseModel):
+    priorities: list[str]
+    accepted: list[str]
+    preferred: list[str]
+    required: int
+    observed: int
+
+
+class Gate(BaseModel):
+    state: str
+    detail: str
+
+
+class ExternalEvaluation(BaseModel):
+    dataset: str
+    title: str
+    licence: str
+    file: str
+    values: dict[str, Any] | None = Field(description="aggregate values only; null: no evaluation was made")
+    left_out: list[str] = Field(description="entries describing single buildings, left out")
+
+
+class AreaStatistics(BaseModel):
+    area: str
+    variant: str
+    role: str
+    study_district: bool
+    provenance: ProvenanceCounts
+    display_category_counts: dict[str, int]
+    tallest: list[TallBuilding] = Field(description="the 25 tallest buildings with their provenance (shown in the "
+                                                    "local studio only; never part of an export)")
+    tallest_licence: str | None = Field(description="licence note when heights come from a restricted dataset")
+    observations: list[ObservationGroup] | None = Field(description="study district: required observations per "
+                                                                    "priority group (bns.analysis.readiness)")
+    observations_state: str | None
+    methodology: list[dict[str, str]] | None = Field(description="bns.app.configuration.study_area_rows (English)")
+    site_rule: list[dict[str, str]] | None = Field(description="bns.app.configuration.site_rule_rows (English)")
+    candidates_gate: Gate | None
+    external: list[ExternalEvaluation]
+
+
+@router.get("/{area}/variants/{variant}/statistics", response_model=AreaStatistics)
+def get_area_statistics(area: str, variant: str, request: Request) -> AreaStatistics:
+    """The legacy Study area page's statistics, from the core: counts by provenance, the tallest buildings,
+    observation progress, methodology, the site rule and candidate gate (study district), and the external
+    height-dataset evaluations as aggregate values only (no per-building GlobalBuildingAtlas value)."""
+    from bns.analysis import readiness
+    from bns.app import area_statistics as st
+    from bns.app import configuration
+
+    base = root(request)
+    folder = scene_dir(base, area, variant)
+    path = folder / "quality_report.json"
+    quality = read_json(path) if path.is_file() else {}
+    loaded = _load(folder)
+    info = study_area(base, area)
+    district = info.role == "study district"
+    groups = state = methodology = rule = gate = None
+    if district:
+        gates = {g.id: g for g in readiness.indicators(base)}
+        obs = gates.get("observations")
+        if obs is not None:
+            groups = [ObservationGroup(**{k: g.get(k) or ([] if k in ("accepted", "preferred") else 0)
+                                          for k in ObservationGroup.model_fields})
+                      for g in obs.data.get("groups") or []]
+            state = obs.state
+        methodology = configuration.study_area_rows(base, area)
+        rule = configuration.site_rule_rows(base)
+        cand = gates.get("candidates")
+        gate = Gate(state=cand.state, detail=cand.detail) if cand else None
+    gba = "gba" in variant.lower()
+    return AreaStatistics(
+        area=area, variant=variant, role=info.role, study_district=district,
+        provenance=ProvenanceCounts(**st.provenance_counts(quality)), display_category_counts=loaded["counts"],
+        tallest=[TallBuilding(**r) for r in st.tallest_buildings(list(loaded["by_id"].values()), 25)],
+        tallest_licence=("GlobalBuildingAtlas heights (CC BY-NC 4.0): shown on this computer only, never exported"
+                         if gba else None),
+        observations=groups, observations_state=state, methodology=methodology, site_rule=rule, candidates_gate=gate,
+        external=[ExternalEvaluation(**e) for e in st.external_evaluations(base, area)])
+
+
 # ------------------------------------------------------------------ OpenStreetMap snapshots (phase 3)
 class SnapshotOut(BaseModel):
     name: str

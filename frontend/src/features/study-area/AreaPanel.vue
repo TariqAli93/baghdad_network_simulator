@@ -1,6 +1,7 @@
 <script setup lang="ts">
 /**
- * Start panel of the Study Area: area and variant with the data-quality report; drawing and the new-area form;
+ * Start panel of the Study Area: area and variant with the data-quality report and the dataset statistics (Phase 4:
+ * AreaStatistics); drawing and the new-area form;
  * the area's data (snapshot, builds, variants); observations and the worklist.
  */
 import { computed } from 'vue'
@@ -8,6 +9,7 @@ import { useI18n } from 'vue-i18n'
 
 import ToolbarSelect from '@/components/ToolbarSelect.vue'
 import { keyOf } from '@/features/projects/util'
+import AreaStatistics from '@/features/study-area/AreaStatistics.vue'
 import type { AreaProposal } from '@/features/study-area/api'
 import CreateAreaPanel from '@/features/study-area/CreateAreaPanel.vue'
 import DatasetPanel from '@/features/study-area/DatasetPanel.vue'
@@ -72,7 +74,10 @@ function created(name: string): void {
     </div>
 
     <div class="tw:min-h-0 tw:flex-1 tw:overflow-auto">
-      <QualityReport v-if="store.tab === 'data'" @focus-building="(id) => emit('focusBuilding', id)" />
+      <template v-if="store.tab === 'data'">
+        <QualityReport @focus-building="(id) => emit('focusBuilding', id)" />
+        <AreaStatistics @focus-building="(id) => emit('focusBuilding', id)" />
+      </template>
       <template v-else-if="store.tab === 'draw'">
         <DrawList :shapes="store.shapes" :selected="store.selectedShape" @select="(id) => emit('selectShape', id)" @remove="(id) => emit('removeShape', id)" @clear="emit('clearShapes')" />
         <CreateAreaPanel :outline="outline" @preview="(p) => emit('preview', p)" @created="created" />

@@ -287,5 +287,30 @@
     "update": "Save changes",
     "remove": "Remove",
     "sceneUnchanged": "The scene's recorded height does not change: apply the observations to build a new variant."
+  },
+  "stats": {
+    "title": "Dataset statistics",
+    "documented": "Documented heights",
+    "synthetic": "Synthetic heights",
+    "placeholder": "Placeholder heights",
+    "buildings": "Buildings",
+    "observations": "Observation progress",
+    "observationsNote": "Required observations per priority group (from the recorded observation files, bns.analysis.readiness); the worklist in the Observations tab is what the studio has recorded so far.",
+    "accepted": "accepted: {methods}",
+    "methodology": "Methodology",
+    "siteRule": "Site rule and candidate gate",
+    "gate": "Candidate roofs",
+    "tallest": "Tallest buildings",
+    "height": "Height",
+    "category": "Category",
+    "source": "Source",
+    "alternatives": "Alternatives",
+    "external": "External height datasets",
+    "externalNote": "Aggregate evaluation results only; values of single buildings are left out.",
+    "noEvaluation": "No evaluation made for this area.",
+    "leftOut": "left out (single buildings): {keys}",
+    "englishRows": "Configured texts are shown as recorded (English).",
+    "studyOnly": "Methodology, observations and the site rule apply to the study district.",
+    "focus": "Show on the map"
   }
 }
