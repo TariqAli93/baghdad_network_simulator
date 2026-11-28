@@ -1344,3 +1344,13 @@ recomputation exactly.
 `observation_priorities.csv`, reported approval 2026-11-27) is kept as approved. Regenerating the package with the
 corrected function would change the P2 stage; that is for the project owner to decide (the configuration already
 allows the supervisor to extend the list after the stage-1 results).
+
+## Defect fix: a moved station kept its carriers only in name (2026-11-28)
+
+Found by the Phase 3 Studio work. `bns.app.workspace.move` rebuilt the station from a template and kept only
+`enabled`, so a station with its own carriers (mixed networks, `docs/assumptions.md` section 11) came back with
+`carriers=None`, i.e. every selected carrier, against the rule that a station with its own carriers never gets
+every selected carrier. It now keeps `carriers` (own list, explicit empty list and None alike); test
+`test_a_moved_station_keeps_its_own_carriers`. The Streamlit workspace uses the same function, so it is fixed
+there too. Runs made earlier are not reinterpreted: each manifest records the stations and carriers as they were
+traced.

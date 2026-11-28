@@ -122,6 +122,17 @@ def test_moving_a_station_alters_its_job_keys_and_keeps_its_properties(ctx):
     assert not keys(ws.jobs(ctx, [moved])) & keys(ws.jobs(ctx, [s]))
 
 
+def test_a_moved_station_keeps_its_own_carriers(ctx):
+    """A station with its own carriers (mixed networks) keeps them when moved: dropping them would make it transmit
+    on every selected carrier. An explicit empty list (no carrier) stays empty; None (every carrier) stays None."""
+    t = template(ctx, hypothetical_height_m=25.0)
+    s = ws.place(ctx, 0, 60, t, [])
+    own = (ws.StationCarrier.of(s, "lte_1800", tx_power_dbm=40.0), ws.StationCarrier.of(s, "nr_3500", enabled=False))
+    for carriers in (own, (), None):
+        moved = ws.move(ctx, replace(s, carriers=carriers), 10, 70, t, [])
+        assert moved.carriers == carriers and (moved.x, moved.y) == (10, 70)
+
+
 def test_the_receiver_grid_and_ray_count_are_part_of_the_job_keys(ctx, exp):
     s = ws.place(ctx, -40, -40, template(ctx), [])
     finer = ws.Context.from_experiment(replace(exp, grid=replace(exp.grid, height_m=2.0)))

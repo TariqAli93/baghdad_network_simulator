@@ -277,15 +277,16 @@ def place(ctx: Context, x: float, y: float, template: StationTemplate, stations:
 
 def move(ctx: Context, station: Station, x: float, y: float, template: StationTemplate,
          stations: list[Station]) -> Station:
-    """The station at a new point, keeping its radio and antenna values. On open ground a moved station
-    keeps its antenna height if it was hypothetical; a rooftop station needs the template's height."""
+    """The station at a new point, keeping its radio and antenna values and its own carriers (a station with
+    its own carriers never falls back to every selected carrier). On open ground a moved station keeps its
+    antenna height if it was hypothetical; a rooftop station needs the template's height."""
     keep = StationTemplate(station.tx_power_dbm, station.pattern, station.sectors, station.azimuth_deg,
                            station.downtilt_deg,
                            station.mast_height_m if station.mast_height_m is not None else template.mast_height_m,
                            station.antenna_height_m if station.mount == HYPOTHETICAL else template.hypothetical_height_m,
                            template.allow_hypothetical)
     moved = _station_at(ctx, x, y, keep, station.station_id, MANUAL)
-    return replace(moved, enabled=station.enabled)
+    return replace(moved, enabled=station.enabled, carriers=station.carriers)
 
 
 def rebind(ctx: Context, stations: list[Station], template: StationTemplate) -> tuple[list[Station], list[str]]:
