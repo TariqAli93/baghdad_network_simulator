@@ -1,0 +1,68 @@
+{
+ "check": "phase 4: history preserved (read-only)",
+ "recorded_utc": "2026-11-28T06:58:34.210655+00:00",
+ "commit": "e216335",
+ "python": "3.13.9",
+ "platform": "Windows-11-10.0.26300-SP0",
+ "legacy_files": {
+  "manifest": "legacy-20261128T015451Z.manifest.json",
+  "recorded_files": 4951,
+  "unchanged": 4951,
+  "changed": [],
+  "missing": [],
+  "new_files": 326,
+  "new_by_kind": {
+   "path-gain cache entries traced by those runs": 96,
+   "run-control folders of those runs": 62,
+   "experiments created and deleted by e2e tests (recoverable)": 4,
+   "workspace runs of 2026-11-28 (studio gate tests and the Phase 2 integration run)": 164
+  },
+  "new_other": []
+ },
+ "runs": {
+  "runs_with_manifest": 47,
+  "listed": 47,
+  "not_listed": [],
+  "summary_mismatches": [],
+  "grids_compared": 1264,
+  "grid_mismatches": [],
+  "grid_errors": [],
+  "summary_values_compared": 1873
+ },
+ "database": {
+  "first": {
+   "state": "completed",
+   "seconds": 4.47,
+   "imported": {
+    "project": 3,
+    "study_area": 3,
+    "technology": 5,
+    "osm_snapshot": 2,
+    "scene_build": 13,
+    "building": 20784,
+    "experiment": 9,
+    "run": 48,
+    "result_grid": 1486,
+    "result_distribution": 334,
+    "result_metric": 2566,
+    "planning_result": 35,
+    "validation_folder": 1,
+    "validation_result": 30,
+    "pathgain_cache": 2158,
+    "roadmap_stage": 4,
+    "reference": 57,
+    "parameter_source": 44
+   },
+   "conflicts": 0,
+   "errors": 0,
+   "missing_artifacts": 7
+  },
+  "second": {
+   "state": "completed",
+   "seconds": 1.5,
+   "imported": 0,
+   "conflicts": 0,
+   "errors": 0
+  }
+ }
+}
