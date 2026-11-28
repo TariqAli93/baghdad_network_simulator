@@ -10,7 +10,7 @@ updated at every phase gate; "planned (Pn)" means not started. Evidence is named
 Roadmap revised 2026-11-28: P5 advanced features, P6 optimisation, **P7 UI/UX redesign** (visual approval), P8
 release; the Phase 1 visual design is a prototype only (`deferred-ui-redesign.md`).
 
-Last update: Phase 2 start, 2026-11-28 (Phase 1: functional prototype accepted). "Prototype (P1)" = shown with real data in the Phase 1 prototype; editing there is local and unsaved.
+Last update: end of Phase 2, 2026-11-28 (gate met: `phase2-backend.md`). "Prototype (P1)" = shown with real data in the Phase 1 prototype; editing there is local and unsaved.
 
 ## P — project description
 
@@ -41,7 +41,7 @@ Last update: Phase 2 start, 2026-11-28 (Phase 1: functional prototype accepted).
 |---|---|---|---|---|
 | U1 | Live interface reacting to every action and data change | partial (Streamlit reruns; run state polled every 1.5 s) | optimistic edits + SSE events + REST reconciliation (P2, P3) | prototype (P1): instant local edits with undo/redo; job state polled (SSE in P2) |
 | U2 | Local browser, no packaging; Windows first | yes (Streamlit) | FastAPI on `127.0.0.1:8600`, one process, serves the built Vue app | Phase 0: server, health, guard, jobs |
-| U3 | Local SQLite, no database server; optional future sync | no (JSON files) | SQLite + Alembic, change journal (P2, A18) | planned (P2) |
+| U3 | Local SQLite, no database server; optional future sync | no (JSON files) | SQLite + Alembic, change journal (P2, A18) | done (P2): SQLite database, migrations 0001–0003, change journal |
 | U4 | Study area on a live map: polygon, rectangle, circle with radius | no (areas from `configs/study_area.yaml`) | Study Area, Terra Draw (P3) | planned (P3) |
 | U5 | Faster station placement | partial ("place on N rule roofs", greedy from the cache) | approximate placement and labelled quick preview (P3, P5) | planned |
 | U6 | Only pages with a function | — | exactly seven screens; settings as a dialog | prototype (P1) |
@@ -52,9 +52,9 @@ Last update: Phase 2 start, 2026-11-28 (Phase 1: functional prototype accepted).
 | ID | Capability | Legacy | Studio: where, phase | Studio status |
 |---|---|---|---|---|
 | C1 | Arabic (RTL, default) and English | yes (`bns.i18n`, AppTest per language) | vue-i18n for interface text; recorded and scientific texts translated by `bns.i18n` on the server (P1) | prototype (P1): Arabic RTL default and English, same keys enforced by a test |
-| C2 | Background runs with cancel and resume; completed traces never lost | yes (process per run, cancel file, cache commit per clean worker; "resume" = re-run, cached traces skipped) | job manager over `workspace_runs` (P2) | Phase 0: start/state/cancel through REST, start serialised |
-| C3 | Content-keyed path-gain cache | yes (`PropagationJob.key()`, `data/cache/pathgain`) | reused as is; `pathgain_cache` table indexes it, never a second key (P2) | reused |
-| C4 | Provenance manifest per run (inputs, data fingerprint, engine version) | yes (four manifest generations) | immutable run records + original manifest and SHA-256 (P2) | Phase 0: inventory with checksums |
+| C2 | Background runs with cancel and resume; completed traces never lost | yes (process per run, cancel file, cache commit per clean worker; "resume" = re-run, cached traces skipped) | job manager over `workspace_runs` (P2) | done (P2): durable jobs, cancel/resume, crash recovery, events; real runs as evidence |
+| C3 | Content-keyed path-gain cache | yes (`PropagationJob.key()`, `data/cache/pathgain`) | reused as is; `pathgain_cache` table indexes it, never a second key (P2) | done (P2): 2,140 entries indexed by the core's key |
+| C4 | Provenance manifest per run (inputs, data fingerprint, engine version) | yes (four manifest generations) | immutable run records + original manifest and SHA-256 (P2) | done (P2): runs of all four generations imported as immutable snapshots |
 | C5 | Scientific classification of every result | yes (`bns.analysis.classification`, `from_manifest`) | computed by `bns` only, shown per run (P3) | planned |
 | C6 | CPU engine, GPU when NVIDIA is present, preview/standard profiles | yes | settings dialog and run options (P3) | prototype (P1): engine and GPU shown in settings; run options P3 |
 | C7 | Sensitivity of results to building heights | yes (`run_height_sensitivity.py`, synthetic low/baseline/high) | Analysis and Study Area (P4) | planned (P4) |
@@ -64,13 +64,13 @@ Last update: Phase 2 start, 2026-11-28 (Phase 1: functional prototype accepted).
 | ID | Addition | Legacy | Studio phase | Studio status |
 |---|---|---|---|---|
 | A1 | Undo/redo: stations, carriers, area drawing, heights | no | P3 (stations, carriers), P3 (area, heights) | prototype (P1): stations and carriers (local working copy) |
-| A2 | Offline maps: local PMTiles, offline geographic data | no basemap (canvas map, offline by construction) | P2 (tile serving with Range), P3 | planned |
+| A2 | Offline maps: local PMTiles, offline geographic data | no basemap (canvas map, offline by construction) | P2 (tile serving with Range), P3 | done (P2): Baghdad basemap archive, Range serving, offline e2e test |
 | A3 | `.bnsproj` project import/export | no | P5 | planned |
 | A4 | Station import: CSV, GeoJSON, KML | no | P5 | planned |
 | A5 | GeoTIFF grids, GeoJSON stations | partial (`sites.geojson`, `candidates.geojson`, cell CSV with lon/lat) | P4 | planned |
 | A6 | Live validation (placement, duplicates, unsupported settings, geometry, comparability); warnings vs errors | partial (`PlacementError`: outside, monument, rooftop_only, height_needed; carrier range refusals; comparability warnings) | P3 | planned |
 | A7 | Keyboard shortcuts, command palette | partial (map: Delete, Escape) | P1 (prototype), P3 | prototype (P1): palette Ctrl+K, Alt+1–7, V/A/G/M tools, P 3D, Delete, Ctrl+Z/Y, Ctrl+Enter, 1–5 carriers, [ ] B panels |
-| A8 | Audit log with structured differences | no | P2 | planned |
+| A8 | Audit log with structured differences | no | P2 | P2: table and writer (imports recorded); user edits in P3 |
 | A9 | Autosave and recovery | no (explicit Save; runs survive reloads) | P2, P3 | planned |
 | A10 | A/B comparison with valid difference layers | partial (pinned reference + difference map; side-by-side heatmaps) | P4 | planned |
 | A11 | Elevation and line-of-sight profile | no | P5 | planned |
@@ -80,7 +80,7 @@ Last update: Phase 2 start, 2026-11-28 (Phase 1: functional prototype accepted).
 | A15 | Dark mode | no | P1 | prototype (P1): light, dark, system |
 | A16 | Storage management, safe cleanup | no | P5 | planned |
 | A17 | Scheduled local jobs (sleep/shutdown limits stated) | no | P5 | planned |
-| A18 | Sync extension boundary and change journal (no server) | no | P2 (journal), boundary only | planned |
+| A18 | Sync extension boundary and change journal (no server) | no | P2 (journal), boundary only | done (P2): append-only change journal |
 
 ## Engineering requirements of the brief (§§4–20)
 
@@ -91,10 +91,10 @@ Last update: Phase 2 start, 2026-11-28 (Phase 1: functional prototype accepted).
 | 8 | Vuetify + Tailwind v4 (no Preflight), one token system, Lucide, local assets | P1 | done in the prototype (`design-system.md`) |
 | 10 | Exactly seven screens | P1 | prototype (P1) |
 | 11 | MapLibre + Terra Draw, PMTiles over HTTP Range (206, Content-Range) | P1–P3 | MapLibre 2D/3D and Terra Draw in the prototype; PMTiles P2 |
-| 12 | SQLite (WAL, FK, busy timeout), Alembic, UUIDv7, R*Tree, immutable runs | P2 | SQLite 3.50.4 with R*Tree/JSON1/WAL verified |
+| 12 | SQLite (WAL, FK, busy timeout), Alembic, UUIDv7, R*Tree, immutable runs | P2 | done (P2) |
 | 13 | Mixed-generation semantics (`carriers_mode` all/explicit) | P2–P3 | audited (`phase0-baseline.md` D3) |
-| 15 | Durable jobs: queued … interrupted, heartbeats, recovery, no concurrent heavy traces | P2 | Phase 0: one run at a time enforced server-side |
-| 16 | `/api/v1`, SSE `/api/v1/events` with Last-Event-ID, binary grids with metadata | P2 | Phase 0: `/api/v1` prefix, OpenAPI at `/api/v1/openapi.json` |
+| 15 | Durable jobs: queued … interrupted, heartbeats, recovery, no concurrent heavy traces | P2 | done (P2) |
+| 16 | `/api/v1`, SSE `/api/v1/events` with Last-Event-ID, binary grids with metadata | P2 | done (P2); contract test against the generated client |
 | 18 | Evidence-driven performance | all | Phase 0 baseline (`phase0-perf.json`) |
-| 20 | Host/Origin validation, CSRF, no CORS, path traversal, ZIP slip, atomic publication, backups | P0, P2 | Phase 0: Host, Origin, Sec-Fetch-Site, CSRF token, security headers, build-folder-only static serving (tests) |
-| 21 | Non-destructive, idempotent legacy migration with a report | P2 | Phase 0: read-only discovery with SHA-256 |
+| 20 | Host/Origin validation, CSRF, no CORS, path traversal, ZIP slip, atomic publication, backups | P0, P2 | Host, Origin, Sec-Fetch-Site, CSRF, headers, exact-name static serving (no request path reaches the filesystem), body limit, atomic artifact publication, SQLite backup API (P0–P2); ZIP slip with imports (P5) |
+| 21 | Non-destructive, idempotent legacy migration with a report | P2 | done (P2); importer versioning open for P3 |

@@ -1304,3 +1304,23 @@ gates, without stopping for visual approval.
 
 Before Phase 2: tag `checkpoint/pre-phase2`, verified backup of the legacy data and a record of the missing
 historical files (`docs/web-studio/data-protection.md`).
+
+## Local Web Studio — Phase 2: backend, database, jobs, events, migration, offline tiles (2026-11-28)
+
+Record and gate: `docs/web-studio/phase2-backend.md`. Data protection first (`data-protection.md`: tag
+`checkpoint/pre-phase2`, verified backup of 4,951 legacy files, missing files documented, nothing restored).
+
+- SQLite database (SQLAlchemy 2, Alembic revisions 0001–0003): the schema derived from the core's records,
+  mixed-generation carriers kept (all/explicit; explicit empty = no carrier), immutable runs and results, event
+  stream, change journal, audit log, UUIDv7, WAL, foreign keys, backups before migrations.
+- Legacy migration: non-destructive and idempotent; real data 27,146 entities in 3.6 s; experiments round-trip
+  exactly; second run skips everything.
+- Durable jobs over the unchanged run control, server-sent events, crash recovery, cancel/resume; four real
+  Sionna runs as evidence; real-time frontend.
+- Offline tiles: PMTiles served with HTTP Range; Baghdad basemap prepared once (Protomaps build 20261127, 109
+  tiles, 3.2 MB, ODbL); artifact store with atomic publication.
+- Tests (development PC): `uv run pytest` 758 passed (563 legacy unit + 195 backend), ruff clean; frontend
+  typecheck and lint clean, `pnpm test` 75 passed, Playwright 23 passed (production build, including offline).
+- Open for Phase 3: importer versioning (a newer importer must complete an older import); GlobalBuildingAtlas
+  heights are in the (git-ignored) database and must be excluded from any export.
+- Gate: met (table in `phase2-backend.md`). Next: Phase 3, the complete Simulation Studio.
