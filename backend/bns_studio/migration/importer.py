@@ -1463,6 +1463,82 @@ def import_run(db: Database, root: Path, run_folder: Path) -> str | None:
             return row.id if row is not None else None
 
 
+def _experiment_file(root: Path, experiment_id: str) -> tuple[Path, bool] | None:
+    """The experiment's active file (bns.app.experiments.folder: BNS_EXPERIMENTS_DIR is honoured), else its newest
+    copy in .deleted/ (deleted=True); None when neither exists."""
+    base = xp.folder(root)
+    active = base / f"{experiment_id}.json"
+    if active.is_file():
+        return active, False
+    trash = sorted((base / ".deleted").glob(f"{glob_escape(experiment_id)}.*.json"), key=lambda p: p.name)
+    trash = [p for p in trash if p.name[len(experiment_id) + 1:-len(".json")].isalnum()]   # <id>.<stamp>.json only
+    return (trash[-1], True) if trash else None
+
+
+def glob_escape(text_: str) -> str:
+    return re.sub(r"([*?\[])", r"[\1]", text_)
+
+
+def import_experiment(db: Database, root: Path, experiment_id: str, *,
+                      within: Callable[[Session, m.Experiment | None, str], None] | None = None) -> dict:
+    """Mirror one experiment file into the database after the studio wrote it through bns.app.experiments (the file
+    stays the authoritative store): its active file, else its newest copy in .deleted/ (imported as deleted). The
+    rules of the full import (Importer._experiment): skipped when exactly that file was imported, re-imported when it
+    changed and the database copy was not edited since, a conflict otherwise (the database copy is left alone); the
+    rebuilt experiment_dict() must equal the file. The study area's project and the preset technologies are imported
+    first when the database has none yet (the same idempotent phases as the full import).
+
+    `within(session, row, outcome)` runs in the import's transaction after it, so the caller's audit row and event
+    commit together with the mirrored rows. Returns {"id", "outcome", "path", "message"} with outcome imported |
+    updated | skipped | conflict | missing (no file). RoundTripError when the database cannot hold the file."""
+    root = Path(root).resolve()
+    found = _experiment_file(root, experiment_id)
+    if found is None:
+        return {"id": None, "outcome": "missing", "path": None, "message": "no experiment file"}
+    path, deleted = found
+    raw = path.read_bytes()
+    sha = _sha(raw)
+    data = json.loads(raw.decode("utf-8"))
+    try:
+        rel = path.resolve().relative_to(root).as_posix()
+    except ValueError:                                   # BNS_EXPERIMENTS_DIR outside the repository (tests)
+        rel = path.resolve().as_posix()
+    with _LOCK:
+        imp = Importer(root, db, Report(migration_id=uuid7(), root=str(root), database=str(db.path)))
+        imp._load_prev()
+        cfg = root / "configs" / "study_area.yaml"
+        imp.areas = load_study_areas(cfg) if cfg.is_file() else {}
+
+        def area_rows() -> dict:
+            with db.session() as s:
+                return {name: (pid, sa_id) for name, pid, sa_id in s.execute(
+                    select(m.Project.legacy_area, m.Project.id, m.StudyArea.id)
+                    .join(m.StudyArea, m.StudyArea.project_id == m.Project.id)
+                    .where(m.StudyArea.name == m.Project.legacy_area))}
+
+        imp.area_rows = area_rows()
+        if data.get("area") not in imp.area_rows and data.get("area") in imp.areas:
+            imp.study_areas()                            # idempotent; projects for the configured areas with data
+            imp.area_rows = {**area_rows(), **imp.area_rows}
+        with db.session() as s:
+            has_technologies = bool(s.scalar(select(func.count()).select_from(m.Technology)))
+        if not has_technologies:
+            imp.technologies()
+        with imp.tx() as s:
+            imp._experiment(s, rel, sha, deleted, data)
+            s.flush()
+            rec = s.scalar(select(m.ImportRecord).where(m.ImportRecord.path == rel,
+                                                        m.ImportRecord.migration_id == imp.r.migration_id)
+                           .order_by(m.ImportRecord.id.desc()).limit(1))
+            status = rec.status if rec is not None else "skipped"
+            outcome = "updated" if status == "imported" and (rec.message or "").startswith("re-imported") else status
+            row = s.scalar(select(m.Experiment).where(m.Experiment.legacy_id == data.get("experiment_id")))
+            if within is not None:
+                within(s, row, outcome)
+            return {"id": row.id if row is not None else None, "outcome": outcome, "path": rel,
+                    "message": rec.message if rec is not None else ""}
+
+
 @dataclass
 class _RunRef:
     """The two fields of discover.RunRecord that Importer._run reads (path; manifest.path)."""

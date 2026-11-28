@@ -561,41 +561,48 @@ def _nodata(masked: bool, layer: str, recorded_nan: int) -> str:
     return "; ".join(parts)
 
 
+def encode_grid(area, a: np.ndarray, outdoor: np.ndarray, xs: np.ndarray, ys: np.ndarray, cell: float, *,
+                source_id: str, carrier: str, layer: str, key: str, masked: bool,
+                index_labels: list[str] | None) -> dict:
+    """{payload, meta}: one layer as raw float32 little-endian bytes [ny, nx], rows south to north (NaN outside the
+    outdoor mask when `masked`), and how to read it. Shared by run grids and evaluations from the cache."""
+    outdoor = np.asarray(outdoor, dtype=bool)
+    v = np.asarray(a).astype("<f4")              # bool -> 0/1, int -> value (-1 stays -1), float64 -> float32
+    if masked:
+        v = np.where(outdoor, v, np.float32(np.nan)).astype("<f4")
+    v = np.ascontiguousarray(v)
+    payload = v.tobytes()
+    if v.shape != (ys.size, xs.size):
+        raise ApiError(500, "grid_shape", f"{key} has shape {v.shape}, the axes {ys.size} x {xs.size}")
+    w, e = float(xs[0]) - cell / 2, float(xs[-1]) + cell / 2
+    s, n = float(ys[0]) - cell / 2, float(ys[-1]) + cell / 2
+    corners = to_wgs84(area, [w, e, e, w], [n, n, s, s])
+    finite = v[outdoor & np.isfinite(v)]
+    recorded = _counts(np.asarray(a), outdoor)
+    meta = GridMeta(
+        run_id=source_id, carrier=carrier, layer=layer, key=key, shape=[int(v.shape[0]), int(v.shape[1])],
+        crs=GridCrs(proj=proj_string(area), center_lat=area.center_lat, center_lon=area.center_lon),
+        x0=float(xs[0]), y0=float(ys[0]), cell_size_m=cell, unit=raw_unit(layer), source_dtype=str(np.asarray(a).dtype),
+        masked=masked, nodata=_nodata(masked, layer, recorded.nan), corners_wgs84=[[lo, la] for lo, la in corners],
+        value_range=ValueRange(min=float(finite.min()), max=float(finite.max())) if finite.size else None,
+        counts=_counts(v, outdoor), recorded_counts=recorded, index_labels=index_labels,
+        sha256=hashlib.sha256(payload).hexdigest(), bytes=len(payload))
+    return {"payload": payload, "meta": meta}
+
+
 def _grid(base: Path, run: results.Run, carrier: str, layer: str, masked: bool) -> dict:
     key = grid_key(run, carrier, layer)
 
     def compute():
-        a = array(run, key)
-        outdoor = np.asarray(array(run, "outdoor"), dtype=bool)
         names = array_names(run)
-        v = np.asarray(a).astype("<f4")              # bool -> 0/1, int -> value (-1 stays -1), float64 -> float32
-        if masked:
-            v = np.where(outdoor, v, np.float32(np.nan)).astype("<f4")
-        v = np.ascontiguousarray(v)
-        payload = v.tobytes()
-        cell = float(run.manifest["grid"]["cell_size_m"])
         xs = np.asarray(array(run, "x")) if "x" in names else run.grid.x_centers
         ys = np.asarray(array(run, "y")) if "y" in names else run.grid.y_centers
-        if v.shape != (ys.size, xs.size):
-            raise ApiError(500, "grid_shape", f"{key} has shape {v.shape}, the run's axes {ys.size} x {xs.size}")
         area = _area(base, run)
         if area is None:
             raise ApiError(404, "not_found", f"The run's study area is not configured: {run.manifest.get('area')}")
-        w, e = float(xs[0]) - cell / 2, float(xs[-1]) + cell / 2
-        s, n = float(ys[0]) - cell / 2, float(ys[-1]) + cell / 2
-        corners = to_wgs84(area, [w, e, e, w], [n, n, s, s])
-        finite = v[outdoor & np.isfinite(v)]
-        recorded = _counts(np.asarray(a), outdoor)
-        meta = GridMeta(
-            run_id=run.path.name, carrier=carrier, layer=layer, key=key, shape=[int(v.shape[0]), int(v.shape[1])],
-            crs=GridCrs(proj=proj_string(area), center_lat=area.center_lat, center_lon=area.center_lon),
-            x0=float(xs[0]), y0=float(ys[0]), cell_size_m=cell, unit=raw_unit(layer), source_dtype=str(a.dtype),
-            masked=masked, nodata=_nodata(masked, layer, recorded.nan), corners_wgs84=[[lo, la] for lo, la in corners],
-            value_range=ValueRange(min=float(finite.min()), max=float(finite.max())) if finite.size else None,
-            counts=_counts(v, outdoor), recorded_counts=recorded,
-            index_labels=_index_labels(run, carrier, layer), sha256=hashlib.sha256(payload).hexdigest(),
-            bytes=len(payload))
-        return {"payload": payload, "meta": meta}
+        return encode_grid(area, array(run, key), array(run, "outdoor"), xs, ys,
+                           float(run.manifest["grid"]["cell_size_m"]), source_id=run.path.name, carrier=carrier,
+                           layer=layer, key=key, masked=masked, index_labels=_index_labels(run, carrier, layer))
 
     return _GRIDS.get((stamp(arrays_path(run)), key, masked), compute)
 

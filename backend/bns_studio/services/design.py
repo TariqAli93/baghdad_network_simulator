@@ -1,0 +1,814 @@
+"""A design (an experiment configuration, saved or not) through the workspace functions of the core: live validation,
+trace status and evaluation from the path-gain cache. Nothing scientific is computed here.
+
+    validation     hard technical errors (unknown area, variant, profile or backend, values outside the core's
+                   ranges, duplicate ids, carriers the core refuses) and scientific warnings (outside the receiver
+                   area, hypothetical or off-rule placement, below the site rule's height, spacing, deviations from
+                   the research baseline), and the classification the design would have (bns.app.workspace.classify)
+    trace status   per selected carrier the propagation jobs its results need (ws.jobs, ws.evaluation_jobs: its own
+                   and those of overlapping carriers), how many are cached, and the expected trace time
+                   (bns.app.workspace_runs.expected_trace_seconds, batch_size; the run's own estimate at its start,
+                   RunState.remaining_seconds)
+    evaluation     ws.evaluate from cached path gain only, exactly as scripts/run_workspace.py evaluates (network =
+                   the selected carriers and the requested one); else a saved run of this experiment that computed
+                   exactly this design (ws.evaluation_from_run); else refused (traces missing). ws.by_generation over
+                   the selected carriers whose results exist. Results are kept in a small in-memory LRU keyed by a
+                   SHA-256 of what they depend on.
+
+The path-gain cache is content-addressed (a key names every input of its trace) and an entry is valid when its npz
+matches its recorded SHA-256 (PathGainCache.get): a valid entry is remembered by its two files' size and modification
+time, so a request re-hashes only entries that changed.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import math
+import threading
+import time
+from collections import OrderedDict
+from dataclasses import asdict, dataclass, field, fields
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+from shapely.geometry import Point
+
+from bns.app import carriers as ca
+from bns.app import experiments as xp
+from bns.app import workspace as ws
+from bns.app import workspace_runs as wr
+from bns.geospatial import sites
+from bns.simulation import experiment as ex
+from bns.simulation.cache import PathGainCache
+from bns_studio.api.common import (
+    KeyedCache,
+    area_config,
+    classification_out,
+    read_yaml,
+    signature,
+    study_areas,
+    to_wgs84,
+)
+from bns_studio.errors import ApiError
+
+RADIO_FIELDS = [f.name for f in fields(ws.RadioSettings)]
+PATTERNS = ("tr38901", "iso")        # the antenna patterns the workspace offers (app/views/workspace.py)
+PROFILES = ("preview", "standard", "custom")
+BACKENDS = ("cpu", "gpu")
+# station values and the core's names of their ranges (bns.simulation.experiment.OVERRIDES)
+STATION_RANGES = {"tx_power_dbm": "tx_power_dbm", "downtilt_deg": "mechanical_downtilt_deg",
+                  "sectors": "sectors_per_site"}
+CACHE_LABEL = "evaluated from the cache (not a saved run)"
+IDENTITY = ("id", "preset", "custom", "frequency_hz", "bandwidth_hz")   # what a carrier is (bns.app.carriers)
+TTL_SECONDS = 60.0
+
+
+# ---------------------------------------------------------------- issues
+@dataclass
+class Issue:
+    code: str
+    message: str
+    where: str | None = None                 # the configuration path (field in the answer)
+    station: str | None = None
+    carrier: str | None = None
+    values: dict = field(default_factory=dict)
+
+    def out(self) -> dict:
+        return {"code": self.code, "message": self.message, "field": self.where, "station": self.station,
+                "carrier": self.carrier, "values": plain(self.values)}
+
+
+class DesignError(ApiError):
+    """The configuration cannot be traced or evaluated: 422 with the validation errors."""
+
+    def __init__(self, errors: list[Issue]):
+        first = errors[0]
+        super().__init__(422, "invalid_configuration", first.message, {"errors": [e.out() for e in errors]})
+        self.errors = errors
+
+
+def plain(obj: Any) -> Any:
+    """JSON values: numpy scalars and arrays as Python values, non-finite floats as null (not JSON), tuples as lists."""
+    if isinstance(obj, dict):
+        return {str(k): plain(v) for k, v in obj.items()}
+    if isinstance(obj, (list, tuple)):
+        return [plain(v) for v in obj]
+    if isinstance(obj, np.ndarray):
+        return plain(obj.tolist())
+    if isinstance(obj, np.generic):
+        obj = obj.item()
+    if isinstance(obj, float) and not math.isfinite(obj):
+        return None
+    return obj
+
+
+def numbers(obj: Any) -> Any:
+    """Every number as a float: JSON from a browser does not keep 46.0 apart from 46."""
+    obj = plain(obj)
+    if isinstance(obj, dict):
+        return {k: numbers(v) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [numbers(v) for v in obj]
+    if isinstance(obj, (int, float)) and not isinstance(obj, bool):
+        return float(obj)
+    return obj
+
+
+def canonical(obj: Any) -> str:
+    return json.dumps(numbers(obj), sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+
+
+def same(a: Any, b: Any) -> bool:
+    """Equal values, numbers compared as numbers (1800000000 == 1800000000.0)."""
+    return canonical(a) == canonical(b)
+
+
+# ---------------------------------------------------------------- the path-gain cache, remembered
+class TraceCache:
+    """PathGainCache.get/has with a memory of valid entries (by their files' size and modification time)."""
+
+    def __init__(self, folder: Path, size: int = 256):
+        self.cache = PathGainCache(folder)
+        self.size = size
+        self.valid: dict[str, tuple] = {}
+        self.entries: OrderedDict[str, tuple] = OrderedDict()
+        self.lock = threading.Lock()
+        self.root = self.cache.root                  # for workspace_runs.expected_trace_seconds
+
+    def _stamp(self, key: str) -> tuple | None:
+        data, meta = self.cache.paths(key)
+        try:
+            a, b = data.stat(), meta.stat()
+        except OSError:
+            return None
+        return a.st_mtime_ns, a.st_size, b.st_mtime_ns, b.st_size
+
+    def get(self, key: str):
+        st = self._stamp(key)
+        if st is None:
+            return None
+        with self.lock:
+            hit = self.entries.get(key)
+            if hit is not None and hit[0] == st:
+                self.entries.move_to_end(key)
+                return hit[1]
+        entry = self.cache.get(key)
+        if entry is None:
+            return None
+        with self.lock:
+            self.valid[key] = st
+            self.entries[key] = (st, entry)
+            while len(self.entries) > self.size:
+                self.entries.popitem(last=False)
+        return entry
+
+    def has(self, key: str) -> bool:
+        st = self._stamp(key)
+        if st is None:
+            return False
+        with self.lock:
+            if self.valid.get(key) == st:
+                return True
+        return self.get(key) is not None
+
+
+_TRACE_CACHES: dict[str, TraceCache] = {}
+_TC_LOCK = threading.Lock()
+
+
+def trace_cache(root: Path) -> TraceCache:
+    folder = Path(root) / "data" / "cache" / "pathgain"     # the cache scripts/run_workspace.py uses
+    with _TC_LOCK:
+        if str(folder) not in _TRACE_CACHES:
+            _TRACE_CACHES[str(folder)] = TraceCache(folder)
+        return _TRACE_CACHES[str(folder)]
+
+
+_TIMED: dict[tuple, tuple[float, Any]] = {}
+
+
+def _timed(key: tuple, compute):
+    """A value recomputed at most every TTL_SECONDS (scans of the cache metadata and of run logs)."""
+    now = time.monotonic()
+    hit = _TIMED.get(key)
+    if hit is not None and now - hit[0] < TTL_SECONDS:
+        return hit[1]
+    value = compute()
+    _TIMED[key] = (now, value)
+    return value
+
+
+# ---------------------------------------------------------------- contexts
+_CONTEXTS = KeyedCache(size=6)
+
+
+def context(root: Path, e: xp.Experiment) -> ws.Context:
+    """The loaded experiment context of a configuration (bns.app.experiments.context), cached by what it depends on:
+    dataset, profile, backend, the grid-changing overrides and the configuration and scene files."""
+    root = Path(root)
+    scene = root / "data" / "scenes" / e.area / e.variant
+    key = (str(root), e.area, e.variant, xp.base_profile(e), e.backend,
+           json.dumps(xp.overrides(root, e), sort_keys=True), signature((root / "configs").glob("*.yaml")),
+           signature([*scene.glob("*.json"), scene / "scene.xml"]))
+    return _CONTEXTS.get(key, lambda: xp.context(root, e))
+
+
+# ---------------------------------------------------------------- parsing and hard checks
+@dataclass
+class Design:
+    root: Path
+    experiment: xp.Experiment
+    stations: list[ws.Station]
+    carriers: list[dict]
+    radio: ws.RadioSettings
+    ctx: ws.Context
+
+    @property
+    def selected(self) -> list[dict]:
+        return [c for c in self.carriers if c.get("selected", True)]
+
+    def network(self, carrier_id: str | None = None) -> list[dict]:
+        """Every carrier that transmits in a run for `carrier_id`: the selected ones and the requested one
+        (scripts/run_workspace.py)."""
+        return [c for c in self.carriers if c.get("selected", True) or c["id"] == carrier_id]
+
+    def carrier(self, carrier_id: str) -> dict | None:
+        return next((c for c in self.carriers if c["id"] == carrier_id), None)
+
+
+def carriers_of(root: Path, e: xp.Experiment) -> list[dict]:
+    """The stored carriers (selected defaults to true, as scripts/run_workspace.py reads them); the five presets when
+    none are stored (the workspace opens such an experiment with every preset selected)."""
+    if e.carriers:
+        return [{**c, "selected": bool(c.get("selected", True))} for c in e.carriers]
+    return [{**c, "selected": True} for c in ca.presets(root)]
+
+
+def _range(errors: list[Issue], name: str, value, where: str, **who) -> None:
+    try:
+        ex.validate_overrides({name: value})
+    except ex.ExperimentError as exc:
+        errors.append(Issue("value_range", str(exc), where, values={"parameter": name, "value": value}, **who))
+
+
+def _finite(value) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(float(value))
+
+
+def patterns_in_use(stations: list[ws.Station], template_pattern: str | None) -> tuple[str, ...]:
+    """Antenna patterns of the stations and of new stations: they bound the supported carrier range (as the
+    workspace's patterns_in_use)."""
+    return tuple(sorted({s.pattern for s in stations} | {c.pattern for s in stations for c in s.carriers or ()}
+                        | ({template_pattern} if template_pattern else set())))
+
+
+def parse(root: Path, config: dict) -> tuple[Design | None, list[Issue], list[Issue]]:
+    """(design, hard technical errors, warnings found on the way); no errors: it can be saved, traced, evaluated."""
+    root = Path(root)
+    errors: list[Issue] = []
+    notes: list[Issue] = []
+    if not isinstance(config, dict):
+        return None, [Issue("experiment_invalid", "The configuration is not an object.")], notes
+    try:
+        e = xp.Experiment.from_dict(config)
+    except TypeError as exc:
+        return None, [Issue("experiment_invalid", f"Not an experiment configuration: {exc}")], notes
+    if not isinstance(e.name, str) or not e.name.strip():
+        errors.append(Issue("name_required", "An experiment needs a name.", "name"))
+    if e.area not in study_areas(root):
+        return None, [*errors, Issue("area_unknown", f"Unknown study area {e.area!r}.", "area",
+                                     values={"area": e.area})], notes
+    if not isinstance(e.variant, str) or not (root / "data" / "scenes" / e.area / e.variant / "scene.xml").is_file():
+        errors.append(Issue("variant_unknown", f"No built dataset {e.area}/{e.variant}.", "variant",
+                            values={"area": e.area, "variant": e.variant}))
+    if e.profile not in PROFILES:
+        errors.append(Issue("profile_unknown", f"Unknown profile {e.profile!r} (preview, standard or custom).",
+                            "profile", values={"profile": e.profile}))
+    if e.backend not in BACKENDS:
+        errors.append(Issue("backend_unknown", f"Unknown backend {e.backend!r} (cpu or gpu).", "backend",
+                            values={"backend": e.backend}))
+    _range(errors, "rx_height_m", e.rx_height_m, "rx_height_m")
+    if e.profile == "custom":
+        _range(errors, "cell_size_m", e.cell_size_m, "cell_size_m")
+        _range(errors, "rays_per_site", e.rays_per_site, "rays_per_site")
+    radio = e.radio if isinstance(e.radio, dict) else {}
+    missing = [k for k in RADIO_FIELDS if k not in radio]
+    if missing:
+        errors.append(Issue("radio_missing", f"Radio values missing: {', '.join(missing)}.", "radio",
+                            values={"missing": missing}))
+    for k in RADIO_FIELDS:
+        if k in radio:
+            _range(errors, k, radio[k], f"radio.{k}")
+
+    # carriers: unique ids, known presets, custom values as the core derives them
+    carriers = carriers_of(root, e)
+    ids = [c.get("id") for c in carriers]
+    for cid in sorted({i for i in ids if ids.count(i) > 1}, key=str):
+        errors.append(Issue("carrier_duplicate", f"{cid} is twice a carrier of the experiment.", "carriers",
+                            carrier=cid, values={"id": cid}))
+    preset_ids = {p["id"] for p in ca.presets(root)}
+
+    # stations: readable by the core, unique ids, values inside the core's ranges, known patterns and carriers
+    stations: list[ws.Station] = []
+    for i, d in enumerate(e.stations if isinstance(e.stations, list) else []):
+        sid = d.get("station_id") if isinstance(d, dict) else None
+        try:
+            s = ws.Station.from_dict(d)
+        except (TypeError, ValueError, AttributeError) as exc:
+            errors.append(Issue("station_invalid", f"Station {i + 1} is not a station: {exc}", f"stations[{i}]",
+                                station=sid))
+            continue
+        stations.append(s)
+        where = f"stations[{i}]"
+        if not all(_finite(v) for v in (s.x, s.y, s.antenna_height_m)):
+            errors.append(Issue("value_invalid", f"{s.station_id}: position and antenna height must be numbers.",
+                                where, station=s.station_id))
+            continue
+        views = [("", s)] if s.carriers is None else [(f".carriers[{j}]", c) for j, c in enumerate(s.carriers)]
+        for suffix, v in views:
+            for name, core in STATION_RANGES.items():
+                _range(errors, core, getattr(v, name), f"{where}{suffix}.{name}", station=s.station_id,
+                       carrier=getattr(v, "carrier_id", None))
+            if not _finite(v.azimuth_deg):
+                errors.append(Issue("value_invalid", f"{s.station_id}: the sector bearing must be a number.",
+                                    f"{where}{suffix}.azimuth_deg", station=s.station_id))
+            if v.pattern not in PATTERNS:
+                errors.append(Issue("pattern_unknown", f"{s.station_id}: unknown antenna pattern {v.pattern!r}.",
+                                    f"{where}{suffix}.pattern", station=s.station_id,
+                                    values={"pattern": v.pattern, "patterns": list(PATTERNS)}))
+        if s.mount == ws.ROOFTOP:
+            if not _finite(s.roof_height_m):
+                errors.append(Issue("value_invalid", f"{s.station_id}: a rooftop station needs its roof height.",
+                                    where, station=s.station_id))
+            else:
+                _range(errors, "antenna_height_above_roof_m", s.antenna_height_m - s.roof_height_m,
+                       f"{where}.mast_height_m", station=s.station_id)
+        elif s.mount == ws.HYPOTHETICAL:
+            if s.antenna_height_m <= 0:
+                errors.append(Issue("value_range", f"{s.station_id}: the antenna height above ground must be "
+                                    "positive.", f"{where}.antenna_height_m", station=s.station_id,
+                                    values={"parameter": "antenna_height_m", "value": s.antenna_height_m}))
+        else:
+            errors.append(Issue("mount_unknown", f"{s.station_id}: mount {s.mount!r} (rooftop or hypothetical).",
+                                f"{where}.mount", station=s.station_id, values={"mount": s.mount}))
+        own = [c.carrier_id for c in s.carriers or ()]
+        for cid in sorted({c for c in own if own.count(c) > 1}):
+            errors.append(Issue("station_carrier_duplicate", f"{s.station_id}: {cid} is listed twice.",
+                                f"{where}.carriers", station=s.station_id, carrier=cid))
+        for cid in own:
+            if cid not in ids:
+                errors.append(Issue("station_carrier_unknown", f"{s.station_id}: {cid} is not a carrier of the "
+                                    "experiment.", f"{where}.carriers", station=s.station_id, carrier=cid))
+    sids = [s.station_id for s in stations]
+    for sid in sorted({i for i in sids if sids.count(i) > 1}):
+        errors.append(Issue("station_duplicate", f"Two stations are called {sid}.", "stations", station=sid))
+    if errors:
+        return None, errors, notes
+
+    try:
+        ctx = context(root, e)
+    except ex.ExperimentError as exc:
+        code = "backend_unavailable" if e.backend == "gpu" and "GPU" in str(exc) else "experiment_unavailable"
+        return None, [Issue(code, str(exc), "backend" if code == "backend_unavailable" else None)], notes
+    template_pattern = (e.template or {}).get("pattern") or ws.StationTemplate.baseline(ctx).pattern
+    patterns = patterns_in_use(stations, template_pattern)
+    for c in carriers:
+        if c.get("preset") not in preset_ids:
+            errors.append(Issue("carrier_preset_unknown", f"{c.get('id')}: no preset {c.get('preset')!r} in "
+                                "configs/scenarios.yaml.", "carriers", carrier=c.get("id")))
+            continue
+        try:
+            derived = ca.customize(c, frequency_hz=float(c["frequency_hz"]), bandwidth_hz=float(c["bandwidth_hz"]),
+                                   scene_dir=ctx.exp.scene_dir, patterns=patterns)
+        except ca.CarrierError as exc:
+            errors.append(Issue(f"carrier_{exc.code}", str(exc), "carriers", carrier=c.get("id"), values=exc.values))
+            continue
+        except (KeyError, TypeError, ValueError) as exc:
+            errors.append(Issue("carrier_invalid", f"{c.get('id')}: {exc}", "carriers", carrier=c.get("id")))
+            continue
+        if not all(same(c.get(k), derived.get(k)) for k in IDENTITY):
+            errors.append(Issue("carrier_inconsistent", f"{c['id']} differs from what bns.app.carriers derives for "
+                                f"{c['frequency_hz'] / 1e9:g} GHz / {c['bandwidth_hz'] / 1e6:g} MHz.", "carriers",
+                                carrier=c["id"], values={"derived_id": derived["id"]}))
+        elif not all(same(c.get(k), derived.get(k)) for k in ("gas", "gas_db_per_km")):
+            # kept as recorded (e.g. "omitted" carried over from a run before 2026-11-27): never recomputed here
+            notes.append(Issue("carrier_gas_differs", f"{c['id']}: gas attenuation recorded as {c.get('gas')} "
+                               f"({c.get('gas_db_per_km', '-')} dB/km); bns.app.carriers now gives "
+                               f"{derived.get('gas')} "
+                               f"({derived.get('gas_db_per_km', '-')} dB/km).", "carriers", carrier=c["id"],
+                               values={"recorded": c.get("gas"), "derived": derived.get("gas")}))
+    if errors:
+        return None, errors, notes
+    d = Design(root, e, stations, carriers, ws.RadioSettings(**{k: float(radio[k]) for k in RADIO_FIELDS}), ctx)
+    errors = station_errors(d)
+    return (None if errors else d), errors, notes
+
+
+def station_errors(d: Design) -> list[Issue]:
+    """What the scene refuses (as bns.app.workspace placement does): outside the scene, a host building missing from
+    this dataset, a monument, memorial or artwork."""
+    exp, out = d.ctx.exp, []
+    hx, hy = exp.area.half_extent_m
+    for s in d.stations:
+        who = {"station": s.station_id}
+        if not (-hx <= s.x <= hx and -hy <= s.y <= hy):
+            out.append(Issue("station_outside_scene", f"{s.station_id} at ({s.x:.0f}, {s.y:.0f}) m is outside the "
+                             f"scene (±{hx:g} m × ±{hy:g} m).", values={"x": round(s.x), "y": round(s.y)}, **who))
+        elif s.mount == ws.ROOFTOP:
+            b = d.ctx.building(s.building_id)
+            if b is None:
+                out.append(Issue("station_building_missing", f"{s.station_id}: building {s.building_id} is not in "
+                                 f"the dataset {exp.variant}.", values={"building": s.building_id}, **who))
+            elif sites.is_structure_not_building(b.tags or {}):
+                out.append(Issue("station_on_monument", f"{s.station_id}: {b.building_id} is a monument, memorial "
+                                 "or artwork, never a transmitter site.", values={"building": b.building_id}, **who))
+    return out
+
+
+def design(root: Path, config: dict) -> Design:
+    d, errors, _ = parse(root, config)
+    if errors:
+        raise DesignError(errors)
+    return d
+
+
+# ---------------------------------------------------------------- validation (errors, warnings, classification)
+def _station_view(d: Design, s: ws.Station, lonlat: tuple) -> dict:
+    on = []
+    for c in d.carriers:
+        v = ws.on_carrier(s, c["id"])
+        on.append({"carrier_id": c["id"], "transmitting": v is not None} if v is None else {
+            "carrier_id": c["id"], "transmitting": True, "tx_power_dbm": v.tx_power_dbm, "pattern": v.pattern,
+            "sectors": v.sectors, "azimuth_deg": v.azimuth_deg, "downtilt_deg": v.downtilt_deg,
+            "bearings_deg": list(v.bearings_deg)})
+    return {"station_id": s.station_id, "x": s.x, "y": s.y, "lon": lonlat[0], "lat": lonlat[1],
+            "enabled": s.enabled, "carriers_mode": "all" if s.carriers is None else "explicit", "on_carriers": on,
+            "nearest_station_m": ws.nearest_station_m(s, d.stations), "mast_height_m": s.mast_height_m}
+
+
+def validate(root: Path, config: dict) -> dict:
+    """Errors (block saving and simulating), warnings (scientific, never blocking), the classification the design
+    would have and what the workspace derives for each station."""
+    t0 = time.perf_counter()
+    d, errors, notes = parse(root, config)
+    out = {"valid": not errors, "errors": [e.out() for e in errors], "warnings": [n.out() for n in notes],
+           "classification": None, "classification_note": None, "deviations": [], "stations": [], "carriers": [],
+           "profiles": profiles(root), "profile": None}
+    if d is None:
+        out["seconds"] = round(time.perf_counter() - t0, 4)
+        return out
+    exp, warnings = d.ctx.exp, list(notes)
+    receiver = exp.area.receiver_box()
+    rule = exp.candidate_rule
+    for s in d.stations:
+        who = {"station": s.station_id}
+        if not receiver.covers(Point(s.x, s.y)):
+            warnings.append(Issue("outside_receiver_area", f"{s.station_id} stands outside the receiver area.", **who))
+        if s.mount == ws.HYPOTHETICAL:
+            warnings.append(Issue("hypothetical", f"{s.station_id}: hypothetical location (an antenna on open ground, "
+                                  "not an assessed installation site).", **who))
+        else:
+            b = d.ctx.building(s.building_id)
+            meets = ws.meets_rule(d.ctx, b)
+            if not meets:
+                warnings.append(Issue("off_rule_roof", f"{s.station_id} on {b.building_id}, a roof outside the "
+                                      "candidate rule.", values={
+                                          "building": b.building_id, "roof_height_m": float(b.height.height_m),
+                                          "roof_area_m2": float(b.polygon.area), "category": b.height.category,
+                                          "min_roof_height_m": rule["min_roof_height_m"],
+                                          "min_roof_area_m2": rule["min_roof_area_m2"],
+                                          "categories": list(rule["categories"])}, **who))
+            if float(b.height.height_m) < float(rule["min_roof_height_m"]):
+                warnings.append(Issue("below_rule_height", f"{s.station_id}: roof {b.height.height_m:g} m, below the "
+                                      f"site rule's {rule['min_roof_height_m']:g} m.",
+                                      values={"roof_height_m": float(b.height.height_m),
+                                              "min_roof_height_m": rule["min_roof_height_m"]}, **who))
+            if s.meets_site_rule is not None and bool(s.meets_site_rule) != meets:
+                warnings.append(Issue("site_rule_flag_differs", f"{s.station_id}: recorded as "
+                                      f"{'meeting' if s.meets_site_rule else 'outside'} the site rule, which this "
+                                      "dataset's roof does not confirm.", **who))
+        near = ws.nearest_station_m(s, d.stations) if s.enabled else None
+        if near is not None and near < float(rule["min_spacing_m"]):
+            warnings.append(Issue("spacing", f"{s.station_id}: {near:.0f} m from the nearest station, closer than the "
+                                  f"site rule's {rule['min_spacing_m']:g} m.",
+                                  values={"distance_m": near, "min_spacing_m": rule["min_spacing_m"]}, **who))
+    for c in d.selected:
+        on = ws.transmitting(d.stations, c["id"])
+        out["carriers"].append({"carrier_id": c["id"], "transmitting_stations": [v.station_id for _, v in on],
+                                "generation": ws.generation(c)})
+        if d.stations and not on:
+            warnings.append(Issue("no_transmitter", f"No enabled station transmits on {c['id']}.", carrier=c["id"]))
+    try:
+        lonlat = to_wgs84(exp.area, [s.x for s in d.stations], [s.y for s in d.stations])
+    except Exception:                                   # noqa: BLE001 - positions are a convenience of the map
+        lonlat = [(None, None)] * len(d.stations)
+    out["stations"] = [_station_view(d, s, ll) for s, ll in zip(d.stations, lonlat, strict=True)]
+    out["profile"] = {"name": exp.profile.name, "cell_size_m": float(exp.profile.cell_size_m),
+                      "rays_per_site": int(exp.profile.rays_per_site), "outdoor_cells": int(exp.outdoor.sum())}
+    if any(s.enabled for s in d.stations) and d.selected:
+        c = ws.classify(d.ctx, d.stations, d.radio, carriers=d.selected, network=d.selected)
+        out["classification"] = classification_out(c).model_dump()
+        out["deviations"] = list(c.deviations)
+    else:
+        out["classification_note"] = "no enabled station or no selected carrier: no classification"
+    out["warnings"] = [w.out() for w in warnings]
+    out["seconds"] = round(time.perf_counter() - t0, 4)
+    return out
+
+
+def profiles(root: Path) -> dict:
+    """The profiles a design may name with their cell size, ray count and status (configs/simulation.yaml): what
+    the workspace writes into a configuration when the profile changes (on_profile_change)."""
+    sim = read_yaml(Path(root) / "configs" / "simulation.yaml") or {}
+    out = {}
+    for name in ("preview", "standard"):
+        base = ex.baseline_values(root, name)
+        out[name] = {"cell_size_m": float(base["cell_size_m"]), "rays_per_site": int(base["rays_per_site"]),
+                     "status": str(((sim.get("profiles") or {}).get(name) or {}).get("status", ""))}
+    return out
+
+
+# ---------------------------------------------------------------- trace status
+def expected_seconds(root: Path, jobs: list) -> tuple[float | None, str | None]:
+    """workspace_runs.expected_trace_seconds (a scan of the cache metadata), at most every TTL_SECONDS."""
+    if not jobs:
+        return None, None
+    j = jobs[0]
+    key = ("expected", str(root), int(j.rays_per_site), float(j.grid.cell_size_m), j.engine.get("variant"),
+           j.scene_fingerprint)
+    return _timed(key, lambda: wr.expected_trace_seconds(trace_cache(root), jobs))
+
+
+def retry_rate(root: Path) -> float | None:
+    return _timed(("retry", str(root)), lambda: wr.retry_rate(root))
+
+
+def estimate_seconds(missing: int, expected: float | None, rate: float | None) -> float | None:
+    """The run's own estimate when it starts (bns.app.workspace_runs.RunState.remaining_seconds before any trace)."""
+    if not missing or expected is None:
+        return None if missing else 0.0
+    state = wr.RunState(Path("."), {"started_utc": datetime.now(UTC).isoformat()}, True,
+                        {"jobs": missing, "cached": 0, "to_trace": missing},
+                        {"batch_size": wr.batch_size(expected), "expected_seconds": expected}, None, 0, missing, None,
+                        [], [], False, None, None, None, False, None, False, retry_rate=rate)
+    return state.remaining_seconds
+
+
+def trace_status(root: Path, config: dict) -> dict:
+    t0 = time.perf_counter()
+    d = design(root, config)
+    reader = trace_cache(root)
+    selected = d.selected
+    design_jobs = ws.jobs(d.ctx, d.stations, selected) if selected else {}
+    per = {c["id"]: ws.evaluation_jobs(design_jobs, selected, c["id"]) for c in selected}
+    status = ws.trace_status(per, reader) if d.stations else {}
+    every = list(dict.fromkeys(sj.job.key() for js in design_jobs.values() for sj in js))
+    missing_all = [k for k in every if not reader.has(k)]
+    first = [sj.job for js in design_jobs.values() for sj in js][:1]
+    expected, basis = expected_seconds(root, first)
+    rate = retry_rate(root)
+    carriers = []
+    for c in selected:
+        st = status.get(c["id"])
+        on = ws.transmitting(d.stations, c["id"])
+        n = st.missing if st else 0
+        carriers.append({"carrier_id": c["id"], "transmitting": bool(on), "stations": [v.station_id for _, v in on],
+                         "jobs": st.jobs if st else 0, "cached": st.cached if st else 0, "missing": n,
+                         "complete": bool(st and st.complete), "estimate_seconds": estimate_seconds(n, expected, rate)})
+    return {"carriers": carriers,
+            "all": {"jobs": len(every), "cached": len(every) - len(missing_all), "missing": len(missing_all),
+                    "estimate_seconds": estimate_seconds(len(missing_all), expected, rate)},
+            "expected_trace_seconds": expected, "basis": basis,
+            "batch_size": wr.batch_size(expected) if missing_all else None,
+            "worker_start_seconds": wr.WORKER_START_SECONDS, "retry_rate": rate,
+            "profile": {"name": d.ctx.exp.profile.name, "cell_size_m": d.ctx.exp.profile.cell_size_m,
+                        "rays_per_site": d.ctx.exp.profile.rays_per_site,
+                        "outdoor_cells": int(d.ctx.exp.outdoor.sum()), "backend": d.ctx.exp.backend},
+            "seconds": round(time.perf_counter() - t0, 4)}
+
+
+# ---------------------------------------------------------------- evaluation
+RUN_LAYERS = ("path_gain_db", "rx_power_dbm", "sinr_db", "rate_bps", "covered", "serving_site", "serving_sector",
+              "interference_dbm", "rate_3gpp_bps")      # the names a run records (bns.app.run_record)
+
+
+@dataclass
+class Stored:
+    evaluation_id: str
+    carrier: str
+    area: str
+    layers: dict
+    index_labels: dict
+    x: np.ndarray
+    y: np.ndarray
+    cell_size_m: float
+    outdoor: np.ndarray
+    answer: dict
+    encoded: dict = field(default_factory=dict)
+
+
+class Evaluations:
+    """A small LRU of evaluations (an evaluation is a pure function of its key's inputs)."""
+
+    def __init__(self, size: int = 48):
+        self.size, self.items, self.lock = size, OrderedDict(), threading.Lock()
+
+    def get(self, key: str) -> Stored | None:
+        with self.lock:
+            hit = self.items.get(key)
+            if hit is not None:
+                self.items.move_to_end(key)
+            return hit
+
+    def put(self, item: Stored) -> Stored:
+        with self.lock:
+            self.items[item.evaluation_id] = item
+            self.items.move_to_end(item.evaluation_id)
+            while len(self.items) > self.size:
+                self.items.popitem(last=False)
+        return item
+
+
+EVALUATIONS = Evaluations()
+
+
+def evaluation_key(d: Design, carrier: dict, network: list[dict]) -> str:
+    """SHA-256 of what the evaluation depends on: the context (dataset, scene, engine, grid-changing values, the
+    configuration files), the stations, radio values, the carrier and the network's carriers."""
+    e = d.experiment
+    subset = {"kind": "carrier", "area": e.area, "variant": e.variant, "profile": xp.base_profile(e),
+              "overrides": xp.overrides(d.root, e), "backend": e.backend, "scene": d.ctx.scene_fingerprint,
+              "engine": d.ctx.engine, "configs": [list(s[1:]) for s in signature((d.root / "configs").glob("*.yaml"))],
+              "stations": [asdict(s) for s in d.stations], "radio": asdict(d.radio), "carrier": carrier,
+              "network": network}
+    return hashlib.sha256(canonical(subset).encode("utf-8")).hexdigest()
+
+
+def _runs_to_try(root: Path, e: xp.Experiment) -> list[Path]:
+    """The experiment's own runs and the run it was opened from (as the workspace's saved_run_dirs)."""
+    names = list(dict.fromkeys([*xp.runs_of(root, e.experiment_id),
+                                *([e.origin["opened_from_run"]] if (e.origin or {}).get("opened_from_run") else [])]))
+    return [p for n in names for p in sorted((Path(root) / "outputs" / "runs").glob(f"*/{n}")) if p.is_dir()]
+
+
+def _store_carrier(d: Design, key: str, carrier: dict, ev: ws.Evaluation, source: str, run_id: str | None,
+                   classification: dict | None) -> Stored:
+    layers = {("serving_site" if k == "serving_station" else k): v for k, v in ev.layers.items()}
+    layers = {k: layers[k] for k in RUN_LAYERS if k in layers}
+    exp = d.ctx.exp
+    answer = {"evaluation_id": key, "carrier": carrier["id"], "source": source, "run_id": run_id,
+              "label": CACHE_LABEL if source == "cache" else f"recorded arrays of run {run_id}",
+              "summary": plain(ev.summary), "layers": list(layers), "station_ids": list(ev.station_ids),
+              "sectors": [[s, n] for s, n in ev.sectors], "trace_seconds": float(ev.trace_seconds),
+              "traces": len(ev.job_keys), "radio": asdict(ev.radio), "classification": classification,
+              "grid": {"shape": list(exp.outdoor.shape), "cell_size_m": float(exp.grid.cell_size_m),
+                       "outdoor_cells": int(exp.outdoor.sum())}}
+    labels = {"serving_site": list(ev.station_ids), "serving_sector": [f"{s} #{n}" for s, n in ev.sectors]}
+    return EVALUATIONS.put(Stored(key, carrier["id"], exp.area.name, layers, labels, exp.grid.x_centers,
+                                  exp.grid.y_centers, float(exp.grid.cell_size_m), exp.outdoor, answer))
+
+
+def _evaluate_carrier(d: Design, carrier: dict, classification: dict | None, *, strict: bool) -> Stored | dict:
+    """The stored evaluation, or (strict=False) a dict describing why there is none."""
+    network = d.network(carrier["id"])
+    key = evaluation_key(d, carrier, network)
+    hit = EVALUATIONS.get(key)
+    if hit is not None:
+        return hit
+    if not ws.transmitting(d.stations, carrier["id"]):
+        err = ApiError(409, "no_transmitter", f"No enabled station transmits on {carrier['id']}.",
+                       {"carrier": carrier["id"]})
+        if strict:
+            raise err
+        return {"code": "no_transmitter"}
+    reader = trace_cache(d.root)
+    js = ws.evaluation_jobs(ws.jobs(d.ctx, d.stations, network), network, carrier["id"])
+    st = ws.trace_status({carrier["id"]: js}, reader)[carrier["id"]]
+    ev, source, run_id = None, "cache", None
+    if st.complete:
+        try:
+            ev = ws.evaluate(d.ctx, d.stations, carrier, d.radio, reader.get, network)
+        except ws.MissingTraces:
+            ev = None
+    if ev is None:
+        for run_dir in _runs_to_try(d.root, d.experiment):
+            ev = ws.evaluation_from_run(d.ctx, d.stations, carrier, d.radio, run_dir, network)
+            if ev is not None:
+                source, run_id = "run", run_dir.name
+                break
+    if ev is None:
+        details = {"carrier": carrier["id"], "jobs": st.jobs, "cached": st.cached, "missing": st.missing}
+        if strict:
+            raise ApiError(409, "traces_missing", f"{st.missing} of {st.jobs} traces of {carrier['id']} are not in the "
+                           "path-gain cache: the result needs ray tracing.", details)
+        return {"code": "traces_missing", **details}
+    return _store_carrier(d, key, carrier, ev, source, run_id, classification)
+
+
+def _store_generation(d: Design, base_key: str, g: ws.GenerationResult, station_ids: list[str]) -> Stored:
+    key = hashlib.sha256(f"{base_key}/generation_{g.generation}".encode()).hexdigest()
+    exp = d.ctx.exp
+    answer = {"evaluation_id": key, "generation": g.generation, "carrier": f"generation_{g.generation}",
+              "carriers": list(g.carriers), "summary": plain(g.summary), "layers": list(g.layers)}
+    labels = {"serving_station": list(station_ids), "serving_carrier": list(g.carriers)}
+    return EVALUATIONS.put(Stored(key, f"generation_{g.generation}", exp.area.name, dict(g.layers), labels,
+                                  exp.grid.x_centers, exp.grid.y_centers, float(exp.grid.cell_size_m), exp.outdoor,
+                                  answer))
+
+
+def evaluate(root: Path, config: dict, carrier_id: str, *, generations: bool = True) -> dict:
+    """The design's results on one carrier (409 traces_missing / no_transmitter when there are none) and, when several
+    carriers are selected, ws.by_generation over the selected carriers whose results exist."""
+    t0 = time.perf_counter()
+    d = design(root, config)
+    carrier = d.carrier(carrier_id)
+    if carrier is None:
+        raise ApiError(404, "not_found", f"No carrier {carrier_id!r} in the configuration", {"carrier": carrier_id})
+    if not any(s.enabled for s in d.stations):
+        raise ApiError(409, "no_transmitter", "No enabled station.", {"carrier": carrier_id})
+    classification = None
+    if d.selected:
+        classification = classification_out(ws.classify(d.ctx, d.stations, d.radio, carriers=d.selected,
+                                                        network=d.selected)).model_dump()
+    main = _evaluate_carrier(d, carrier, classification, strict=True)
+    answer = {**main.answer, "classification": classification, "generations": [], "other_carriers": {}}
+    if generations and len(d.selected) > 1:
+        evaluated, states = {}, {}
+        for c in d.selected:
+            r = main if c["id"] == carrier_id else _evaluate_carrier(d, c, classification, strict=False)
+            if isinstance(r, Stored):
+                evaluated[c["id"]] = r
+                states[c["id"]] = {"state": "current", "source": r.answer["source"], "run_id": r.answer["run_id"],
+                                   "evaluation_id": r.evaluation_id, "summary": r.answer["summary"],
+                                   "layers": r.answer["layers"]}
+            else:
+                states[c["id"]] = {"state": r["code"], **{k: v for k, v in r.items() if k != "code"}}
+        answer["other_carriers"] = states
+        evs = {cid: _as_evaluation(r) for cid, r in evaluated.items()}
+        gens = ws.by_generation(d.ctx, evs, [c for c in d.selected if c["id"] in evs])
+        if len(gens) > 1 or any(len(g.carriers) > 1 for g in gens.values()):
+            ids = next(iter(evaluated.values())).answer["station_ids"]
+            answer["generations"] = [_store_generation(d, main.evaluation_id, g, ids).answer for g in gens.values()]
+    answer["seconds"] = round(time.perf_counter() - t0, 4)
+    return answer
+
+
+def _as_evaluation(s: Stored) -> ws.Evaluation:
+    """The layers by_generation reads, under the workspace's names."""
+    layers = {("serving_station" if k == "serving_site" else k): v for k, v in s.layers.items()}
+    return ws.Evaluation(s.carrier, layers, s.answer["summary"], s.answer["station_ids"],
+                         [tuple(x) for x in s.answer["sectors"]], s.answer["trace_seconds"], (), None)
+
+
+def stored(evaluation_id: str) -> Stored:
+    hit = EVALUATIONS.get(evaluation_id)
+    if hit is None:
+        raise ApiError(404, "evaluation_expired", "No such evaluation in memory (evaluate the design again).",
+                       {"evaluation_id": evaluation_id})
+    return hit
+
+
+# ---------------------------------------------------------------- new experiments
+def default_area(root: Path) -> str:
+    """The approved study area (as the workspace's new_experiment), else the first configured one."""
+    areas = study_areas(root)
+    approved = [k for k, a in areas.items() if getattr(a, "approved", False)]
+    return approved[0] if approved else next(iter(areas))
+
+
+def default_variant(root: Path, area: str) -> str:
+    """The area's primary variant (configs/study_area.yaml), else its first built dataset."""
+    primary = area_config(root, area).get("primary_variant")
+    scenes = Path(root) / "data" / "scenes" / area
+    if primary and (scenes / primary / "scene.xml").is_file():
+        return primary
+    built = sorted(p.parent.name for p in scenes.glob("*/scene.xml"))
+    if not built:
+        raise ApiError(422, "variant_unknown", f"No built dataset for {area}.", {"area": area})
+    return built[0]
+
+
+def baseline_config(root: Path, name: str, area: str | None = None, variant: str | None = None,
+                    profile: str = "preview") -> xp.Experiment:
+    """A new experiment from the research baseline: the station template and radio values of the baseline
+    (StationTemplate.baseline, RadioSettings.baseline), the five preset carriers, the area's primary variant and the
+    profile's cell size and ray count."""
+    area = area or default_area(root)
+    if area not in study_areas(root):
+        raise ApiError(422, "area_unknown", f"Unknown study area {area!r}.", {"area": area})
+    variant = variant or default_variant(root, area)
+    base = ex.baseline_values(root, profile)
+    e = xp.Experiment.new(name, area=area, variant=variant, profile=profile, cell_size_m=float(base["cell_size_m"]),
+                          rays_per_site=int(base["rays_per_site"]), backend="cpu",
+                          rx_height_m=float(base["rx_height_m"]), radio={},
+                          carriers=[{**c, "selected": True} for c in ca.presets(root)], stations=[])
+    try:
+        ctx = context(root, e)
+    except ex.ExperimentError as exc:
+        raise ApiError(422, "experiment_unavailable", str(exc)) from exc
+    e.radio = asdict(ws.RadioSettings.baseline(ctx))
+    e.template = asdict(ws.StationTemplate.baseline(ctx))
+    return e

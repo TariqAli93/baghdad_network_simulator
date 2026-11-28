@@ -1,0 +1,872 @@
+"""Study areas created in the studio: proposal and creation, OSM snapshots, observations, the worklist.
+
+Nothing scientific is computed here. The rectangle of a drawn outline comes from bns.geospatial.area_outline,
+snapshots are stored through bns.geospatial.osm_source (and osm_xml for .osm files), observations are validated
+by bns.geospatial.heights.validate_observation and exported with heights.write_observations_csv, the worklist
+status is bns.geospatial.pipeline.observation_status. Scenes are built by scripts/build_dataset.py
+(services/dataset_builds.py).
+
+Every function takes the repository root, so tests run on a temporary copy (configs, raw data, scripts). No path
+is ever built from a request: area names, building ids and observation ids are checked against patterns and
+against the configuration, the database or a listing first.
+
+configs/study_area.yaml stays the core's single source of study areas. A new area is appended to its `areas`
+mapping as text (comments and every other entry are kept byte for byte), after a copy of the file has been put
+into outputs/studio/backups/; the result must load through bns.geospatial.study_area.load_study_areas and leave
+every earlier entry unchanged, otherwise the copy is restored. Existing entries are never changed or deleted.
+"""
+
+from __future__ import annotations
+
+import csv
+import hashlib
+import json
+import math
+import os
+import re
+import threading
+import time
+from datetime import UTC, date, datetime
+from pathlib import Path
+from typing import Any
+
+import yaml
+from shapely.geometry import Polygon
+from shapely.geometry import box as shapely_box
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from bns.geospatial import area_outline as ao
+from bns.geospatial import heights as ht
+from bns.geospatial import osm_source, osm_xml, pipeline
+from bns.geospatial.study_area import StudyArea, load_study_areas, local_transformer
+from bns_studio.database import Database
+from bns_studio.database import models as m
+from bns_studio.database.events import publish
+from bns_studio.errors import ApiError
+
+# ------------------------------------------------------------------ names, limits (docs/assumptions.md section 13)
+NAME = re.compile(r"[a-z][a-z0-9_]{2,47}")
+RESERVED_NAMES = frozenset({"builds", "proposal"})          # path segments of /api/v1/study-areas
+OBSERVATION_ID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+ROLE = "provisional study area"
+
+MIN_SIDE_M = 100.0             # a side shorter than ten 10 m cells is refused
+MAX_SIDE_M = 4000.0            # refused beyond (the largest area is 4 km², see MAX_KM2)
+MAX_KM2 = 4.0                  # geometry.py's proposed maximum, enforced as a refusal for areas the studio creates
+PROPOSED_MIN_KM2 = 0.25        # geometry.py's proposed minimum: a warning
+MEASURED_KM2 = 1.0             # benchmarks and convergence were measured on the 1 km² study area
+MARGIN_MIN_M, MARGIN_MAX_M = 0.0, 1000.0
+CONFIGURED_MARGIN_M = 150.0    # every configured area keeps 150 m of buildings beyond the receivers
+MAX_PROJECTION_LAT = 84.0      # the UTM range geometry.py measures in; beyond it the outline is refused
+LIMITS_SOURCE = ("sides 100-4000 m and at most 4 km² are refusals (technical: docs/benchmarks.md measured traces "
+                 "only on the 1 km² area, 0.85 GB peak, time proportional to the rays); 0.25 km² is the proposed "
+                 "minimum of geometry.py (a warning); provisional, docs/assumptions.md section 13")
+DESCRIPTION_MAX = 500
+OSM_MAX_BYTES = 50 * 1024 * 1024   # the 1 km² snapshot is 0.8 MB: 4 km² at ten times its density still fits
+OSM_FORMATS = ("overpass_json", "osm_xml")
+PARTIAL_GAP_M = 100.0              # a side of the area's box this far from the file's outermost building: a warning
+
+_CONFIG_LOCK = threading.Lock()
+_FETCH_LOCK = threading.Lock()
+
+
+def config_path(root: Path) -> Path:
+    return Path(root) / "configs" / "study_area.yaml"
+
+
+def raw_osm(root: Path) -> Path:
+    return Path(root) / "data" / "raw" / "osm"
+
+
+def studio_dir(root: Path) -> Path:
+    """outputs/studio of the repository: config backups, area records, build folders (git-ignored)."""
+    return Path(root) / "outputs" / "studio"
+
+
+def utc_now() -> str:
+    return datetime.now(UTC).isoformat(timespec="seconds").replace("+00:00", "Z")
+
+
+def _issue(code: str, message: str, **details: Any) -> dict:
+    return {"code": code, "message": message, "details": details}
+
+
+def areas_of(root: Path) -> dict[str, StudyArea]:
+    return load_study_areas(config_path(root))
+
+
+def area_of(root: Path, name: str) -> StudyArea:
+    area = areas_of(root).get(name)              # a lookup in the configuration, never a path
+    if area is None:
+        raise ApiError(404, "not_found", f"No study area {name!r}")
+    return area
+
+
+def area_entry(root: Path, name: str) -> dict:
+    data = yaml.safe_load(config_path(root).read_text(encoding="utf-8")) or {}
+    return ((data.get("areas") or {}).get(name)) or {}
+
+
+def height_policy(root: Path) -> ht.HeightPolicy:
+    return ht.load_height_policy(config_path(root))
+
+
+# ------------------------------------------------------------------ the rectangle of an outline
+def shape_rectangle(shape: dict) -> tuple[ao.LocalRectangle, list[list[list[float]]], str]:
+    """(exact rectangle, outline rings for display, kind) of a shape request. Kinds: polygon (GeoJSON rings),
+    rectangle (bounds, or centre with width and height: the core's rectangle as entered), circle (centre, radius).
+    ValueError for an unusable shape."""
+    if shape.get("type") == "Polygon":
+        rings = shape["coordinates"]
+        return ao.enclosing_rectangle(rings), [[list(p[:2]) for p in r] for r in rings], "polygon"
+    if shape.get("kind") == "circle":
+        lon, lat = shape["center"]
+        rect = ao.circle_rectangle(lon, lat, float(shape["radius_m"]))
+        return rect, [ao.circle_ring(lon, lat, float(shape["radius_m"]))], "circle"
+    if shape.get("kind") == "rectangle":
+        if shape.get("bounds") is not None:
+            w, s, e, n = shape["bounds"]
+            ring = [[w, s], [e, s], [e, n], [w, n], [w, s]]
+            return ao.enclosing_rectangle([ring]), [ring], "rectangle"
+        lon, lat = shape["center"]
+        rect = ao.circle_rectangle(lon, lat, 1.0)       # validates the centre
+        rect = ao.LocalRectangle(rect.center_lat, rect.center_lon, float(shape["width_m"]), float(shape["height_m"]))
+        if not (math.isfinite(rect.width_m) and math.isfinite(rect.height_m) and min(rect.width_m, rect.height_m) > 0):
+            raise ValueError("A rectangle needs a positive width and height in metres.")
+        return rect, [ao.rectangle_ring(rect)], "rectangle"
+    raise ValueError("Unknown shape: a GeoJSON Polygon, a rectangle or a circle is expected.")
+
+
+def _receiver_polygon_in(frame: ao.LocalRectangle, other: StudyArea) -> Polygon:
+    """Another area's receiver box, expressed in the frame of `frame` (local metres)."""
+    ring = ao.rectangle_ring(ao.LocalRectangle(other.center_lat, other.center_lon, *other.receiver_size_m), per_side=8)
+    t = local_transformer(frame.center_lat, frame.center_lon)
+    xs, ys = t.transform([p[0] for p in ring], [p[1] for p in ring])
+    return Polygon(list(zip(xs, ys, strict=True)))
+
+
+def _name_issues(root: Path, name: str | None, required: bool) -> list[dict]:
+    if not name:
+        return [_issue("name_required", "A study area needs a name")] if required else []
+    if not NAME.fullmatch(name):
+        return [_issue("name_invalid", "Names are 3-48 characters: a lower-case letter, then lower-case letters, "
+                       "digits or underscores", pattern=NAME.pattern)]
+    if name in RESERVED_NAMES:
+        return [_issue("name_reserved", f"{name!r} is reserved by the studio", name=name)]
+    if name in areas_of(root):
+        return [_issue("name_taken", f"A study area {name!r} exists; existing areas are never changed (create a "
+                       "new one instead)", name=name)]
+    out = []
+    if (raw_osm(root) / f"{name}.json").exists() or (raw_osm(root) / f"{name}.meta.json").exists():
+        out.append(_issue("snapshot_name_taken", f"An OpenStreetMap snapshot {name!r} exists; snapshots are never "
+                          "overwritten, so the area needs another name", name=name))
+    if (Path(root) / "data" / "scenes" / name).exists() or (Path(root) / "outputs" / "datasets" / name).exists():
+        out.append(_issue("name_has_data", f"Scenes or dataset reports named {name!r} exist; choose another name",
+                          name=name))
+    if (studio_dir(root) / "areas" / f"{name}.json").exists():
+        out.append(_issue("name_used_before", f"The name {name!r} was used by an area created earlier", name=name))
+    return out
+
+
+def proposal(root: Path, shape: dict, *, margin_m: float, name: str | None = None, description: str = "",
+             outline_check: dict | None = None, require_name: bool = False) -> dict:
+    """What creating this area would write, with every refusal (errors) and every warning. Writes nothing.
+    `outline_check` is geometry.py's validation of the drawn outline (valid, reason, area_m2)."""
+    errors, warnings = _name_issues(root, name, require_name), []
+    rect = outline = None
+    kind = "polygon" if shape.get("type") == "Polygon" else str(shape.get("kind"))
+    try:
+        exact, outline, kind = shape_rectangle(shape)
+        rect = ao.config_rectangle(exact)
+    except (ValueError, KeyError, TypeError) as exc:
+        code = "outside_projection" if "antimeridian" in str(exc) or "range" in str(exc) else "invalid_geometry"
+        errors.append(_issue(code, str(exc)))
+    if outline_check is not None and not outline_check.get("valid", True):
+        errors.append(_issue("invalid_geometry", "The outline is not a valid polygon (self-intersecting, or rings "
+                             "that cross)", reason=outline_check.get("reason")))
+    if not (math.isfinite(margin_m) and MARGIN_MIN_M <= margin_m <= MARGIN_MAX_M):
+        errors.append(_issue("margin_invalid", f"The margin must be {MARGIN_MIN_M:g}-{MARGIN_MAX_M:g} m",
+                             margin_m=margin_m, min_m=MARGIN_MIN_M, max_m=MARGIN_MAX_M))
+    elif margin_m < CONFIGURED_MARGIN_M:
+        warnings.append(_issue("margin_small", f"The configured areas keep {CONFIGURED_MARGIN_M:g} m of buildings "
+                               "beyond the receivers; a smaller margin leaves out buildings that shadow the edge",
+                               margin_m=margin_m, configured_m=CONFIGURED_MARGIN_M))
+    if len(description) > DESCRIPTION_MAX:
+        errors.append(_issue("description_too_long", f"The description is limited to {DESCRIPTION_MAX} characters",
+                             max=DESCRIPTION_MAX))
+    out: dict[str, Any] = {"name": name, "kind": kind, "margin_m": margin_m, "rectangle": None, "outline": None,
+                           "outline_area_m2": None, "receiver_box": None, "clip_box": None}
+    if rect is not None:
+        km2 = rect.area_m2 / 1e6
+        if abs(rect.center_lat) > MAX_PROJECTION_LAT:
+            errors.append(_issue("outside_projection", f"Study areas are created within ±{MAX_PROJECTION_LAT:g}° "
+                                 "latitude", latitude=rect.center_lat))
+        if min(rect.width_m, rect.height_m) < MIN_SIDE_M:
+            errors.append(_issue("too_small", f"Each side of the simulated rectangle needs at least {MIN_SIDE_M:g} m",
+                                 width_m=rect.width_m, height_m=rect.height_m, min_side_m=MIN_SIDE_M))
+        if max(rect.width_m, rect.height_m) > MAX_SIDE_M or km2 > MAX_KM2:
+            errors.append(_issue("too_large", f"The simulated rectangle may have sides up to {MAX_SIDE_M:g} m and "
+                                 f"{MAX_KM2:g} km²", width_m=rect.width_m, height_m=rect.height_m, area_km2=km2,
+                                 max_side_m=MAX_SIDE_M, max_km2=MAX_KM2))
+        elif km2 < PROPOSED_MIN_KM2:
+            warnings.append(_issue("below_proposed_minimum", f"{km2:.3f} km² is below the proposed minimum of "
+                                   f"{PROPOSED_MIN_KM2:g} km²", area_km2=km2, min_km2=PROPOSED_MIN_KM2))
+        if km2 > MEASURED_KM2 * 1.01 and km2 <= MAX_KM2:
+            warnings.append(_issue("larger_than_measured", "Trace times and the ray counts of the profiles were "
+                                   "measured on the 1 km² study area (docs/benchmarks.md, docs/convergence.md); this "
+                                   "area has receivers farther from a site than those measurements covered",
+                                   area_km2=km2, measured_km2=MEASURED_KM2))
+        outline_m2 = (outline_check or {}).get("area_m2")
+        if outline_m2 is None:
+            try:
+                outline_m2 = ao.local_area_m2(outline)
+            except ValueError:
+                outline_m2 = None
+        if outline_m2 and outline_m2 < 0.5 * rect.area_m2 and kind != "circle":
+            warnings.append(_issue("outline_much_smaller", "The drawn outline covers less than half of the simulated "
+                                   "rectangle: the whole rectangle is simulated, the outline is only shown",
+                                   outline_km2=outline_m2 / 1e6, rectangle_km2=km2))
+        receiver = shapely_box(-rect.width_m / 2, -rect.height_m / 2, rect.width_m / 2, rect.height_m / 2)
+        for other_name, other in areas_of(root).items():
+            if abs(other.center_lat - rect.center_lat) > 0.5 or abs(other.center_lon - rect.center_lon) > 0.5:
+                continue
+            overlap = receiver.intersection(_receiver_polygon_in(rect, other)).area
+            if overlap > 1.0:
+                warnings.append(_issue("overlaps_area", f"Overlaps the study area {other_name}", area=other_name,
+                                       overlap_km2=overlap / 1e6, share_of_new=overlap / receiver.area))
+        out.update(rectangle={"center_lat": rect.center_lat, "center_lon": rect.center_lon, "width_m": rect.width_m,
+                              "height_m": rect.height_m, "area_m2": rect.area_m2, "area_km2": km2},
+                   outline={"type": "Polygon", "coordinates": outline}, outline_area_m2=outline_m2,
+                   receiver_box={"type": "Polygon", "coordinates": [ao.rectangle_ring(rect)]},
+                   clip_box={"type": "Polygon", "coordinates": [ao.rectangle_ring(rect, margin_m=max(0.0, margin_m))]}
+                   if math.isfinite(margin_m) else None)
+    out.update(errors=errors, warnings=warnings, valid=not errors, limits=limits())
+    return out
+
+
+def limits() -> dict:
+    return {"min_side_m": MIN_SIDE_M, "max_side_m": MAX_SIDE_M, "max_km2": MAX_KM2,
+            "proposed_min_km2": PROPOSED_MIN_KM2, "measured_km2": MEASURED_KM2, "margin_min_m": MARGIN_MIN_M,
+            "margin_max_m": MARGIN_MAX_M, "configured_margin_m": CONFIGURED_MARGIN_M, "source": LIMITS_SOURCE}
+
+
+# ------------------------------------------------------------------ writing configs/study_area.yaml
+def _yaml_float(v: float) -> str:
+    return repr(float(v))
+
+
+def entry_text(name: str, rect: ao.LocalRectangle, margin_m: float, description: str, created: str,
+               kind: str, newline: str) -> str:
+    """The new area's block (two-space indent, as the file's entries). Strings are JSON-quoted: a JSON string is a
+    YAML double-quoted scalar, so any description (Arabic included) loads back unchanged."""
+    lines = [
+        f"  # created in the studio on {created} from a drawn {kind} (outline: outputs/studio/areas/{name}.json)",
+        f"  {name}:",
+        f"    role: {ROLE}",
+        "    approved: false",
+        f"    description: {json.dumps(description, ensure_ascii=False)}",
+        f"    center: {{lat: {_yaml_float(rect.center_lat)}, lon: {_yaml_float(rect.center_lon)}}}",
+        f"    receiver_area_m: [{_yaml_float(rect.width_m)}, {_yaml_float(rect.height_m)}]",
+        f"    margin_m: {_yaml_float(margin_m)}",
+        f"    snapshot: {name}",
+    ]
+    return newline.join(lines) + newline
+
+
+def insert_entry(text: str, block: str, newline: str) -> str:
+    """`text` with `block` appended to the `areas:` mapping: after its last entry, before the comments and blank
+    lines that precede the next top-level key (or at the end of the file)."""
+    lines = text.splitlines(keepends=True)
+    start = next((i for i, ln in enumerate(lines) if re.match(r"^areas:\s*(#.*)?$", ln.rstrip("\r\n"))), None)
+    if start is None:
+        raise ValueError("configs/study_area.yaml has no top-level 'areas:' mapping")
+    end = next((i for i in range(start + 1, len(lines)) if re.match(r"^[^\s#]", lines[i])), len(lines))
+    k = end
+    while k > start + 1 and (not lines[k - 1].strip() or lines[k - 1].startswith("#")):
+        k -= 1
+    head = "".join(lines[:k])
+    if head and not head.endswith(("\n", "\r")):
+        head += newline
+    return head + newline + block + "".join(lines[k:])
+
+
+def _expected_entry(name: str, rect: ao.LocalRectangle, margin_m: float, description: str) -> dict:
+    return {"role": ROLE, "approved": False, "description": description,
+            "center": {"lat": rect.center_lat, "lon": rect.center_lon},
+            "receiver_area_m": [rect.width_m, rect.height_m], "margin_m": float(margin_m), "snapshot": name}
+
+
+def retrying_io(fn, attempts: int = 60, pause: float = 0.025):
+    """`fn()`, retried on PermissionError: on Windows a file that another thread or process has open (a request
+    reading it) cannot be replaced, and a file being replaced cannot be opened, for a moment."""
+    for i in range(attempts):
+        try:
+            return fn()
+        except PermissionError:
+            if i == attempts - 1:
+                raise
+            time.sleep(pause)
+    raise AssertionError("unreachable")
+
+
+def atomic_write(path: Path, raw: bytes) -> None:
+    """Write a file atomically (a temporary file in the same folder, then os.replace, retried on Windows)."""
+    tmp = path.with_name(f".{path.name}.{os.getpid()}.{threading.get_ident()}.tmp")
+    tmp.write_bytes(raw)
+    try:
+        retrying_io(lambda: os.replace(tmp, path))
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
+
+
+_atomic_write = atomic_write
+
+
+def _exclusive_copy(raw: bytes, folder: Path, stem: str, suffix: str) -> Path:
+    folder.mkdir(parents=True, exist_ok=True)
+    for n in range(1000):
+        path = folder / (f"{stem}{suffix}" if n == 0 else f"{stem}-{n}{suffix}")
+        try:
+            with open(path, "xb") as handle:
+                handle.write(raw)
+            return path
+        except FileExistsError:
+            continue
+    raise ApiError(500, "backup_failed", "No free backup file name")
+
+
+def _clean_description(text: str | None) -> str:
+    return " ".join(str(text or "").split())
+
+
+def create_area(root: Path, shape: dict, *, name: str, margin_m: float, description: str = "",
+                outline_check: dict | None = None, db: Database | None = None) -> dict:
+    """Append the area to configs/study_area.yaml (backup first, verified after, restored on failure) and keep
+    the drawn outline in outputs/studio/areas/<name>.json. Answers the creation record."""
+    root = Path(root)
+    user_text = _clean_description(description)
+    with _CONFIG_LOCK:
+        p = proposal(root, shape, margin_m=margin_m, name=name, description=user_text, outline_check=outline_check,
+                     require_name=True)
+        if p["errors"]:
+            status = 409 if any(e["code"] in ("name_taken", "snapshot_name_taken", "name_has_data",
+                                              "name_used_before") for e in p["errors"]) else 422
+            raise ApiError(status, "area_refused", "The study area cannot be created", {"proposal": p})
+        r = p["rectangle"]
+        rect = ao.LocalRectangle(r["center_lat"], r["center_lon"], r["width_m"], r["height_m"])
+        created = utc_now()
+        text_desc = (f"Created in the studio on {created[:10]} from a drawn {p['kind']}; the simulated area is its "
+                     f"enclosing rectangle {rect.width_m:g} m x {rect.height_m:g} m (the outline is shown only)."
+                     + (f" {user_text}" if user_text else ""))
+        path = config_path(root)
+        before = path.read_bytes()
+        text = before.decode("utf-8")
+        newline = "\r\n" if "\r\n" in text else "\n"
+        stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ")
+        backup = _exclusive_copy(before, studio_dir(root) / "backups", f"study_area-{stamp}", ".yaml")
+        new_text = insert_entry(text, entry_text(name, rect, margin_m, text_desc, created, p["kind"], newline),
+                                newline)
+        try:
+            _atomic_write(path, new_text.encode("utf-8"))
+            _verify(path, before, name, _expected_entry(name, rect, margin_m, text_desc))
+        except Exception as exc:
+            _atomic_write(path, before)
+            reason = f"{type(exc).__name__}: {exc}"
+            raise ApiError(500, "config_write_failed", "configs/study_area.yaml could not be extended; the "
+                           "previous file was restored", {"reason": reason, "backup": _rel(root, backup)}) from exc
+        after = path.read_bytes()
+        record = {"name": name, "created_utc": created, "kind": p["kind"], "shape": shape,
+                  "outline": p["outline"], "outline_area_m2": p["outline_area_m2"], "rectangle": p["rectangle"],
+                  "margin_m": margin_m, "description": text_desc, "warnings": p["warnings"],
+                  "config": {"path": "configs/study_area.yaml", "sha256_before": hashlib.sha256(before).hexdigest(),
+                             "sha256_after": hashlib.sha256(after).hexdigest(), "backup": _rel(root, backup)}}
+        _exclusive_copy(json.dumps(record, indent=2, ensure_ascii=False).encode("utf-8"), studio_dir(root) / "areas",
+                        name, ".json")
+    if db is not None:
+        with db.session() as s:
+            publish(s, "dataset", "dataset.area.created", name, payload={"area": name, "kind": p["kind"]},
+                    journal="study_area_config", audit={"created": record["rectangle"], "margin_m": margin_m,
+                                                         "config": record["config"]}, action="create")
+    return record
+
+
+def _rel(root: Path, path: Path) -> str:
+    try:
+        return Path(path).resolve().relative_to(Path(root).resolve()).as_posix()
+    except ValueError:
+        return str(path)
+
+
+def _verify(path: Path, before: bytes, name: str, expected: dict) -> None:
+    old = yaml.safe_load(before.decode("utf-8")) or {}
+    new = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    if set(new) != set(old):
+        raise ValueError(f"top-level keys changed: {sorted(set(new) ^ set(old))}")
+    for key in old:
+        if key != "areas" and new[key] != old[key]:
+            raise ValueError(f"top-level entry {key!r} changed")
+    old_areas, new_areas = old.get("areas") or {}, new.get("areas") or {}
+    if list(new_areas) != [*old_areas, name]:
+        raise ValueError("the areas mapping does not hold exactly the earlier areas plus the new one")
+    for key, value in old_areas.items():
+        if new_areas[key] != value:
+            raise ValueError(f"the entry of {key!r} changed")
+    if new_areas[name] != expected:
+        raise ValueError(f"the new entry reads back as {new_areas[name]!r}")
+    area = load_study_areas(path)[name]
+    if (area.role, area.approved, area.snapshot) != (ROLE, False, name):
+        raise ValueError("the new area does not load with its role, approval and snapshot")
+
+
+def outline_record(root: Path, name: str) -> dict | None:
+    """The creation record of an area created in the studio (outline for display), or None."""
+    if not NAME.fullmatch(name or ""):
+        return None
+    path = studio_dir(root) / "areas" / f"{name}.json"
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
+# ------------------------------------------------------------------ OpenStreetMap snapshots
+def snapshot_info(root: Path, area: StudyArea) -> dict | None:
+    """The stored snapshot of an area (its metadata, size, building count), None when there is none."""
+    meta_path = raw_osm(root) / f"{area.snapshot}.meta.json"
+    data_path = raw_osm(root) / f"{area.snapshot}.json"
+    if not meta_path.is_file() or not data_path.is_file():
+        return None
+    meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    source = meta.get("source") or ({"kind": "overpass", "endpoint": meta.get("endpoint")} if meta.get("endpoint")
+                                    else {"kind": "unknown"})
+    return {"name": area.snapshot, "sha256": meta.get("sha256"), "bytes": data_path.stat().st_size,
+            "source": source, "fetched_utc": meta.get("fetched_utc"), "imported_utc": meta.get("imported_utc"),
+            "osm_base_utc": meta.get("osm_base_utc"), "licence": meta.get("licence"),
+            "bbox_south_west_north_east": meta.get("bbox_south_west_north_east")}
+
+
+def _safe_filename(name: str | None) -> str | None:
+    """The uploaded file's name as text for the record only (never a path)."""
+    if not name:
+        return None
+    base = re.split(r"[\\/]", str(name))[-1]
+    cleaned = re.sub(r"[^A-Za-z0-9._ ()-]", "_", base)[:120]
+    return cleaned or None
+
+
+def _coverage(area: StudyArea, extent: dict) -> tuple[list[dict], list[dict]]:
+    """(errors, warnings) of a snapshot's building extent against the area's bounding box with margin."""
+    south, west, north, east = area.bbox_degrees(pad_m=0.0)
+    bounds = extent["bounds_west_south_east_north"]
+    if not extent["buildings"] or bounds is None:
+        return [_issue("no_buildings", "The file holds no building with coordinates")], []
+    w, s, e, n = bounds
+    if e < west or w > east or n < south or s > north:
+        return [_issue("outside_area", "None of the file's buildings lies in the study area's box",
+                       file_bounds=bounds, area_bounds=[west, south, east, north])], []
+    # metres between each side of the area's box (receivers and margin) and the file's outermost building
+    t = area.transformer()
+    (x_w, x_e), (y_s, y_n) = t.transform([max(w, west), min(e, east)], [max(s, south), min(n, north)])
+    hx, hy = area.half_extent_m
+    gaps = {"west": x_w + hx, "east": hx - x_e, "south": y_s + hy, "north": hy - y_n}
+    if max(gaps.values()) > PARTIAL_GAP_M:
+        return [], [_issue("partial_coverage", f"The file has no building within {max(gaps.values()):.0f} m of a side "
+                           "of the study area's box (receivers and margin): if the file was cut smaller than the "
+                           "area, the buildings it misses are missing from the scene",
+                           gaps_m={k: round(v, 1) for k, v in gaps.items()}, file_bounds=bounds,
+                           area_bounds=[west, south, east, north])]
+    return [], []
+
+
+def import_snapshot(root: Path, name: str, raw: bytes, fmt: str, filename: str | None = None,
+                    db: Database | None = None) -> dict:
+    """Store an uploaded OpenStreetMap file as the area's NEW snapshot (never overwrites)."""
+    area = area_of(root, name)
+    if fmt not in OSM_FORMATS:
+        raise ApiError(422, "unsupported_format", f"format must be one of {list(OSM_FORMATS)}", {"format": fmt})
+    if len(raw) > OSM_MAX_BYTES:
+        raise ApiError(413, "too_large", f"OpenStreetMap files are limited to {OSM_MAX_BYTES // (1024 * 1024)} MB",
+                       {"bytes": len(raw), "max_bytes": OSM_MAX_BYTES})
+    folder = raw_osm(root)
+    if (folder / f"{area.snapshot}.json").exists() or (folder / f"{area.snapshot}.meta.json").exists():
+        raise ApiError(409, "snapshot_exists", f"The area's snapshot {area.snapshot!r} exists; snapshots are never "
+                       "overwritten (create a new study area for other data)", {"snapshot": area.snapshot})
+    shown = _safe_filename(filename)
+    conversion = None
+    if fmt == "osm_xml":
+        try:
+            data, conversion = osm_xml.overpass_from_osm_xml(raw)
+        except ValueError as exc:
+            raise ApiError(422, "invalid_file", f"Not an OpenStreetMap XML file: {exc}") from exc
+        stored = json.dumps(data, ensure_ascii=False, indent=1).encode("utf-8")
+    else:
+        try:
+            data = json.loads(raw)
+        except ValueError as exc:
+            raise ApiError(422, "invalid_file", f"Not an Overpass JSON file: {exc}") from exc
+        if not isinstance(data, dict) or not isinstance(data.get("elements"), list):
+            raise ApiError(422, "invalid_file", "Not an Overpass JSON file: an object with a list of 'elements' "
+                           "is expected")
+        stored = raw
+    extent = osm_source.building_extent(data)
+    errors, warnings = _coverage(area, extent)
+    if errors:
+        raise ApiError(422, errors[0]["code"], errors[0]["message"], {"errors": errors, "extent": extent})
+    source = {"kind": "file", "format": fmt, "filename": shown, "bytes": len(raw),
+              "sha256": hashlib.sha256(raw).hexdigest()}
+    original = None
+    if fmt == "osm_xml":
+        original = folder / f"{area.snapshot}.source.osm"
+        folder.mkdir(parents=True, exist_ok=True)
+        try:
+            with open(original, "xb") as handle:
+                handle.write(raw)
+        except FileExistsError as exc:
+            raise ApiError(409, "snapshot_exists", "The original of a converted snapshot of this name exists",
+                           {"snapshot": area.snapshot}) from exc
+        source.update(original=_rel(root, original), converter="bns.geospatial.osm_xml", conversion=conversion)
+    try:
+        meta = osm_source.store_snapshot(folder, area.snapshot, stored, source=source,
+                                         area_info={"name": area.name, "lat": area.center_lat,
+                                                    "lon": area.center_lon}, bbox=area.bbox_degrees())
+    except FileExistsError as exc:
+        if original is not None:
+            original.unlink(missing_ok=True)
+        raise ApiError(409, "snapshot_exists", str(exc), {"snapshot": area.snapshot}) from exc
+    except ValueError as exc:
+        if original is not None:
+            original.unlink(missing_ok=True)
+        raise ApiError(422, "invalid_file", str(exc)) from exc
+    info = snapshot_info(root, area) or {}
+    info.update(extent=extent, warnings=warnings)
+    _publish(db, "dataset.snapshot.stored", name, {"area": name, "snapshot": area.snapshot, "sha256": meta["sha256"],
+                                                  "source": "file", "format": fmt})
+    return info
+
+
+def fetch_snapshot(root: Path, name: str, db: Database | None = None) -> dict:
+    """Download the area's buildings from the Overpass API (an explicit user action) as its NEW snapshot."""
+    area = area_of(root, name)
+    folder = raw_osm(root)
+    if (folder / f"{area.snapshot}.json").exists() or (folder / f"{area.snapshot}.meta.json").exists():
+        raise ApiError(409, "snapshot_exists", f"The area's snapshot {area.snapshot!r} exists; snapshots are never "
+                       "overwritten", {"snapshot": area.snapshot})
+    if not _FETCH_LOCK.acquire(blocking=False):
+        raise ApiError(409, "fetch_running", "A download from the Overpass API is in progress")
+    try:
+        meta = osm_source.fetch_snapshot(folder, area.snapshot, area.bbox_degrees(),
+                                         {"name": area.name, "lat": area.center_lat, "lon": area.center_lon})
+    except FileExistsError as exc:
+        raise ApiError(409, "snapshot_exists", str(exc), {"snapshot": area.snapshot}) from exc
+    except RuntimeError as exc:
+        raise ApiError(502, "overpass_failed", "The Overpass API could not be reached or answered with an error",
+                       {"reason": str(exc)}) from exc
+    finally:
+        _FETCH_LOCK.release()
+    data, _ = osm_source.load_snapshot(folder, area.snapshot)
+    extent = osm_source.building_extent(data)
+    info = snapshot_info(root, area) or {}
+    info.update(extent=extent, warnings=_coverage(area, extent)[1] + (
+        [] if extent["buildings"] else [_issue("no_buildings", "The download holds no building")]))
+    _publish(db, "dataset.snapshot.stored", name, {"area": name, "snapshot": area.snapshot, "sha256": meta["sha256"],
+                                                  "source": "overpass"})
+    return info
+
+
+def _publish(db: Database | None, type_: str, entity: str, payload: dict) -> None:
+    if db is None:
+        return
+    with db.session() as s:
+        publish(s, "dataset", type_, entity, payload=payload)
+
+
+# ------------------------------------------------------------------ worklist (configs/study_area.yaml observations)
+def _inside(root: Path, rel: str) -> Path:
+    path = (Path(root) / rel).resolve()
+    if not path.is_relative_to(Path(root).resolve()):
+        raise ApiError(500, "config_invalid", "The configured worklist is outside the repository", {"path": rel})
+    return path
+
+
+def worklist_rows(root: Path, name: str) -> tuple[dict, list[dict]] | None:
+    """(the area's observation requirement, the worklist rows) or None when the area has no worklist."""
+    requirement = area_entry(root, name).get("observations") or {}
+    if not requirement.get("worklist"):
+        return None
+    path = _inside(root, requirement["worklist"])
+    if not path.is_file():
+        raise ApiError(409, "worklist_missing", "The configured worklist file is missing (scripts/fieldwork_package.py "
+                       "writes it)", {"worklist": requirement["worklist"]})
+    with open(path, newline="", encoding="utf-8") as handle:
+        rows = list(csv.DictReader(line for line in handle if not line.startswith("#")))
+    return requirement, rows
+
+
+def worklist(root: Path, name: str, observations: list[dict]) -> dict:
+    """Which required worklist buildings have an observation of an accepted method class (the core's rule)."""
+    area_of(root, name)
+    found = worklist_rows(root, name)
+    if found is None:
+        return {"area": name, "configured": False, "worklist": None, "required_priorities": [],
+                "method_requirements": {}, "preferred": {}, "stage": None, "listed": 0, "observed": 0,
+                "missing": 0, "insufficient": 0, "items": []}
+    requirement, rows = found
+    accepted = pipeline.accepted_methods(rows, requirement)
+    required = list(accepted)
+    as_rows = [_csv_row(o) for o in observations]
+    status = pipeline.observation_status(required, as_rows, [], accepted)
+    missing, insufficient = set(status["missing"]), set(status["insufficient"])
+    by_building = {o["building_id"]: o for o in observations}
+    items = []
+    for r in rows:
+        bid = r["building_id"]
+        if bid not in accepted:
+            continue
+        state = "insufficient" if bid in insufficient else "missing" if bid in missing else "done"
+        obs = by_building.get(bid)
+        items.append({"building_id": bid, "priority": r.get("priority"), "map_no": _int_or_none(r.get("map_no")),
+                      "why": r.get("why") or r.get("reasons") or "", "accepted": list(accepted[bid]),
+                      "current_height_m": _float_or_none(r.get("current_height_m")),
+                      "current_category": r.get("current_category") or None,
+                      "current_source": r.get("current_source") or None, "state": state,
+                      "observation_id": obs["id"] if obs else None})
+    return {"area": name, "configured": True, "worklist": requirement["worklist"],
+            "required_priorities": list(requirement.get("required_priorities") or []),
+            "method_requirements": dict(requirement.get("method_requirements") or {}),
+            "preferred": dict(requirement.get("preferred") or {}), "stage": requirement.get("stage"),
+            "listed": status["listed"], "observed": status["observed"], "missing": len(status["missing"]),
+            "insufficient": len(status["insufficient"]), "items": items}
+
+
+def _int_or_none(v) -> int | None:
+    try:
+        return int(v)
+    except (TypeError, ValueError):
+        return None
+
+
+def _float_or_none(v) -> float | None:
+    try:
+        f = float(v)
+    except (TypeError, ValueError):
+        return None
+    return f if math.isfinite(f) else None
+
+
+# ------------------------------------------------------------------ observations (A12)
+TEXT_LIMITS = {"source": 500, "note": 2000, "observer": 80}
+
+
+def area_row_id(s: Session, name: str) -> str | None:
+    """The database row of the area (created by the import with the area's first scene)."""
+    return s.scalar(select(m.StudyArea.id).join(m.Project, m.StudyArea.project_id == m.Project.id)
+                    .where(m.Project.legacy_area == name, m.StudyArea.name == name))
+
+
+def _require_area_row(s: Session, name: str) -> str:
+    sa_id = area_row_id(s, name)
+    if sa_id is None:
+        raise ApiError(409, "area_not_in_database", "The area enters the studio database with its first built scene "
+                       "(and the import that follows); build a scene first", {"area": name})
+    return sa_id
+
+
+def observation_out(o: m.BuildingObservation, name: str, policy: ht.HeightPolicy) -> dict:
+    height, category, _ = ht.validate_observation(_csv_row_of(o), storey_height_m=policy.storey_height_m,
+                                                  max_height_m=policy.max_plausible_height_m)
+    return {"id": o.id, "area": name, "building_id": o.building_key, "method_class": o.method_class,
+            "height_m": o.height_m, "storeys": o.levels, "uncertainty_m": o.uncertainty_m, "source": o.source,
+            "note": o.note, "observer": o.observer, "observed_at": o.observed_at, "priority": o.priority,
+            "status": o.status, "category": category, "resulting_height_m": height, "created_at": o.created_at,
+            "revision": o.revision, "photo_artifact_id": o.photo_artifact_id}
+
+
+def _csv_row_of(o: m.BuildingObservation) -> dict:
+    return {"building_id": o.building_key, "priority": o.priority or "", "method_class": o.method_class,
+            "height_m": "" if o.height_m is None else repr(float(o.height_m)),
+            "storeys": "" if o.levels is None else str(o.levels),
+            "uncertainty_m": "" if o.uncertainty_m is None else repr(float(o.uncertainty_m))}
+
+
+def _csv_row(o: dict) -> dict:
+    return {"building_id": o["building_id"], "method_class": o["method_class"],
+            "height_m": "" if o.get("height_m") is None else repr(float(o["height_m"])),
+            "storeys": "" if o.get("storeys") is None else str(o["storeys"])}
+
+
+def _clean_fields(values: dict) -> dict:
+    out = dict(values)
+    for key, limit in TEXT_LIMITS.items():
+        if key in out:
+            text = " ".join(str(out[key] or "").split())
+            if len(text) > limit:
+                raise ApiError(422, "invalid_observation", f"{key} is limited to {limit} characters",
+                               {"problems": [f"{key} is limited to {limit} characters"]})
+            out[key] = text
+    if out.get("observed_at"):
+        try:
+            out["observed_at"] = date.fromisoformat(str(out["observed_at"])).isoformat()
+        except ValueError:
+            raise ApiError(422, "invalid_observation", "observed_at must be a date (YYYY-MM-DD)",
+                           {"problems": ["observed_at must be a date (YYYY-MM-DD)"]}) from None
+    else:
+        out["observed_at"] = None
+    return out
+
+
+def _validate(values: dict, building_id: str, policy: ht.HeightPolicy) -> None:
+    row = {"building_id": building_id, "method_class": values.get("method_class") or "",
+           "height_m": "" if values.get("height_m") is None else repr(float(values["height_m"])),
+           "storeys": "" if values.get("storeys") is None else str(values["storeys"]),
+           "uncertainty_m": "" if values.get("uncertainty_m") is None else repr(float(values["uncertainty_m"]))}
+    if not (row["height_m"] or row["storeys"]):
+        raise ApiError(422, "invalid_observation", "An observation needs a height or a storey count",
+                       {"problems": ["an observation needs height_m or storeys"]})
+    _, _, problems = ht.validate_observation(row, storey_height_m=policy.storey_height_m,
+                                             max_height_m=policy.max_plausible_height_m)
+    if problems:
+        raise ApiError(422, "invalid_observation", "; ".join(problems), {"problems": problems})
+
+
+def _priorities(root: Path, name: str) -> dict[str, str]:
+    try:
+        found = worklist_rows(root, name)
+    except ApiError:
+        return {}
+    if found is None:
+        return {}
+    requirement, rows = found
+    return {r["building_id"]: r.get("priority") for r in rows}
+
+
+def list_observations(db: Database, root: Path, name: str) -> list[dict]:
+    area_of(root, name)
+    policy = height_policy(root)
+    with db.session() as s:
+        sa_id = area_row_id(s, name)
+        if sa_id is None:
+            return []
+        rows = s.scalars(select(m.BuildingObservation).where(m.BuildingObservation.study_area_id == sa_id)
+                         .order_by(m.BuildingObservation.created_at, m.BuildingObservation.id))
+        return [observation_out(o, name, policy) for o in rows]
+
+
+FIELDS = ("method_class", "height_m", "storeys", "uncertainty_m", "source", "note", "observer", "observed_at")
+
+
+def create_observation(db: Database, root: Path, name: str, building_id: str, values: dict) -> dict:
+    """One observation per building and area: editing it later is an update (its revision changes)."""
+    area_of(root, name)
+    policy = height_policy(root)
+    values = _clean_fields(values)
+    _validate(values, building_id, policy)
+    priority = _priorities(root, name).get(building_id)
+    with db.session() as s:
+        sa_id = _require_area_row(s, name)
+        existing = s.scalar(select(m.BuildingObservation).where(m.BuildingObservation.study_area_id == sa_id,
+                                                                m.BuildingObservation.building_key == building_id))
+        if existing is not None:
+            raise ApiError(409, "observation_exists", "This building has an observation: edit it instead",
+                           {"observation": observation_out(existing, name, policy)})
+        o = m.BuildingObservation(study_area_id=sa_id, building_key=building_id, height_m=values.get("height_m"),
+                                  levels=values.get("storeys"), method_class=values["method_class"],
+                                  uncertainty_m=values.get("uncertainty_m"), source=values.get("source") or "",
+                                  note=values.get("note") or "", observer=values.get("observer") or "",
+                                  observed_at=values.get("observed_at"), priority=priority, status="recorded")
+        s.add(o)
+        s.flush()
+        out = observation_out(o, name, policy)
+        publish(s, "dataset", "dataset.observation.created", o.id, revision=o.revision,
+                payload={"area": name, "building_id": building_id}, journal="building_observation",
+                audit={"created": _audit_values(out)}, action="create")
+        return out
+
+
+def _audit_values(o: dict) -> dict:
+    return {k: o.get(k) for k in FIELDS}
+
+
+def _load_observation(s: Session, name: str, observation_id: str) -> m.BuildingObservation:
+    if not OBSERVATION_ID.fullmatch(observation_id or ""):
+        raise ApiError(404, "not_found", f"No observation {observation_id!r}")
+    sa_id = area_row_id(s, name)
+    o = s.get(m.BuildingObservation, observation_id) if sa_id else None
+    if o is None or o.study_area_id != sa_id:
+        raise ApiError(404, "not_found", f"No observation {observation_id!r}")
+    return o
+
+
+def update_observation(db: Database, root: Path, name: str, observation_id: str, revision: int, values: dict) -> dict:
+    area_of(root, name)
+    policy = height_policy(root)
+    values = _clean_fields(values)
+    with db.session() as s:
+        o = _load_observation(s, name, observation_id)
+        if o.revision != revision:
+            raise ApiError(409, "revision_conflict", "The observation was changed since it was read",
+                           {"observation": observation_out(o, name, policy), "expected_revision": revision})
+        _validate(values, o.building_key, policy)
+        before = observation_out(o, name, policy)
+        o.method_class, o.height_m, o.levels = values["method_class"], values.get("height_m"), values.get("storeys")
+        o.uncertainty_m = values.get("uncertainty_m")
+        o.source, o.note = values.get("source") or "", values.get("note") or ""
+        o.observer, o.observed_at, o.status = values.get("observer") or "", values.get("observed_at"), "recorded"
+        s.flush()
+        out = observation_out(o, name, policy)
+        diff = {k: [before[k], out[k]] for k in (*FIELDS, "status") if before.get(k) != out.get(k)}
+        publish(s, "dataset", "dataset.observation.updated", o.id, revision=o.revision,
+                payload={"area": name, "building_id": o.building_key}, journal="building_observation", audit=diff,
+                action="update")
+        return out
+
+
+def delete_observation(db: Database, root: Path, name: str, observation_id: str, revision: int) -> None:
+    area_of(root, name)
+    policy = height_policy(root)
+    with db.session() as s:
+        o = _load_observation(s, name, observation_id)
+        if o.revision != revision:
+            raise ApiError(409, "revision_conflict", "The observation was changed since it was read",
+                           {"observation": observation_out(o, name, policy), "expected_revision": revision})
+        out = observation_out(o, name, policy)
+        s.delete(o)
+        s.flush()
+        publish(s, "dataset", "dataset.observation.deleted", observation_id, revision=revision,
+                payload={"area": name, "building_id": out["building_id"]}, journal="building_observation",
+                audit={"deleted": out}, action="delete")
+
+
+def export_rows(observations: list[dict]) -> list[dict]:
+    """The area's observations as rows of the fieldwork template (scripts/build_dataset.py --observations)."""
+    rows = []
+    for o in sorted(observations, key=lambda o: o["building_id"]):
+        rows.append({"building_id": o["building_id"], "priority": o.get("priority") or "",
+                     "method_class": o["method_class"], "height_m": o.get("height_m"), "storeys": o.get("storeys"),
+                     "method": "", "source": o.get("source") or "", "date": o.get("observed_at") or "",
+                     "uncertainty_m": o.get("uncertainty_m"), "observer": o.get("observer") or "",
+                     "notes": o.get("note") or ""})
+    return rows
+
+
+def mark_exported(db: Database, name: str, ids: list[str], file_rel: str, sha256: str) -> None:
+    with db.session() as s:
+        for o in s.scalars(select(m.BuildingObservation).where(m.BuildingObservation.id.in_(ids))):
+            o.status = "exported"
+        s.flush()
+        publish(s, "dataset", "dataset.observations.exported", name,
+                payload={"area": name, "file": file_rel, "sha256": sha256, "observations": len(ids)},
+                journal="building_observation", audit={"file": file_rel, "sha256": sha256, "ids": ids},
+                action="export")
+
+
+def observations_file(root: Path, name: str) -> Path:
+    """data/raw/heights/<area>/studio-<UTC timestamp>.csv (a new name; never an existing file)."""
+    folder = Path(root) / "data" / "raw" / "heights" / name
+    stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+    for n in range(100):
+        path = folder / (f"studio-{stamp}.csv" if n == 0 else f"studio-{stamp}-{n}.csv")
+        if not path.exists():
+            return path
+    raise ApiError(500, "export_failed", "No free observation file name")

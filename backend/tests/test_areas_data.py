@@ -1,0 +1,346 @@
+"""The write flow of the Study Area screen on a TEMPORARY repository root: create an area, import its snapshot
+(an Overpass JSON or .osm file, or a download with the network mocked), build its scene with the real
+scripts/build_dataset.py, record observations, apply them as a new variant. No network, no ray tracing."""
+
+from __future__ import annotations
+
+import csv
+import hashlib
+import io
+import json
+
+import pytest
+from area_tree import H, copy_worklist, tiny_area_body, tiny_osm_xml, tiny_snapshot
+from sqlalchemy import select
+
+from bns.geospatial import osm_source
+from bns_studio.database import models as m
+from bns_studio.services import areas as svc
+
+P = "/api/v1/study-areas"
+NAME = "tiny_area"
+
+
+def create(studio, name=NAME):
+    r = studio.post(P, json=tiny_area_body(name), headers=H)
+    assert r.status_code == 201, r.json()
+
+
+def upload(studio, raw, fmt="overpass_json", name=NAME, filename="export.json"):
+    return studio.post(f"{P}/{name}/snapshots", params={"format": fmt}, headers=H,
+                       files={"file": (filename, raw, "application/octet-stream")})
+
+
+def build(studio, body=None, name=NAME):
+    r = studio.post(f"{P}/{name}/builds", json=body or {}, headers=H)
+    assert r.status_code == 202, r.json()
+    done = studio.app.state.dataset_builds.wait(r.json()["id"], timeout=300)
+    assert done["state"] == "completed", done
+    return done
+
+
+# ------------------------------------------------------------------ snapshots
+def test_an_uploaded_overpass_file_becomes_the_areas_new_snapshot(studio, area_root):
+    create(studio)
+    raw = tiny_snapshot()
+    r = upload(studio, raw, filename="C:\\Users\\x\\..\\evil/../name.json")
+    info = r.json()
+    assert r.status_code == 201, info
+    assert info["sha256"] == hashlib.sha256(raw).hexdigest() and info["name"] == NAME
+    assert info["source"]["kind"] == "file" and info["source"]["filename"] == "name.json"
+    assert info["extent"]["buildings"] == 5
+    # the five buildings stand within 160 m of the centre of a 900 m x 800 m box: the file looks cut small
+    assert [w["code"] for w in info["warnings"]] == ["partial_coverage"]
+    assert min(info["warnings"][0]["details"]["gaps_m"].values()) > 200
+    stored = area_root / "data" / "raw" / "osm"
+    assert (stored / f"{NAME}.json").read_bytes() == raw
+    assert sorted(p.name for p in stored.iterdir()) == [f"{NAME}.json", f"{NAME}.meta.json"]
+    data, meta = osm_source.load_snapshot(stored, NAME)          # the CLI reads it like a download
+    assert meta["sha256"] == info["sha256"]
+    assert studio.get(f"{P}/{NAME}/snapshot").json()["sha256"] == info["sha256"]
+    # never overwritten
+    again = upload(studio, tiny_snapshot(buildings=[(0, 0, 10, {"building": "yes"})]))
+    assert again.status_code == 409 and again.json()["error"]["code"] == "snapshot_exists"
+    assert (stored / f"{NAME}.json").read_bytes() == raw
+
+
+def test_an_osm_xml_file_is_converted_and_its_original_kept(studio, area_root):
+    create(studio)
+    raw = tiny_osm_xml()
+    r = upload(studio, raw, fmt="osm_xml", filename="josm.osm")
+    info = r.json()
+    assert r.status_code == 201, info
+    stored = area_root / "data" / "raw" / "osm"
+    assert (stored / f"{NAME}.source.osm").read_bytes() == raw
+    assert info["source"]["sha256"] == hashlib.sha256(raw).hexdigest()
+    assert info["sha256"] == hashlib.sha256((stored / f"{NAME}.json").read_bytes()).hexdigest()
+    assert info["source"]["conversion"]["building_ways"] == 5 and info["extent"]["buildings"] == 5
+
+
+@pytest.mark.parametrize(("raw", "fmt", "code"), [
+    (b"{not json", "overpass_json", "invalid_file"),
+    (b'{"elements": {}}', "overpass_json", "invalid_file"),
+    (b"<gpx/>", "osm_xml", "invalid_file"),
+    (b'{"elements": []}', "overpass_json", "no_buildings"),
+])
+def test_files_that_are_not_osm_data_are_refused(studio, area_root, raw, fmt, code):
+    create(studio)
+    r = upload(studio, raw, fmt=fmt)
+    assert r.status_code == 422 and r.json()["error"]["code"] == code
+    assert list((area_root / "data" / "raw" / "osm").iterdir()) == []
+
+
+def test_a_file_of_another_place_is_refused(studio, area_root):
+    create(studio)
+    r = upload(studio, tiny_snapshot(centre=(44.50, 33.40)))
+    assert r.status_code == 422 and r.json()["error"]["code"] == "outside_area"
+
+
+def test_an_unknown_format_or_area_is_refused(studio):
+    create(studio)
+    assert upload(studio, tiny_snapshot(), fmt="shapefile").status_code == 422
+    assert upload(studio, tiny_snapshot(), name="no_such_area").status_code == 404
+    assert upload(studio, tiny_snapshot(), name="..").status_code in (404, 405)
+
+
+def test_the_overpass_download_runs_only_on_confirmation_and_is_stored_once(studio, area_root, monkeypatch):
+    create(studio)
+    calls = []
+
+    class Answer:
+        def __init__(self, raw):
+            self.raw = raw
+
+        def read(self):
+            return self.raw
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    def fake_urlopen(request, timeout):                 # no network in tests
+        calls.append(request.full_url)
+        return Answer(tiny_snapshot())
+
+    monkeypatch.setattr(osm_source.urllib.request, "urlopen", fake_urlopen)
+    assert studio.post(f"{P}/{NAME}/snapshots/fetch", json={"confirm": False}, headers=H).status_code == 422
+    assert calls == []
+    r = studio.post(f"{P}/{NAME}/snapshots/fetch", json={"confirm": True}, headers=H)
+    assert r.status_code == 201, r.json()
+    assert calls == [osm_source.OVERPASS_ENDPOINTS[0]] and r.json()["source"]["kind"] == "overpass"
+    assert r.json()["extent"]["buildings"] == 5
+    again = studio.post(f"{P}/{NAME}/snapshots/fetch", json={"confirm": True}, headers=H)
+    assert again.status_code == 409 and len(calls) == 1
+
+
+def test_a_failed_download_answers_502_and_stores_nothing(studio, area_root, monkeypatch):
+    create(studio)
+
+    def down(request, timeout):
+        raise OSError("offline")
+
+    monkeypatch.setattr(osm_source.urllib.request, "urlopen", down)
+    r = studio.post(f"{P}/{NAME}/snapshots/fetch", json={"confirm": True}, headers=H)
+    assert r.status_code == 502 and r.json()["error"]["code"] == "overpass_failed"
+    assert list((area_root / "data" / "raw" / "osm").iterdir()) == []
+
+
+# ------------------------------------------------------------------ builds, observations, apply
+def test_create_import_build_observe_apply_gives_a_new_variant(studio, area_root):
+    db = studio.app.state.db
+    create(studio)
+    assert studio.post(f"{P}/{NAME}/builds", json={}, headers=H).json()["error"]["code"] == "snapshot_missing"
+    assert upload(studio, tiny_snapshot()).status_code == 201
+    options = studio.get(f"{P}/{NAME}/build-options").json()
+    assert options["snapshot"]["name"] == NAME and options["running"] is None
+    assert "synthetic_urban" in [h["name"] for h in options["height_models"]]
+
+    first = build(studio)
+    assert first["variant"] == first["built_variant"] == "osm" and first["exit_code"] == 0
+    assert first["import"]["state"] == "completed", first["import"]
+    area = next(a for a in studio.get(P).json() if a["name"] == NAME)
+    assert area["variants"] == ["osm"] and area["snapshot_present"]
+    assert (area_root / "outputs" / "datasets" / NAME / "osm" / "dataset_manifest.json").is_file()
+    got = studio.get(f"{P}/builds/{first['id']}", params={"tail": 5}).json()
+    assert got["state"] == "completed" and any("buildings" in ln for ln in got["log_tail"])
+    with db.session() as s:
+        row = s.scalar(select(m.SceneBuild).join(m.StudyArea).where(m.StudyArea.name == NAME))
+        assert row.variant == "osm" and row.building_count == 5
+        types = [e.type for e in s.scalars(select(m.Event).where(m.Event.topic == "dataset"))]
+    assert types.index("dataset.build.queued") < types.index("dataset.build.completed") < types.index(
+        "dataset.imported")
+    # the same build again is refused: a scene is never rebuilt in place
+    again = studio.post(f"{P}/{NAME}/builds", json={}, headers=H)
+    assert again.status_code == 409 and again.json()["error"]["code"] == "variant_exists"
+
+    # an observation of the building without height information (way/900003)
+    buildings = studio.get(f"{P}/{NAME}/variants/osm/buildings").json()["features"]
+    target = next(f["properties"] for f in buildings if f["properties"]["id"] == "way/900003")
+    assert target["cat"] == "placeholder"
+    obs = {"building_id": "way/900003", "variant": "osm", "method_class": "measured", "height_m": 27.5,
+           "uncertainty_m": 0.5, "source": "laser rangefinder", "note": "parapet\nincluded", "observer": "T. Ali",
+           "observed_at": "2026-11-28"}
+    r = studio.post(f"{P}/{NAME}/observations", json=obs, headers=H)
+    created = r.json()
+    assert r.status_code == 201, created
+    assert created["category"] == "observed" and created["resulting_height_m"] == 27.5
+    assert created["note"] == "parapet included" and created["status"] == "recorded" and created["revision"] == 1
+    dup = studio.post(f"{P}/{NAME}/observations", json=obs, headers=H)
+    assert dup.status_code == 409 and dup.json()["error"]["code"] == "observation_exists"
+    stale = studio.put(f"{P}/{NAME}/observations/{created['id']}", json={**obs, "revision": 7}, headers=H)
+    assert stale.status_code == 409 and stale.json()["error"]["code"] == "revision_conflict"
+    upd = studio.put(f"{P}/{NAME}/observations/{created['id']}",
+                     json={k: v for k, v in obs.items() if k not in ("building_id", "variant")} | {
+                         "height_m": 28.0, "revision": 1}, headers=H).json()
+    assert upd["height_m"] == 28.0 and upd["revision"] == 2
+    counted = {"building_id": "way/900005", "variant": "osm", "method_class": "storey_count", "storeys": 6,
+               "observer": "T. Ali"}
+    assert studio.post(f"{P}/{NAME}/observations", json=counted, headers=H).json()["resulting_height_m"] == 18.0
+    bad = studio.post(f"{P}/{NAME}/observations", json={**counted, "building_id": "way/900004", "storeys": None},
+                      headers=H)
+    assert bad.status_code == 422 and bad.json()["error"]["code"] == "invalid_observation"
+    unknown = studio.post(f"{P}/{NAME}/observations", json={**obs, "building_id": "way/1"}, headers=H)
+    assert unknown.status_code == 422 and unknown.json()["error"]["code"] == "unknown_building"
+    # the recorded scene never changes
+    assert studio.get(f"{P}/{NAME}/variants/osm/buildings/way/900003").json()["properties"]["height_m"] == 9.0
+    worklist = studio.get(f"{P}/{NAME}/worklist").json()
+    assert worklist["configured"] is False and worklist["items"] == []
+
+    # apply: a new observation file (fieldwork format) and a new variant built with it
+    r = studio.post(f"{P}/{NAME}/observations/apply", json={"base_variant": "osm"}, headers=H)
+    assert r.status_code == 202, r.json()
+    applied = studio.app.state.dataset_builds.wait(r.json()["id"], timeout=300)
+    assert applied["state"] == "completed", applied
+    sha = applied["options"]["observations_sha256"]
+    assert applied["variant"] == f"osm+observations-{sha[:8]}" and applied["origin"] == "observations"
+    file = area_root / applied["options"]["observations"]
+    assert file.parent == area_root / "data" / "raw" / "heights" / NAME and file.name.startswith("studio-")
+    assert hashlib.sha256(file.read_bytes()).hexdigest() == sha
+    rows = list(csv.DictReader(io.StringIO("".join(
+        ln for ln in file.read_text(encoding="utf-8").splitlines(keepends=True) if not ln.startswith("#")))))
+    assert [(r["building_id"], r["method_class"], r["height_m"], r["storeys"]) for r in rows] == [
+        ("way/900003", "measured", "28.0", ""), ("way/900005", "storey_count", "", "6")]
+    new = applied["variant"]
+    detail = studio.get(f"{P}/{NAME}/variants/{new}/buildings/way/900003").json()
+    assert detail["properties"]["height_m"] == 28.0 and detail["display_category"] == "observed"
+    assert detail["properties"]["height_source"] == f"manual:{file.name}"
+    assert detail["properties"]["height_uncertainty_m"] == 0.5
+    counted_b = studio.get(f"{P}/{NAME}/variants/{new}/buildings/way/900005").json()
+    assert counted_b["properties"]["height_m"] == 18.0 and counted_b["display_category"] == "estimated"
+    assert studio.get(f"{P}/{NAME}/variants/osm/buildings/way/900003").json()["properties"]["height_m"] == 9.0
+    manifest = json.loads((area_root / "outputs" / "datasets" / NAME / new / "dataset_manifest.json").read_text())
+    assert manifest["inputs"]["observations"]["sha256"] == sha
+    assert all(o["status"] == "exported" for o in studio.get(f"{P}/{NAME}/observations").json())
+    # the same observations again: the same file content, the same variant: refused
+    again = studio.post(f"{P}/{NAME}/observations/apply", json={"base_variant": "osm"}, headers=H)
+    assert again.status_code == 409 and again.json()["error"]["code"] == "variant_exists"
+    # delete with the revision that was read
+    current = next(o for o in studio.get(f"{P}/{NAME}/observations").json() if o["building_id"] == "way/900005")
+    assert studio.delete(f"{P}/{NAME}/observations/{current['id']}", params={"revision": 99},
+                         headers=H).status_code == 409
+    assert studio.delete(f"{P}/{NAME}/observations/{current['id']}", params={"revision": current["revision"]},
+                         headers=H).status_code == 204
+    assert [o["building_id"] for o in studio.get(f"{P}/{NAME}/observations").json()] == ["way/900003"]
+
+
+def test_a_height_model_build_names_its_variant_like_the_script(studio):
+    create(studio)
+    assert upload(studio, tiny_snapshot()).status_code == 201
+    done = build(studio, {"height_model": "synthetic_urban", "seed": 7})
+    assert done["variant"] == done["built_variant"] == "synthetic_urban-seed7"
+    bad = studio.post(f"{P}/{NAME}/builds", json={"height_model": "no_such_model"}, headers=H)
+    assert bad.status_code == 422 and bad.json()["error"]["code"] == "unknown_height_model"
+    missing = studio.post(f"{P}/{NAME}/builds", json={"add_footprints": ["3d_globfp"]}, headers=H)
+    assert missing.status_code == 409 and missing.json()["error"]["code"] == "extract_missing"
+
+
+def test_one_build_at_a_time_and_never_during_a_simulation(studio, monkeypatch):
+    create(studio)
+    assert upload(studio, tiny_snapshot()).status_code == 201
+    builds = studio.app.state.dataset_builds
+    first = studio.post(f"{P}/{NAME}/builds", json={}, headers=H).json()
+    second = studio.post(f"{P}/{NAME}/builds", json={"height_model": "synthetic_urban"}, headers=H)
+    assert second.status_code == 409 and second.json()["error"]["code"] == "build_running"
+    assert builds.wait(first["id"])["state"] == "completed"
+
+    class Running:
+        class folder:
+            name = "20261128T000000Z-run"
+
+    from bns_studio.services import dataset_builds
+
+    monkeypatch.setattr(dataset_builds.wr, "active", lambda root: Running())
+    busy = studio.post(f"{P}/{NAME}/builds", json={"height_model": "synthetic_urban"}, headers=H)
+    assert busy.status_code == 409 and busy.json()["error"]["code"] == "simulation_running"
+
+
+def test_a_failed_build_is_recorded_with_its_log(studio, area_root):
+    create(studio)
+    assert upload(studio, tiny_snapshot()).status_code == 201
+    (area_root / "scripts" / "build_dataset.py").write_text("import sys\nprint('broken on purpose')\nsys.exit(3)\n")
+    r = studio.post(f"{P}/{NAME}/builds", json={}, headers=H)
+    done = studio.app.state.dataset_builds.wait(r.json()["id"])
+    assert done["state"] == "failed" and done["exit_code"] == 3 and "broken on purpose" in done["error"]
+    assert done["import"] is None
+
+
+def test_builds_left_running_by_a_stopped_server_become_interrupted(studio, area_root):
+    builds = studio.app.state.dataset_builds
+    folder = svc.studio_dir(area_root) / "builds" / "019ac000-0000-7000-8000-000000000001"
+    folder.mkdir(parents=True)
+    (folder / "state.json").write_text(json.dumps({
+        "id": folder.name, "area": NAME, "origin": "build", "variant": "osm", "built_variant": None,
+        "options": {"height_model": None, "seed": None, "height_datasets": [], "add_footprints": [],
+                    "observations": None, "observations_sha256": None, "observation_count": 0},
+        "command": [], "state": "running", "created_utc": "2026-11-28T00:00:00Z", "started_utc": None,
+        "finished_utc": None, "exit_code": None, "seconds": None, "pid": 999999, "process_created": 1.0,
+        "error": None, "import": None}))
+    assert builds.reconcile() == [folder.name]
+    got = studio.get(f"{P}/builds/{folder.name}").json()
+    assert got["state"] == "interrupted" and "server stopped" in got["error"]
+    assert studio.get(f"{P}/builds/not-a-build").status_code == 404
+
+
+def test_observations_need_the_area_in_the_database(studio):
+    create(studio)
+    r = studio.get(f"{P}/{NAME}/observations")
+    assert r.status_code == 200 and r.json() == []
+
+
+def test_the_worklist_of_the_study_district_follows_the_configured_rule(studio, area_root):
+    rel = svc.area_entry(area_root, "tahrir_bab_al_sharqi_study")["observations"]["worklist"]
+    from bns.runtime import PROJECT_ROOT
+
+    if not (PROJECT_ROOT / rel).is_file():
+        pytest.skip("the study district's worklist is not on this computer")
+    copy_worklist(area_root, rel)
+    w = studio.get(f"{P}/tahrir_bab_al_sharqi_study/worklist").json()
+    assert w["configured"] and w["required_priorities"] == ["P0", "P1", "P2", "S"]
+    assert w["listed"] == len(w["items"]) == w["missing"] and w["observed"] == 0
+    assert {i["priority"] for i in w["items"]} <= {"P0", "P1", "P2", "S"}
+    p0 = next(i for i in w["items"] if i["priority"] == "P0")
+    assert p0["accepted"] == ["measured", "documented"] and p0["state"] == "missing"
+    s = next(i for i in w["items"] if i["priority"] == "S")
+    assert s["accepted"] == ["storey_count", "measured", "documented"]
+
+
+def test_an_import_by_another_process_is_recorded_on_the_build(studio, monkeypatch):
+    from contextlib import contextmanager
+
+    from bns_studio.migration import lock
+
+    @contextmanager
+    def held_elsewhere(db_path, *, wait=0.0):
+        raise lock.ImportBusy("another process is importing into bns.sqlite")
+        yield
+
+    create(studio)
+    assert upload(studio, tiny_snapshot()).status_code == 201
+    monkeypatch.setattr(lock, "import_lock", held_elsewhere)
+    done = build(studio)
+    assert done["import"]["state"] == "busy" and "another process" in done["import"]["error"]
+    got = studio.get(f"{P}/builds/{done['id']}").json()
+    assert got["state"] == "completed" and got["database_import"]["state"] == "busy"
+    assert next(a for a in studio.get(P).json() if a["name"] == NAME)["variants"] == ["osm"]

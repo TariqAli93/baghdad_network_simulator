@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import pytest
+from area_tree import area_root, studio  # noqa: F401  (fixtures of the Study Area write tests)
 from fastapi.testclient import TestClient
 from studio_data import TOKEN
 
