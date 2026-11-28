@@ -1,0 +1,26 @@
+{
+  "badge": "Approximate preview",
+  "detail": "TR 38.901 + footprint blockage, not ray-traced",
+  "label": "Approximate preview (TR 38.901 + footprint blockage), not ray-traced",
+  "note": "An instant estimate while you place stations: 3GPP TR 38.901 median path loss, with line of sight from the building footprints and roof heights. No reflections, no diffraction, no shadow fading. It is never saved, compared or reported as a result. Run the simulation for results.",
+  "losRule": {
+    "height_2_5d": "Line of sight over the recorded roof heights",
+    "footprint_2d": "Line of sight: every building footprint blocks"
+  },
+  "state": {
+    "off": "Preview off",
+    "unsupported": "No preview for this layer (received power, SINR and serving station only)",
+    "pending": "Waiting for the pointer to rest…",
+    "loading": "Estimating…",
+    "ready": "Estimated in {ms} ms",
+    "refused": "The station cannot stand here; the preview still shows its last position",
+    "empty": "No station transmits on this carrier",
+    "error": "The preview failed: {message}"
+  },
+  "refused": {
+    "outside": "This point is outside the study area.",
+    "monument": "Monuments, memorials and artworks are never transmitter sites.",
+    "rooftop_only": "This experiment places stations on roofs only: choose a building.",
+    "height_needed": "A station on open ground needs an antenna height in the experiment's template."
+  }
+}

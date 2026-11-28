@@ -59,6 +59,11 @@ def test_the_import_lock_is_exclusive_across_processes_and_released_when_one_die
     finally:
         proc.kill()                                   # a killed holder: the OS releases the lock
         proc.wait(10)
+    # Windows releases a dead process's locks asynchronously ("depends upon available system resources",
+    # LockFileEx documentation): it is free within seconds, not necessarily at once
+    deadline = time.monotonic() + 10
+    while lock.busy(path) and time.monotonic() < deadline:
+        time.sleep(0.1)
     assert not lock.busy(path)
     with lock.import_lock(path), lock.import_lock(path):    # threads of one process share it
         assert not lock.busy(path)
