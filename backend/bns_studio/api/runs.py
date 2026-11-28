@@ -664,15 +664,20 @@ def get_run_distribution(run_id: str, carrier: str, metric: str, request: Reques
     base = root(request)
     run = load(base, run_id)
     key = grid_key(run, carrier, metric)
-    outdoor = np.asarray(array(run, "outdoor"), dtype=bool)
-    values = np.asarray(array(run, key), dtype=float)[outdoor]
+    return distribution(run.path.name, carrier, metric, array(run, "outdoor"), array(run, key))
+
+
+def distribution(run_id: str, carrier: str, metric: str, outdoor, layer) -> Distribution:
+    """The CDF of one recorded layer over the run's outdoor cells (also what the legacy import stores)."""
+    outdoor = np.asarray(outdoor, dtype=bool)
+    values = np.asarray(layer, dtype=float)[outdoor]
     x, f = results.cdf(values, floor=None)
     n = int(x.size)
     sub = n > CDF_POINTS
     if sub:
         idx = np.unique(np.round(np.linspace(0, n - 1, CDF_POINTS)).astype(int))
         x, f = x[idx], f[idx]
-    return Distribution(run_id=run.path.name, carrier=carrier, metric=metric, unit=raw_unit(metric),
+    return Distribution(run_id=run_id, carrier=carrier, metric=metric, unit=raw_unit(metric),
                         x=[float(v) for v in x], f=[float(v) for v in f], outdoor_cells=int(outdoor.sum()),
                         finite_cells=n, non_finite_cells=int((~np.isfinite(values)).sum()), subsampled=sub,
                         method="bns.app.results.cdf over outdoor cells" + (f"; {len(x)} of {n} points at evenly "
