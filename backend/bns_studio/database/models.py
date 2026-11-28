@@ -137,7 +137,7 @@ class Building(Base):
     building_key: Mapped[str] = mapped_column(String(128))              # bns building_id (way/123, 3d_globfp/…)
     # a building id can stand for several footprints (pieces of one OSM multipolygon share the id): 0, 1, …
     piece: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
-    structure_tags: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)   # recorded OSM tags (untouched)
+    structure_tags: Mapped[dict[str, Any] | None] = mapped_column(JSON, default=dict)   # recorded OSM tags
     footprint_geojson: Mapped[dict[str, Any]] = mapped_column(JSON)
     footprint_area_m2: Mapped[float | None] = mapped_column(Float)
     height_m: Mapped[float | None] = mapped_column(Float)
@@ -455,7 +455,10 @@ class Job(Base):
     __mapper_args__ = {"version_id_col": revision}
     __table_args__ = (CheckConstraint(
         "state IN ('queued', 'running', 'cancelling', 'completed', 'failed', 'cancelled', 'interrupted')",
-        name="state"),)
+        name="state"),
+        # one job per legacy run folder (adoption of Streamlit-started runs stays idempotent on its own)
+        Index("ux_jobs_legacy_folder", "legacy_folder", unique=True),
+        Index("ix_jobs_created_at", "created_at"))
 
 
 class JobEvent(Base):
