@@ -6,6 +6,6 @@
  */
 
 /**
- * the start-up check (reconcile with checksums)
+ * the start-up check (reconcile: sizes, no hashing)
  */
 export type IntegrityStartUp = { [key: string]: unknown } | null;

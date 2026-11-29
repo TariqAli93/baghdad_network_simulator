@@ -200,7 +200,8 @@ export const useImportProjectArchive = <TError = HTTPValidationError,
       return useMutation(getImportProjectArchiveMutationOptions(options), queryClient);
     }
     /**
- * Validate an archive (every security check) and plan its import; nothing is written.
+ * Validate an archive (every security and content check, in a staging tree that is removed) and plan its
+ * import; nothing is written into the project or the database.
  * @summary Inspect Archive
  */
 export const inspectArchive = (
@@ -257,7 +258,8 @@ const {mutation: mutationOptions} = options ?
     export type InspectArchiveMutationVariables = {data: BodyInspectArchive}
 
     /**
- * Validate an archive (every security check) and plan its import; nothing is written.
+ * Validate an archive (every security and content check, in a staging tree that is removed) and plan its
+ * import; nothing is written into the project or the database.
  * @summary Inspect Archive
  */
 export const useInspectArchive = <TError = HTTPValidationError,
@@ -746,8 +748,8 @@ export const useRunCleanup = <TError = HTTPValidationError,
       return useMutation(getRunCleanupMutationOptions(options), queryClient);
     }
     /**
- * Hash every artifact against its recorded SHA-256 (on demand; the server also does it at start). Damaged or
- * missing files are reported, never deleted.
+ * Hash every artifact against its recorded SHA-256 (on demand; the server also does it in the background after
+ * start-up). Damaged or missing files are reported, never deleted.
  * @summary Verify Artifacts
  */
 export const verifyArtifacts = (
@@ -800,8 +802,8 @@ const {mutation: mutationOptions} = options ?
 
 
     /**
- * Hash every artifact against its recorded SHA-256 (on demand; the server also does it at start). Damaged or
- * missing files are reported, never deleted.
+ * Hash every artifact against its recorded SHA-256 (on demand; the server also does it in the background after
+ * start-up). Damaged or missing files are reported, never deleted.
  * @summary Verify Artifacts
  */
 export const useVerifyArtifacts = <TError = unknown,

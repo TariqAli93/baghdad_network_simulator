@@ -4,15 +4,18 @@
  * Baghdad Network Simulator — Local Web Studio
  * OpenAPI spec version: 0.1.0
  */
+import type { IntegrityBackground } from './integrityBackground';
 import type { IntegrityDamagedItem } from './integrityDamagedItem';
 import type { IntegrityStartUp } from './integrityStartUp';
 
 export interface Integrity {
+  /** the check that hashes every artifact after start-up (state, checked, ok, checksum_failed, missing, seconds) */
+  background?: IntegrityBackground;
   checked: number;
   checked_at: string;
   damaged: IntegrityDamagedItem[];
   missing: string[];
   ok: number;
-  /** the start-up check (reconcile with checksums) */
+  /** the start-up check (reconcile: sizes, no hashing) */
   start_up: IntegrityStartUp;
 }

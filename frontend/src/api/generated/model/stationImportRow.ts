@@ -8,7 +8,7 @@ import type { StationImportRowStation } from './stationImportRowStation';
 import type { StationImportRowValues } from './stationImportRowValues';
 
 export interface StationImportRow {
-  /** why the row is refused: the core's placement codes (outside, monument, rooftop_only, height_needed) or the reader's (missing_coordinates, not_a_number, out_of_range, not_a_point, bad_height, duplicate) */
+  /** why the row is refused: the core's placement codes (outside, monument, rooftop_only, height_needed) or the reader's (missing_coordinates, not_a_number, out_of_range, not_a_point, bad_properties, bad_height, duplicate) */
   code: string | null;
   index: number;
   lat: number | null;

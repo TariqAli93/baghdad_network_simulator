@@ -254,6 +254,7 @@ export * from './historyRow';
 export * from './hTTPValidationError';
 export * from './incompleteRun';
 export * from './integrity';
+export * from './integrityBackground';
 export * from './integrityDamagedItem';
 export * from './integrityStartUp';
 export * from './issueOut';

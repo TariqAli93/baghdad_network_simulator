@@ -1559,7 +1559,7 @@
             "type": "array"
           },
           "restore_procedure": {
-            "default": "Restore with the studio stopped: uv run python -m bns_studio.backup restore <name>. It refuses while a server uses the database and keeps whatever it replaces in backups/pre-restore-<UTC>/.",
+            "default": "Restore with the studio stopped: uv run python -m bns_studio.backup restore <name>. It refuses while a studio server, an import, a job or any other Python process uses the database, and keeps whatever it replaces in backups/pre-restore-<UTC>/ with its journal RESTORE.json.",
             "title": "Restore Procedure",
             "type": "string"
           }
@@ -7137,6 +7137,19 @@
       },
       "Integrity": {
         "properties": {
+          "background": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "the check that hashes every artifact after start-up (state, checked, ok, checksum_failed, missing, seconds)",
+            "title": "Background"
+          },
           "checked": {
             "title": "Checked",
             "type": "integer"
@@ -7174,7 +7187,7 @@
                 "type": "null"
               }
             ],
-            "description": "the start-up check (reconcile with checksums)",
+            "description": "the start-up check (reconcile: sizes, no hashing)",
             "title": "Start Up"
           }
         },
@@ -15365,7 +15378,7 @@
                 "type": "null"
               }
             ],
-            "description": "why the row is refused: the core's placement codes (outside, monument, rooftop_only, height_needed) or the reader's (missing_coordinates, not_a_number, out_of_range, not_a_point, bad_height, duplicate)",
+            "description": "why the row is refused: the core's placement codes (outside, monument, rooftop_only, height_needed) or the reader's (missing_coordinates, not_a_number, out_of_range, not_a_point, bad_properties, bad_height, duplicate)",
             "title": "Code"
           },
           "index": {
@@ -17650,7 +17663,7 @@
     },
     "/api/v1/data/archives/inspect": {
       "post": {
-        "description": "Validate an archive (every security check) and plan its import; nothing is written.",
+        "description": "Validate an archive (every security and content check, in a staging tree that is removed) and plan its\nimport; nothing is written into the project or the database.",
         "operationId": "inspect_archive",
         "requestBody": {
           "content": {
@@ -17939,7 +17952,7 @@
     },
     "/api/v1/data/integrity": {
       "post": {
-        "description": "Hash every artifact against its recorded SHA-256 (on demand; the server also does it at start). Damaged or\nmissing files are reported, never deleted.",
+        "description": "Hash every artifact against its recorded SHA-256 (on demand; the server also does it in the background after\nstart-up). Damaged or missing files are reported, never deleted.",
         "operationId": "verify_artifacts",
         "responses": {
           "200": {
