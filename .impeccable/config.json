@@ -2,16 +2,6 @@
   "detector": {
     "ignoreRules": [],
     "ignoreFiles": [],
-    "ignoreValues": [
-      {
-        "rule": "side-tab",
-        "value": "*",
-        "files": [
-          "frontend/src/prototypes/a/shell/CommandStrip.vue"
-        ],
-        "createdAt": "2026-11-29T11:43:51.510Z",
-        "reason": "lead triage: L442 is border-inline-start: 6px solid transparent, half of a CSS corner triangle (.band__custom, custom-carrier flag), not a coloured side border"
-      }
-    ]
+    "ignoreValues": []
   }
 }

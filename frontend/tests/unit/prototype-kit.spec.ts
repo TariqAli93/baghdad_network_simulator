@@ -15,7 +15,7 @@ function catalogue(direction: string, lang: 'ar' | 'en'): Messages {
 }
 
 describe('Phase 7 prototype kit', () => {
-  it.each(['a', 'b'])('direction %s has every text in Arabic and English', (d) => {
+  it.each(['b'])('direction %s has every text in Arabic and English', (d) => {
     const ar = keyPaths(catalogue(d, 'ar')).sort()
     const en = keyPaths(catalogue(d, 'en')).sort()
     expect(ar).toEqual(en)

@@ -25,9 +25,10 @@ export const router = createRouter({
     },
     { path: '/roadmap', name: 'roadmap', component: () => import('@/features/roadmap/RoadmapPage.vue') },
     { path: '/reports', name: 'reports', component: () => import('@/features/reports/ReportsPage.vue') },
-    // Phase 7 gate A: the two Simulation Studio directions, outside the production shell (src/prototypes/kit.ts)
+    // Phase 7: the approved Atlas direction's Studio prototype (gate A), outside the production shell, kept as the
+    // reference while gate B builds Atlas into the production screens (src/prototypes/kit.ts)
     {
-      path: '/prototype/:direction(a|b)/:page(studio|system)?',
+      path: '/prototype/:direction(b)/:page(studio|system)?',
       name: 'prototype',
       meta: { bare: true },
       component: () => import('@/prototypes/PrototypeHost.vue'),
