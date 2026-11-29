@@ -10,7 +10,7 @@ updated at every phase gate; "planned (Pn)" means not started. Evidence is named
 Roadmap revised 2026-11-28: P5 advanced features, P6 optimisation, **P7 UI/UX redesign** (visual approval), P8
 release; the Phase 1 visual design is a prototype only (`deferred-ui-redesign.md`).
 
-Last update: Phase 4 accepted after review, 2026-11-29 (gate and review: `phase4-parity.md`; Phase 3: `phase3-studio.md`; Phase 2: `phase2-backend.md`). "Prototype (P1)" = shown with real data in the Phase 1 prototype; editing there is local and unsaved.
+Last update: end of Phase 5, 2026-11-29 (gate: `phase5-advanced.md`; Phase 4: `phase4-parity.md`; Phase 3: `phase3-studio.md`; Phase 2: `phase2-backend.md`). "Prototype (P1)" = shown with real data in the Phase 1 prototype; editing there is local and unsaved.
 
 ## P — project description
 
@@ -26,7 +26,7 @@ Last update: Phase 4 accepted after review, 2026-11-29 (gate and review: `phase4
 | P8 | Shannon rate, table export, CDF, 5th-percentile user rate | `bns.analysis.link_budget`, `cells_*.csv`, comparison CDFs | yes | backend metrics + ECharts CDF + CSV export (P3, P4) | done (P3–P4): Shannon and mapped rates, CDFs of runs and evaluations (`comparison_cdf`), CSV/JSON statistics export |
 | P9 | TR 38.901 UMa/UMi at the same distances, RMSE in dB, comparison with published studies | `scripts/validate_tr38901.py`, `bns.validation.tr38901`; done on the provisional v2 dataset at preview (`docs/validation.md` §§132-177); published studies in `docs/related-studies.md` | partial | Analysis › Scientific Validation (P4) | done (P4): recorded TR 38.901 RMSE and path loss from `cells.csv` in Analysis › Validation; published studies in the registry |
 | P10 | Site count and positions per scenario; rooftop candidates; greedy to the coverage target; sites/km² | `scripts/plan_sites.py`, `bns.optimization.greedy`, workspace greedy | yes | Network Planning (P4) | done (P4): saved site plans, re-evaluation from the cache (35/35 bands exact), automatic planning (= recorded greedy); greedy, never a minimum |
-| P11 | Extensions: genetic algorithm; 8×8 array with beam steering | — | no (optional in the PDF) | Network Planning options, separately classified (P5) | planned (P5) |
+| P11 | Extensions: genetic algorithm; 8×8 array with beam steering | — | no (optional in the PDF) | Network Planning options, separately classified (P5) | GA done (P5: seeded with the greedy, heuristic, never worse than the greedy in 28 cases); 8x8 beam steering: proposal awaiting the owner's approval (docs/proposals), nothing implemented |
 | P12 | Side-by-side generations: coverage, SINR, p5 rate, sites; plots coverage vs sites, CDF of SINR and rate, path loss vs distance | comparison page (bands, runs, sites, model tabs); path loss vs distance in the TR 38.901 figures | yes | Analysis › Comparison (P4) | done (P4): per-run band table, CDFs, network vs each site alone, metric vs frequency, side-by-side maps, sites vs frequency |
 | P13 | 6G roadmap for Iraq in four stages, checked against results, with 5G site reuse for the upper mid-band | `configs/roadmap.yaml`, roadmap page (stages, sourced items, result blocks); **no 5G-site-reuse indicator** | partial | 6G Roadmap screen; reuse indicator computed in `bns` from recorded runs (P4) | done (P4): four stages with sourced items and results, student notes, 5G site-reuse indicator (assumptions §14, provisional) |
 | P14 | Metrics: dBm, dB, % of points, Mbit/s at p5, sites/km², RMSE dB | run summaries (`summary.json`), reports | yes | `result_metrics` with units, same everywhere (P2) | done (P4): recorded metrics with units in reports and statistics exports (2,518 report numbers = summaries) |
@@ -43,7 +43,7 @@ Last update: Phase 4 accepted after review, 2026-11-29 (gate and review: `phase4
 | U2 | Local browser, no packaging; Windows first | yes (Streamlit) | FastAPI on `127.0.0.1:8600`, one process, serves the built Vue app | Phase 0: server, health, guard, jobs |
 | U3 | Local SQLite, no database server; optional future sync | no (JSON files) | SQLite + Alembic, change journal (P2, A18) | done (P2): SQLite database, migrations 0001–0003, change journal |
 | U4 | Study area on a live map: polygon, rectangle, circle with radius | no (areas from `configs/study_area.yaml`) | Study Area, Terra Draw (P3) | done (P3): Terra Draw polygon, rectangle, circle; enclosing rectangle shown before saving |
-| U5 | Faster station placement | partial ("place on N rule roofs", greedy from the cache) | approximate placement and labelled quick preview (P3, P5) | done (P3–P4): approximate preview while dragging, rule-roof placement, automatic planning from the cache |
+| U5 | Faster station placement | partial ("place on N rule roofs", greedy from the cache) | approximate placement and labelled quick preview (P3, P5) | done (P3-P5): approximate preview while dragging, rule roofs, automatic planning, hexagonal distribution with roof snapping |
 | U6 | Only pages with a function | — | exactly seven screens; settings as a dialog | prototype (P1) |
 | U7 | Suggest useful additions | — | A1–A18 below | listed |
 
@@ -64,23 +64,23 @@ Last update: Phase 4 accepted after review, 2026-11-29 (gate and review: `phase4
 | ID | Addition | Legacy | Studio phase | Studio status |
 |---|---|---|---|---|
 | A1 | Undo/redo: stations, carriers, area drawing, heights | no | P3 (stations, carriers), P3 (area, heights) | done (P3): stations, carriers, bulk edits, area drawing, observation edits |
-| A2 | Offline maps: local PMTiles, offline geographic data | no basemap (canvas map, offline by construction) | P2 (tile serving with Range), P3 | done (P2): Baghdad basemap archive, Range serving, offline e2e test |
-| A3 | `.bnsproj` project import/export | no | P5 | planned |
-| A4 | Station import: CSV, GeoJSON, KML | no | P5 | planned |
+| A2 | Offline maps: local PMTiles, offline geographic data | no basemap (canvas map, offline by construction) | P2 (tile serving with Range), P3 | done (P2, P5): Baghdad basemap archive, Range serving, offline e2e; a new area's basemap prepared only on confirmation, never replacing a file |
+| A3 | `.bnsproj` project import/export | no | P5 | done (P5): .bnsproj export and import (checksummed EXPORT.json, staging and rollback, ZIP slip / bomb / forgery refused, GBA excluded, idempotent; round trip between two roots identical) |
+| A4 | Station import: CSV, GeoJSON, KML | no | P5 | done (P5): CSV, GeoJSON and KML through the core's placement, Zod-checked preview, one undoable edit in the Studio |
 | A5 | GeoTIFF grids, GeoJSON stations | partial (`sites.geojson`, `candidates.geojson`, cell CSV with lon/lat) | P4 | done (P4): GeoTIFF in the grid's own transverse Mercator (bit-identical read-back), GeoJSON stations and sites |
 | A6 | Live validation (placement, duplicates, unsupported settings, geometry, comparability); warnings vs errors | partial (`PlacementError`: outside, monument, rooftop_only, height_needed; carrier range refusals; comparability warnings) | P3 | done (P3, P5): every live check of the specification, including the WRC-27 band warning for candidate 6G carriers (`carrier_outside_wrc27`, ITU-RES256; a warning, never an error) |
-| A7 | Keyboard shortcuts, command palette | partial (map: Delete, Escape) | P1 (prototype), P3 | prototype (P1): palette Ctrl+K, Alt+1–7, V/A/G/M tools, P 3D, Delete, Ctrl+Z/Y, Ctrl+Enter, 1–5 carriers, [ ] B panels |
+| A7 | Keyboard shortcuts, command palette | partial (map: Delete, Escape) | P1 (prototype), P3 | done (P1, P3): A add, V select, G move, M measure, F fit, C candidate roofs, Delete, Ctrl+Enter, Ctrl+S, Ctrl+Z/Y, digits 1-5 carriers (by key code, so Arabic layouts too), Ctrl+K palette, Alt+1-7 |
 | A8 | Audit log with structured differences | no | P2 | done (P3): audit rows with structured differences for every studio write (experiments) |
 | A9 | Autosave and recovery | no (explicit Save; runs survive reloads) | P2, P3 | done (P3): autosaved drafts with recovery; runs read saved experiments only |
 | A10 | A/B comparison with valid difference layers | partial (pinned reference + difference map; side-by-side heatmaps) | P4 | done (P4): A/B difference layer, refused when grids differ |
-| A11 | Elevation and line-of-sight profile | no | P5 | planned |
-| A12 | Building observations with photo, note, uncertainty, priority | partial (fieldwork worklist and template, import scripts) | P3, P5 | P3: observations with method class, uncertainty, source, note, observer, date, priority from the worklist; photos P5 |
+| A11 | Elevation and line-of-sight profile | no | P5 | done (P5): station-to-point profile (building crossings, first Fresnel zone, 60 % clearance, own-roof flag; flat ground), from the station inspector |
+| A12 | Building observations with photo, note, uncertainty, priority | partial (fieldwork worklist and template, import scripts) | P3, P5 | done (P3, P5): observations with method, uncertainty, source, note, observer, date, priority; photos checked by content and stripped of metadata |
 | A13 | Templates: research baseline, sensitivity | partial ("Reset to research baseline", demonstration experiment) | P4 | done (P4, P5): research baseline, rain-rate sensitivity templates from configs/atmosphere.yaml (classified by bns), duplicate as candidate 6G, template editor; height-model variants as a sensitivity case: owner's decision |
 | A14 | Publication figures: SVG and high-resolution PNG | partial (PNG at 150 dpi) | P4 | done (P4): SVG and high-resolution PNG figures (matplotlib with plotstyle; ECharts SVG export on screen) |
-| A15 | Dark mode | no | P1 | prototype (P1): light, dark, system |
-| A16 | Storage management, safe cleanup | no | P5 | planned |
+| A15 | Dark mode | no | P1 | done functionally (P1): light, dark, system; the visual design of both themes is Phase 7 |
+| A16 | Storage management, safe cleanup | no | P5 | done (P5): storage by category; cleanup of regenerable data only, to a restorable recycle batch, refused while a run is active; integrity checks; backups and a tested restore |
 | A17 | Scheduled local jobs (sleep/shutdown limits stated) | no | P5 | done (P5): a job may be scheduled up to 7 days ahead (jobs.not_before); the Simulate dialog states that the computer must stay awake and the server running; a stopped server starts it when it runs again |
-| A18 | Sync extension boundary and change journal (no server) | no | P2 (journal), boundary only | done (P2): append-only change journal |
+| A18 | Sync extension boundary and change journal (no server) | no | P2 (journal), boundary only | done (P2): append-only change journal, the extension boundary; sync through a server is not built (no server, by the specification) |
 
 ## Engineering requirements of the brief (§§4–20)
 

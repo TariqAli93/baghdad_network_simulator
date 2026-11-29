@@ -1392,3 +1392,19 @@ Gate record: `docs/web-studio/phase4-parity.md`; parts: `phase4-studio-projects.
 - History preserved (4,951 legacy files unchanged), every workspace run reproduced bit for bit today (637 arrays),
   engine 7 passed, Streamlit 66 passed; `uv run pytest` 1,196 passed, `pnpm test` 143, Playwright 50 + 7.
 - Next: independent review of Phase 4, then Phase 5 (approved advanced features).
+
+## Local Web Studio — Phase 5: advanced features (2026-11-29)
+
+- Record and gate: `docs/web-studio/phase5-advanced.md` (A1–A18 audit, measured performance, review and its
+  resolutions, checks, deferred items); parts `phase5-planning.md`, `phase5-data.md`, `phase5-studio-projects.md`;
+  assumptions §§13–15 provisional.
+- Delivered: GA seeded with the greedy (a heuristic, never worse than the greedy in 28 cases, no optimality claimed),
+  hexagonal distribution with roof snapping, line-of-sight profile, `.bnsproj` archives (round trip verified, attacks
+  refused, GBA excluded), CSV/GeoJSON/KML station import, observation photos, storage panel with safe cleanup,
+  integrity checks, backups with a tested restore, the WRC-27 warning, sensitivity templates, scheduled runs.
+- Review: no critical, 9 major findings (all data management), all fixed test-first (`682f1fe`), plus the minors.
+- Checks at `a032bf7`: pytest 1,502 passed (1 skipped), Streamlit 66, perf 3, engine 7, vitest 176, Playwright 64
+  passed (10 skipped) + 9 on temporary roots.
+- Deferred: 8×8 beam steering (proposal awaiting the owner's approval), three Analysis minors; A18 stays a
+  boundary (no server sync, by the specification).
+- Next: Phase 6, performance and technical optimisation.
