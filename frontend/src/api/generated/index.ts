@@ -1,6 +1,7 @@
 export * from './analysis/analysis';
 export * from './artifacts/artifacts';
 export * from './catalog/catalog';
+export * from './data/data';
 export * from './events/events';
 export * from './experiments/experiments';
 export * from './exports/exports';

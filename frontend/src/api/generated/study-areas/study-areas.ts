@@ -36,6 +36,7 @@ import type {
   AreaProposalIn,
   AreaProposalOut,
   AreaStatistics,
+  BodyAttachObservationPhoto,
   BodyUploadSnapshot,
   BuildIn,
   BuildOptions,
@@ -43,6 +44,7 @@ import type {
   BuildingCollection,
   BuildingDetail,
   DeleteObservationParams,
+  DetachObservationPhotoParams,
   FetchIn,
   GetBuildParams,
   HTTPValidationError,
@@ -929,6 +931,158 @@ export const useUpdateObservation = <TError = HTTPValidationError,
         TContext
       > => {
       return useMutation(getUpdateObservationMutationOptions(options), queryClient);
+    }
+    /**
+ * Unlink the photograph; its artifact stays (photographs are never deleted).
+ * @summary Detach Observation Photo
+ */
+export const detachObservationPhoto = (
+    area: MaybeRefOrGetter<string>,
+    observationId: MaybeRefOrGetter<string>,
+    params: MaybeRefOrGetter<DetachObservationPhotoParams>,
+ signal?: AbortSignal
+) => {
+      area = toValue(area);
+observationId = toValue(observationId);
+params = toValue(params);
+
+      return request<ObservationOut>(
+      {url: `/api/v1/study-areas/${area}/observations/${observationId}/photo`, method: 'DELETE',
+        params, signal
+    },
+      );
+    }
+
+
+
+
+export const getDetachObservationPhotoMutationKey = () => ['detachObservationPhoto'] as const;
+
+export const getDetachObservationPhotoMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof detachObservationPhoto>>, TError,DetachObservationPhotoMutationVariables, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof detachObservationPhoto>>, TError,DetachObservationPhotoMutationVariables, TContext> => {
+
+const mutationKey = getDetachObservationPhotoMutationKey();
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof detachObservationPhoto>>, DetachObservationPhotoMutationVariables> = (props) => {
+          const {area,observationId,params} = props ?? {};
+
+          return  detachObservationPhoto(area,observationId,params,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DetachObservationPhotoMutationResult = NonNullable<Awaited<ReturnType<typeof detachObservationPhoto>>>
+
+    export type DetachObservationPhotoMutationError = HTTPValidationError
+    export type DetachObservationPhotoMutationVariables = {area: string;observationId: string;params: DetachObservationPhotoParams}
+
+    /**
+ * Unlink the photograph; its artifact stays (photographs are never deleted).
+ * @summary Detach Observation Photo
+ */
+export const useDetachObservationPhoto = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof detachObservationPhoto>>, TError,DetachObservationPhotoMutationVariables, TContext>, }
+ , queryClient?: QueryClient): UseMutationReturnType<
+        Awaited<ReturnType<typeof detachObservationPhoto>>,
+        TError,
+        DetachObservationPhotoMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDetachObservationPhotoMutationOptions(options), queryClient);
+    }
+    /**
+ * A photograph of the observed building (A12): a JPEG or PNG recognised by its bytes, at most 15 MiB, its
+ * metadata (EXIF with GPS position, text chunks) stripped losslessly, stored as an artifact (download it from
+ * /api/v1/artifacts/{photo_artifact_id}) and linked to the observation. 409 when the observation changed.
+ * @summary Attach Observation Photo
+ */
+export const attachObservationPhoto = (
+    area: MaybeRefOrGetter<string>,
+    observationId: MaybeRefOrGetter<string>,
+    bodyAttachObservationPhoto: MaybeRefOrGetter<BodyAttachObservationPhoto>,
+ signal?: AbortSignal
+) => {
+      area = toValue(area);
+observationId = toValue(observationId);
+bodyAttachObservationPhoto = toValue(bodyAttachObservationPhoto);
+      const formData = new FormData();
+formData.append(`file`, bodyAttachObservationPhoto.file);
+formData.append(`revision`, bodyAttachObservationPhoto.revision.toString())
+
+      return request<ObservationOut>(
+      {url: `/api/v1/study-areas/${area}/observations/${observationId}/photo`, method: 'POST',
+      headers: {'Content-Type': 'multipart/form-data', },
+       data: formData, signal
+    },
+      );
+    }
+
+
+
+
+export const getAttachObservationPhotoMutationKey = () => ['attachObservationPhoto'] as const;
+
+export const getAttachObservationPhotoMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof attachObservationPhoto>>, TError,AttachObservationPhotoMutationVariables, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof attachObservationPhoto>>, TError,AttachObservationPhotoMutationVariables, TContext> => {
+
+const mutationKey = getAttachObservationPhotoMutationKey();
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof attachObservationPhoto>>, AttachObservationPhotoMutationVariables> = (props) => {
+          const {area,observationId,data} = props ?? {};
+
+          return  attachObservationPhoto(area,observationId,data,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AttachObservationPhotoMutationResult = NonNullable<Awaited<ReturnType<typeof attachObservationPhoto>>>
+    export type AttachObservationPhotoMutationBody = BodyAttachObservationPhoto
+    export type AttachObservationPhotoMutationError = HTTPValidationError
+    export type AttachObservationPhotoMutationVariables = {area: string;observationId: string;data: BodyAttachObservationPhoto}
+
+    /**
+ * A photograph of the observed building (A12): a JPEG or PNG recognised by its bytes, at most 15 MiB, its
+ * metadata (EXIF with GPS position, text chunks) stripped losslessly, stored as an artifact (download it from
+ * /api/v1/artifacts/{photo_artifact_id}) and linked to the observation. 409 when the observation changed.
+ * @summary Attach Observation Photo
+ */
+export const useAttachObservationPhoto = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof attachObservationPhoto>>, TError,AttachObservationPhotoMutationVariables, TContext>, }
+ , queryClient?: QueryClient): UseMutationReturnType<
+        Awaited<ReturnType<typeof attachObservationPhoto>>,
+        TError,
+        AttachObservationPhotoMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAttachObservationPhotoMutationOptions(options), queryClient);
     }
     /**
  * The area's stored OpenStreetMap snapshot (404 when it has none yet).

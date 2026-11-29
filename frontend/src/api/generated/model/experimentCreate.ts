@@ -17,6 +17,8 @@ export interface ExperimentCreate {
      * @maxLength 300
      */
   name: string;
+  /** a sensitivity template id (GET /experiments/templates): the baseline, one value */
+  template?: string | null;
   /** a built dataset of the area (default: its primary variant) */
   variant?: string | null;
 }

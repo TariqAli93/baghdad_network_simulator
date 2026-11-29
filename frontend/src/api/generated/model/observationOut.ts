@@ -14,6 +14,11 @@ export interface ObservationOut {
   created_at: string;
   height_m?: number | null;
   id: string;
+  /**
+     * how the height was obtained, in words (instrument, drawing, count); written to the observations file
+     * @maxLength 500
+     */
+  method?: string;
   /** measured | documented (observed); storey_count | visual_estimate (estimated) */
   method_class: ObservationOutMethodClass;
   /** @maxLength 2000 */

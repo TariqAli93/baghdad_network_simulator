@@ -30,18 +30,26 @@ import type {
 } from 'vue';
 
 import type {
+  AutoGenetic,
+  AutoGeneticIn,
   AutoPlan,
   AutoPlanApplied,
   AutoPlanApplyIn,
   AutoPlanIn,
   AutoPlanStatus,
   BodyCompareMatlabResults,
+  CandidatePool,
+  CandidatesIn,
   CompareRunsParams,
   Comparison,
   ComparisonCdf,
   DesignCarrierIn,
   DifferenceMeta,
+  DistributeIn,
+  DistributionOut,
   EngineExperiments,
+  GeneticComparison,
+  GeneticIn,
   GetDifferenceGridParams,
   GetDifferenceMetaParams,
   GetPlanFinalGridMetaParams,
@@ -52,10 +60,12 @@ import type {
   HTTPValidationError,
   HeightSensitivity,
   Limitations,
+  LosProfileOut,
   MatlabComparison,
   MatlabExportIn,
   PlanHistory,
   PlanningOut,
+  ProfileIn,
   ReevaluateIn,
   Reevaluation,
   ReevaluationDefaults,
@@ -883,6 +893,77 @@ export const useApplyAutoPlan = <TError = HTTPValidationError,
       return useMutation(getApplyAutoPlanMutationOptions(options), queryClient);
     }
     /**
+ * The greedy and the genetic algorithm over a Studio design's stations from the cache (409 traces_missing with
+ * the counts), with the patch that keeps the genetic selection.
+ * @summary Genetic Auto Plan
+ */
+export const geneticAutoPlan = (
+    autoGeneticIn: MaybeRefOrGetter<AutoGeneticIn>,
+ signal?: AbortSignal
+) => {
+      autoGeneticIn = toValue(autoGeneticIn);
+
+      return request<AutoGenetic>(
+      {url: `/api/v1/planning/auto/genetic`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: autoGeneticIn, signal
+    },
+      );
+    }
+
+
+
+
+export const getGeneticAutoPlanMutationKey = () => ['geneticAutoPlan'] as const;
+
+export const getGeneticAutoPlanMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof geneticAutoPlan>>, TError,GeneticAutoPlanMutationVariables, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof geneticAutoPlan>>, TError,GeneticAutoPlanMutationVariables, TContext> => {
+
+const mutationKey = getGeneticAutoPlanMutationKey();
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof geneticAutoPlan>>, GeneticAutoPlanMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  geneticAutoPlan(data,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type GeneticAutoPlanMutationResult = NonNullable<Awaited<ReturnType<typeof geneticAutoPlan>>>
+    export type GeneticAutoPlanMutationBody = AutoGeneticIn
+    export type GeneticAutoPlanMutationError = HTTPValidationError
+    export type GeneticAutoPlanMutationVariables = {data: AutoGeneticIn}
+
+    /**
+ * The greedy and the genetic algorithm over a Studio design's stations from the cache (409 traces_missing with
+ * the counts), with the patch that keeps the genetic selection.
+ * @summary Genetic Auto Plan
+ */
+export const useGeneticAutoPlan = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof geneticAutoPlan>>, TError,GeneticAutoPlanMutationVariables, TContext>, }
+ , queryClient?: QueryClient): UseMutationReturnType<
+        Awaited<ReturnType<typeof geneticAutoPlan>>,
+        TError,
+        GeneticAutoPlanMutationVariables,
+        TContext
+      > => {
+      return useMutation(getGeneticAutoPlanMutationOptions(options), queryClient);
+    }
+    /**
  * Whether the design can be planned on the carrier from the cache (more than one transmitter; every trace of
  * every station, overlapping carriers included, cached) and the research-baseline coverage target.
  * @summary Get Auto Plan Status
@@ -952,6 +1033,221 @@ export const useGetAutoPlanStatus = <TError = HTTPValidationError,
         TContext
       > => {
       return useMutation(getGetAutoPlanStatusMutationOptions(options), queryClient);
+    }
+    /**
+ * The Poisson-disk candidate pool of the design's dataset (site rule eligibility) and whether it is 20-40.
+ * @summary Candidate Pool
+ */
+export const candidatePool = (
+    candidatesIn: MaybeRefOrGetter<CandidatesIn>,
+ signal?: AbortSignal
+) => {
+      candidatesIn = toValue(candidatesIn);
+
+      return request<CandidatePool>(
+      {url: `/api/v1/planning/candidates`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: candidatesIn, signal
+    },
+      );
+    }
+
+
+
+
+export const getCandidatePoolMutationKey = () => ['candidatePool'] as const;
+
+export const getCandidatePoolMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof candidatePool>>, TError,CandidatePoolMutationVariables, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof candidatePool>>, TError,CandidatePoolMutationVariables, TContext> => {
+
+const mutationKey = getCandidatePoolMutationKey();
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof candidatePool>>, CandidatePoolMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  candidatePool(data,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CandidatePoolMutationResult = NonNullable<Awaited<ReturnType<typeof candidatePool>>>
+    export type CandidatePoolMutationBody = CandidatesIn
+    export type CandidatePoolMutationError = HTTPValidationError
+    export type CandidatePoolMutationVariables = {data: CandidatesIn}
+
+    /**
+ * The Poisson-disk candidate pool of the design's dataset (site rule eligibility) and whether it is 20-40.
+ * @summary Candidate Pool
+ */
+export const useCandidatePool = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof candidatePool>>, TError,CandidatePoolMutationVariables, TContext>, }
+ , queryClient?: QueryClient): UseMutationReturnType<
+        Awaited<ReturnType<typeof candidatePool>>,
+        TError,
+        CandidatePoolMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCandidatePoolMutationOptions(options), queryClient);
+    }
+    /**
+ * Distribute stations: the carrier's cell radius from the TR 38.901 path loss and the configured radio values,
+ * a hexagonal grid at sqrt(3) R and each point snapped to the nearest eligible roof (bns.app.distribution). Nothing
+ * traced, nothing saved: the new stations are returned for the Studio to add.
+ * @summary Distribute Stations
+ */
+export const distributeStations = (
+    distributeIn: MaybeRefOrGetter<DistributeIn>,
+ signal?: AbortSignal
+) => {
+      distributeIn = toValue(distributeIn);
+
+      return request<DistributionOut>(
+      {url: `/api/v1/planning/distribute`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: distributeIn, signal
+    },
+      );
+    }
+
+
+
+
+export const getDistributeStationsMutationKey = () => ['distributeStations'] as const;
+
+export const getDistributeStationsMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof distributeStations>>, TError,DistributeStationsMutationVariables, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof distributeStations>>, TError,DistributeStationsMutationVariables, TContext> => {
+
+const mutationKey = getDistributeStationsMutationKey();
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof distributeStations>>, DistributeStationsMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  distributeStations(data,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DistributeStationsMutationResult = NonNullable<Awaited<ReturnType<typeof distributeStations>>>
+    export type DistributeStationsMutationBody = DistributeIn
+    export type DistributeStationsMutationError = HTTPValidationError
+    export type DistributeStationsMutationVariables = {data: DistributeIn}
+
+    /**
+ * Distribute stations: the carrier's cell radius from the TR 38.901 path loss and the configured radio values,
+ * a hexagonal grid at sqrt(3) R and each point snapped to the nearest eligible roof (bns.app.distribution). Nothing
+ * traced, nothing saved: the new stations are returned for the Studio to add.
+ * @summary Distribute Stations
+ */
+export const useDistributeStations = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof distributeStations>>, TError,DistributeStationsMutationVariables, TContext>, }
+ , queryClient?: QueryClient): UseMutationReturnType<
+        Awaited<ReturnType<typeof distributeStations>>,
+        TError,
+        DistributeStationsMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDistributeStationsMutationOptions(options), queryClient);
+    }
+    /**
+ * The SINR greedy and the genetic algorithm seeded with it (bns.optimization.genetic) on a saved plan's cached
+ * stacks: sites, coverage, fitness and generations of both, the seed recorded; nothing traced (409 not_reevaluable
+ * when a trace is missing). Heuristics, no optimality guarantee; the genetic selection is a custom experiment.
+ * @summary Genetic Plan
+ */
+export const geneticPlan = (
+    geneticIn: MaybeRefOrGetter<GeneticIn>,
+ signal?: AbortSignal
+) => {
+      geneticIn = toValue(geneticIn);
+
+      return request<GeneticComparison>(
+      {url: `/api/v1/planning/genetic`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: geneticIn, signal
+    },
+      );
+    }
+
+
+
+
+export const getGeneticPlanMutationKey = () => ['geneticPlan'] as const;
+
+export const getGeneticPlanMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof geneticPlan>>, TError,GeneticPlanMutationVariables, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof geneticPlan>>, TError,GeneticPlanMutationVariables, TContext> => {
+
+const mutationKey = getGeneticPlanMutationKey();
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof geneticPlan>>, GeneticPlanMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  geneticPlan(data,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type GeneticPlanMutationResult = NonNullable<Awaited<ReturnType<typeof geneticPlan>>>
+    export type GeneticPlanMutationBody = GeneticIn
+    export type GeneticPlanMutationError = HTTPValidationError
+    export type GeneticPlanMutationVariables = {data: GeneticIn}
+
+    /**
+ * The SINR greedy and the genetic algorithm seeded with it (bns.optimization.genetic) on a saved plan's cached
+ * stacks: sites, coverage, fitness and generations of both, the seed recorded; nothing traced (409 not_reevaluable
+ * when a trace is missing). Heuristics, no optimality guarantee; the genetic selection is a custom experiment.
+ * @summary Genetic Plan
+ */
+export const useGeneticPlan = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof geneticPlan>>, TError,GeneticPlanMutationVariables, TContext>, }
+ , queryClient?: QueryClient): UseMutationReturnType<
+        Awaited<ReturnType<typeof geneticPlan>>,
+        TError,
+        GeneticPlanMutationVariables,
+        TContext
+      > => {
+      return useMutation(getGeneticPlanMutationOptions(options), queryClient);
     }
     /**
  * @summary List Site Plans
@@ -1333,6 +1629,77 @@ export function useGetPlanHistoryFile<TData = Awaited<ReturnType<typeof getPlanH
 
 
 /**
+ * Elevation and line-of-sight profile from a station's antenna to a point (bns.geospatial.profile): buildings
+ * crossed with their heights and provenance, first Fresnel zone, clearance, knife-edge parameter. Geometry only.
+ * @summary Los Profile
+ */
+export const losProfile = (
+    profileIn: MaybeRefOrGetter<ProfileIn>,
+ signal?: AbortSignal
+) => {
+      profileIn = toValue(profileIn);
+
+      return request<LosProfileOut>(
+      {url: `/api/v1/planning/profile`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: profileIn, signal
+    },
+      );
+    }
+
+
+
+
+export const getLosProfileMutationKey = () => ['losProfile'] as const;
+
+export const getLosProfileMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof losProfile>>, TError,LosProfileMutationVariables, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof losProfile>>, TError,LosProfileMutationVariables, TContext> => {
+
+const mutationKey = getLosProfileMutationKey();
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof losProfile>>, LosProfileMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  losProfile(data,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type LosProfileMutationResult = NonNullable<Awaited<ReturnType<typeof losProfile>>>
+    export type LosProfileMutationBody = ProfileIn
+    export type LosProfileMutationError = HTTPValidationError
+    export type LosProfileMutationVariables = {data: ProfileIn}
+
+    /**
+ * Elevation and line-of-sight profile from a station's antenna to a point (bns.geospatial.profile): buildings
+ * crossed with their heights and provenance, first Fresnel zone, clearance, knife-edge parameter. Geometry only.
+ * @summary Los Profile
+ */
+export const useLosProfile = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof losProfile>>, TError,LosProfileMutationVariables, TContext>, }
+ , queryClient?: QueryClient): UseMutationReturnType<
+        Awaited<ReturnType<typeof losProfile>>,
+        TError,
+        LosProfileMutationVariables,
+        TContext
+      > => {
+      return useMutation(getLosProfileMutationOptions(options), queryClient);
+    }
+    /**
  * The network of the chosen sites and the SINR greedy with these values (bns.app.planning.evaluate, greedy),
  * from the cached path gain only. Values other than the recorded ones are a labelled sensitivity case.
  * @summary Reevaluate Plan

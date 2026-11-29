@@ -45,6 +45,210 @@
         "title": "ApplyIn",
         "type": "object"
       },
+      "ArchiveExport": {
+        "properties": {
+          "artifact": {
+            "$ref": "#/components/schemas/ArtifactOut"
+          },
+          "excluded": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Excluded",
+            "type": "array"
+          },
+          "experiments": {
+            "title": "Experiments",
+            "type": "integer"
+          },
+          "files": {
+            "title": "Files",
+            "type": "integer"
+          },
+          "gba": {
+            "title": "Gba",
+            "type": "string"
+          },
+          "runs": {
+            "title": "Runs",
+            "type": "integer"
+          },
+          "total_bytes": {
+            "title": "Total Bytes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "artifact",
+          "runs",
+          "experiments",
+          "files",
+          "total_bytes",
+          "excluded",
+          "gba"
+        ],
+        "title": "ArchiveExport",
+        "type": "object"
+      },
+      "ArchiveImport": {
+        "properties": {
+          "archive": {
+            "title": "Archive",
+            "type": "string"
+          },
+          "area": {
+            "title": "Area",
+            "type": "string"
+          },
+          "migration": {
+            "additionalProperties": true,
+            "title": "Migration",
+            "type": "object"
+          },
+          "observations_added": {
+            "title": "Observations Added",
+            "type": "integer"
+          },
+          "observations_skipped": {
+            "title": "Observations Skipped",
+            "type": "integer"
+          },
+          "photos": {
+            "title": "Photos",
+            "type": "integer"
+          },
+          "provenance": {
+            "additionalProperties": true,
+            "title": "Provenance",
+            "type": "object"
+          },
+          "sha256": {
+            "title": "Sha256",
+            "type": "string"
+          },
+          "skipped": {
+            "title": "Skipped",
+            "type": "integer"
+          },
+          "written": {
+            "title": "Written",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "archive",
+          "sha256",
+          "area",
+          "written",
+          "skipped",
+          "observations_added",
+          "observations_skipped",
+          "photos",
+          "migration",
+          "provenance"
+        ],
+        "title": "ArchiveImport",
+        "type": "object"
+      },
+      "ArchivePlan": {
+        "properties": {
+          "area": {
+            "title": "Area",
+            "type": "string"
+          },
+          "bytes": {
+            "title": "Bytes",
+            "type": "integer"
+          },
+          "commit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commit"
+          },
+          "conflicts": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Conflicts",
+            "type": "array"
+          },
+          "created_utc": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created Utc"
+          },
+          "excluded": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Excluded",
+            "type": "array"
+          },
+          "experiments": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Experiments",
+            "type": "array"
+          },
+          "observations_new": {
+            "title": "Observations New",
+            "type": "integer"
+          },
+          "runs": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Runs",
+            "type": "array"
+          },
+          "sha256": {
+            "title": "Sha256",
+            "type": "string"
+          },
+          "skip": {
+            "title": "Skip",
+            "type": "integer"
+          },
+          "write": {
+            "title": "Write",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "sha256",
+          "bytes",
+          "area",
+          "created_utc",
+          "commit",
+          "runs",
+          "experiments",
+          "write",
+          "skip",
+          "conflicts",
+          "observations_new",
+          "excluded"
+        ],
+        "title": "ArchivePlan",
+        "type": "object"
+      },
       "AreaCreateIn": {
         "properties": {
           "description": {
@@ -750,6 +954,155 @@
         "title": "ArtifactOut",
         "type": "object"
       },
+      "AutoGenetic": {
+        "properties": {
+          "better": {
+            "title": "Better",
+            "type": "boolean"
+          },
+          "candidates": {
+            "title": "Candidates",
+            "type": "integer"
+          },
+          "carrier": {
+            "title": "Carrier",
+            "type": "string"
+          },
+          "classification": {
+            "$ref": "#/components/schemas/ClassificationOut"
+          },
+          "fitness_rule": {
+            "title": "Fitness Rule",
+            "type": "string"
+          },
+          "genetic": {
+            "$ref": "#/components/schemas/GaArm"
+          },
+          "greedy": {
+            "$ref": "#/components/schemas/GaArm"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "patch": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "type": "boolean"
+              },
+              "type": "object"
+            },
+            "description": "keeps the genetic selection (planned carrier only); apply with POST /planning/auto/apply",
+            "title": "Patch",
+            "type": "object"
+          },
+          "target": {
+            "title": "Target",
+            "type": "number"
+          }
+        },
+        "required": [
+          "carrier",
+          "target",
+          "candidates",
+          "label",
+          "patch",
+          "classification",
+          "greedy",
+          "genetic",
+          "better",
+          "note",
+          "fitness_rule"
+        ],
+        "title": "AutoGenetic",
+        "type": "object"
+      },
+      "AutoGeneticIn": {
+        "properties": {
+          "carrier": {
+            "title": "Carrier",
+            "type": "string"
+          },
+          "config": {
+            "additionalProperties": true,
+            "title": "Config",
+            "type": "object"
+          },
+          "generations": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Generations"
+          },
+          "patience": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "generations without improvement before stopping",
+            "title": "Patience"
+          },
+          "penalty_per_point": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "fitness penalty in sites per percentage point of coverage shortfall",
+            "title": "Penalty Per Point"
+          },
+          "population": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Population"
+          },
+          "seed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "fixed random seed (recorded in the result); default 42",
+            "title": "Seed"
+          },
+          "target": {
+            "title": "Target",
+            "type": "number"
+          }
+        },
+        "required": [
+          "config",
+          "carrier",
+          "target"
+        ],
+        "title": "AutoGeneticIn",
+        "type": "object"
+      },
       "AutoPlan": {
         "properties": {
           "candidates": {
@@ -1098,6 +1451,125 @@
         "title": "B1Criterion",
         "type": "object"
       },
+      "BackupCheck": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "problems": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Problems",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "ok",
+          "problems"
+        ],
+        "title": "BackupCheck",
+        "type": "object"
+      },
+      "BackupItem": {
+        "properties": {
+          "created_utc": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created Utc"
+          },
+          "database_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Database Bytes"
+          },
+          "experiments": {
+            "title": "Experiments",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "restore": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "the restore command (run it with the studio stopped)",
+            "title": "Restore"
+          },
+          "schema_revision": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Schema Revision"
+          },
+          "verified": {
+            "title": "Verified",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "created_utc",
+          "database_bytes",
+          "schema_revision",
+          "experiments",
+          "verified",
+          "restore"
+        ],
+        "title": "BackupItem",
+        "type": "object"
+      },
+      "Backups": {
+        "properties": {
+          "backups": {
+            "items": {
+              "$ref": "#/components/schemas/BackupItem"
+            },
+            "title": "Backups",
+            "type": "array"
+          },
+          "restore_procedure": {
+            "default": "Restore with the studio stopped: uv run python -m bns_studio.backup restore <name>. It refuses while a server uses the database and keeps whatever it replaces in backups/pre-restore-<UTC>/.",
+            "title": "Restore Procedure",
+            "type": "string"
+          }
+        },
+        "required": [
+          "backups"
+        ],
+        "title": "Backups",
+        "type": "object"
+      },
       "BandRow": {
         "properties": {
           "bandwidth_mhz": {
@@ -1264,6 +1736,144 @@
         "title": "BandRow",
         "type": "object"
       },
+      "BasemapIn": {
+        "properties": {
+          "area": {
+            "title": "Area",
+            "type": "string"
+          },
+          "confirm": {
+            "description": "true: the user confirmed downloading map tiles from the internet",
+            "title": "Confirm",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "area",
+          "confirm"
+        ],
+        "title": "BasemapIn",
+        "type": "object"
+      },
+      "BasemapState": {
+        "properties": {
+          "archive": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Archive"
+          },
+          "archives": {
+            "description": "prepared archives in data/tiles",
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Archives",
+            "type": "array"
+          },
+          "area": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Area"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "finished_utc": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished Utc"
+          },
+          "note": {
+            "default": "Map tiles are downloaded only on this explicit request (range requests to a public PMTiles build, OpenStreetMap data, ODbL); the studio never contacts the internet otherwise.",
+            "title": "Note",
+            "type": "string"
+          },
+          "record": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Record"
+          },
+          "started_utc": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started Utc"
+          },
+          "state": {
+            "enum": [
+              "idle",
+              "running",
+              "completed",
+              "failed"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state"
+        ],
+        "title": "BasemapState",
+        "type": "object"
+      },
+      "Body_attach_observation_photo": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "file",
+          "revision"
+        ],
+        "title": "Body_attach_observation_photo",
+        "type": "object"
+      },
       "Body_compare_matlab_results": {
         "properties": {
           "file": {
@@ -1281,6 +1891,74 @@
           "file"
         ],
         "title": "Body_compare_matlab_results",
+        "type": "object"
+      },
+      "Body_import_project_archive": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_import_project_archive",
+        "type": "object"
+      },
+      "Body_inspect_archive": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_inspect_archive",
+        "type": "object"
+      },
+      "Body_preview_station_import": {
+        "properties": {
+          "config": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Config"
+          },
+          "experiment_id": {
+            "title": "Experiment Id",
+            "type": "string"
+          },
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          },
+          "format": {
+            "enum": [
+              "csv",
+              "geojson",
+              "kml"
+            ],
+            "title": "Format",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file",
+          "experiment_id",
+          "format"
+        ],
+        "title": "Body_preview_station_import",
         "type": "object"
       },
       "Body_upload_snapshot": {
@@ -1965,6 +2643,87 @@
         "title": "Candidate",
         "type": "object"
       },
+      "CandidatePool": {
+        "properties": {
+          "candidates": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Candidates",
+            "type": "array"
+          },
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "eligible": {
+            "title": "Eligible",
+            "type": "integer"
+          },
+          "in_range": {
+            "title": "In Range",
+            "type": "boolean"
+          },
+          "method": {
+            "title": "Method",
+            "type": "string"
+          },
+          "min_spacing_m": {
+            "title": "Min Spacing M",
+            "type": "number"
+          },
+          "rule_spacing_m": {
+            "title": "Rule Spacing M",
+            "type": "number"
+          },
+          "target_range": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Target Range",
+            "type": "array"
+          }
+        },
+        "required": [
+          "count",
+          "eligible",
+          "min_spacing_m",
+          "rule_spacing_m",
+          "target_range",
+          "in_range",
+          "candidates",
+          "method"
+        ],
+        "title": "CandidatePool",
+        "type": "object"
+      },
+      "CandidatesIn": {
+        "properties": {
+          "config": {
+            "additionalProperties": true,
+            "title": "Config",
+            "type": "object"
+          },
+          "min_spacing_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "default: the site rule's spacing",
+            "title": "Min Spacing M"
+          }
+        },
+        "required": [
+          "config"
+        ],
+        "title": "CandidatesIn",
+        "type": "object"
+      },
       "CarrierBrief": {
         "properties": {
           "added": {
@@ -2323,6 +3082,106 @@
         "title": "ClassificationOut",
         "type": "object"
       },
+      "CleanupItem": {
+        "properties": {
+          "bytes": {
+            "title": "Bytes",
+            "type": "integer"
+          },
+          "files": {
+            "title": "Files",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "path",
+          "bytes",
+          "files"
+        ],
+        "title": "CleanupItem",
+        "type": "object"
+      },
+      "CleanupPreview": {
+        "properties": {
+          "bytes": {
+            "title": "Bytes",
+            "type": "integer"
+          },
+          "category": {
+            "title": "Category",
+            "type": "string"
+          },
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "files": {
+            "title": "Files",
+            "type": "integer"
+          },
+          "items": {
+            "description": "the first 200 candidates",
+            "items": {
+              "$ref": "#/components/schemas/CleanupItem"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "category",
+          "count",
+          "bytes",
+          "files",
+          "items"
+        ],
+        "title": "CleanupPreview",
+        "type": "object"
+      },
+      "CleanupResult": {
+        "properties": {
+          "batch": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Batch"
+          },
+          "bytes": {
+            "title": "Bytes",
+            "type": "integer"
+          },
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "files": {
+            "title": "Files",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "batch",
+          "count",
+          "bytes",
+          "files"
+        ],
+        "title": "CleanupResult",
+        "type": "object"
+      },
       "Colormaps": {
         "properties": {
           "diverging": {
@@ -2612,6 +3471,26 @@
           "modified"
         ],
         "title": "ConfigFiles",
+        "type": "object"
+      },
+      "Confirm": {
+        "properties": {
+          "bytes": {
+            "minimum": 0.0,
+            "title": "Bytes",
+            "type": "integer"
+          },
+          "count": {
+            "minimum": 0.0,
+            "title": "Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "count",
+          "bytes"
+        ],
+        "title": "Confirm",
         "type": "object"
       },
       "DatasetIn": {
@@ -3079,6 +3958,41 @@
         "title": "DifferenceMeta",
         "type": "object"
       },
+      "DistributeIn": {
+        "properties": {
+          "carrier": {
+            "title": "Carrier",
+            "type": "string"
+          },
+          "config": {
+            "additionalProperties": true,
+            "title": "Config",
+            "type": "object"
+          },
+          "los": {
+            "description": "LOS or NLOS path loss (NLOS: the conservative urban choice)",
+            "title": "Los",
+            "type": "boolean"
+          },
+          "model": {
+            "description": "TR 38.901 scenario of the path loss",
+            "enum": [
+              "UMa",
+              "UMi"
+            ],
+            "title": "Model",
+            "type": "string"
+          }
+        },
+        "required": [
+          "config",
+          "carrier",
+          "model",
+          "los"
+        ],
+        "title": "DistributeIn",
+        "type": "object"
+      },
       "Distribution": {
         "properties": {
           "carrier": {
@@ -3188,6 +4102,96 @@
           "method"
         ],
         "title": "Distribution",
+        "type": "object"
+      },
+      "DistributionOut": {
+        "properties": {
+          "added": {
+            "title": "Added",
+            "type": "integer"
+          },
+          "carrier": {
+            "title": "Carrier",
+            "type": "string"
+          },
+          "eligible_roofs": {
+            "title": "Eligible Roofs",
+            "type": "integer"
+          },
+          "max_snap_m": {
+            "title": "Max Snap M",
+            "type": "number"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "points": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Points",
+            "type": "array"
+          },
+          "positions": {
+            "description": "station id, lon, lat and roof of each new station",
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Positions",
+            "type": "array"
+          },
+          "radius": {
+            "additionalProperties": true,
+            "description": "bns.app.distribution.CellRadius: R, model, LOS, link budget",
+            "title": "Radius",
+            "type": "object"
+          },
+          "radius_m": {
+            "title": "Radius M",
+            "type": "number"
+          },
+          "rule": {
+            "title": "Rule",
+            "type": "string"
+          },
+          "spacing_m": {
+            "description": "sqrt(3) R",
+            "title": "Spacing M",
+            "type": "number"
+          },
+          "stations": {
+            "description": "new stations (bns.app.workspace.Station records) for the Studio to add as one edit",
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Stations",
+            "type": "array"
+          },
+          "unplaced": {
+            "title": "Unplaced",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "carrier",
+          "radius",
+          "radius_m",
+          "spacing_m",
+          "max_snap_m",
+          "points",
+          "stations",
+          "positions",
+          "added",
+          "unplaced",
+          "eligible_roofs",
+          "note",
+          "rule"
+        ],
+        "title": "DistributionOut",
         "type": "object"
       },
       "DraftIn": {
@@ -3776,6 +4780,19 @@
             "title": "Name",
             "type": "string"
           },
+          "template": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "a sensitivity template id (GET /experiments/templates): the baseline, one value",
+            "title": "Template"
+          },
           "variant": {
             "anyOf": [
               {
@@ -4165,6 +5182,139 @@
         "title": "ExperimentSummary",
         "type": "object"
       },
+      "ExperimentTemplate": {
+        "properties": {
+          "approved": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "approved as a sensitivity case (configs/atmosphere.yaml)",
+            "title": "Approved"
+          },
+          "classification": {
+            "$ref": "#/components/schemas/ClassificationOut",
+            "description": "what bns gives a new experiment from it (ws.classify)"
+          },
+          "dimension": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dimension"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "baseline",
+              "sensitivity"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "as recorded (English)",
+            "title": "Label"
+          },
+          "parameter": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "the one value a sensitivity template sets",
+            "title": "Parameter"
+          },
+          "recorded_in": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recorded In"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "classification"
+        ],
+        "title": "ExperimentTemplate",
+        "type": "object"
+      },
+      "ExperimentTemplates": {
+        "properties": {
+          "area": {
+            "title": "Area",
+            "type": "string"
+          },
+          "templates": {
+            "items": {
+              "$ref": "#/components/schemas/ExperimentTemplate"
+            },
+            "title": "Templates",
+            "type": "array"
+          },
+          "variant": {
+            "title": "Variant",
+            "type": "string"
+          }
+        },
+        "required": [
+          "area",
+          "variant",
+          "templates"
+        ],
+        "title": "ExperimentTemplates",
+        "type": "object"
+      },
       "ExperimentWritten": {
         "properties": {
           "config": {
@@ -4293,6 +5443,58 @@
           "grids"
         ],
         "title": "ExportCatalog",
+        "type": "object"
+      },
+      "ExportIn": {
+        "properties": {
+          "area": {
+            "title": "Area",
+            "type": "string"
+          },
+          "experiment_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Experiment Ids"
+          },
+          "include_cache": {
+            "default": true,
+            "title": "Include Cache",
+            "type": "boolean"
+          },
+          "include_scenes": {
+            "default": true,
+            "title": "Include Scenes",
+            "type": "boolean"
+          },
+          "run_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "runs to include (default: every run of the area)",
+            "title": "Run Ids"
+          }
+        },
+        "required": [
+          "area"
+        ],
+        "title": "ExportIn",
         "type": "object"
       },
       "ExternalEvaluation": {
@@ -4726,6 +5928,124 @@
         "title": "FromRunIn",
         "type": "object"
       },
+      "GaArm": {
+        "properties": {
+          "coverage": {
+            "title": "Coverage",
+            "type": "number"
+          },
+          "evaluations": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evaluations"
+          },
+          "fitness": {
+            "title": "Fitness",
+            "type": "number"
+          },
+          "generations": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Generations"
+          },
+          "history": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "History"
+          },
+          "method": {
+            "title": "Method",
+            "type": "string"
+          },
+          "params": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Params"
+          },
+          "seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seconds"
+          },
+          "selected": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Selected",
+            "type": "array"
+          },
+          "sites": {
+            "title": "Sites",
+            "type": "integer"
+          },
+          "stopped_because": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stopped Because"
+          },
+          "target_reached": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Reached"
+          }
+        },
+        "required": [
+          "selected",
+          "sites",
+          "coverage",
+          "fitness",
+          "method",
+          "seconds"
+        ],
+        "title": "GaArm",
+        "type": "object"
+      },
       "Gate": {
         "properties": {
           "detail": {
@@ -4919,6 +6239,201 @@
           "layers"
         ],
         "title": "GenerationSummary",
+        "type": "object"
+      },
+      "GeneticComparison": {
+        "properties": {
+          "better": {
+            "description": "the genetic algorithm found a lower fitness than its greedy seed",
+            "title": "Better",
+            "type": "boolean"
+          },
+          "candidates": {
+            "title": "Candidates",
+            "type": "integer"
+          },
+          "classification": {
+            "$ref": "#/components/schemas/ClassificationOut"
+          },
+          "coverage_threshold": {
+            "title": "Coverage Threshold",
+            "type": "number"
+          },
+          "fitness_rule": {
+            "title": "Fitness Rule",
+            "type": "string"
+          },
+          "genetic": {
+            "$ref": "#/components/schemas/GaArm"
+          },
+          "greedy": {
+            "$ref": "#/components/schemas/GaArm"
+          },
+          "interference_activity": {
+            "title": "Interference Activity",
+            "type": "number"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "overrides": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "title": "Overrides",
+            "type": "object"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "scenario": {
+            "title": "Scenario",
+            "type": "string"
+          },
+          "target": {
+            "title": "Target",
+            "type": "number"
+          },
+          "todays_values": {
+            "additionalProperties": true,
+            "title": "Todays Values",
+            "type": "object"
+          }
+        },
+        "required": [
+          "run_id",
+          "scenario",
+          "target",
+          "interference_activity",
+          "coverage_threshold",
+          "overrides",
+          "todays_values",
+          "candidates",
+          "label",
+          "classification",
+          "greedy",
+          "genetic",
+          "better",
+          "note",
+          "fitness_rule"
+        ],
+        "title": "GeneticComparison",
+        "type": "object"
+      },
+      "GeneticIn": {
+        "properties": {
+          "coverage_threshold": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coverage Threshold"
+          },
+          "generations": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Generations"
+          },
+          "interference_activity": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interference Activity"
+          },
+          "patience": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "generations without improvement before stopping",
+            "title": "Patience"
+          },
+          "penalty_per_point": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "fitness penalty in sites per percentage point of coverage shortfall",
+            "title": "Penalty Per Point"
+          },
+          "population": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Population"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "scenario": {
+            "title": "Scenario",
+            "type": "string"
+          },
+          "seed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "fixed random seed (recorded in the result); default 42",
+            "title": "Seed"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "default: the plan's recorded target",
+            "title": "Target"
+          }
+        },
+        "required": [
+          "run_id",
+          "scenario"
+        ],
+        "title": "GeneticIn",
         "type": "object"
       },
       "GeoJsonPolygon": {
@@ -5620,6 +7135,60 @@
         "title": "IncompleteRun",
         "type": "object"
       },
+      "Integrity": {
+        "properties": {
+          "checked": {
+            "title": "Checked",
+            "type": "integer"
+          },
+          "checked_at": {
+            "title": "Checked At",
+            "type": "string"
+          },
+          "damaged": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Damaged",
+            "type": "array"
+          },
+          "missing": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing",
+            "type": "array"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "integer"
+          },
+          "start_up": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "the start-up check (reconcile with checksums)",
+            "title": "Start Up"
+          }
+        },
+        "required": [
+          "checked_at",
+          "checked",
+          "ok",
+          "damaged",
+          "missing",
+          "start_up"
+        ],
+        "title": "Integrity",
+        "type": "object"
+      },
       "IssueOut": {
         "properties": {
           "carrier": {
@@ -6302,6 +7871,163 @@
           "items"
         ],
         "title": "Limitations",
+        "type": "object"
+      },
+      "LosProfileOut": {
+        "properties": {
+          "area": {
+            "title": "Area",
+            "type": "string"
+          },
+          "assumptions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Assumptions",
+            "type": "array"
+          },
+          "distance_m": {
+            "title": "Distance M",
+            "type": "number"
+          },
+          "frequency_hz": {
+            "title": "Frequency Hz",
+            "type": "number"
+          },
+          "fresnel_clear": {
+            "title": "Fresnel Clear",
+            "type": "boolean"
+          },
+          "los": {
+            "title": "Los",
+            "type": "boolean"
+          },
+          "method": {
+            "title": "Method",
+            "type": "string"
+          },
+          "min_clearance_m": {
+            "title": "Min Clearance M",
+            "type": "number"
+          },
+          "obstructions": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Obstructions",
+            "type": "array"
+          },
+          "point_inside": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Point Inside"
+          },
+          "point_xy": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Point Xy",
+            "type": "array"
+          },
+          "rx": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Rx",
+            "type": "array"
+          },
+          "rx_height_m": {
+            "title": "Rx Height M",
+            "type": "number"
+          },
+          "samples": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Samples",
+            "type": "array"
+          },
+          "station_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Station Id"
+          },
+          "station_inside": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Station Inside"
+          },
+          "tx": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Tx",
+            "type": "array"
+          },
+          "variant": {
+            "title": "Variant",
+            "type": "string"
+          },
+          "wavelength_m": {
+            "title": "Wavelength M",
+            "type": "number"
+          },
+          "worst": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Worst"
+          }
+        },
+        "required": [
+          "station_id",
+          "area",
+          "variant",
+          "distance_m",
+          "frequency_hz",
+          "wavelength_m",
+          "tx",
+          "rx",
+          "point_xy",
+          "rx_height_m",
+          "los",
+          "fresnel_clear",
+          "min_clearance_m",
+          "obstructions",
+          "samples",
+          "worst",
+          "point_inside",
+          "station_inside",
+          "assumptions",
+          "method"
+        ],
+        "title": "LosProfileOut",
         "type": "object"
       },
       "MatlabCase": {
@@ -7385,6 +9111,13 @@
             ],
             "title": "Height M"
           },
+          "method": {
+            "default": "",
+            "description": "how the height was obtained, in words (instrument, drawing, count); written to the observations file",
+            "maxLength": 500,
+            "title": "Method",
+            "type": "string"
+          },
           "method_class": {
             "description": "measured | documented (observed); storey_count | visual_estimate (estimated)",
             "enum": [
@@ -7549,6 +9282,13 @@
             "title": "Id",
             "type": "string"
           },
+          "method": {
+            "default": "",
+            "description": "how the height was obtained, in words (instrument, drawing, count); written to the observations file",
+            "maxLength": 500,
+            "title": "Method",
+            "type": "string"
+          },
           "method_class": {
             "description": "measured | documented (observed); storey_count | visual_estimate (estimated)",
             "enum": [
@@ -7690,6 +9430,13 @@
             ],
             "title": "Height M"
           },
+          "method": {
+            "default": "",
+            "description": "how the height was obtained, in words (instrument, drawing, count); written to the observations file",
+            "maxLength": 500,
+            "title": "Method",
+            "type": "string"
+          },
           "method_class": {
             "description": "measured | documented (observed); storey_count | visual_estimate (estimated)",
             "enum": [
@@ -7767,6 +9514,29 @@
           "revision"
         ],
         "title": "ObservationUpdate",
+        "type": "object"
+      },
+      "Offer": {
+        "properties": {
+          "bytes": {
+            "title": "Bytes",
+            "type": "integer"
+          },
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "files": {
+            "title": "Files",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "count",
+          "bytes",
+          "files"
+        ],
+        "title": "Offer",
         "type": "object"
       },
       "ParameterSourceOut": {
@@ -8751,6 +10521,57 @@
         "title": "PreviewStation",
         "type": "object"
       },
+      "ProfileIn": {
+        "properties": {
+          "area": {
+            "title": "Area",
+            "type": "string"
+          },
+          "frequency_hz": {
+            "exclusiveMinimum": 0.0,
+            "title": "Frequency Hz",
+            "type": "number"
+          },
+          "point": {
+            "$ref": "#/components/schemas/ProfilePoint"
+          },
+          "rx_height_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "default: the configured receiver height",
+            "title": "Rx Height M"
+          },
+          "samples": {
+            "default": 200,
+            "maximum": 2000.0,
+            "minimum": 2.0,
+            "title": "Samples",
+            "type": "integer"
+          },
+          "station": {
+            "$ref": "#/components/schemas/ProfileStation"
+          },
+          "variant": {
+            "title": "Variant",
+            "type": "string"
+          }
+        },
+        "required": [
+          "area",
+          "variant",
+          "station",
+          "point",
+          "frequency_hz"
+        ],
+        "title": "ProfileIn",
+        "type": "object"
+      },
       "ProfileInUse": {
         "properties": {
           "cell_size_m": {
@@ -8777,6 +10598,126 @@
           "outdoor_cells"
         ],
         "title": "ProfileInUse",
+        "type": "object"
+      },
+      "ProfilePoint": {
+        "properties": {
+          "lat": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lat"
+          },
+          "lon": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lon"
+          },
+          "x": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "X"
+          },
+          "y": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Y"
+          }
+        },
+        "title": "ProfilePoint",
+        "type": "object"
+      },
+      "ProfileStation": {
+        "properties": {
+          "antenna_height_m": {
+            "description": "antenna height above ground",
+            "title": "Antenna Height M",
+            "type": "number"
+          },
+          "lat": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lat"
+          },
+          "lon": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lon"
+          },
+          "station_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Station Id"
+          },
+          "x": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "scene metres; or lon and lat",
+            "title": "X"
+          },
+          "y": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Y"
+          }
+        },
+        "required": [
+          "antenna_height_m"
+        ],
+        "title": "ProfileStation",
         "type": "object"
       },
       "ProfileValues": {
@@ -9883,6 +11824,58 @@
           "area_km2"
         ],
         "title": "RectangleOut",
+        "type": "object"
+      },
+      "RecycleBatch": {
+        "properties": {
+          "batch": {
+            "title": "Batch",
+            "type": "string"
+          },
+          "bytes": {
+            "title": "Bytes",
+            "type": "integer"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "created_utc": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created Utc"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "batch",
+          "category",
+          "created_utc",
+          "count",
+          "bytes",
+          "state"
+        ],
+        "title": "RecycleBatch",
         "type": "object"
       },
       "ReevaluateIn": {
@@ -13314,6 +15307,132 @@
         "title": "StationDerived",
         "type": "object"
       },
+      "StationImportPreview": {
+        "properties": {
+          "accepted": {
+            "title": "Accepted",
+            "type": "integer"
+          },
+          "experiment_id": {
+            "title": "Experiment Id",
+            "type": "string"
+          },
+          "format": {
+            "title": "Format",
+            "type": "string"
+          },
+          "note": {
+            "default": "Nothing is saved: the Studio applies the accepted stations as one undoable edit.",
+            "title": "Note",
+            "type": "string"
+          },
+          "refused": {
+            "title": "Refused",
+            "type": "integer"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/StationImportRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "template": {
+            "additionalProperties": true,
+            "title": "Template",
+            "type": "object"
+          }
+        },
+        "required": [
+          "format",
+          "experiment_id",
+          "rows",
+          "accepted",
+          "refused",
+          "template"
+        ],
+        "title": "StationImportPreview",
+        "type": "object"
+      },
+      "StationImportRow": {
+        "properties": {
+          "code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "why the row is refused: the core's placement codes (outside, monument, rooftop_only, height_needed) or the reader's (missing_coordinates, not_a_number, out_of_range, not_a_point, bad_height, duplicate)",
+            "title": "Code"
+          },
+          "index": {
+            "title": "Index",
+            "type": "integer"
+          },
+          "lat": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lat"
+          },
+          "lon": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lon"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "station": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Station"
+          },
+          "values": {
+            "additionalProperties": true,
+            "title": "Values",
+            "type": "object"
+          }
+        },
+        "required": [
+          "index",
+          "name",
+          "code",
+          "message",
+          "values",
+          "station",
+          "lon",
+          "lat"
+        ],
+        "title": "StationImportRow",
+        "type": "object"
+      },
       "StationOnCarrier": {
         "properties": {
           "azimuth_deg": {
@@ -13466,6 +15585,103 @@
           "warnings"
         ],
         "title": "Storage",
+        "type": "object"
+      },
+      "StorageCategory": {
+        "properties": {
+          "bytes": {
+            "title": "Bytes",
+            "type": "integer"
+          },
+          "cleanable": {
+            "title": "Cleanable",
+            "type": "boolean"
+          },
+          "entries": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entries"
+          },
+          "files": {
+            "title": "Files",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "cleanable",
+          "bytes",
+          "files"
+        ],
+        "title": "StorageCategory",
+        "type": "object"
+      },
+      "StorageUsage": {
+        "properties": {
+          "categories": {
+            "items": {
+              "$ref": "#/components/schemas/StorageCategory"
+            },
+            "title": "Categories",
+            "type": "array"
+          },
+          "cleanup": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Offer"
+            },
+            "description": "what each cleanup category would move now",
+            "title": "Cleanup",
+            "type": "object"
+          },
+          "disk": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "integer"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Disk"
+          },
+          "measured_utc": {
+            "title": "Measured Utc",
+            "type": "string"
+          },
+          "policy": {
+            "default": "Cleanups move regenerable data to a recycle batch (restorable); only emptying a batch deletes. Runs, experiments, raw data, backups, scenes, the database and referenced artifacts are never offered.",
+            "title": "Policy",
+            "type": "string"
+          },
+          "recycle_batches": {
+            "items": {
+              "$ref": "#/components/schemas/RecycleBatch"
+            },
+            "title": "Recycle Batches",
+            "type": "array"
+          }
+        },
+        "required": [
+          "measured_utc",
+          "categories",
+          "cleanup",
+          "disk",
+          "recycle_batches"
+        ],
+        "title": "StorageUsage",
         "type": "object"
       },
       "StudentNote": {
@@ -15348,6 +17564,584 @@
         ]
       }
     },
+    "/api/v1/data/archives/export": {
+      "post": {
+        "description": "A .bnsproj of one study area: experiments, run folders with their arrays, the input snapshots, scene builds,\nthe path-gain cache entries the runs need, the database rows, photographs; EXPORT.json with every SHA-256.",
+        "operationId": "export_archive",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExportIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArchiveExport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Export Archive",
+        "tags": [
+          "data"
+        ]
+      }
+    },
+    "/api/v1/data/archives/import": {
+      "post": {
+        "description": "Validate everything, then import (non-destructive, idempotent; any conflict refuses the whole import).",
+        "operationId": "import_project_archive",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_import_project_archive"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArchiveImport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Import Project Archive",
+        "tags": [
+          "data"
+        ]
+      }
+    },
+    "/api/v1/data/archives/inspect": {
+      "post": {
+        "description": "Validate an archive (every security check) and plan its import; nothing is written.",
+        "operationId": "inspect_archive",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_inspect_archive"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArchivePlan"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Inspect Archive",
+        "tags": [
+          "data"
+        ]
+      }
+    },
+    "/api/v1/data/backups": {
+      "get": {
+        "operationId": "list_studio_backups",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Backups"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Studio Backups",
+        "tags": [
+          "data"
+        ]
+      },
+      "post": {
+        "description": "Back up the database (online backup, consistent while the server runs) and every experiment file; verified.",
+        "operationId": "create_studio_backup",
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupItem"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Create Studio Backup",
+        "tags": [
+          "data"
+        ]
+      }
+    },
+    "/api/v1/data/backups/{name}/verify": {
+      "post": {
+        "operationId": "verify_studio_backup",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupCheck"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Verify Studio Backup",
+        "tags": [
+          "data"
+        ]
+      }
+    },
+    "/api/v1/data/basemap": {
+      "get": {
+        "operationId": "get_basemap",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BasemapState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Basemap",
+        "tags": [
+          "data"
+        ]
+      },
+      "post": {
+        "description": "Prepare the offline basemap of a study area (its box plus a context margin) into data/tiles/<area>.pmtiles:\ninternet, explicitly confirmed, never automatic, one at a time; an existing archive is never replaced.",
+        "operationId": "prepare_basemap",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BasemapIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BasemapState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Prepare Basemap",
+        "tags": [
+          "data"
+        ]
+      }
+    },
+    "/api/v1/data/cleanup/{category}": {
+      "get": {
+        "operationId": "preview_cleanup",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "category",
+            "required": true,
+            "schema": {
+              "enum": [
+                "work_folders",
+                "exports",
+                "pathgain_unreferenced"
+              ],
+              "title": "Category",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CleanupPreview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview Cleanup",
+        "tags": [
+          "data"
+        ]
+      },
+      "post": {
+        "description": "Move the category's candidates to a new recycle batch; the count and size must be the ones the user confirmed\n(409 `confirmation_mismatch` with what was found otherwise). Audited.",
+        "operationId": "run_cleanup",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "category",
+            "required": true,
+            "schema": {
+              "enum": [
+                "work_folders",
+                "exports",
+                "pathgain_unreferenced"
+              ],
+              "title": "Category",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Confirm"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CleanupResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Run Cleanup",
+        "tags": [
+          "data"
+        ]
+      }
+    },
+    "/api/v1/data/integrity": {
+      "post": {
+        "description": "Hash every artifact against its recorded SHA-256 (on demand; the server also does it at start). Damaged or\nmissing files are reported, never deleted.",
+        "operationId": "verify_artifacts",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Integrity"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Verify Artifacts",
+        "tags": [
+          "data"
+        ]
+      }
+    },
+    "/api/v1/data/recycle": {
+      "get": {
+        "operationId": "list_recycle",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RecycleBatch"
+                  },
+                  "title": "Response List Recycle",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Recycle",
+        "tags": [
+          "data"
+        ]
+      }
+    },
+    "/api/v1/data/recycle/{batch}/empty": {
+      "post": {
+        "description": "Delete one recycle batch for good (its count and size confirmed). Audited.",
+        "operationId": "empty_recycle",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "batch",
+            "required": true,
+            "schema": {
+              "title": "Batch",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Confirm"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CleanupResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Empty Recycle",
+        "tags": [
+          "data"
+        ]
+      }
+    },
+    "/api/v1/data/recycle/{batch}/restore": {
+      "post": {
+        "operationId": "restore_recycle",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "batch",
+            "required": true,
+            "schema": {
+              "title": "Batch",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CleanupResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Restore Recycle",
+        "tags": [
+          "data"
+        ]
+      }
+    },
+    "/api/v1/data/station-import/preview": {
+      "post": {
+        "description": "The stations of a CSV, GeoJSON or KML file, each placed by bns.app.workspace exactly as a click on the map\nwould place it (after the experiment's stations and the rows before it). `config`: the Studio's unsaved\nconfiguration (JSON), else the saved experiment.",
+        "operationId": "preview_station_import",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_preview_station_import"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StationImportPreview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview Station Import",
+        "tags": [
+          "data"
+        ]
+      }
+    },
+    "/api/v1/data/storage": {
+      "get": {
+        "operationId": "get_storage_usage",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageUsage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Storage Usage",
+        "tags": [
+          "data"
+        ]
+      }
+    },
     "/api/v1/events": {
       "get": {
         "description": "Server-sent events of every committed change; replays from Last-Event-ID (or `after`).",
@@ -16207,6 +19001,56 @@
           }
         },
         "summary": "Apply Template",
+        "tags": [
+          "experiments"
+        ]
+      }
+    },
+    "/api/v1/experiments/templates": {
+      "get": {
+        "description": "New-experiment templates (A13): the research baseline and the recorded sensitivity cases\n(bns.app.design_actions.sensitivity_templates: the rain cases of configs/atmosphere.yaml), each classified by bns.\n\"Duplicate as candidate 6G\" copies a saved experiment (POST /experiments with as_candidate_6g).",
+        "operationId": "list_templates",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "area",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Area"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExperimentTemplates"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Templates",
         "tags": [
           "experiments"
         ]
@@ -17940,6 +20784,48 @@
         ]
       }
     },
+    "/api/v1/planning/auto/genetic": {
+      "post": {
+        "description": "The greedy and the genetic algorithm over a Studio design's stations from the cache (409 traces_missing with\nthe counts), with the patch that keeps the genetic selection.",
+        "operationId": "genetic_auto_plan",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AutoGeneticIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutoGenetic"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Genetic Auto Plan",
+        "tags": [
+          "analysis"
+        ]
+      }
+    },
     "/api/v1/planning/auto/status": {
       "post": {
         "description": "Whether the design can be planned on the carrier from the cache (more than one transmitter; every trace of\nevery station, overlapping carriers included, cached) and the research-baseline coverage target.",
@@ -17977,6 +20863,132 @@
           }
         },
         "summary": "Get Auto Plan Status",
+        "tags": [
+          "analysis"
+        ]
+      }
+    },
+    "/api/v1/planning/candidates": {
+      "post": {
+        "description": "The Poisson-disk candidate pool of the design's dataset (site rule eligibility) and whether it is 20-40.",
+        "operationId": "candidate_pool",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CandidatesIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidatePool"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Candidate Pool",
+        "tags": [
+          "analysis"
+        ]
+      }
+    },
+    "/api/v1/planning/distribute": {
+      "post": {
+        "description": "Distribute stations: the carrier's cell radius from the TR 38.901 path loss and the configured radio values,\na hexagonal grid at sqrt(3) R and each point snapped to the nearest eligible roof (bns.app.distribution). Nothing\ntraced, nothing saved: the new stations are returned for the Studio to add.",
+        "operationId": "distribute_stations",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DistributeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DistributionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Distribute Stations",
+        "tags": [
+          "analysis"
+        ]
+      }
+    },
+    "/api/v1/planning/genetic": {
+      "post": {
+        "description": "The SINR greedy and the genetic algorithm seeded with it (bns.optimization.genetic) on a saved plan's cached\nstacks: sites, coverage, fitness and generations of both, the seed recorded; nothing traced (409 not_reevaluable\nwhen a trace is missing). Heuristics, no optimality guarantee; the genetic selection is a custom experiment.",
+        "operationId": "genetic_plan",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GeneticIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GeneticComparison"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Genetic Plan",
         "tags": [
           "analysis"
         ]
@@ -18252,6 +21264,48 @@
           }
         },
         "summary": "Get Plan History File",
+        "tags": [
+          "analysis"
+        ]
+      }
+    },
+    "/api/v1/planning/profile": {
+      "post": {
+        "description": "Elevation and line-of-sight profile from a station's antenna to a point (bns.geospatial.profile): buildings\ncrossed with their heights and provenance, first Fresnel zone, clearance, knife-edge parameter. Geometry only.",
+        "operationId": "los_profile",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfileIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LosProfileOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Los Profile",
         "tags": [
           "analysis"
         ]
@@ -20101,6 +23155,129 @@
           }
         },
         "summary": "Update Observation",
+        "tags": [
+          "study-areas"
+        ]
+      }
+    },
+    "/api/v1/study-areas/{area}/observations/{observation_id}/photo": {
+      "delete": {
+        "description": "Unlink the photograph; its artifact stays (photographs are never deleted).",
+        "operationId": "detach_observation_photo",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "area",
+            "required": true,
+            "schema": {
+              "title": "Area",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "observation_id",
+            "required": true,
+            "schema": {
+              "title": "Observation Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "the revision that was read",
+            "in": "query",
+            "name": "revision",
+            "required": true,
+            "schema": {
+              "description": "the revision that was read",
+              "title": "Revision",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ObservationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Detach Observation Photo",
+        "tags": [
+          "study-areas"
+        ]
+      },
+      "post": {
+        "description": "A photograph of the observed building (A12): a JPEG or PNG recognised by its bytes, at most 15 MiB, its\nmetadata (EXIF with GPS position, text chunks) stripped losslessly, stored as an artifact (download it from\n/api/v1/artifacts/{photo_artifact_id}) and linked to the observation. 409 when the observation changed.",
+        "operationId": "attach_observation_photo",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "area",
+            "required": true,
+            "schema": {
+              "title": "Area",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "observation_id",
+            "required": true,
+            "schema": {
+              "title": "Observation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_attach_observation_photo"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ObservationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Attach Observation Photo",
         "tags": [
           "study-areas"
         ]

@@ -49,6 +49,7 @@ import type {
   ExperimentSave,
   ExperimentSaveAs,
   ExperimentSummary,
+  ExperimentTemplates,
   ExperimentWritten,
   FirstRun,
   FromRunIn,
@@ -57,6 +58,7 @@ import type {
   GetFirstRunParams,
   GridMeta,
   HTTPValidationError,
+  ListTemplatesParams,
   Placement,
   PlacementRequest,
   ReopenAnswer,
@@ -1260,6 +1262,82 @@ export const useApplyTemplate = <TError = HTTPValidationError,
       return useMutation(getApplyTemplateMutationOptions(options), queryClient);
     }
     /**
+ * New-experiment templates (A13): the research baseline and the recorded sensitivity cases
+ * (bns.app.design_actions.sensitivity_templates: the rain cases of configs/atmosphere.yaml), each classified by bns.
+ * "Duplicate as candidate 6G" copies a saved experiment (POST /experiments with as_candidate_6g).
+ * @summary List Templates
+ */
+export const listTemplates = (
+    params?: MaybeRefOrGetter<ListTemplatesParams>,
+ signal?: AbortSignal
+) => {
+      params = toValue(params);
+
+      return request<ExperimentTemplates>(
+      {url: `/api/v1/experiments/templates`, method: 'GET',
+        params, signal
+    },
+      );
+    }
+
+
+
+
+export const getListTemplatesQueryKey = (params?: MaybeRefOrGetter<ListTemplatesParams>,) => {
+    return [
+    'api','v1','experiments','templates', ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListTemplatesQueryOptions = <TData = Awaited<ReturnType<typeof listTemplates>>, TError = HTTPValidationError>(params?: MaybeRefOrGetter<ListTemplatesParams>, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTemplates>>, TError, TData>>, }
+) => {
+
+const {query: queryOptions} = options ?? {};
+
+  const queryKey =  getListTemplatesQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listTemplates>>> = ({ signal }) => listTemplates(params, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listTemplates>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListTemplatesQueryResult = NonNullable<Awaited<ReturnType<typeof listTemplates>>>
+export type ListTemplatesQueryError = HTTPValidationError
+
+
+/**
+ * New-experiment templates (A13): the research baseline and the recorded sensitivity cases
+ * (bns.app.design_actions.sensitivity_templates: the rain cases of configs/atmosphere.yaml), each classified by bns.
+ * "Duplicate as candidate 6G" copies a saved experiment (POST /experiments with as_candidate_6g).
+ * @summary List Templates
+ */
+export function useListTemplates<TData = Awaited<ReturnType<typeof listTemplates>>, TError = HTTPValidationError>(
+ params?: MaybeRefOrGetter<ListTemplatesParams>, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTemplates>>, TError, TData>>, }
+ , queryClient?: QueryClient
+ ): UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListTemplatesQueryOptions(params,options)
+
+  const query = useQuery(queryOptions as UseQueryOptions<Awaited<ReturnType<typeof listTemplates>>, TError, TData>, queryClient) as UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = unref(queryOptions).queryKey as DataTag<QueryKey, TData, TError>;
+
+  return query;
+}
+
+
+
+
+
+
+/**
  * Per selected carrier: the propagation jobs a run would trace (ws.jobs, ws.evaluation_jobs), how many are in the
  * path-gain cache, and the expected trace time.
  * @summary Get Trace Status

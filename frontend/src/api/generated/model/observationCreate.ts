@@ -9,6 +9,11 @@ import type { ObservationCreateMethodClass } from './observationCreateMethodClas
 export interface ObservationCreate {
   building_id: string;
   height_m?: number | null;
+  /**
+     * how the height was obtained, in words (instrument, drawing, count); written to the observations file
+     * @maxLength 500
+     */
+  method?: string;
   /** measured | documented (observed); storey_count | visual_estimate (estimated) */
   method_class: ObservationCreateMethodClass;
   /** @maxLength 2000 */
