@@ -329,10 +329,11 @@ class ArtifactStore:
 
     # ------------------------------------------------------------ start-up check
     def reconcile(self, now: float | None = None, orphan_age_s: float = ORPHAN_AGE_S,
-                  verify: bool = True) -> ReconcileReport:
-        """Moves staged leftovers older than orphan_age_s to .orphaned/, reports missing or damaged files,
-        re-records published files whose record was lost (after verifying their checksum), and with `verify`
-        hashes every recorded file against its SHA-256 (checksum_failed). Deletes nothing."""
+                  verify: bool = False) -> ReconcileReport:
+        """Moves staged leftovers older than orphan_age_s to .orphaned/, reports missing files and files of another
+        size, re-records published files whose record was lost (after verifying their checksum), and with `verify`
+        hashes every recorded file against its SHA-256 (checksum_failed). Deletes nothing. The start-up check reads
+        sizes only (fast); every SHA-256 is verified after start-up in the background (bns_studio.api.data)."""
         now = time.time() if now is None else now
         report = ReconcileReport(checked_at=_now())
         if not self.root.is_dir():

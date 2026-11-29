@@ -86,3 +86,111 @@ def test_back_up_change_restore_gives_the_same_state_and_keeps_what_it_replaced(
         "edited after the backup"
     assert (kept / "database" / db.path.name).is_file()
     restored.dispose()
+
+
+# ---------------------------------------------------------------- Phase 5 review: who else uses the database
+def _hold(code: str, *args: str):
+    """A separate Python process running `code` until killed; returns it once it printed "ready"."""
+    import subprocess
+    import sys
+
+    p = subprocess.Popen([sys.executable, "-c", code, *args], stdout=subprocess.PIPE, text=True)
+    assert p.stdout.readline().strip() == "ready"
+    return p
+
+
+def _restore(studio, record):
+    root, db, data = studio
+    db.dispose()
+    return bk.restore(data / "backups" / record["name"], db.path, root / "outputs" / "experiments", data / "backups")
+
+
+def _untouched(studio, before):
+    root, db, data = studio
+    assert tree(root / "outputs" / "experiments") == before
+    assert not list((data / "backups").glob("pre-restore-*"))
+
+
+def test_restore_refuses_while_another_process_holds_the_import_lock(studio):
+    root, db, data = studio
+    record = bk.studio_backup(db.path, root / "outputs" / "experiments", data / "backups")
+    before = tree(root / "outputs" / "experiments")
+    code = ("import sys, time; from pathlib import Path; from bns_studio.migration import lock; "
+            "cm = lock.import_lock(Path(sys.argv[1]), wait=5); cm.__enter__(); print('ready', flush=True); "
+            "time.sleep(60)")
+    p = _hold(code, str(db.path))
+    try:
+        with pytest.raises(bk.BackupError) as e:
+            _restore(studio, record)
+    finally:
+        p.kill()
+        p.wait()
+    assert "import" in str(e.value)
+    _untouched(studio, before)
+
+
+def test_restore_refuses_while_another_process_has_the_database_open(studio):
+    root, db, data = studio
+    record = bk.studio_backup(db.path, root / "outputs" / "experiments", data / "backups")
+    before = tree(root / "outputs" / "experiments")
+    code = ("import sqlite3, sys, time; c = sqlite3.connect(sys.argv[1]); "
+            "c.execute('select count(*) from experiments').fetchall(); print('ready', flush=True); time.sleep(60)")
+    p = _hold(code, str(db.path))
+    try:
+        with pytest.raises(bk.BackupError) as e:
+            _restore(studio, record)
+    finally:
+        p.kill()
+        p.wait()
+    assert "has the database open" in str(e.value)
+    _untouched(studio, before)
+
+
+def test_restore_refuses_while_a_job_process_is_alive(studio):
+    from datetime import UTC, datetime
+
+    import psutil
+
+    root, db, data = studio
+    record = bk.studio_backup(db.path, root / "outputs" / "experiments", data / "backups")
+    p = _hold("import time; print('ready', flush=True); time.sleep(60)")
+    try:
+        started = datetime.fromtimestamp(psutil.Process(p.pid).create_time(), UTC).isoformat()
+        with db.session() as s:
+            s.add(m.Job(kind="workspace_run", state="running", request={}, input_hash="0" * 64, pid=p.pid,
+                        process_started_utc=started))
+        with pytest.raises(bk.BackupError) as e:
+            _restore(studio, record)
+    finally:
+        p.kill()
+        p.wait()
+    assert "job" in str(e.value)
+
+
+def test_the_restore_journal_is_written_first_and_records_a_failure(studio, monkeypatch):
+    """RESTORE.json exists before anything moves; a failure half-way is recorded (state failed) with what was moved
+    aside, which stays in the pre-restore folder (nothing lost)."""
+    root, db, data = studio
+    record = bk.studio_backup(db.path, root / "outputs" / "experiments", data / "backups")
+    seen = []
+    real = bk.os.replace
+
+    def watched(src, dst):
+        if str(dst).endswith("RESTORE.json"):                   # the journal's own atomic write
+            return real(src, dst)
+        journal = list((data / "backups").glob("pre-restore-*/RESTORE.json"))
+        seen.append(json.loads(journal[0].read_text(encoding="utf-8"))["state"] if journal else None)
+        return real(src, dst)
+
+    def broken(*args, **kwargs):
+        raise OSError("fixture: disk full while copying the backup")
+    monkeypatch.setattr(bk.os, "replace", watched)
+    monkeypatch.setattr(bk.shutil, "copyfile", broken)
+    with pytest.raises(OSError):
+        _restore(studio, record)
+    assert seen and seen[0] == "started"                       # the journal existed before the first move
+    kept = next((data / "backups").glob("pre-restore-*"))
+    journal = json.loads((kept / "RESTORE.json").read_text(encoding="utf-8"))
+    assert journal["state"] == "failed" and "disk full" in journal["error"]
+    assert f"database/{db.path.name}" in journal["moved_aside"]
+    assert (kept / "database" / db.path.name).is_file()

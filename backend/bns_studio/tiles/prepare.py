@@ -24,6 +24,7 @@ import re
 import sys
 import threading
 import time
+import uuid
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -228,15 +229,44 @@ def sha256_file(path: Path) -> str:
     return h.hexdigest()
 
 
-def _write_json(path: Path, value: dict) -> None:
-    partial = path.with_name(path.name + ".partial")
+def _place(tmp: Path, path: Path, replace: bool) -> None:
+    """Move the finished `tmp` to `path`: replaced only when `replace` (the command line's --replace); otherwise a
+    hard link that refuses an existing target, so a file that appeared meanwhile is never replaced."""
+    try:
+        if replace:
+            os.replace(tmp, path)
+            return
+        try:
+            os.link(tmp, path)
+        except FileExistsError:
+            raise PrepareError(f"{path.name} appeared meanwhile; it is never replaced") from None
+        except OSError:                                  # no hard links on this volume: an exclusive copy
+            try:
+                with open(path, "xb") as out, open(tmp, "rb") as f:
+                    while chunk := f.read(1 << 20):
+                        out.write(chunk)
+            except FileExistsError:
+                raise PrepareError(f"{path.name} appeared meanwhile; it is never replaced") from None
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+def _write_json(path: Path, value: dict, replace: bool = True) -> None:
+    partial = path.with_name(f".{path.name}.{uuid.uuid4().hex[:8]}.partial")
     partial.write_text(json.dumps(value, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    os.replace(partial, path)
+    _place(partial, path, replace)
 
 
 def prepare(out: Path, bbox: tuple[float, float, float, float], url: str, *, client, max_zoom: int = 15,
-            min_zoom: int = 0, bbox_basis: str = "", build: dict | None = None, workers: int = 4) -> dict:
-    """Extract, write the archive and its record (out + '.json'); returns the record."""
+            min_zoom: int = 0, bbox_basis: str = "", build: dict | None = None, workers: int = 4,
+            replace: bool = False) -> dict:
+    """Extract, write the archive and its record (out + '.json'); returns the record. Both are written next to
+    their targets and linked into place: an existing archive or record (or one that appears meanwhile) is never
+    replaced unless `replace` (the command line's explicit --replace)."""
+    out = Path(out)
+    record_path = out.with_name(out.name + ".json")
+    if not replace and (out.exists() or record_path.exists()):
+        raise PrepareError(f"{out.name} exists; it is never replaced")
     t0 = time.perf_counter()
     ex = extract(client, url, bbox, min_zoom=min_zoom, max_zoom=max_zoom, workers=workers)
     if not ex.tiles:
@@ -259,13 +289,20 @@ def prepare(out: Path, bbox: tuple[float, float, float, float], url: str, *, cli
     metadata["bns_studio:extract"] = {"source": url, "bbox": list(bbox), "min_zoom": min_zoom, "max_zoom": ex.max_zoom,
                                       "created": created}
     w, s, e, n = bbox
-    stats = write_archive(out, ex.tiles, tile_type=ex.header.tile_type, tile_compression=ex.header.tile_compression,
-                          metadata=metadata, bounds=bbox,
-                          center=((w + e) / 2, (s + n) / 2, min(14, ex.max_zoom)))
+    out.parent.mkdir(parents=True, exist_ok=True)
+    tmp = out.with_name(f".{out.name}.{uuid.uuid4().hex[:8]}.writing")
+    try:
+        stats = write_archive(tmp, ex.tiles, tile_type=ex.header.tile_type,
+                              tile_compression=ex.header.tile_compression, metadata=metadata, bounds=bbox,
+                              center=((w + e) / 2, (s + n) / 2, min(14, ex.max_zoom)))
+        size, digest = tmp.stat().st_size, sha256_file(tmp)
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
     record = {
         "archive": out.name,
-        "bytes": out.stat().st_size,
-        "sha256": sha256_file(out),
+        "bytes": size,
+        "sha256": digest,
         "source": record_source,
         "bbox": list(bbox),
         "bbox_basis": bbox_basis,
@@ -284,7 +321,12 @@ def prepare(out: Path, bbox: tuple[float, float, float, float], url: str, *, cli
                      "downloaded_bytes": ex.downloaded, "extract_seconds": round(seconds_fetch, 2),
                      "total_seconds": round(time.perf_counter() - t0, 2)},
     }
-    _write_json(out.with_name(out.name + ".json"), record)
+    _place(tmp, out, replace)
+    try:
+        _write_json(record_path, record, replace)
+    except BaseException:
+        out.unlink(missing_ok=True)                      # the archive just linked is this call's own
+        raise
     return record
 
 
@@ -321,7 +363,8 @@ def main(argv: list[str] | None = None) -> int:
                 url = BUILD_URL.format(key=key)
             print(f"Source {url}\nBox {bbox} (W,S,E,N; {basis})\nZoom {args.minzoom}-{args.maxzoom}")
             record = prepare(args.out, bbox, url, client=client, max_zoom=args.maxzoom, min_zoom=args.minzoom,
-                             bbox_basis=basis, build=build, workers=max(1, min(8, args.workers)))
+                             bbox_basis=basis, build=build, workers=max(1, min(8, args.workers)),
+                             replace=args.replace)
     except (PrepareError, FormatError, httpx.HTTPError) as exc:
         print(f"Tile preparation failed: {exc}", file=sys.stderr)
         return 1

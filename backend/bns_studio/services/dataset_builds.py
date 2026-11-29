@@ -48,7 +48,6 @@ log = logging.getLogger("bns_studio.dataset_builds")
 BUILD_ID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}")
 DATASET_KEY = re.compile(r"[a-z0-9][a-z0-9_]{0,47}")
 ACTIVE = ("queued", "running")
-SIMULATION_STATES = ("queued", "running", "cancelling")
 DEFAULT_SEED = 42                     # scripts/build_dataset.py: the documented default seed of a height model
 MAX_SEED = 2**31 - 1
 TAIL_BYTES = 64 * 1024
@@ -272,9 +271,17 @@ class DatasetBuilds:
                            "for the CPU. Start the build when the simulation has finished",
                            {"run": run.folder.name})
         if self.db is not None:
+            from sqlalchemy import or_
+
+            from bns_studio.jobs.supervisor import now_utc
+
+            # a job competes for the CPU when it runs (or is cancelling) or is queued and due; a scheduled job (A17)
+            # waiting for its not_before time does not block a build now (the supervisor's own rule)
+            due = or_(m.Job.state.in_(("running", "cancelling")),
+                      (m.Job.state == "queued") & or_(m.Job.not_before.is_(None), m.Job.not_before <= now_utc()))
             with self.db.session() as s:
-                job = s.scalar(select(m.Job.id).where(m.Job.state.in_(SIMULATION_STATES)).limit(1))
-                n = s.scalar(select(func.count()).select_from(m.Job).where(m.Job.state.in_(SIMULATION_STATES)))
+                job = s.scalar(select(m.Job.id).where(due).limit(1))
+                n = s.scalar(select(func.count()).select_from(m.Job).where(due))
             if job is not None:
                 raise ApiError(409, "simulation_running", "A simulation job is queued or running; a scene build "
                                "would compete with it for the CPU", {"job_id": job, "jobs": n})

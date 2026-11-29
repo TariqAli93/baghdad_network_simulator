@@ -1022,15 +1022,24 @@ def observations_file(root: Path, name: str) -> Path:
 # ------------------------------------------------------------------ observation photographs (A12, Phase 5)
 # Images only, recognised by their bytes (JPEG, PNG; never by a file name or a declared type), at most
 # MAX_PHOTO_BYTES, decodable by Pillow within MAX_PHOTO_PIXELS (a decompression-bomb guard). Their metadata is
-# STRIPPED, losslessly (the pixel data is copied unchanged): JPEG APP1 (Exif, with GPS position, device and serial
-# numbers; XMP), APP13 (IPTC) and comment segments; PNG eXIf, tEXt, zTXt, iTXt and tIME chunks. Chosen because a
-# photograph's GPS position is where the observer stood (personal data), while the building's position is already
-# its footprint; the observation records who, when and how. The cleaned image is an artifact (kind "photo", never
-# offered by a cleanup) linked by building_observations.photo_artifact_id.
+# STRIPPED, losslessly (the compressed pixel data is copied unchanged), by keeping only what a decoder needs:
+#   JPEG  the primary image only, parsed segment by segment from SOI to its EOI: the frame (SOF0-15), the tables
+#         (DHT, DQT, DAC, DRI, DNL, DHP, EXP) and every scan (SOS and its entropy-coded data with RSTn); every APPn
+#         segment (APP0 JFIF/JFXX thumbnails, APP1 Exif with the GPS position and XMP, APP2 ICC/MPF, APP13 IPTC,
+#         APP14 Adobe, ...), comments (COM) and JPGn extensions are dropped wherever they appear (also between and
+#         after scans); everything after the primary image's EOI (a second MPO frame with its own Exif, appended
+#         HTML or scripts) is dropped.
+#   PNG   only the chunks of PNG_KEEP (IHDR, PLTE, IDAT, IEND; tRNS transparency; gAMA, cHRM, sRGB, iCCP, sBIT
+#         colour; pHYs pixel size), IHDR first; text (tEXt, zTXt, iTXt), eXIf, tIME, private chunks (zxIf, ...), C2PA
+#         (caBX) and anything after IEND are dropped.
+# Chosen because a photograph's GPS position is where the observer stood (personal data), while the building's
+# position is already its footprint; the observation records who, when and how. The cleaned image is an artifact
+# (kind "photo", never offered by a cleanup) linked by building_observations.photo_artifact_id.
 MAX_PHOTO_BYTES = 15 * 1024 * 1024
 MAX_PHOTO_PIXELS = 60_000_000
-_JPEG_DROP = {0xE1, 0xED, 0xFE} | set(range(0xE3, 0xED)) | {0xEF}     # APP1, APP13, COM, APP3-12, APP15
-_PNG_DROP = {b"eXIf", b"tEXt", b"zTXt", b"iTXt", b"tIME"}
+JPEG_KEEP = frozenset(range(0xC0, 0xD0)) | {0xDA, 0xDB, 0xDC, 0xDD, 0xDE, 0xDF}   # frame, tables, scan
+JPEG_DROP = frozenset(range(0xE0, 0xF0)) | frozenset(range(0xF0, 0xFE)) | {0xFE}   # APPn, JPGn, COM
+PNG_KEEP = (b"IHDR", b"PLTE", b"IDAT", b"IEND", b"tRNS", b"gAMA", b"cHRM", b"sRGB", b"iCCP", b"sBIT", b"pHYs")
 
 
 def photo_type(raw: bytes) -> tuple[str, str]:
@@ -1042,40 +1051,82 @@ def photo_type(raw: bytes) -> tuple[str, str]:
     raise ApiError(422, "not_an_image", "A photograph must be a JPEG or PNG image (checked by its content)")
 
 
-def _strip_jpeg(raw: bytes) -> bytes:
-    out, i = bytearray(raw[:2]), 2
-    while i + 4 <= len(raw):
-        if raw[i] != 0xFF:
-            raise ApiError(422, "not_an_image", "The JPEG structure is not readable")
-        marker = raw[i + 1]
-        if marker == 0xDA or marker == 0xD9:                    # start of scan: the rest is image data
-            out += raw[i:]
-            return bytes(out)
-        if 0xD0 <= marker <= 0xD7 or marker == 0x01:
-            out += raw[i:i + 2]
-            i += 2
+def _unreadable(what: str) -> ApiError:
+    return ApiError(422, "not_an_image", f"The {what} structure is not readable")
+
+
+def _scan_end(raw: bytes, i: int) -> int:
+    """The offset of the marker that ends the entropy-coded data starting at i (stuffed 0xFF00 and RSTn are data)."""
+    n = len(raw)
+    while True:
+        j = raw.find(b"\xff", i)
+        if j < 0 or j + 1 >= n:
+            raise ApiError(422, "not_an_image", "The JPEG has no end of image")
+        nxt = raw[j + 1]
+        if nxt == 0x00 or 0xD0 <= nxt <= 0xD7:
+            i = j + 2
             continue
-        length = int.from_bytes(raw[i + 2:i + 4], "big")
-        if length < 2 or i + 2 + length > len(raw):
-            raise ApiError(422, "not_an_image", "The JPEG structure is not readable")
-        if marker not in _JPEG_DROP:
-            out += raw[i:i + 2 + length]
-        i += 2 + length
-    raise ApiError(422, "not_an_image", "The JPEG has no image data")
+        if nxt == 0xFF:                                  # fill bytes before a marker
+            k = j
+            while k + 1 < n and raw[k + 1] == 0xFF:
+                k += 1
+            if k + 1 < n and (raw[k + 1] == 0x00 or 0xD0 <= raw[k + 1] <= 0xD7):
+                i = k + 2
+                continue
+            return j
+        return j
+
+
+def _strip_jpeg(raw: bytes) -> bytes:
+    if raw[:2] != b"\xff\xd8":
+        raise _unreadable("JPEG")
+    out, i, n, scans = bytearray(b"\xff\xd8"), 2, len(raw), 0
+    while True:
+        if i >= n or raw[i] != 0xFF:
+            raise _unreadable("JPEG")
+        while i < n and raw[i] == 0xFF:                  # a marker may be preceded by fill bytes
+            i += 1
+        if i >= n:
+            raise _unreadable("JPEG")
+        marker = raw[i]
+        i += 1
+        if marker == 0xD9:                               # EOI of the primary image: everything after is dropped
+            if not scans:
+                raise ApiError(422, "not_an_image", "The JPEG has no image data")
+            out += b"\xff\xd9"
+            return bytes(out)
+        if 0xD0 <= marker <= 0xD7 or marker == 0x01:     # standalone markers
+            out += bytes((0xFF, marker))
+            continue
+        if marker not in JPEG_KEEP and marker not in JPEG_DROP:
+            raise _unreadable("JPEG")                    # SOI again, reserved markers
+        if i + 2 > n:
+            raise _unreadable("JPEG")
+        length = int.from_bytes(raw[i:i + 2], "big")
+        if length < 2 or i + length > n:
+            raise _unreadable("JPEG")
+        if marker in JPEG_KEEP:
+            out += bytes((0xFF, marker)) + raw[i:i + length]
+        i += length
+        if marker == 0xDA:                               # the scan's entropy-coded data, up to the next marker
+            end = _scan_end(raw, i)
+            out += raw[i:end]
+            i, scans = end, scans + 1
 
 
 def _strip_png(raw: bytes) -> bytes:
-    out, i = bytearray(raw[:8]), 8
+    out, i, first = bytearray(raw[:8]), 8, True
     while i + 12 <= len(raw):
         length = int.from_bytes(raw[i:i + 4], "big")
         kind = raw[i + 4:i + 8]
         end = i + 12 + length
-        if end > len(raw):
-            raise ApiError(422, "not_an_image", "The PNG structure is not readable")
-        if kind not in _PNG_DROP:
+        if end > len(raw) or (first and kind != b"IHDR"):
+            raise _unreadable("PNG")
+        first = False
+        if kind in PNG_KEEP:
             out += raw[i:end]
         i = end
-        if kind == b"IEND":
+        if kind == b"IEND":                              # anything after IEND is dropped
             return bytes(out)
     raise ApiError(422, "not_an_image", "The PNG has no end")
 
@@ -1120,7 +1171,8 @@ def attach_photo(db: Database, root: Path, store, name: str, observation_id: str
     staged.write_bytes(clean)
     artifact = store.publish(staged, hashlib.sha256(clean).hexdigest(), media_type=media,
                              meta={"observation": observation_id, "width": width, "height": height,
-                                   "metadata": "stripped (EXIF, GPS, text chunks)"})
+                                   "metadata": "stripped (primary image only: no APPn, comments, text or private "
+                                               "chunks)"})
     with db.session() as s:
         o = _load_observation(s, name, observation_id)
         if o.revision != revision:

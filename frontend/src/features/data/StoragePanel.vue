@@ -18,6 +18,8 @@ import '@/features/analysis/sheet.css'
 
 type Category = 'work_folders' | 'exports' | 'pathgain_unreferenced'
 const CATEGORIES: Category[] = ['work_folders', 'exports', 'pathgain_unreferenced']
+// an interrupted or half rolled-back cleanup ("moving", "incomplete") is restorable too; only a complete one is emptied
+const RESTORABLE = ['recycled', 'incomplete', 'moving']
 const { t, te } = useI18n()
 const qc = useQueryClient()
 const usage = useGetStorageUsage({ query: { staleTime: 0 } })
@@ -113,10 +115,8 @@ const dialogTitle = computed(() => {
           <h3 id="dt-recycle" class="tw:font-semibold tw:text-ink">{{ t('data.storage.recycle') }}</h3>
           <div v-for="b in u.recycle_batches" :key="b.batch" class="tw:flex tw:flex-wrap tw:items-center tw:gap-2" :data-batch="b.batch">
             <span class="tw:min-w-0 tw:flex-1">{{ label(b.category ?? '') }} · <bdi dir="ltr" class="num">{{ b.count }} · {{ formatBytes(b.bytes) }}</bdi> · {{ t(`data.storage.states.${b.state}`) }}</span>
-            <template v-if="b.state === 'recycled'">
-              <v-btn size="x-small" variant="text" :prepend-icon="ArchiveRestore" :disabled="!!busy" data-testid="recycle-restore" @click="act(`restore-${b.batch}`, () => restoreRecycle(b.batch))">{{ t('data.storage.restore') }}</v-btn>
-              <v-btn size="x-small" variant="text" color="error" :prepend-icon="Trash2" :disabled="!!busy" data-testid="recycle-empty" @click="ask = { kind: 'empty', batch: b }">{{ t('data.storage.empty') }}</v-btn>
-            </template>
+            <v-btn v-if="RESTORABLE.includes(b.state)" size="x-small" variant="text" :prepend-icon="ArchiveRestore" :disabled="!!busy" data-testid="recycle-restore" @click="act(`restore-${b.batch}`, () => restoreRecycle(b.batch))">{{ t('data.storage.restore') }}</v-btn>
+            <v-btn v-if="b.state === 'recycled'" size="x-small" variant="text" color="error" :prepend-icon="Trash2" :disabled="!!busy" data-testid="recycle-empty" @click="ask = { kind: 'empty', batch: b }">{{ t('data.storage.empty') }}</v-btn>
           </div>
         </section>
 

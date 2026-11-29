@@ -1,0 +1,78 @@
+{
+ "measured_utc": "2026-11-29T03:43:01Z",
+ "tool": "backend/tools/phase5_data_check.py",
+ "computer": {
+  "platform": "Windows-11-10.0.26300-SP0",
+  "processor": "Intel64 Family 6 Model 191 Stepping 2, GenuineIntel",
+  "cpus": 16,
+  "python": "3.13.9"
+ },
+ "export": {
+  "area": "tahrir_bab_al_sharqi_study",
+  "archive_bytes": 46554074,
+  "archive_mb": 46.6,
+  "files": 3629,
+  "uncompressed_bytes": 78360831,
+  "runs": 35,
+  "experiments": 6,
+  "cache": {
+   "included": true,
+   "recorded_keys": 1611,
+   "entries": 1611,
+   "missing": 0,
+   "refused": 0
+  },
+  "scene_builds": [
+   {
+    "variant": "osm+fp_3d_globfp",
+    "present": true,
+    "included": true
+   },
+   {
+    "variant": "synthetic_urban-seed42+fp_3d_globfp",
+    "present": true,
+    "included": true
+   },
+   {
+    "variant": "synthetic_urban_high-seed42+fp_3d_globfp",
+    "present": true,
+    "included": true
+   },
+   {
+    "variant": "synthetic_urban_low-seed42+fp_3d_globfp",
+    "present": true,
+    "included": true
+   }
+  ],
+  "excluded": [
+   "data/raw/heights/gba, outputs/datasets/*/gba_*"
+  ],
+  "photos": 0,
+  "observations": 0,
+  "seconds": {
+   "temporary_database_import": 3.49,
+   "export_including_its_import_check": 5.96,
+   "import_check_alone": 2.85
+  },
+  "temporary_import_state": "completed"
+ },
+ "start_up": {
+  "store_files": 200,
+  "store_mb": 419.4,
+  "reconcile_sizes_only_s": 0.021,
+  "reconcile_hashing_every_file_s": 0.405,
+  "verified_by_the_hashing_reconcile": 200,
+  "verified_by_the_quick_reconcile": 0,
+  "server_start_s": 0.121,
+  "background_check": {
+   "state": "completed",
+   "checked": 200,
+   "ok": 200,
+   "seconds": 0.408
+  }
+ },
+ "restore_process_scan": {
+  "seconds": 0.325,
+  "processes_found_for_an_unused_path": 0
+ }
+}

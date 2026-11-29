@@ -10,8 +10,9 @@ through SQLite's online backup API (safe while the server runs; a copied WAL fil
   uv run python -m bns_studio.backup studio | list | verify NAME | restore NAME [--out DIR]
 
 studio_backup: the database (online backup) and every experiment file, with a verified manifest; restore puts one
-back with the studio server stopped (it refuses while a server process uses the database) and keeps whatever it
-replaces in <out>/pre-restore-<UTC>/ (see the section "studio backups" below).
+back with the studio server stopped (it refuses while a server, an import, a job or any other Python process
+uses the database) and keeps whatever it replaces in <out>/pre-restore-<UTC>/ with its journal RESTORE.json (see
+the section "studio backups" below).
 
 Excluded on purpose: data/raw (immutable, hashed and in git), data/cache/drjit (compiled kernels, rebuilt) and
 data/cache/work (work folders of running traces).
@@ -128,7 +129,8 @@ def database_backup(db_path: Path, out_dir: Path) -> Path:
 #   bns.sqlite        a consistent copy of the live database (SQLite online backup API), integrity-checked
 #   experiments.zip   every experiment file (including .deleted/), the authoritative store of the experiments
 #   BACKUP.json       both files' size and SHA-256, every experiment file's SHA-256, the schema revision
-# Restore (command line only, with the studio server stopped: it refuses while a server process uses the database)
+# Restore (command line only, with the studio stopped: it refuses while a server, an import, a job or another
+# Python process uses the database; RESTORE.json is its journal, written first)
 # moves whatever it replaces into <out>/pre-restore-<UTC>/ (the database and its WAL files, experiment files that
 # differ from or are absent in the backup) and then puts the backed-up files in place: nothing is deleted.
 
@@ -270,8 +272,67 @@ def _server_holding(db_path: Path) -> dict | None:
         db.dispose()
 
 
+def _alive(pid: int, started_utc: str | None) -> bool:
+    """`pid` names a live process started at `started_utc` (within 30 s; a reused pid is not that process)."""
+    import psutil
+
+    try:
+        proc = psutil.Process(int(pid))
+        if not started_utc:
+            return proc.is_running()
+        return abs(proc.create_time() - datetime.fromisoformat(started_utc).timestamp()) < 30
+    except (psutil.Error, ValueError, OverflowError):
+        return False
+
+
+def _live_jobs(db_path: Path) -> list[dict]:
+    """Jobs recorded as running or cancelling whose process is alive (a simulation writes the database)."""
+    if not Path(db_path).exists():
+        return []
+    con = sqlite3.connect(f"file:{Path(db_path).as_posix()}?mode=ro", uri=True)
+    try:
+        rows = con.execute("SELECT id, pid, process_started_utc FROM jobs WHERE state IN ('running', 'cancelling') "
+                           "AND pid IS NOT NULL").fetchall()
+    except sqlite3.Error:                           # no schema yet: no job
+        rows = []
+    finally:
+        con.close()
+    return [{"job": job, "pid": pid} for job, pid, started in rows if _alive(pid, started)]
+
+
+def _processes_using(db_path: Path) -> list[dict]:
+    """Python processes (the studio's servers, workers and command-line tools) other than this one that have the
+    database or its -wal / -shm file open."""
+    import psutil
+
+    names = {os.path.normcase(str(Path(db_path).resolve()) + s) for s in ("", "-wal", "-shm")}
+    out = []
+    for proc in psutil.process_iter(["pid", "name"]):
+        if proc.pid == os.getpid() or not str(proc.info.get("name") or "").lower().startswith("python"):
+            continue
+        try:
+            if any(os.path.normcase(f.path) in names for f in proc.open_files()):
+                out.append({"pid": proc.pid, "name": proc.info.get("name")})
+        except (psutil.Error, OSError):
+            continue
+    return out
+
+
+def _journal(path: Path, report: dict) -> None:
+    tmp = path.with_name(path.name + ".partial")
+    tmp.write_text(json.dumps(report, indent=1), encoding="utf-8")
+    os.replace(tmp, path)
+
+
 def restore(backup_folder: Path, db_path: Path, experiments_dir: Path, keep_dir: Path) -> dict:
-    """Put a verified backup in place with the studio stopped; what it replaces goes to keep_dir/pre-restore-<UTC>."""
+    """Put a verified backup in place with the studio stopped; what it replaces goes to keep_dir/pre-restore-<UTC>.
+
+    Refused (nothing moved) while a studio server holds the database's lease, another process holds the import lock
+    (bns_studio.migration.lock, held here for the whole restore), a job's process is alive, or any other Python
+    process has the database open. The journal (RESTORE.json, state "started") is written before anything moves and
+    after every step; a failure is recorded in it (state "failed", the error, what was moved aside)."""
+    from bns_studio.migration import lock
+
     backup_folder, db_path, experiments_dir = Path(backup_folder), Path(db_path), Path(experiments_dir)
     holder = _server_holding(db_path)
     if holder is not None:
@@ -279,36 +340,68 @@ def restore(backup_folder: Path, db_path: Path, experiments_dir: Path, keep_dir:
     check = verify_backup(backup_folder)
     if not check["ok"]:
         raise BackupError(f"the backup does not verify: {check['problems']}")
+    try:
+        held = lock.import_lock(db_path, wait=0)
+        held.__enter__()
+    except lock.ImportBusy as exc:
+        raise BackupError(f"another process imports into the database ({exc}): wait for it to finish") from exc
+    try:
+        jobs = _live_jobs(db_path)
+        if jobs:
+            raise BackupError(f"a job's process is alive ({', '.join(str(j['pid']) for j in jobs)}): stop the "
+                              "studio and its jobs first")
+        users = _processes_using(db_path)
+        if users:
+            raise BackupError(f"another process has the database open ({', '.join(str(u['pid']) for u in users)}):"
+                              " stop the studio first")
+        return _restore(backup_folder, db_path, experiments_dir, keep_dir)
+    finally:
+        held.__exit__(None, None, None)
+
+
+def _restore(backup_folder: Path, db_path: Path, experiments_dir: Path, keep_dir: Path) -> dict:
     record = json.loads((backup_folder / "BACKUP.json").read_text(encoding="utf-8"))
     kept = _claim_folder(Path(keep_dir) / f"pre-restore-{_stamp()}")
-    moved = []
-    (kept / "database").mkdir()
-    for suffix in ("", "-wal", "-shm"):
-        p = db_path.with_name(db_path.name + suffix)
-        if p.exists():
-            os.replace(p, kept / "database" / p.name)
-            moved.append(f"database/{p.name}")
-    db_path.parent.mkdir(parents=True, exist_ok=True)
-    partial = db_path.with_name(db_path.name + ".restoring")
-    shutil.copyfile(backup_folder / "bns.sqlite", partial)
-    os.replace(partial, db_path)
-    wanted = {f["path"]: f["sha256"] for f in record["experiments"]["files"]}
-    for p in _experiment_files(experiments_dir):
-        rel = p.relative_to(experiments_dir).as_posix()
-        if wanted.get(rel) != _sha256(p):
-            target = kept / "experiments" / rel
-            target.parent.mkdir(parents=True, exist_ok=True)
-            os.replace(p, target)
-            moved.append(f"experiments/{rel}")
-    with zipfile.ZipFile(backup_folder / "experiments.zip") as z:
-        for rel in wanted:
-            target = experiments_dir / rel
-            if not target.exists():
+    moved: list[str] = []
+    report = {"state": "started", "restored": backup_folder.name, "started_utc": _stamp(), "kept": kept.name,
+              "moved_aside": moved, "schema_revision": record["database"].get("schema_revision")}
+    journal = kept / "RESTORE.json"
+    _journal(journal, report)                                # before anything moves
+    try:
+        (kept / "database").mkdir()
+        for suffix in ("", "-wal", "-shm"):
+            p = db_path.with_name(db_path.name + suffix)
+            if p.exists():
+                os.replace(p, kept / "database" / p.name)
+                moved.append(f"database/{p.name}")
+                _journal(journal, report)
+        db_path.parent.mkdir(parents=True, exist_ok=True)
+        partial = db_path.with_name(db_path.name + ".restoring")
+        shutil.copyfile(backup_folder / "bns.sqlite", partial)
+        os.replace(partial, db_path)
+        report["database_restored"] = True
+        _journal(journal, report)
+        wanted = {f["path"]: f["sha256"] for f in record["experiments"]["files"]}
+        for p in _experiment_files(experiments_dir):
+            rel = p.relative_to(experiments_dir).as_posix()
+            if wanted.get(rel) != _sha256(p):
+                target = kept / "experiments" / rel
                 target.parent.mkdir(parents=True, exist_ok=True)
-                target.write_bytes(z.read(rel))
-    report = {"restored": backup_folder.name, "restored_utc": _stamp(), "kept": kept.name, "moved_aside": moved,
-              "schema_revision": record["database"].get("schema_revision")}
-    (kept / "RESTORE.json").write_text(json.dumps(report, indent=1), encoding="utf-8")
+                os.replace(p, target)
+                moved.append(f"experiments/{rel}")
+                _journal(journal, report)
+        with zipfile.ZipFile(backup_folder / "experiments.zip") as z:
+            for rel in wanted:
+                target = experiments_dir / rel
+                if not target.exists():
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    target.write_bytes(z.read(rel))
+    except BaseException as exc:
+        report.update(state="failed", error=f"{type(exc).__name__}: {exc}", failed_utc=_stamp())
+        _journal(journal, report)
+        raise
+    report.update(state="completed", restored_utc=_stamp())
+    _journal(journal, report)
     return report
 
 

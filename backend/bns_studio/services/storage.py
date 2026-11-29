@@ -10,8 +10,11 @@ Cleanup offers only regenerable data:
                         written to for WORK_IDLE_S); a trace removes its own folder when it ends normally
     exports             artifacts of the export kinds (reports, tables, GeoJSON, GeoTIFF, figures, ZIPs, project
                         archives) that no database row references; photographs are never offered
-    pathgain_unreferenced   cache entries (.json + .npz) that no recorded run's manifest names; an experiment shown
-                        in the Studio without a run may use them and would need ray tracing again
+    pathgain_unreferenced   cache entries (.json + .npz) that no manifest names (every manifest.json under
+                        outputs/runs and outputs/validation, every 64-hex value at any depth: run jobs, validation
+                        jobs, antenna-placement edge_jobs); refused while a workspace run is active or a job is queued
+                        or running (busy); an experiment shown in the Studio without a run may use them and would need
+                        ray tracing again
 Runs, experiments (and .deleted/ ones), raw data, backups, scenes, the database and referenced artifacts are never
 candidates (guard(): only paths under the three cleanable roots are ever moved).
 
@@ -19,7 +22,9 @@ Chosen behaviour: a cleanup MOVES the files to a recycle batch (<data>/recycle/<
 every file, its size, SHA-256 and original place), never deletes them; the batch can be restored. Space is freed
 only when the user empties a batch (a second, explicit confirmation): the gain is the same in the end, and a mistake
 in between costs nothing. Every move, restore and emptying needs the count and size the user confirmed (409 when the
-candidates changed meanwhile) and is recorded in the audit log.
+candidates changed meanwhile) and is recorded in the audit log. The batch's journal is written before the first move
+and after every item; a move that fails is undone (see cleanup()), and a batch that could not be undone stays listed
+("incomplete") and restorable.
 """
 
 from __future__ import annotations
@@ -33,9 +38,9 @@ import uuid
 from datetime import UTC, datetime
 from pathlib import Path
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 
-from bns_studio.artifacts import Artifact, ArtifactStore, sha256_of
+from bns_studio.artifacts import Artifact, ArtifactError, ArtifactStore, sha256_of
 from bns_studio.database import Database
 from bns_studio.database import models as m
 from bns_studio.database.events import publish
@@ -77,18 +82,58 @@ def folder_size(path: Path) -> tuple[int, int]:
 
 
 # ---------------------------------------------------------------- what is referenced
+MANIFEST_ROOTS = ("outputs/runs", "outputs/validation")
+
+
+def _hex_values(value, out: set[str]) -> None:
+    """Every 64-hex string anywhere in a JSON value (dict keys and values, lists, at any depth)."""
+    stack = [value]
+    while stack:
+        v = stack.pop()
+        if isinstance(v, str):
+            if CACHE_NAME.fullmatch(v):
+                out.add(v)
+        elif isinstance(v, dict):
+            stack.extend(v.keys())
+            stack.extend(v.values())
+        elif isinstance(v, list):
+            stack.extend(v)
+
+
 def referenced_keys(root: Path) -> set[str]:
-    """Path-gain cache keys named by any recorded run (outputs/runs/*/*/manifest.json, jobs[].key)."""
-    keys = set()
-    for manifest in (Path(root) / "outputs" / "runs").glob("*/*/manifest.json"):
-        try:
-            data = json.loads(manifest.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            continue
-        for job in data.get("jobs") or []:
-            if isinstance(job, dict) and CACHE_NAME.fullmatch(str(job.get("key", ""))):
-                keys.add(job["key"])
+    """Path-gain cache keys any recorded manifest names: every manifest.json under outputs/runs and outputs/validation
+    at any depth, every 64-hex value in it at any depth (run jobs[].key, validation jobs as a dict of bands, the
+    antenna-placement edge_jobs, ...). Conservative: a hash that is not a cache key only keeps nothing extra."""
+    keys: set[str] = set()
+    for rel in MANIFEST_ROOTS:
+        base = Path(root) / rel
+        for manifest in base.rglob("manifest.json") if base.is_dir() else []:
+            try:
+                _hex_values(json.loads(manifest.read_text(encoding="utf-8")), keys)
+            except (OSError, ValueError):
+                continue
     return keys
+
+
+def busy(root: Path, db: Database | None) -> str | None:
+    """Why the path-gain cache must not be cleaned now (a trace may need or be writing its entries), or None: a
+    workspace run is active (bns.app.workspace_runs.active), or a job is queued (scheduled ones included), running
+    or cancelling."""
+    from bns.app import workspace_runs as wr
+
+    try:
+        run = wr.active(Path(root))
+    except Exception:                                    # noqa: BLE001 - unknown: assume busy
+        return "the workspace run state cannot be read"
+    if run is not None:
+        return f"a workspace run is active ({getattr(run, 'folder', Path('?')).name})"
+    if db is not None:
+        with db.session() as s:
+            n = s.scalar(select(func.count()).select_from(m.Job).where(m.Job.state.in_(("queued", "running",
+                                                                                         "cancelling"))))
+        if n:
+            return f"{n} job(s) are queued or running"
+    return None
 
 
 def cache_entries(root: Path) -> dict[str, list[Path]]:
@@ -249,9 +294,69 @@ def _check_confirmed(found: dict, confirm: dict | None) -> None:
                            "be moved now", {"found": found})
 
 
+def _move(src: Path, dst: Path) -> None:
+    """One move on the same volume (a rename); the destination must not exist (nothing is ever replaced)."""
+    if dst.exists():
+        raise FileExistsError(17, "the destination exists", str(dst))
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    os.rename(src, dst)
+
+
+def _journal(folder: Path, record: dict) -> None:
+    """RECYCLE.json, replaced atomically (a reader never sees half of it)."""
+    tmp = folder / "RECYCLE.json.partial"
+    tmp.write_text(json.dumps(record, indent=1, default=str), encoding="utf-8")
+    for attempt in range(5):
+        try:
+            os.replace(tmp, folder / "RECYCLE.json")
+            return
+        except PermissionError:                          # a reader has it open for an instant (Windows)
+            if attempt == 4:
+                raise
+            time.sleep(0.05)
+
+
+def _paths(it: dict) -> list[Path]:
+    return it["path"] if isinstance(it["path"], list) else [it["path"]]
+
+
+def _move_back(root: Path, store: ArtifactStore, folder: Path, record: dict) -> list[str]:
+    """Undo the moves the journal records, newest first; what cannot be moved back stays recorded (problems)."""
+    problems = []
+    for entry in reversed(record["items"]):
+        if "artifact" in entry:
+            if entry.get("moved"):
+                try:
+                    store.restore(Artifact.from_dict(entry["artifact"]), folder / entry["moved"])
+                    entry["moved"] = None
+                except (OSError, ArtifactError) as exc:
+                    problems.append(f"{entry['id']}: {exc}")
+            continue
+        for rel in list(reversed(entry["moved"])):
+            try:
+                _move(folder / "files" / rel, Path(root) / rel)
+                entry["moved"].remove(rel)
+            except OSError as exc:
+                problems.append(f"{rel}: {exc}")
+    return problems
+
+
 def cleanup(root: Path, data_dir: Path, db: Database, store: ArtifactStore, category: str,
             confirm: dict | None) -> dict:
-    """Move every candidate of `category` into a new recycle batch, after the user confirmed its count and size."""
+    """Move every candidate of `category` into a new recycle batch, after the user confirmed its count and size.
+
+    The batch's journal (RECYCLE.json, state "moving", every planned item) is written before anything moves and
+    again after every item (the files it moved). A move that fails (a file in use: WinError 32) moves everything
+    back and removes the batch (StorageError in_use: nothing was moved); if moving back fails too, the batch stays
+    with state "incomplete" and the files it holds, listed and restorable. A crash leaves state "moving": restorable
+    the same way. The path-gain cache is not cleaned while a workspace run is active or a job is queued or running
+    (busy)."""
+    root = Path(root)
+    if category == "pathgain_unreferenced":
+        reason = busy(root, db)
+        if reason:
+            raise StorageError("busy", f"The path-gain cache is in use: {reason}. Clean it when no simulation is "
+                               "queued or running.", {"reason": reason})
     items = candidates(root, db, store, category)
     found = summary(items)
     _check_confirmed(found, confirm)
@@ -260,28 +365,51 @@ def cleanup(root: Path, data_dir: Path, db: Database, store: ArtifactStore, cate
     batch = f"{datetime.now(UTC).strftime('%Y%m%dT%H%M%SZ')}-{category}-{uuid.uuid4().hex[:6]}"
     folder = recycle_root(data_dir) / batch
     folder.mkdir(parents=True)
-    record = {"batch": batch, "category": category, "created_utc": _now(), "state": "recycled", "items": [],
+    record = {"batch": batch, "category": category, "created_utc": _now(), "state": "moving", "items": [],
               "bytes": found["bytes"]}
-    root = Path(root)
     for it in items:
         if category == "exports":
             a: Artifact = it["artifact"]
-            moved = store.retire(a.id, folder / "artifacts")
-            record["items"].append({"id": a.id, "artifact": a.as_dict(), "moved": moved.relative_to(folder).as_posix(),
-                                    "bytes": a.bytes})
-            continue
-        paths = it["path"] if isinstance(it["path"], list) else [it["path"]]
-        files = []
-        for p in paths:
-            rel = p.relative_to(root).as_posix()
-            target = folder / "files" / rel
-            target.parent.mkdir(parents=True, exist_ok=True)
-            if p.is_file():
-                files.append({"path": rel, "bytes": p.stat().st_size, "sha256": sha256_of(p)[0]})
-            os.replace(p, target)                                 # same volume: a rename, nothing copied
-        record["items"].append({"id": it["id"], "paths": [p.relative_to(root).as_posix() for p in paths],
-                                "files": files, "bytes": it["bytes"]})
-    (folder / "RECYCLE.json").write_text(json.dumps(record, indent=1, default=str), encoding="utf-8")
+            record["items"].append({"id": a.id, "artifact": a.as_dict(), "moved": None, "bytes": a.bytes})
+        else:
+            record["items"].append({"id": it["id"], "paths": [p.relative_to(root).as_posix() for p in _paths(it)],
+                                    "files": [], "moved": [], "bytes": it["bytes"]})
+    _journal(folder, record)                                  # before anything moves
+    current: Path | None = None
+    try:
+        for it, entry in zip(items, record["items"], strict=True):
+            if category == "exports":
+                current = store.path_of(it["artifact"])
+                moved = store.retire(it["artifact"].id, folder / "artifacts")
+                entry["moved"] = moved.relative_to(folder).as_posix()
+            else:
+                for p in _paths(it):
+                    current = p
+                    rel = p.relative_to(root).as_posix()
+                    if p.is_file():
+                        entry["files"].append({"path": rel, "bytes": p.stat().st_size, "sha256": sha256_of(p)[0]})
+                    _move(p, folder / "files" / rel)              # same volume: a rename, nothing copied
+                    entry["moved"].append(rel)
+            _journal(folder, record)
+    except (OSError, ArtifactError) as exc:
+        shown = current.relative_to(root).as_posix() if current and current.is_relative_to(root) else \
+            (current.name if current else "")
+        problems = _move_back(root, store, folder, record)
+        if problems:
+            record["state"], record["error"] = "incomplete", f"{shown}: {exc}"
+            _journal(folder, record)
+            with db.session() as s:
+                publish(s, "data", "data.cleanup.incomplete", batch, payload={"category": category},
+                        audit={"category": category, "batch": batch, "error": record["error"][:500],
+                               "problems": problems[:50]}, action="cleanup")
+            raise StorageError("incomplete", f"{shown} could not be moved ({exc}) and moving back failed for "
+                               f"{len(problems)} file(s): the recycle batch {batch} holds them; restore it",
+                               {"batch": batch, "path": shown, "problems": problems[:50]}) from exc
+        shutil.rmtree(folder, ignore_errors=True)
+        raise StorageError("in_use", f"{shown} is in use or cannot be moved ({exc}); nothing was moved, try again "
+                           "when it is closed", {"path": shown}) from exc
+    record["state"] = "recycled"
+    _journal(folder, record)
     with db.session() as s:
         publish(s, "data", "data.cleanup", batch, payload={"category": category, **found},
                 audit={"category": category, "batch": batch, **found,
@@ -298,32 +426,39 @@ def _batch(data_dir: Path, batch: str) -> tuple[Path, dict]:
     return folder, json.loads((folder / "RECYCLE.json").read_text(encoding="utf-8"))
 
 
+RESTORABLE = ("recycled", "incomplete", "moving")
+
+
 def restore(root: Path, data_dir: Path, db: Database, store: ArtifactStore, batch: str) -> dict:
-    """Put a recycled batch back where it came from (refused, nothing moved, when any original place is taken)."""
+    """Put a batch back where it came from: every file the batch folder holds (whatever its journal recorded last,
+    so an incomplete or interrupted batch too). Refused, nothing moved, when any original place is taken."""
     folder, rec = _batch(data_dir, batch)
-    if rec.get("state") != "recycled":
+    if rec.get("state") not in RESTORABLE:
         raise StorageError("not_recycled", f"The batch is {rec.get('state')}")
     root = Path(root)
-    taken = []
+    taken, moves, artifacts = [], [], []
     for it in rec["items"]:
         if "artifact" in it:
             a = Artifact.from_dict(it["artifact"])
-            if store.path_of(a).exists():
-                taken.append(it["id"])
-        else:
-            taken += [p for p in it["paths"] if (root / p).exists()]
-    if taken:
-        raise StorageError("taken", "Some original places are occupied again; nothing was restored", {"items": taken})
-    for it in rec["items"]:
-        if "artifact" in it:
-            store.restore(Artifact.from_dict(it["artifact"]), folder / it["moved"])
+            held = folder / "artifacts" / a.relative_path
+            if held.is_file():
+                artifacts.append((a, held))
+                if store.path_of(a).exists():
+                    taken.append(it["id"])
             continue
         for p in it["paths"]:
-            target = root / p
-            target.parent.mkdir(parents=True, exist_ok=True)
-            os.replace(folder / "files" / p, target)
+            if (folder / "files" / p).exists():
+                moves.append(p)
+                if (root / p).exists():
+                    taken.append(p)
+    if taken:
+        raise StorageError("taken", "Some original places are occupied again; nothing was restored", {"items": taken})
+    for a, held in artifacts:
+        store.restore(a, held)
+    for p in moves:
+        _move(folder / "files" / p, root / p)
     rec["state"], rec["restored_utc"] = "restored", _now()
-    (folder / "RECYCLE.json").write_text(json.dumps(rec, indent=1, default=str), encoding="utf-8")
+    _journal(folder, rec)
     with db.session() as s:
         publish(s, "data", "data.recycle.restored", batch, payload={"category": rec["category"]},
                 audit={"batch": batch, "count": len(rec["items"]), "bytes": rec.get("bytes")}, action="restore")

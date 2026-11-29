@@ -130,3 +130,26 @@ def test_the_basemap_is_prepared_only_on_a_confirmed_request_and_never_replaced(
     assert [a["archive"] for a in state["archives"]] == [f"{AREA}.pmtiles"]
     again = c.post("/api/v1/data/basemap", headers=H, json={"area": AREA, "confirm": True})
     assert again.status_code == 409 and again.json()["error"]["code"] == "basemap_exists"
+
+
+def test_malformed_uploads_are_422_never_500(api):
+    """Overlapped entries, a lying CRC or size, a project given as a list, database.json as a list, observations
+    that are not records (archives); GeoJSON properties that are not an object (station import): each is refused
+    with a 422 naming its code, never a server error (Phase 5 review)."""
+    from test_phase5_archive import malformed_archives
+
+    c, root, tmp_path = api
+    for case, body in sorted(malformed_archives().items()):
+        for action in ("inspect", "import"):
+            r = c.post(f"/api/v1/data/archives/{action}", headers=H, files={"file": (f"{case}.bnsproj", body)})
+            assert r.status_code == 422, (case, action, r.text)
+            assert r.json()["error"]["code"].startswith("archive_"), (case, r.text)
+    doc = {"type": "FeatureCollection", "features": [
+        {"type": "Feature", "geometry": {"type": "Point", "coordinates": [44.4, 33.3]}, "properties": [1]}]}
+    r = c.post("/api/v1/data/station-import/preview", headers=H,
+               files={"file": ("s.geojson", json.dumps(doc).encode())},
+               data={"experiment_id": DEMO_EXPERIMENT, "format": "geojson"})
+    assert r.status_code == 200 and r.json()["rows"][0]["code"] == "bad_properties"
+    assert not list((tmp_path / "a" / "studio" / "archives" / "uploads").iterdir())
+    staging = tmp_path / "a" / "studio" / "archives" / "s"
+    assert not staging.exists() or not list(staging.iterdir())

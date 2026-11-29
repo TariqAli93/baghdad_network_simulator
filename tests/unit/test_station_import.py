@@ -105,6 +105,19 @@ def test_geojson_points_and_non_points():
         si.read_points(b'{"type": "Topology"}', "geojson")
 
 
+@pytest.mark.parametrize("props", [[1], "a string", 7, True])
+def test_geojson_properties_that_are_not_an_object_refuse_that_row(props):
+    """properties: [1] (and any other non-object) is a reason on its row, never an exception (Phase 5 review)."""
+    lon, lat = lonlat(-40, -40)
+    doc = {"type": "FeatureCollection", "features": [
+        {"type": "Feature", "geometry": {"type": "Point", "coordinates": [lon, lat]}, "properties": props},
+        {"type": "Feature", "geometry": {"type": "Point", "coordinates": [lon, lat]}, "properties": None},
+        "not a feature"]}
+    pts = si.read_points(json.dumps(doc).encode(), "geojson")
+    assert [(p.name, p.code) for p in pts] == [("feature 1", "bad_properties"), ("feature 2", None),
+                                               ("feature 3", "not_a_point")]
+
+
 def test_kml_placemarks_with_namespaces_and_no_entities():
     lon, lat = lonlat(-40, -40)
     kml = f"""<?xml version="1.0" encoding="UTF-8"?>

@@ -126,3 +126,117 @@ def test_the_guard_refuses_everything_outside_the_cleanable_roots(setup):
     st.guard(root, store, root / "data" / "cache" / "work" / "run-1-abcdef12")
     with pytest.raises(st.StorageError):
         st.candidates(root, None, store, "runs")
+
+
+# ---------------------------------------------------------------- Phase 5 review: references, busy, journal
+KEY_VALIDATION = "1a" + "0" * 62
+KEY_EDGE = "2b" + "1" * 62
+KEY_NESTED = "3c" + "2" * 62
+SPARE_KEY = "fe" + "d" * 62
+
+
+def plant(root, key: str, body: bytes = b"N" * 100) -> None:
+    folder = root / "data" / "cache" / "pathgain" / key[:2]
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / f"{key}.json").write_text("{}", encoding="utf-8")
+    (folder / f"{key}.npz").write_bytes(body)
+
+
+def test_every_manifest_under_runs_and_validation_references_its_keys_at_any_depth(setup):
+    """Validation manifests (jobs as a dict of dicts), antenna-placement edge_jobs (lists in a dict), deeper folders:
+    every 64-hex value of a manifest is a reference."""
+    import json
+
+    root, db, store, data, _x = setup
+    for key in (KEY_VALIDATION, KEY_EDGE, KEY_NESTED):
+        plant(root, key)
+    v = root / "outputs" / "validation" / "tr38901-fixture"
+    v.mkdir(parents=True)
+    (v / "manifest.json").write_text(json.dumps({"jobs": {"UMa": {"bands": {"nr_3500": KEY_VALIDATION}}}}),
+                                     encoding="utf-8")
+    a = root / "outputs" / "runs" / "development" / "antenna_placement-fixture"
+    a.mkdir(parents=True)
+    (a / "manifest.json").write_text(json.dumps({"edge_jobs": {"nr_3500": [KEY_EDGE]}}), encoding="utf-8")
+    deep = root / "outputs" / "validation" / "matlab" / "case-1"
+    deep.mkdir(parents=True)
+    (deep / "manifest.json").write_text(json.dumps([{"x": [[KEY_NESTED]]}]), encoding="utf-8")
+    used = st.referenced_keys(root)
+    assert {KEY_VALIDATION, KEY_EDGE, KEY_NESTED} <= used
+    ids = [c["id"] for c in st.candidates(root, db, store, "pathgain_unreferenced")]
+    assert ids == [FAKE_KEY]
+
+
+@pytest.mark.parametrize("state", ["queued", "running", "cancelling"])
+def test_cache_cleanup_is_refused_while_a_job_is_queued_or_running(setup, state):
+    root, db, store, data, _x = setup
+    with db.session() as s:
+        s.add(m.Job(kind="workspace_run", state=state, request={}, input_hash="0" * 64))
+    offer = st.summary(st.candidates(root, db, store, "pathgain_unreferenced"))
+    with pytest.raises(st.StorageError) as e:
+        st.cleanup(root, data, db, store, "pathgain_unreferenced", offer)
+    assert e.value.code == "busy"
+    assert (root / "data" / "cache" / "pathgain" / "ab" / f"{FAKE_KEY}.npz").exists()
+    assert st.recycle_batches(data) == []
+
+
+def test_cache_cleanup_is_refused_while_a_workspace_run_is_active(setup, monkeypatch):
+    from bns.app import workspace_runs as wr
+
+    root, db, store, data, _x = setup
+    monkeypatch.setattr(wr, "active", lambda r: type("RunState", (), {"folder": root / "x"})())
+    offer = st.summary(st.candidates(root, db, store, "pathgain_unreferenced"))
+    with pytest.raises(st.StorageError) as e:
+        st.cleanup(root, data, db, store, "pathgain_unreferenced", offer)
+    assert e.value.code == "busy" and st.recycle_batches(data) == []
+
+
+@pytest.mark.skipif(os.name != "nt", reason="a file held open blocks a move only on Windows")
+def test_a_file_held_open_rolls_the_cleanup_back(setup):
+    """The second entry's array is open (WinError 32): the first entry, already moved, is moved back; no batch is
+    left; the error names the file."""
+    root, db, store, data, _x = setup
+    plant(root, SPARE_KEY)
+    offer = st.summary(st.candidates(root, db, store, "pathgain_unreferenced"))
+    assert offer["count"] == 2
+    held = root / "data" / "cache" / "pathgain" / SPARE_KEY[:2] / f"{SPARE_KEY}.npz"
+    with open(held, "rb"):
+        with pytest.raises(st.StorageError) as e:
+            st.cleanup(root, data, db, store, "pathgain_unreferenced", offer)
+    assert e.value.code == "in_use" and SPARE_KEY in e.value.details["path"]
+    for key in (FAKE_KEY, SPARE_KEY):
+        assert (root / "data" / "cache" / "pathgain" / key[:2] / f"{key}.npz").is_file()
+        assert (root / "data" / "cache" / "pathgain" / key[:2] / f"{key}.json").is_file()
+    assert st.recycle_batches(data) == []
+
+
+def test_the_journal_comes_first_and_a_failed_rollback_leaves_a_restorable_batch(setup, monkeypatch):
+    """RECYCLE.json is written before anything moves and after every item; when moving back fails too, the batch
+    stays visible ("incomplete") and restore puts every moved file back."""
+    import json
+
+    root, db, store, data, _x = setup
+    plant(root, SPARE_KEY)
+    offer = st.summary(st.candidates(root, db, store, "pathgain_unreferenced"))
+    real, calls, seen = st._move, {"n": 0}, []
+
+    def flaky(src, dst):
+        calls["n"] += 1
+        journal = list((data / "recycle").glob("*/RECYCLE.json"))
+        seen.append(json.loads(journal[0].read_text(encoding="utf-8"))["state"] if journal else None)
+        if calls["n"] >= 3:                         # the second entry's first file, then every move back
+            raise PermissionError(32, "The process cannot access the file (fixture)", str(src))
+        return real(src, dst)
+    monkeypatch.setattr(st, "_move", flaky)
+    with pytest.raises(st.StorageError) as e:
+        st.cleanup(root, data, db, store, "pathgain_unreferenced", offer)
+    assert e.value.code == "incomplete" and seen[0] == "moving"          # the journal existed before the first move
+    monkeypatch.setattr(st, "_move", real)
+    batch = e.value.details["batch"]
+    listed = {b["batch"]: b for b in st.recycle_batches(data)}
+    assert listed[batch]["state"] == "incomplete"
+    rec = json.loads((data / "recycle" / batch / "RECYCLE.json").read_text(encoding="utf-8"))
+    assert [i["moved"] for i in rec["items"]] == [[f"data/cache/pathgain/ab/{FAKE_KEY}.json",
+                                                   f"data/cache/pathgain/ab/{FAKE_KEY}.npz"], []]
+    st.restore(root, data, db, store, batch)
+    for key in (FAKE_KEY, SPARE_KEY):
+        assert (root / "data" / "cache" / "pathgain" / key[:2] / f"{key}.npz").is_file()

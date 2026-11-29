@@ -51,7 +51,9 @@
     "states": {
       "recycled": "in the recycle folder",
       "restored": "restored",
-      "emptied": "deleted"
+      "emptied": "deleted",
+      "moving": "interrupted while moving (restore it)",
+      "incomplete": "partly moved back (restore it)"
     },
     "integrity": "Artifact integrity",
     "verify": "Verify every artifact",
@@ -121,6 +123,7 @@
       "not_a_number": "a value is not a number",
       "out_of_range": "not a valid position",
       "not_a_point": "not a point",
+      "bad_properties": "its properties are not an object",
       "bad_height": "height_m must be positive",
       "duplicate": "a station already stands there"
     },

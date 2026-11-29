@@ -6,7 +6,7 @@
 Nothing here decides where a station may stand: every point goes through ws.place, so a point on a roof becomes the
 roof's rooftop station (antenna = roof + mast), a monument is refused, and open ground needs an antenna height
 (hypothetical station). Refused rows keep the core's reason code (outside, monument, rooftop_only, height_needed) or
-the reader's (missing_coordinates, not_a_number, out_of_range, not_a_point, bad_height, duplicate).
+the reader's (missing_coordinates, not_a_number, out_of_range, not_a_point, bad_properties, bad_height, duplicate).
 
 CSV (documented format, UTF-8, a byte-order mark allowed, comma or semicolon separated, lines starting with # are
 comments, a header row naming the columns, case-insensitive):
@@ -155,6 +155,10 @@ def _geojson(raw: bytes) -> list[ImportPoint]:
     out = []
     for n, f in enumerate(features, start=1):
         props = (f.get("properties") or {}) if isinstance(f, dict) else {}
+        if not isinstance(props, dict):                      # properties: [1], "x", 7: a reason on the row
+            out.append(ImportPoint(n, f"feature {n}", code="bad_properties",
+                                   message="a feature's properties must be an object"))
+            continue
         name = str(props.get("name") or f"feature {n}")[:120]
         geom = f.get("geometry") if isinstance(f, dict) else None
         if not isinstance(geom, dict) or geom.get("type") != "Point":

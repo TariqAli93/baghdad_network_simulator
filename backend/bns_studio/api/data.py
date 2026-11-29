@@ -21,8 +21,10 @@ Nothing scientific is computed here; every rule is in bns or the services (archi
 from __future__ import annotations
 
 import json
+import logging
 import re
 import threading
+import time
 from dataclasses import asdict
 from pathlib import Path
 from typing import Annotated, Any, Literal
@@ -42,6 +44,7 @@ from bns_studio.services import archive as ar
 from bns_studio.services import storage as st
 
 router = APIRouter(prefix="/api/v1/data", tags=["data"])
+log = logging.getLogger("bns_studio.data")
 Category = Literal["work_folders", "exports", "pathgain_unreferenced"]
 
 
@@ -54,8 +57,8 @@ def _db(request: Request):
 
 
 def _storage_error(exc: st.StorageError) -> ApiError:
-    status = {"confirmation_mismatch": 409, "taken": 409, "not_recycled": 409, "not_found": 404,
-              "unknown_category": 404, "not_cleanable": 422}.get(exc.code, 422)
+    status = {"confirmation_mismatch": 409, "taken": 409, "not_recycled": 409, "busy": 409, "in_use": 409,
+              "incomplete": 409, "not_found": 404, "unknown_category": 404, "not_cleanable": 422}.get(exc.code, 422)
     return ApiError(status, exc.code, str(exc), exc.details)
 
 
@@ -191,17 +194,49 @@ class Integrity(BaseModel):
     ok: int
     damaged: list[dict[str, Any]]
     missing: list[str]
-    start_up: dict[str, Any] | None = Field(description="the start-up check (reconcile with checksums)")
+    start_up: dict[str, Any] | None = Field(description="the start-up check (reconcile: sizes, no hashing)")
+    background: dict[str, Any] | None = Field(None, description="the check that hashes every artifact after start-up "
+                                                                "(state, checked, ok, checksum_failed, missing, "
+                                                                "seconds)")
 
 
 @router.post("/integrity", response_model=Integrity)
 async def verify_artifacts(request: Request) -> Integrity:
-    """Hash every artifact against its recorded SHA-256 (on demand; the server also does it at start). Damaged or
-    missing files are reported, never deleted."""
+    """Hash every artifact against its recorded SHA-256 (on demand; the server also does it in the background after
+    start-up). Damaged or missing files are reported, never deleted."""
     r = await run_in_threadpool(store(request.app).verify)
     start = getattr(request.app.state, "artifacts_reconcile", None)
+    background = getattr(request.app.state, "artifacts_verify", None)
     return Integrity(checked_at=r.checked_at, checked=r.checked, ok=len(r.ok), damaged=r.damaged, missing=r.missing,
-                     start_up=asdict(start) if start else None)
+                     start_up=asdict(start) if start else None, background=dict(background) if background else None)
+
+
+def _verify_after_start(app) -> None:
+    """Every artifact's SHA-256, hashed in a background thread once the server serves (the start-up reconcile reads
+    sizes only, so a large store never delays the start); damaged files are named in a warning (checksum_failed)."""
+    state: dict[str, Any] = {"state": "running", "started_utc": ar._now()}
+    app.state.artifacts_verify = state
+
+    def work():
+        t0 = time.perf_counter()
+        try:
+            r = store(app).verify()
+            state.update(state="completed", checked=r.checked, ok=len(r.ok), checksum_failed=[d["id"] for d in
+                                                                                             r.damaged],
+                         missing=r.missing, finished_utc=ar._now(), seconds=round(time.perf_counter() - t0, 3))
+            if r.damaged or r.missing:
+                log.warning("artifacts: background check after start-up: %d checked, checksum_failed %d (%s), "
+                            "missing %d (%s)", r.checked, len(r.damaged),
+                            ", ".join(d["id"] for d in r.damaged[:20]), len(r.missing), ", ".join(r.missing[:20]))
+        except Exception as exc:                       # noqa: BLE001 - reported, never stops the server
+            state.update(state="failed", error=f"{type(exc).__name__}: {exc}"[:500], finished_utc=ar._now())
+            log.exception("artifacts: background check after start-up failed")
+
+    threading.Thread(target=work, name="artifact-verify", daemon=True).start()
+
+
+def install(app) -> None:
+    app.state.on_start.append(_verify_after_start)
 
 
 # ---------------------------------------------------------------- backups
@@ -222,8 +257,8 @@ class BackupCheck(BaseModel):
 
 
 RESTORE_NOTE = ("Restore with the studio stopped: uv run python -m bns_studio.backup restore <name>. It refuses "
-                "while a "
-                "server uses the database and keeps whatever it replaces in backups/pre-restore-<UTC>/.")
+                "while a studio server, an import, a job or any other Python process uses the database, and keeps "
+                "whatever it replaces in backups/pre-restore-<UTC>/ with its journal RESTORE.json.")
 
 
 class Backups(BaseModel):
@@ -300,8 +335,8 @@ async def export_archive(body: ExportIn, request: Request) -> ArchiveExport:
 
 
 def _archive_error(exc: ar.ArchiveError) -> ApiError:
-    status = {"conflicts": 409, "busy": 409, "too_large": 413, "area_not_configured": 409,
-              "area_differs": 409}.get(exc.code, 422)
+    status = {"conflicts": 409, "busy": 409, "too_large": 413, "area_not_configured": 409, "area_differs": 409,
+              "no_space": 507, "import_failed": 500}.get(exc.code, 422)
     return ApiError(status, f"archive_{exc.code}", str(exc), exc.details)
 
 
@@ -337,13 +372,13 @@ class ArchivePlan(BaseModel):
 
 @router.post("/archives/inspect", response_model=ArchivePlan)
 async def inspect_archive(request: Request, file: Annotated[UploadFile, File()]) -> ArchivePlan:
-    """Validate an archive (every security check) and plan its import; nothing is written."""
+    """Validate an archive (every security and content check, in a staging tree that is removed) and plan its
+    import; nothing is written into the project or the database."""
     path = await _upload(request, file)
     try:
         def work():
-            a = ar.validate_archive(path)
-            plan = ar.plan_import(root(request), _db(request), a)
-            return a, plan
+            with ar.staged_archive(root(request), path, _data_dir(request)) as (a, contents):
+                return a, ar.plan_import(root(request), _db(request), a, contents)
         a, plan = await run_in_threadpool(work)
     except ar.ArchiveError as exc:
         raise _archive_error(exc) from exc
@@ -352,7 +387,7 @@ async def inspect_archive(request: Request, file: Annotated[UploadFile, File()])
     r = a.record
     return ArchivePlan(sha256=a.sha256, bytes=a.bytes, area=r["project"]["area"], created_utc=r.get("created_utc"),
                        commit=r.get("commit"), runs=r.get("runs") or [], experiments=r.get("experiments") or [],
-                       write=len(plan.write) + sum(len(v) for v in plan.run_folders.values()), skip=len(plan.skip),
+                       write=plan.files, skip=len(plan.skip),
                        conflicts=plan.conflicts, observations_new=len(plan.observations),
                        excluded=r.get("excluded") or [])
 
@@ -400,7 +435,8 @@ class StationImportRow(BaseModel):
     name: str
     code: str | None = Field(description="why the row is refused: the core's placement codes (outside, monument, "
                                          "rooftop_only, height_needed) or the reader's (missing_coordinates, "
-                                         "not_a_number, out_of_range, not_a_point, bad_height, duplicate)")
+                                         "not_a_number, out_of_range, not_a_point, bad_properties, bad_height, "
+                                         "duplicate)")
     message: str
     values: dict[str, Any]
     station: dict[str, Any] | None
@@ -500,6 +536,9 @@ class BasemapState(BaseModel):
                  "OpenStreetMap data, ODbL); the studio never contacts the internet otherwise.")
 
 
+_BASEMAP = threading.Lock()
+
+
 def _tiles(request: Request) -> Path:
     return Path(request.app.state.settings.tiles_dir)
 
@@ -518,14 +557,15 @@ def prepare_basemap(body: BasemapIn, request: Request) -> BasemapState:
         raise ApiError(422, "confirmation_needed", "Confirm the download of map tiles from the internet")
     checked(body.area, AREA_ID, "study area")
     study_area(root(request), body.area)
-    current = getattr(request.app.state, "basemap", None) or {}
-    if current.get("state") == "running":
-        raise ApiError(409, "basemap_running", "A basemap is being prepared", {"area": current.get("area")})
     out = _tiles(request) / f"{body.area}.pmtiles"
-    if out.exists():
-        raise ApiError(409, "basemap_exists", f"{out.name} exists; it is never replaced", {"archive": out.name})
-    state = {"state": "running", "area": body.area, "started_utc": ar._now(), "archive": out.name}
-    request.app.state.basemap = state
+    with _BASEMAP:                                     # the check and the start are one step (one at a time)
+        current = getattr(request.app.state, "basemap", None) or {}
+        if current.get("state") == "running":
+            raise ApiError(409, "basemap_running", "A basemap is being prepared", {"area": current.get("area")})
+        if out.exists():
+            raise ApiError(409, "basemap_exists", f"{out.name} exists; it is never replaced", {"archive": out.name})
+        state = {"state": "running", "area": body.area, "started_utc": ar._now(), "archive": out.name}
+        request.app.state.basemap = state
     base, db = root(request), _db(request)
 
     def work():

@@ -65,6 +65,122 @@ def test_image_types_are_recognised_by_their_bytes_and_metadata_is_stripped():
             sa.photo_type(bad)
 
 
+def plain_jpeg(progressive: bool = False, colour=(10, 90, 200)) -> bytes:
+    im = Image.new("RGB", (16, 16), colour)
+    out = io.BytesIO()
+    im.save(out, "JPEG", progressive=progressive, quality=90)
+    return out.getvalue()
+
+
+def app1(payload: bytes) -> bytes:
+    return b"\xff\xe1" + struct.pack(">H", len(payload) + 2) + payload
+
+
+def png_chunk(kind: bytes, data: bytes) -> bytes:
+    return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+
+
+def no_gps(clean: bytes) -> None:
+    """Nothing of the Exif segment (its GPS IFD and the fixture strings) is left, and Pillow sees no Exif."""
+    assert b"Exif\x00\x00" not in clean and b"FixtureCam" not in clean and b"FixtureGPS" not in clean
+    with Image.open(io.BytesIO(clean)) as im:
+        assert not im.getexif() and not im.getexif().get_ifd(0x8825)
+
+
+def jpeg_segments(raw: bytes) -> list[int]:
+    """The marker of every segment before the first scan (and the scan's own)."""
+    out, i = [], 2
+    while i < len(raw) and raw[i] == 0xFF:
+        marker = raw[i + 1]
+        out.append(marker)
+        if marker == 0xDA:
+            break
+        i += 2 + int.from_bytes(raw[i + 2:i + 4], "big")
+    return out
+
+
+def gps_exif() -> bytes:
+    exif = Image.Exif()
+    exif[0x8825] = {1: "N", 2: (33.0, 19.0, 41.0), 3: "E", 4: (44.0, 24.0, 30.0), 27: b"ASCII\x00\x00\x00FixtureGPS"}
+    exif[0x010F] = "FixtureCam"
+    return exif.tobytes()                                               # b"Exif\0\0" + TIFF (Pillow 13)
+
+
+def test_a_second_frame_after_the_primary_image_is_dropped_with_its_gps():
+    """An MPO (a second JPEG after the first one's EOI) keeps nothing of the second frame."""
+    first = plain_jpeg()
+    second = jpeg_with_exif()
+    clean = sa.strip_metadata(first + second, "image/jpeg")
+    assert clean.endswith(b"\xff\xd9") and clean.count(b"\xff\xd8") == 1
+    no_gps(clean)
+    with Image.open(io.BytesIO(first)) as a, Image.open(io.BytesIO(clean)) as b:
+        assert a.tobytes() == b.tobytes()
+
+
+def test_data_after_the_end_of_image_is_dropped():
+    raw = plain_jpeg() + b"<html><script>alert('fixture')</script></html>"
+    clean = sa.strip_metadata(raw, "image/jpeg")
+    assert b"<html" not in clean and b"script" not in clean and clean.endswith(b"\xff\xd9")
+
+
+def test_app_segments_are_dropped_everywhere_also_between_and_after_scans():
+    """APP1 (Exif with GPS) after the first scan of a progressive JPEG and before its EOI is dropped, as is every
+    APPn and comment before the first scan (only the frame, tables and scans are kept)."""
+    raw = plain_jpeg(progressive=True)
+    assert raw.count(b"\xff\xda") > 1                                   # several scans
+    second_scan = raw.index(b"\xff\xda", raw.index(b"\xff\xda") + 2)
+    before_tables = raw.rfind(b"\xff\xc4", 0, second_scan)              # the tables before the second scan
+    at = before_tables if before_tables > raw.index(b"\xff\xda") else second_scan
+    crafted = raw[:at] + app1(gps_exif()) + raw[at:-2] + app1(gps_exif()) + b"\xff\xfe\x00\x0cFixtureCam" + \
+        raw[-2:]
+    with Image.open(io.BytesIO(crafted)) as im:
+        im.load()                                                       # still a valid image
+    clean = sa.strip_metadata(crafted, "image/jpeg")
+    no_gps(clean)
+    assert all(not 0xE0 <= m <= 0xEF and m != 0xFE for m in jpeg_segments(clean))
+    with Image.open(io.BytesIO(raw)) as a, Image.open(io.BytesIO(clean)) as b:
+        assert a.tobytes() == b.tobytes()
+    with_exif = sa.strip_metadata(jpeg_with_exif(), "image/jpeg")
+    assert jpeg_segments(with_exif)[0] not in range(0xE0, 0xF0)        # no JFIF / Exif APPn either
+    no_gps(with_exif)
+
+
+def test_png_keeps_only_the_whitelisted_chunks():
+    """Private (zxIf) and C2PA (caBX) chunks, text and trailing bytes after IEND are dropped; the chunks a decoder
+    needs (IHDR, PLTE, IDAT, IEND) and the colour/transparency/physical chunks are kept."""
+    im = Image.new("RGB", (4, 4), (0, 120, 0))
+    out = io.BytesIO()
+    im.save(out, "PNG", dpi=(72, 72))
+    raw = out.getvalue()
+    head = raw[:33]
+    crafted = (head + png_chunk(b"zxIf", b"FixtureGPS 33.3280N 44.4083E") + png_chunk(b"caBX", b"c2pa FixtureCam")
+               + png_chunk(b"gAMA", struct.pack(">I", 45455)) + raw[33:] + b"FixtureGPS trailing")
+    with Image.open(io.BytesIO(crafted)) as check:
+        check.load()
+    clean = sa.strip_metadata(crafted, "image/png")
+    assert b"zxIf" not in clean and b"caBX" not in clean and b"Fixture" not in clean
+    assert clean.endswith(png_chunk(b"IEND", b""))
+    kinds = []
+    i = 8
+    while i < len(clean):
+        n = int.from_bytes(clean[i:i + 4], "big")
+        kinds.append(clean[i + 4:i + 8])
+        i += 12 + n
+    assert set(kinds) <= set(sa.PNG_KEEP) and {b"IHDR", b"IDAT", b"IEND", b"gAMA", b"pHYs"} <= set(kinds)
+    with Image.open(io.BytesIO(raw)) as a, Image.open(io.BytesIO(clean)) as b:
+        assert a.tobytes() == b.tobytes()
+
+
+def test_unreadable_structures_are_refused():
+    for bad in (b"\xff\xd8\xff\xe0\x00\x10JFIF",                      # truncated segment, no scan
+                b"\xff\xd8\xff\xd9",                                   # no scan before the end
+                plain_jpeg()[:-200]):                                  # no end of image
+        with pytest.raises(sa.ApiError):
+            sa.strip_metadata(bad, "image/jpeg")
+    with pytest.raises(sa.ApiError):
+        sa.strip_metadata(b"\x89PNG\r\n\x1a\n" + png_chunk(b"IDAT", b"x"), "image/png")       # IHDR must be first
+
+
 @pytest.fixture
 def client(tmp_path, monkeypatch):
     monkeypatch.delenv("BNS_EXPERIMENTS_DIR", raising=False)
