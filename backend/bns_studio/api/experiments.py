@@ -38,7 +38,6 @@ from bns_studio.api.common import (
     not_found,
     read_json,
     root,
-    signature,
     stamp,
     study_area,
     to_wgs84,
@@ -147,9 +146,10 @@ def list_experiments(request: Request) -> list[ExperimentSummary]:
 
 
 def _classify(base: Path, e: xp.Experiment, path: Path):
-    """(classification or None, note, seconds), cached by the experiment file and the configuration files."""
-    key = (str(base), stamp(path), signature((base / "configs").glob("*.yaml")),
-           signature((base / "data" / "scenes" / e.area / e.variant).glob("*.json")))
+    """(classification or None, note, seconds), cached by everything it reads: the experiment file, the configuration
+    files (with the convergence records), the scene and the MATLAB evidence (the validation class; review m8)."""
+    key = (str(base), stamp(path), dz.configs_signature(base),
+           dz.scene_signature(base / "data" / "scenes" / e.area / e.variant), dz.validation_signature(base))
 
     def compute():
         stations = xp.stations(e)

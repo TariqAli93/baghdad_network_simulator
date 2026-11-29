@@ -52,7 +52,9 @@ mounted. The start-up CPU profile showed 203 ms self time in "echarts.js". The "
 Change: `frontend/build/chunks.ts` (unit-tested) and `vite.config.ts` use rolldown's `output.codeSplitting.groups`
 matched by whole package name: `vue` (vue, @vue/*) at the highest priority so no library group can capture it,
 `maplibre`, `terra-draw` (both packages), `echarts` (echarts, zrender, vue-echarts), `vuetify` (vuetify, @vuetify/*, and
-vite-plugin-vuetify's virtual style modules, so the CSS files are byte-identical to before).
+vite-plugin-vuetify's virtual style modules, so the CSS is unchanged in effect: `vuetify` and `index` CSS keep their
+hashed names; nine page CSS files have new hashes at equal sizes, identical once the Vue `data-v-…` scoped ids are
+normalised (Phase 6 review m7).
 
 | | Before | After |
 |---|---|---|
@@ -83,7 +85,7 @@ Change: `StudioMap.vue` hands MapLibre `toRaw(props.buildings)` (the map only re
 |---|---|---|
 | `sendAsync` in the start-up profile | 134.6 ms | 11.9 ms |
 | Cold: long tasks FCP → map idle, blocking time | 2, 147 ms | 1, 75 ms |
-| Warm: long tasks, blocking time, map idle | 2, 166 ms, 655 ms | 1, 84 ms, 557 ms |
+| Warm: long tasks, blocking time | 2, 166 ms | 1, 84 ms |
 | JS heap after the Studio settled | 22.5 MB | 20.2 MB |
 
 The remaining long task (median 119–125 ms) is the first render of the Studio screen: Vue component effects ≈ 90 ms,
@@ -151,12 +153,13 @@ the run was applied before an experiment had been chosen, and loading that exper
 `pendingRunReady` (`features/studio/data.ts`, unit-tested) makes the run wait until the experiment being opened has
 loaded. Projects › View was not affected (it sets the experiment first).
 
-Kept: the generated client (not regenerated), the Phase 1 visual design (CSS output byte-identical), RTL and Arabic.
+Kept: the generated client (not regenerated), the Phase 1 visual design (CSS unchanged in effect, review m7), RTL
+and Arabic.
 
 ## Checks (2026-11-29, final source)
 
 - `pnpm typecheck`, `pnpm lint`: clean. `pnpm test`: 192 passed (35 files; 176 at Phase 5, +16 new).
-- `pnpm build --outDir <scratch>`: ok, no warning (into a scratch folder, so the user's studio on 8600 kept serving its
+- `pnpm build --outDir <scratch>`: ok, no warning (rolldown prints a `[PLUGIN_TIMINGS]` notice; into a scratch folder, so the user's studio on 8600 kept serving its
   own `frontend/dist`; a plain `pnpm build` writes the same output there).
 - Playwright (`BNS_EXPERIMENTS_DIR=<temporary> BNS_STUDIO_URL=http://127.0.0.1:8681`, final build): 64 passed, 10 skipped
   (the nine temporary-root specs and the opt-in real-run gate), 4.1 min. Temporary-root specs on their own servers with
@@ -175,3 +178,26 @@ Kept: the generated client (not regenerated), the Phase 1 visual design (CSS out
 - Analysis A/B maps, Planning re-evaluation maps and the Study Area drawing tools were not timed separately: they use
   the same grid path (binary, worker, StudioMap) measured above.
 - The measurement marks remain in the code, inert unless the suite enables them.
+
+## Independent review (2026-11-29) and fixes
+
+A read-only review of `8d256ce..0c0c1a1` found no critical or major frontend finding; the minor ones:
+
+- **m1 — a map-idle gain the series notes rule out (corrected).** The warm map idle 655 → 557 ms came from the
+  `after` series (13.7 % CPU load vs 6.6 %), whose map-stage medians are not compared (series notes); the same series'
+  cold map idle was 903.6 vs 860.1 ms. Neither is claimed; the table above keeps the long tasks and blocking time.
+- **m2 — profile-derived numbers without raw data.** `cpu_profile_cold` is empty in the record: the 203 ms ECharts self
+  time, `sendAsync` 134.6 → 11.9 ms, the ≈ 45 ms in proxy traps and the 90/50/38 ms first-render split were read from
+  the `.cpuprofile` files of the measuring run (kept in the engineer's scratch folder, not in the repository). They
+  are stated as profile readings; the long-task and blocking-time medians beside them are in the record.
+- **m4 — `toRaw` is shallow.** The gain is the Studio's and Analysis A/B's (the query's own collection); Study Area and
+  Planning build their collection from the reactive data, so its coordinate arrays stay proxies there. Not a
+  regression, not measured as a bottleneck on those screens; the unit test's description now says so.
+- **m5 — a run link could wait forever (fixed).** With the experiment list (or the experiment being opened) failing
+  to load, `/studio?run=…` never showed the run. `pendingRunReady` now shows it at once when what it waits for failed
+  (`failed`; unit test failed before the fix).
+- **m7 — "CSS byte-identical" (corrected above).**
+
+Verified by the review: the chunk build reproduces the recorded file names, has no static import cycles and loads
+ECharts only from the `Chart` chunk; none of the 50 removed texts is used literally or through a dynamic key; nothing
+depended on the "TypeError:" prefix; the perf marks are inert; every spot-checked number matches the record.

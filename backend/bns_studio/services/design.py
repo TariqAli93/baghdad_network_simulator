@@ -226,6 +226,23 @@ def overrides(root: Path, e: xp.Experiment, configs: tuple | None = None) -> dic
     return dict(_OVERRIDES.get(key, lambda: xp.overrides(root, e)))
 
 
+def scene_signature(scene: Path) -> tuple:
+    """Stamps of what a scene's context and fingerprint read: its *.json and *.geojson files, scene.xml and every
+    mesh (bns.simulation.cache.scene_fingerprint hashes scene.xml and meshes/*.ply; Phase 6 review m8)."""
+    scene = Path(scene)
+    return signature([*scene.glob("*.json"), *scene.glob("*.geojson"), scene / "scene.xml",
+                      *(scene / "meshes").glob("*.ply")])
+
+
+def validation_signature(root: Path) -> tuple:
+    """Stamps of the MATLAB evidence a validation class reads (bns.analysis.readiness.matlab_evidence: every
+    comparison.json and its case.json under validation/ and outputs/validation/); the convergence records are in
+    configs/simulation.yaml (configs_signature)."""
+    root = Path(root)
+    return signature([f for base in ("validation", "outputs/validation") for name in ("comparison.json", "case.json")
+                      for f in (root / base).glob(f"**/{name}")])
+
+
 def manifests(root: Path) -> tuple:
     """Stamps of the run manifests bns.app.experiments.runs_of reads (outputs/runs/*/*/manifest.json)."""
     return signature((Path(root) / "outputs" / "runs").glob("*/*/manifest.json"))
@@ -252,8 +269,7 @@ def context(root: Path, e: xp.Experiment) -> ws.Context:
     scene = root / "data" / "scenes" / e.area / e.variant
     configs = configs_signature(root)
     key = (str(root), e.area, e.variant, xp.base_profile(e), e.backend,
-           json.dumps(overrides(root, e, configs), sort_keys=True), configs,
-           signature([*scene.glob("*.json"), scene / "scene.xml"]))
+           json.dumps(overrides(root, e, configs), sort_keys=True), configs, scene_signature(scene))
     return _CONTEXTS.get(key, lambda: xp.context(root, e))
 
 

@@ -59,15 +59,19 @@ def _no_server(monkeypatch) -> list:
     return started
 
 
-def test_a_free_port_starts_without_probing_it(monkeypatch, tmp_path):
+def test_a_free_port_starts_without_the_slow_probes(monkeypatch, tmp_path):
+    """A free port gets one short connection attempt (0.25 s), never the probes a closed port answers after ~2 s."""
     started = _no_server(monkeypatch)
     monkeypatch.setenv("BNS_STUDIO_DATA", str(tmp_path / "studio"))
 
     def refuse(_port):
-        raise AssertionError("a free port must not be probed with a connection")
+        raise AssertionError("a free port must not get the slow probes")
     monkeypatch.setattr(launcher, "_studio_running", refuse)
     monkeypatch.setattr(launcher, "_port_free", refuse)
     port = free_port()
+    t0 = time.perf_counter()
+    assert launcher._port_available(port) is True
+    assert time.perf_counter() - t0 < 1.0
     assert launcher.main(["--port", str(port), "--no-browser"]) == 0
     assert started and started[0]["port"] == port
 
@@ -78,6 +82,35 @@ def test_a_port_held_by_another_program_is_refused(monkeypatch, listener, tmp_pa
     monkeypatch.setattr(launcher, "_studio_running", lambda port: False)
     assert launcher.main(["--port", str(listener), "--no-browser"]) == 2
     assert not started
+
+
+def _wildcard_listener(family: int, host: str, dual_stack: bool = False) -> socket.socket:
+    s = socket.socket(family, socket.SOCK_STREAM)
+    if dual_stack:
+        s.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 0)
+    s.bind((host, 0))
+    s.listen()
+    return s
+
+
+@pytest.mark.parametrize("family,host,dual_stack", [
+    (socket.AF_INET, "0.0.0.0", False),
+    pytest.param(socket.AF_INET6, "::", True, marks=pytest.mark.skipif(not socket.has_dualstack_ipv6(),
+                                                                       reason="no dual-stack IPv6 on this computer")),
+])
+def test_a_port_held_on_every_interface_by_another_program_is_refused(monkeypatch, tmp_path, family, host, dual_stack):
+    """Phase 6 review M1: on Windows a bind to 127.0.0.1 succeeds beside a program listening on 0.0.0.0 or a
+    dual-stack [::], and the studio would then take over that program's loopback traffic. The launcher refuses."""
+    s = _wildcard_listener(family, host, dual_stack)
+    try:
+        port = s.getsockname()[1]
+        started = _no_server(monkeypatch)
+        monkeypatch.setenv("BNS_STUDIO_DATA", str(tmp_path / "studio"))
+        monkeypatch.setattr(launcher, "_studio_running", lambda p: False)
+        assert launcher.main(["--port", str(port), "--no-browser"]) == 2
+        assert not started
+    finally:
+        s.close()
 
 
 def test_a_running_studio_is_opened_instead_of_a_second_server(monkeypatch, listener, tmp_path):

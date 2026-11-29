@@ -71,9 +71,10 @@ watch(
   { immediate: true },
 )
 watch(
-  [pendingRun, () => studio.saved?.config.experiment_id ?? null, () => d.experiments.data.value] as const,
-  ([run, loaded, list]) => {
-    if (!run || !pendingRunReady({ experimentId: studio.experimentId, loaded, listed: list?.length })) return
+  [pendingRun, () => studio.saved?.config.experiment_id ?? null, () => d.experiments.data.value,
+    () => (studio.experimentId ? d.experiment.isError.value : d.experiments.isError.value)] as const,
+  ([run, loaded, list, failed]) => {
+    if (!run || !pendingRunReady({ experimentId: studio.experimentId, loaded, listed: list?.length, failed })) return
     studio.runId = run
     studio.view = 'run'
     pendingRun.value = null

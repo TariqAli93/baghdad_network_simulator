@@ -189,6 +189,15 @@ describe('a saved run asked for by the address (/studio?run=…)', () => {
     // no experiment at all: nothing will be loaded, show the run at once
     expect(pendingRunReady({ experimentId: null, loaded: null, listed: 0 })).toBe(true)
   })
+
+  it('shows the run at once when what it waits for failed to load (Phase 6 review m5)', () => {
+    // the experiment list failed: no experiment will be chosen from it
+    expect(pendingRunReady({ experimentId: null, loaded: null, listed: undefined, failed: true })).toBe(true)
+    // the experiment being opened failed to load: its design will not replace the run
+    expect(pendingRunReady({ experimentId: 'exp-1', loaded: null, listed: 3, failed: true })).toBe(true)
+    // not failed: still waiting
+    expect(pendingRunReady({ experimentId: 'exp-1', loaded: null, listed: 3, failed: false })).toBe(false)
+  })
 })
 
 describe('saved versions, drafts and conflicts', () => {

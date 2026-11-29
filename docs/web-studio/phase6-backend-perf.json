@@ -8256,6 +8256,472 @@
     "section_seconds": 4.3
    },
    "finished_utc": "2026-11-29T08:11:17+00:00"
+  },
+  "after-review": {
+   "machine": {
+    "platform": "Windows-11-10.0.26300-SP0",
+    "processor": "Intel64 Family 6 Model 191 Stepping 2, GenuineIntel",
+    "cpu": "Intel(R) Core(TM) i5-14400F",
+    "logical_cpus": 16,
+    "physical_cpus": 10,
+    "ram_gb": 31.8,
+    "python": "3.13.9",
+    "gpu": "NVIDIA GeForce RTX 3060, 610.88, 12288 MiB",
+    "power_plan": {
+     "guid": "c6b414d3-6b92-45ab-890e-298ac15b7a7e",
+     "name": "Ultimate Performance",
+     "power_saver": false
+    },
+    "commit": "0c0c1a1",
+    "uncommitted_backend_files": [
+     "ackend/bns_studio/__main__.py",
+     "backend/bns_studio/api/experiments.py",
+     "backend/bns_studio/services/design.py",
+     "backend/tests/test_launcher.py",
+     "backend/tests/test_phase6_lookups.py"
+    ],
+    "backend_code": "D:\\dev_projects\\baghdad_network_simulator\\backend\\bns_studio",
+    "backend_code_note": "the bns_studio package the measured processes import (PYTHONPATH may name an export of a commit: the before run measures the code of HEAD)"
+   },
+   "started_utc": "2026-11-29T09:18:42+00:00",
+   "power_throttling_disabled": {
+    "tool_process": true,
+    "measured_servers_and_step_processes": true,
+    "uv_run_python_m_bns_studio": false,
+    "why": "two runs of the same code two hours apart differed by about 2x (Windows EcoQoS can confine a background process to efficiency cores, docs/benchmarks.md section 11); the harness opts its own processes out, as bns.runtime does for engine workers; the end-to-end start-up is the product as is"
+   },
+   "real_data_copy": {
+    "made_utc": "2026-11-29T09:19:05+00:00",
+    "paths": [
+     "configs",
+     "docs/references.md",
+     "scripts/run_workspace.py",
+     "outputs/runs",
+     "outputs/experiments",
+     "outputs/validation",
+     "outputs/app_runs/workspace",
+     "outputs/datasets",
+     "outputs/roadmap",
+     "outputs/atmosphere",
+     "data/scenes",
+     "data/raw",
+     "data/cache/pathgain",
+     "data/cache/drjit",
+     "data/cache/work",
+     "data/tiles"
+    ],
+    "files": 5987,
+    "mib": 165.3,
+    "copy_seconds": 3.2,
+    "import_seconds": 17.7,
+    "import_state": "completed",
+    "runs": 49,
+    "experiments": 7,
+    "pathgain_entries": 2170,
+    "workspace_run_folders": 37
+   },
+   "startup": {
+    "lock_waited_s": 0.0,
+    "load": {
+     "cpu_percent_2s": 4.2,
+     "at": "2026-11-29T09:19:07+00:00",
+     "user_studio_on_8600": true
+    },
+    "uv_run_python_pass": {
+     "n": 5,
+     "median_ms": 111.0,
+     "p95_ms": 122.81,
+     "min_ms": 94.28,
+     "max_ms": 122.81
+    },
+    "python_import_bns_studio_main": {
+     "n": 5,
+     "median_ms": 2342.1,
+     "p95_ms": 2970.44,
+     "min_ms": 2181.61,
+     "max_ms": 2970.44
+    },
+    "first_run": [
+     {
+      "listening_s": 2.396,
+      "first_200_s": 2.689,
+      "first_health_request_ms": 293.8,
+      "second_health_request_ms": 142.4,
+      "status": [
+       200,
+       200
+      ],
+      "own_server": true,
+      "stop_seconds": 0.18,
+      "killed": 0
+     },
+     {
+      "listening_s": 2.327,
+      "first_200_s": 2.553,
+      "first_health_request_ms": 225.5,
+      "second_health_request_ms": 153.6,
+      "status": [
+       200,
+       200
+      ],
+      "own_server": true,
+      "stop_seconds": 0.2,
+      "killed": 0
+     },
+     {
+      "listening_s": 2.396,
+      "first_200_s": 2.619,
+      "first_health_request_ms": 223.1,
+      "second_health_request_ms": 136.4,
+      "status": [
+       200,
+       200
+      ],
+      "own_server": true,
+      "stop_seconds": 0.16,
+      "killed": 0
+     }
+    ],
+    "repeat": [
+     {
+      "listening_s": 2.394,
+      "first_200_s": 2.611,
+      "first_health_request_ms": 217.3,
+      "second_health_request_ms": 124.1,
+      "status": [
+       200,
+       200
+      ],
+      "own_server": true,
+      "stop_seconds": 0.2,
+      "killed": 0
+     },
+     {
+      "listening_s": 2.262,
+      "first_200_s": 2.485,
+      "first_health_request_ms": 223.0,
+      "second_health_request_ms": 123.1,
+      "status": [
+       200,
+       200
+      ],
+      "own_server": true,
+      "stop_seconds": 0.68,
+      "killed": 0
+     },
+     {
+      "listening_s": 2.314,
+      "first_200_s": 2.524,
+      "first_health_request_ms": 209.3,
+      "second_health_request_ms": 126.4,
+      "status": [
+       200,
+       200
+      ],
+      "own_server": true,
+      "stop_seconds": 0.64,
+      "killed": 0
+     },
+     {
+      "listening_s": 2.333,
+      "first_200_s": 2.559,
+      "first_health_request_ms": 226.4,
+      "second_health_request_ms": 123.5,
+      "status": [
+       200,
+       200
+      ],
+      "own_server": true,
+      "stop_seconds": 0.65,
+      "killed": 0
+     },
+     {
+      "listening_s": 2.446,
+      "first_200_s": 2.673,
+      "first_health_request_ms": 226.9,
+      "second_health_request_ms": 123.7,
+      "status": [
+       200,
+       200
+      ],
+      "own_server": true,
+      "stop_seconds": 0.65,
+      "killed": 0
+     }
+    ],
+    "note": "repository root (read only), BNS_STUDIO_DATA under the temporary base, no legacy import; first_run: a new data folder each time (the schema is created); repeat: the same folder again. A cold start after a reboot was not possible (the file cache is warm)",
+    "steps": {
+     "new_data_folder": [
+      {
+       "import_bns_studio_main_s": 1.574,
+       "import_uvicorn_s": 0.037,
+       "create_app_s": 0.0117,
+       "current_revision_s": 0.1356,
+       "head_revision_s": 0.006,
+       "server_holding_s": 0.0003,
+       "upgrade_s": 0.0705,
+       "job_supervisor_thread_start_s": 0.0008,
+       "legacy_import_check_s": 0.0208,
+       "dataset_builds_reconcile_s": 0.0006,
+       "artifact_verify_thread_start_s": 0.0004,
+       "artifact_reconcile_s": 0.0001,
+       "lifespan_startup_s": 0.2478,
+       "health_engine_info_s": 0.0945,
+       "first_health_request_s": 0.1003,
+       "second_health_request_s": 0.0032,
+       "health_status": 200
+      },
+      {
+       "import_bns_studio_main_s": 1.577,
+       "import_uvicorn_s": 0.037,
+       "create_app_s": 0.0125,
+       "current_revision_s": 0.1394,
+       "head_revision_s": 0.0069,
+       "server_holding_s": 0.0005,
+       "upgrade_s": 0.0658,
+       "job_supervisor_thread_start_s": 0.0008,
+       "legacy_import_check_s": 0.0203,
+       "dataset_builds_reconcile_s": 0.0001,
+       "artifact_verify_thread_start_s": 0.0003,
+       "artifact_reconcile_s": 0.0001,
+       "lifespan_startup_s": 0.2442,
+       "health_engine_info_s": 0.0924,
+       "first_health_request_s": 0.099,
+       "second_health_request_s": 0.0121,
+       "health_status": 200
+      },
+      {
+       "import_bns_studio_main_s": 1.595,
+       "import_uvicorn_s": 0.037,
+       "create_app_s": 0.0148,
+       "current_revision_s": 0.1399,
+       "head_revision_s": 0.0069,
+       "server_holding_s": 0.0003,
+       "upgrade_s": 0.0663,
+       "job_supervisor_thread_start_s": 0.0008,
+       "legacy_import_check_s": 0.0199,
+       "dataset_builds_reconcile_s": 0.0001,
+       "artifact_verify_thread_start_s": 0.0005,
+       "artifact_reconcile_s": 0.0001,
+       "lifespan_startup_s": 0.2458,
+       "health_engine_info_s": 0.1088,
+       "first_health_request_s": 0.1159,
+       "second_health_request_s": 0.006,
+       "health_status": 200
+      }
+     ],
+     "existing_database": [
+      {
+       "import_bns_studio_main_s": 1.727,
+       "import_uvicorn_s": 0.039,
+       "create_app_s": 0.0115,
+       "current_revision_s": 0.1284,
+       "head_revision_s": 0.0062,
+       "upgrade_s": 0.0033,
+       "job_supervisor_thread_start_s": 0.0007,
+       "legacy_import_check_s": 0.0271,
+       "dataset_builds_reconcile_s": 0.0002,
+       "artifact_verify_thread_start_s": 0.0003,
+       "artifact_reconcile_s": 0.0001,
+       "lifespan_startup_s": 0.1913,
+       "health_engine_info_s": 0.0835,
+       "first_health_request_s": 0.0896,
+       "second_health_request_s": 0.0054,
+       "health_status": 200
+      },
+      {
+       "import_bns_studio_main_s": 1.596,
+       "import_uvicorn_s": 0.035,
+       "create_app_s": 0.0108,
+       "current_revision_s": 0.1281,
+       "head_revision_s": 0.0062,
+       "upgrade_s": 0.0029,
+       "job_supervisor_thread_start_s": 0.0007,
+       "legacy_import_check_s": 0.027,
+       "dataset_builds_reconcile_s": 0.0003,
+       "artifact_verify_thread_start_s": 0.0004,
+       "artifact_reconcile_s": 0.0001,
+       "lifespan_startup_s": 0.1782,
+       "health_engine_info_s": 0.1298,
+       "first_health_request_s": 0.1501,
+       "second_health_request_s": 0.0159,
+       "health_status": 200
+      },
+      {
+       "import_bns_studio_main_s": 1.649,
+       "import_uvicorn_s": 0.039,
+       "create_app_s": 0.0127,
+       "current_revision_s": 0.1432,
+       "head_revision_s": 0.0065,
+       "upgrade_s": 0.0031,
+       "job_supervisor_thread_start_s": 0.0009,
+       "legacy_import_check_s": 0.0273,
+       "dataset_builds_reconcile_s": 0.0009,
+       "artifact_verify_thread_start_s": 0.0006,
+       "artifact_reconcile_s": 0.0001,
+       "lifespan_startup_s": 0.197,
+       "health_engine_info_s": 0.1212,
+       "first_health_request_s": 0.1281,
+       "second_health_request_s": 0.0065,
+       "health_status": 200
+      }
+     ],
+     "import_top_cumulative_ms": [
+      {
+       "module": "bns_studio.main",
+       "cumulative_ms": 2076.1,
+       "self_ms": 28.9,
+       "depth": 0
+      },
+      {
+       "module": "bns_studio.api.analysis",
+       "cumulative_ms": 1025.4,
+       "self_ms": 48.8,
+       "depth": 1
+      },
+      {
+       "module": "bns_studio.api.runs",
+       "cumulative_ms": 795.9,
+       "self_ms": 31.7,
+       "depth": 2
+      },
+      {
+       "module": "fastapi",
+       "cumulative_ms": 341.5,
+       "self_ms": 0.8,
+       "depth": 1
+      },
+      {
+       "module": "bns_studio.api.areas",
+       "cumulative_ms": 332.5,
+       "self_ms": 61.5,
+       "depth": 1
+      },
+      {
+       "module": "fastapi.applications",
+       "cumulative_ms": 309.5,
+       "self_ms": 1.7,
+       "depth": 2
+      },
+      {
+       "module": "bns_studio.services.areas",
+       "cumulative_ms": 263.4,
+       "self_ms": 1.5,
+       "depth": 2
+      },
+      {
+       "module": "bns_studio.api.preview",
+       "cumulative_ms": 189.8,
+       "self_ms": 5.1,
+       "depth": 1
+      },
+      {
+       "module": "bns.analysis.approximate",
+       "cumulative_ms": 184.7,
+       "self_ms": 2.2,
+       "depth": 2
+      },
+      {
+       "module": "bns.app.evidence",
+       "cumulative_ms": 135.5,
+       "self_ms": 0.5,
+       "depth": 2
+      },
+      {
+       "module": "bns_studio.api.experiments",
+       "cumulative_ms": 41.4,
+       "self_ms": 37.4,
+       "depth": 1
+      },
+      {
+       "module": "starlette.status",
+       "cumulative_ms": 30.1,
+       "self_ms": 0.6,
+       "depth": 2
+      },
+      {
+       "module": "bns_studio.api.data",
+       "cumulative_ms": 27.6,
+       "self_ms": 16.9,
+       "depth": 1
+      },
+      {
+       "module": "bns.i18n",
+       "cumulative_ms": 19.1,
+       "self_ms": 1.6,
+       "depth": 2
+      },
+      {
+       "module": "mimetypes",
+       "cumulative_ms": 18.1,
+       "self_ms": 0.7,
+       "depth": 1
+      },
+      {
+       "module": "bns_studio.services.analysis",
+       "cumulative_ms": 17.1,
+       "self_ms": 1.2,
+       "depth": 2
+      },
+      {
+       "module": "urllib.parse",
+       "cumulative_ms": 16.7,
+       "self_ms": 1.5,
+       "depth": 2
+      },
+      {
+       "module": "bns_studio.api.exports",
+       "cumulative_ms": 11.6,
+       "self_ms": 9.1,
+       "depth": 1
+      },
+      {
+       "module": "bns_studio.api.jobs",
+       "cumulative_ms": 11.1,
+       "self_ms": 7.5,
+       "depth": 1
+      },
+      {
+       "module": "bns_studio.api.projects",
+       "cumulative_ms": 11.1,
+       "self_ms": 9.7,
+       "depth": 1
+      },
+      {
+       "module": "bns_studio.api.artifacts",
+       "cumulative_ms": 10.3,
+       "self_ms": 4.8,
+       "depth": 1
+      },
+      {
+       "module": "bns_studio.api.migration",
+       "cumulative_ms": 7.7,
+       "self_ms": 6.2,
+       "depth": 1
+      },
+      {
+       "module": "bns_studio.api.geometry",
+       "cumulative_ms": 5.9,
+       "self_ms": 5.1,
+       "depth": 2
+      },
+      {
+       "module": "site",
+       "cumulative_ms": 5.4,
+       "self_ms": 1.6,
+       "depth": 0
+      },
+      {
+       "module": "pathlib",
+       "cumulative_ms": 5.1,
+       "self_ms": 0.8,
+       "depth": 1
+      }
+     ]
+    },
+    "section_seconds": 58.2
+   },
+   "finished_utc": "2026-11-29T09:20:03+00:00"
   }
  },
  "changes": [

@@ -3,10 +3,12 @@
 If a studio already answers on the port, its address is opened instead of starting a second server
 (a second instance would run its own jobs on the same CPU).
 
-A free port is recognised by binding it, which is decided at once: on Windows a connection to a closed loopback port
-is refused only after about 2 s, so probing a free port with connections delayed every start by about 4 s
-(docs/web-studio/phase6-backend.md). Connections are tried only when something holds the port, and the browser is
-opened once the port accepts one (short connect timeouts) and the studio answers.
+A free port is one that binds on the loopback interface and accepts no connection within 0.25 s. On Windows a
+connection to a closed loopback port is refused only after about 2 s, so the old probes delayed every start by about
+4 s (docs/web-studio/phase6-backend.md); the connection attempt now has a short timeout instead. The bind alone is
+not enough: on Windows 127.0.0.1 binds beside a program listening on 0.0.0.0 or a dual-stack [::], and the studio
+would take over that program's loopback traffic (Phase 6 review M1). The browser is opened once the port accepts a
+connection and the studio answers.
 
 The server process opts out of Windows power throttling before it imports the application, as the engine workers do
 (bns.runtime.disable_power_throttling; BNS_ALLOW_POWER_THROTTLING=1 keeps the system default): treated as background
@@ -40,7 +42,8 @@ def _port_free(port: int) -> bool:
 
 
 def _port_bindable(port: int) -> bool:
-    """Nothing holds the port on the loopback interface (a bind, closed again at once; no connection is made)."""
+    """The port binds on the loopback interface (closed again at once). Not proof that it is free: a program listening
+    on every interface does not stop this bind on Windows (_port_available)."""
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
         try:
             s.bind(("127.0.0.1", port))
@@ -58,6 +61,11 @@ def _listening(port: int, timeout: float = 0.25) -> bool:
         return False
 
 
+def _port_available(port: int) -> bool:
+    """Nothing holds the port: it binds on the loopback interface and nothing accepts a connection to it there."""
+    return _port_bindable(port) and not _listening(port)
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="bns_studio")
     ap.add_argument("--port", type=int, default=None)
@@ -65,7 +73,7 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
     settings = Settings.from_env(**({"port": args.port} if args.port else {}))
     url = f"http://127.0.0.1:{settings.port}/"
-    if not _port_bindable(settings.port):           # held: a studio (open it) or another program (refuse)
+    if not _port_available(settings.port):          # held: a studio (open it) or another program (refuse)
         if _studio_running(settings.port):
             print(f"The studio is already running at {url}")
             if not args.no_browser:

@@ -169,3 +169,46 @@ def test_detail_design_and_preview_share_one_loaded_context(tmp_path, monkeypatc
         r = c.post("/api/v1/preview", json={"config": config, "carrier_id": "lte_1800"}, headers=h)
         assert r.status_code == 200, r.text[:300]
     assert len(calls) == 1
+
+
+_TICKS = iter(range(1, 10_000))
+
+
+def _touch(path, text: str) -> None:
+    """Write and give the file a modification time of its own: two same-size writes within one clock tick keep the
+    same stamp (review m6), which is not what these tests are about."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+    os.utime(path, ns=(1_700_000_000_000_000_000, 1_700_000_000_000_000_000 + next(_TICKS) * 1_000_000_000))
+
+
+def test_the_scene_key_covers_every_file_the_fingerprint_and_the_context_read(tmp_path):
+    """Phase 6 review m8: the context and classification keys named only the scene's *.json and scene.xml; the scene
+    fingerprint also hashes meshes/*.ply and the context reads buildings.geojson."""
+    scene = tmp_path / "scene"
+    for name in ("scene.xml", "scene_meta.json", "buildings.geojson", "meshes/b0.ply"):
+        _touch(scene / name, "0")
+    before = dz.scene_signature(scene)
+    for name in ("meshes/b0.ply", "buildings.geojson", "scene.xml", "scene_meta.json"):
+        _touch(scene / name, "1")
+        after = dz.scene_signature(scene)
+        assert after != before, name
+        before = after
+    _touch(scene / "meshes" / "b1.ply", "0")                     # a mesh added
+    assert dz.scene_signature(scene) != before
+
+
+def test_the_validation_key_follows_the_matlab_evidence(tmp_path):
+    """Phase 6 review m8: the experiment detail's classification (Validated / Validation Pending) depends on the
+    MATLAB comparisons (bns.analysis.readiness.matlab_evidence: validation/ and outputs/validation/); its key must
+    change when a comparison or its case appears or changes."""
+    root = tmp_path
+    empty = dz.validation_signature(root)
+    _touch(root / "outputs" / "validation" / "matlab" / "c1" / "comparison.json", "[]")
+    one = dz.validation_signature(root)
+    assert one != empty
+    _touch(root / "outputs" / "validation" / "matlab" / "c1" / "case.json", "{}")
+    two = dz.validation_signature(root)
+    assert two != one
+    _touch(root / "validation" / "matlab" / "c2" / "comparison.json", "[]")
+    assert dz.validation_signature(root) != two

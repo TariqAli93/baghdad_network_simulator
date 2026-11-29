@@ -34,13 +34,13 @@ radio value or cache key; `src/bns`, `scripts/`, `configs/`, `app/` and `fronten
 
 | Measurement | Before | After | Change |
 |---|---|---|---|
-| Start-up, `uv run python -m bns_studio --no-browser` to the first 200 of `/health`, new data folder | 6.95–8.02 s (median 7.21 / 7.10) | 2.36–2.54 s (2.42 / 2.45) | C1, C2 |
-| Start-up, same data folder again | 6.68–7.62 s (6.82 / 6.86) | 2.27–2.54 s (2.30 / 2.29) | C1, C2 |
+| Start-up, `uv run python -m bns_studio --no-browser` to the first 200 of `/health`, new data folder | 6.95–8.02 s (median 7.21 / 7.10) | 2.36–2.54 s (2.42 / 2.45); after the review fix of C1: 2.55–2.69 s (2.62) | C1, C2 |
+| Start-up, same data folder again | 6.68–7.62 s (6.82 / 6.86) | 2.27–2.54 s (2.30 / 2.29); after the review fix of C1: 2.49–2.67 s (2.56) | C1, C2 |
 | `GET /api/v1/data/storage` (storage panel) | 692.7 / 697.8 ms (p95 770–780) | 142.3 / 145.2 ms (p95 148–155) | C4 |
 | `GET /api/v1/runs/incomplete` (projects page) | 312.2 / 312.7 ms | 7.8 / 7.9 ms | C3 |
 | `GET /api/v1/storage` (settings dialog) | 340.4 / 340.0 ms | 265.9 / 267.2 ms | C3 |
 | `GET /api/v1/experiments` | 91.4 / 96.3 ms | 10.0 / 9.7 ms | C5 |
-| `GET /api/v1/experiments/{id}` (repeat; first 688 → 648 ms) | 17.8 / 18.8 ms | 6.9 / 6.8 ms | C5, C6 |
+| `GET /api/v1/experiments/{id}` (repeat; the first request, n = 1 per round: 688 → 648 ms in round 1, 706 → 712 ms in round 2, so no gain is claimed for it) | 17.8 / 18.8 ms | 6.9 / 6.8 ms | C5, C6 |
 | `POST /experiments/evaluate`, the same design again (answered from memory) | 118.3 / 119.4 ms | 39.8 / 40.5 ms | C5 |
 | `POST /experiments/evaluate`, a new noise figure each request (re-evaluated from cached traces) | 226.7 / 227.3 ms | 147.8 / 146.7 ms | C5 |
 | `POST /experiments/validate` (live validation on every edit) | 75.7 / 76.1 ms | 38.0 / 38.3 ms | C5 |
@@ -53,9 +53,9 @@ What each change is:
   only after 2.0 s (section `closed_port`: 2,018–2,060 ms for `connect_ex`, 2,009–2,031 ms for the `urlopen` health
   probe; binding the port 0.11–0.16 ms). The launcher asked a
   free port twice ("is a studio there?", "is it free?") before starting, about 4 s of every start. A free port is now
-  recognised by binding it (instant, closed again at once); the connection probes run only when something holds the
-  port (a running studio is still opened instead of a second server; another program is still refused), and the
-  browser waits with 0.25 s connect timeouts. The remaining 2.3 s: `uv run` 0.10 s, the imports 1.60–1.66 s,
+  recognised by binding it and by one connection attempt with a 0.25 s timeout (the review fix below); the slow
+  probes run only when something holds the port (a running studio is still opened instead of a second server;
+  another program is still refused), and the browser waits with 0.25 s connect timeouts. The remaining 2.3 s: `uv run` 0.10 s, the imports 1.60–1.66 s,
   start-up services 0.18–0.27 s, the first health request 0.10 s (engine versions and `nvidia-smi`, once).
 - **C2 — power throttling** (`__main__.py`). The server process calls `bns.runtime.disable_power_throttling()` before
   it imports the application (`BNS_ALLOW_POWER_THROTTLING=1` keeps the default, as for the workers). A/B in fresh
@@ -76,11 +76,13 @@ What each change is:
   context key and every carrier's evaluation key); `runs_of` read all 49 manifests once per experiment; the live
   validation's profile values parsed the files twice. They are remembered under the stamps (path, modification
   time, size) of exactly the files they read (`configs/*.yaml`; `outputs/runs/*/*/manifest.json`), so a changed or
-  new file is read again; the core functions compute every value and callers get copies. The classification is not
-  remembered: it reads more than these files (validation evidence) and must stay current.
+  new file is read again; the core functions compute every value and callers get copies. Validate and evaluate
+  classify on every request. The experiment detail's classification was already remembered before Phase 6
+  (`_CLASSIFIED`); its key lacked the MATLAB evidence and part of the scene (review m8, fixed below).
 - **C6 — one loaded context** (`api/experiments.py`, `api/preview.py`). The experiment detail's classification and the
   preview loaded the experiment context themselves (0.13–0.3 s each) although the design service holds the same one
-  (`dz.context`, keyed by everything `bns.app.experiments.context` reads). Opening an experiment now loads it once.
+  (`dz.context`, keyed by the dataset, profile, backend, overrides, configuration files and, since the review fix,
+  every scene file the context and the scene fingerprint read). Opening an experiment now loads it once.
 
 API shapes are unchanged: no endpoint, field or model changed; the generated client needs no regeneration.
 
@@ -93,7 +95,7 @@ API shapes are unchanged: no endpoint, field or model changed; the generated cli
 | Buildings layer (891 KB GeoJSON, gzip) | 16.4–17.0 ms | fast |
 | Comparison CDF, run distribution, jobs, projects, study areas, technologies, tiles, validation overview, research status, integrity, presentation | 1–8 ms | fast |
 | Preview drag (a new roof position each request) | 60–63 ms (p95 74–76) | the approximate model's computation (`bns.analysis.approximate`) |
-| Trace status, first request of a minute | 232–285 ms in-process, 439–475 ms through the API | `bns.app.workspace_runs.expected_trace_seconds` reads all 2,170 cache metadata files; the backend already keeps its answer 60 s |
+| Trace status, first request of a minute | 232–285 ms in-process; through the API 467–475 ms after, 439 ms before (n = 1 per round: about 40 ms slower in both rounds, weak evidence) | `bns.app.workspace_runs.expected_trace_seconds` reads all 2,170 cache metadata files; the backend already keeps its answer 60 s |
 | Event stream, time to `hello` | 1.7–8.2 ms (p95 16–27) | fast |
 | Imports at start-up (1.60–1.66 s) | `bns_studio.api.analysis` 0.88 s (report module: matplotlib 0.20 s; scipy via the preview 0.17 s), FastAPI 0.30 s | lazy imports would move these to the first page (`/presentation` needs matplotlib's colour maps) |
 | First health request | 0.10 s | engine versions and `nvidia-smi`, once per process |
@@ -211,3 +213,31 @@ Run under the measurement lock, with a temporary kernel cache (`DRJIT_CACHE_DIR`
   functionally).
 - The end-to-end start-up is measured with the process started from a background shell; a studio started from a
   visible console may not have been throttled before C2, so its gain from C2 may be smaller than measured here.
+
+## Independent review (2026-11-29) and fixes
+
+A read-only review of `8d256ce..0c0c1a1` found no critical finding, one major and several minor ones (backend):
+
+- **M1 — the launcher no longer refused a port held on every interface (fixed).** On Windows a bind to 127.0.0.1
+  succeeds beside a program listening on 0.0.0.0 or a dual-stack [::], and the studio would then have taken over that
+  program's loopback traffic; the old connection probe had refused it. A port is now free only when it binds and
+  nothing accepts a connection within 0.25 s (`_port_available`); tests with a 0.0.0.0 and a dual-stack [::] holder
+  (`test_launcher.py`) failed before the fix. Cost, measured (`runs.after-review` in `phase6-backend-perf.json`, CPU
+  load 4.2 %): start to the first `/health` 200 is 2.55–2.69 s (median 2.62) on a new data folder and 2.49–2.67 s
+  (2.56) again, about 0.2 s more than before the fix and still 4.5 s less than at `8d256ce`.
+- **m3 — selective first-request numbers (corrected in the tables above).**
+- **m6 — the stamp keys have a theoretical stale window.** A key is (path, mtime_ns, size); the reviewer saw 4 of
+  3,000 immediate same-size rewrites keep an identical stamp, and a `copy2`-style restore can keep one. Run manifests
+  are written once (`bns.app.run_record`), and the existing `TraceCache` and context cache use the same stamps; the
+  limit is stated, not changed.
+- **m8 — the detail's classification key (fixed).** `_CLASSIFIED` (before Phase 6) was keyed by the experiment file,
+  the configuration files and the scene's `*.json`; the validation class also reads the MATLAB comparisons
+  (`validation/**`, `outputs/validation/**`: `comparison.json`, `case.json`), and the scene fingerprint hashes
+  `scene.xml` and `meshes/*.ply`. The key (and the context key) now takes `dz.scene_signature` and
+  `dz.validation_signature` (both under 1 ms on this PC: 7 scene files, 12 validation files; tests in
+  `test_phase6_lookups.py` failed before the fix). The convergence records are in `configs/simulation.yaml`, already
+  in the key.
+
+Verified by the review: C3/C4 old vs new identical on a copy with edge cases; C5 picks up added, removed and rewritten
+manifests and config edits, hands out copies, is bounded and thread-safe (16 readers with a writer); no second
+path-gain key; C6 contexts are frozen and shared only for identical inputs; nothing removed is used elsewhere.

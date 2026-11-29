@@ -43,9 +43,11 @@ export function onDetail(
 /**
  * Whether a saved run asked for by the address (/studio?run=…, Projects › View) can be shown now. Loading an experiment
  * shows its design, so the run waits until the experiment being opened (or about to be chosen from a list still
- * loading) has loaded; with no experiment at all it is shown at once. Pure: unit-tested.
+ * loading) has loaded; with no experiment at all, or when what it waits for failed to load (`failed`: the list, or the
+ * experiment being opened), it is shown at once. Pure: unit-tested.
  */
-export function pendingRunReady(o: { experimentId: string | null; loaded: string | null; listed: number | undefined }): boolean {
+export function pendingRunReady(o: { experimentId: string | null; loaded: string | null; listed: number | undefined; failed?: boolean }): boolean {
+  if (o.failed) return true
   if (o.experimentId) return o.loaded === o.experimentId
   return o.listed === 0
 }

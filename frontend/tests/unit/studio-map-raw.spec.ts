@@ -2,7 +2,10 @@
  * Phase 6 (measured): MapLibre serialises GeoJSON for its worker by walking every property. Vue Query keeps a query's
  * data in a deep reactive proxy, so the study area's buildings (≈ 2,500 footprints, 0.9 MB) were walked through
  * proxy traps: 135 ms of main-thread time in one long task at Studio start (12 ms with the raw objects). The map
- * component must hand MapLibre the raw objects, on the first load and on every later change.
+ * component hands MapLibre the raw collection it is given (toRaw, shallow), on the first load and on every later
+ * change. That is the whole gain where the collection is the query's own data (Studio, Analysis A/B); Study Area and
+ * Planning build their collection from the reactive data, so its coordinate arrays stay proxies there (Phase 6 review
+ * m4: not changed, not measured as a bottleneck on those screens).
  */
 import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
 import { flushPromises, mount } from '@vue/test-utils'
