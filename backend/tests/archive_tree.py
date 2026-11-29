@@ -9,6 +9,7 @@ import json
 import shutil
 from pathlib import Path
 
+import pinned
 import pytest
 from export_tree import config_root
 
@@ -26,7 +27,7 @@ SNAPSHOT = "tahrir_bab_al_sharqi_v2"
 
 
 def _copy(rel: str, root: Path) -> None:
-    src, dst = PROJECT_ROOT / rel, root / rel
+    src, dst = pinned.source(PROJECT_ROOT / rel), root / rel
     dst.parent.mkdir(parents=True, exist_ok=True)
     if src.is_dir():
         shutil.copytree(src, dst)

@@ -8,12 +8,15 @@ import json
 import pytest
 from archive_tree import AREA, DEMO_EXPERIMENT, project_root
 from fastapi.testclient import TestClient
+from pinned import pinned_demo  # noqa: F401  (fixture)
 from studio_data import TOKEN
 
 from bns.geospatial.study_area import load_study_areas
 from bns_studio.main import create_app
 from bns_studio.services import storage as st
 from bns_studio.settings import Settings
+
+pytestmark = pytest.mark.usefixtures("pinned_demo")
 
 H = {"X-CSRF-Token": TOKEN}
 

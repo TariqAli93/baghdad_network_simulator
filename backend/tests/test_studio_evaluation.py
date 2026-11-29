@@ -10,13 +10,17 @@ import copy
 import json
 
 import numpy as np
+import pinned
 import pytest
+from pinned import pinned_demo  # noqa: F401  (fixture)
 from studio_data import EXPERIMENT, SCENE, TOKEN, needs
 
 from bns.app import experiments as xp
 from bns.app import workspace as ws
 from bns.runtime import PROJECT_ROOT
 from bns.simulation.cache import PathGainCache
+
+pytestmark = pytest.mark.usefixtures("pinned_demo")
 
 H = {"x-csrf-token": TOKEN}
 REAL = PROJECT_ROOT / "outputs" / "experiments"
@@ -26,7 +30,7 @@ VARIANT_RUN = "exp-20261127T201127-acceptance-variant-bs-02-on-3-55-6662"
 
 
 def _config(eid: str) -> dict:
-    path = REAL / f"{eid}.json"
+    path = pinned.source(REAL / f"{eid}.json")                 # the demonstration as committed
     needs(path, f"the experiment {eid}")
     return json.loads(path.read_text(encoding="utf-8"))
 

@@ -11,8 +11,10 @@ import time
 from dataclasses import asdict, replace
 
 import numpy as np
+import pinned
 import pytest
 from fastapi.testclient import TestClient
+from pinned import pinned_demo  # noqa: F401  (fixture)
 from studio_data import EXPERIMENT, TOKEN, needs
 
 from bns.analysis import approximate as ap
@@ -22,7 +24,9 @@ from bns.runtime import PROJECT_ROOT
 from bns_studio import main
 from bns_studio.api import preview
 
-FILE = xp.folder(PROJECT_ROOT) / f"{EXPERIMENT}.json"
+pytestmark = pytest.mark.usefixtures("pinned_demo")
+
+FILE = pinned.demo_file()                     # the demonstration as committed (backend/tests/pinned.py)
 CSRF = {"x-csrf-token": TOKEN}
 
 

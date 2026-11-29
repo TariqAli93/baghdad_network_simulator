@@ -15,6 +15,7 @@ import hashlib
 import shutil
 from pathlib import Path
 
+import pinned
 import pytest
 
 from bns.runtime import PROJECT_ROOT
@@ -66,7 +67,7 @@ def build(tmp: Path) -> Path:
         if rel.name == f"{DELETED}.json":                 # the "deleted" experiment lives in .deleted/
             _copy(PROJECT_ROOT / rel, root / "outputs" / "experiments" / ".deleted" / DELETED_NAME)
         else:
-            _copy(PROJECT_ROOT / rel, root / rel)
+            _copy(pinned.source(PROJECT_ROOT / rel), root / rel)
     cache = sorted((PROJECT_ROOT / "data" / "cache" / "pathgain").glob("*/*.json"))
     if len(cache) < 4:
         pytest.skip("fewer than four path-gain cache entries on this computer")

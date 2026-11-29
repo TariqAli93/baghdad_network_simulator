@@ -18,13 +18,13 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import httpx
+import pinned
 import pytest
 import uvicorn
 import yaml
 from area_tree import make_root, tiny_area_body
 from studio_data import TOKEN
 
-from bns.runtime import PROJECT_ROOT
 from bns_studio.main import create_app
 from bns_studio.settings import Settings
 
@@ -79,7 +79,7 @@ def together(n: int, fn):
 def live_demo(tmp_path, monkeypatch):
     experiments = tmp_path / "experiments"
     experiments.mkdir()
-    shutil.copy(PROJECT_ROOT / "outputs" / "experiments" / f"{DEMO}.json", experiments)
+    shutil.copy(pinned.demo_file(), experiments)                 # the demonstration as committed
     monkeypatch.setenv("BNS_EXPERIMENTS_DIR", str(experiments))
     monkeypatch.setenv("BNS_STUDIO_AUTO_IMPORT", "0")
     settings = Settings(port=_free_port(), data_dir=tmp_path / "studio", static_dir=tmp_path / "dist",

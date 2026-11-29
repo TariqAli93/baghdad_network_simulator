@@ -115,7 +115,8 @@ def test_an_experiment_with_an_added_carrier_reopens_with_every_carrier(isolated
 
     from bns.app import experiments as xp
 
-    d = json.loads((ROOT / "outputs" / "experiments" / "demo-research-baseline-network.json").read_text(encoding="utf-8"))
+    # the demonstration as committed (tests/fixtures): the live file is the user's working copy
+    d = json.loads((ROOT / "tests" / "fixtures" / "demo-research-baseline-network.json").read_text(encoding="utf-8"))
     nr = next(c for c in d["carriers"] if c["id"] == "nr_3500")
     added = {**nr, "id": "nr_3500.f3550b100", "frequency_hz": 3.55e9, "custom": True, "added": True, "gas": "p676",
              "gas_db_per_km": 0.0078, "preset_frequency_hz": 3.5e9, "preset_bandwidth_hz": 1e8}
