@@ -8,7 +8,8 @@ into the repository except the record below).
    exceed one plan, so the candidates of the three valid plans (three height variants of one area, same grid) are
    pooled: a timing workload, never a planning result. GA with 1 and 4 evaluation threads.
 3. Distribution: the eligible roofs, the Poisson-disk pool and the hexagonal distribution of the study district's
-   primary dataset (nr_3500 and nr_28000, UMa NLOS).
+   primary dataset (nr_3500 and nr_28000, UMa NLOS, timed), and the cell radius with the suggestion's counts for
+   every preset carrier, UMa and UMi, NLOS and LOS (cell_radius).
 4. Profile: 50 line-of-sight profiles between eligible roofs and points 100-600 m away.
 
     uv run python backend/tools/phase5_planning_bench.py [--out docs/web-studio/phase5-planning-bench.json]
@@ -143,13 +144,29 @@ def distribution_and_profile() -> dict:
            "eligible_peak_mib": roofs_mem, "pool": {"count": pool["count"], "in_range": pool["in_range"],
                                                     "spacing_m": pool["min_spacing_m"], "seconds": pool_s},
            "distribution": []}
-    template = __import__("bns.app.workspace", fromlist=["ws"]).StationTemplate.baseline(d.ctx)
+    from bns.app import workspace as ws
+
+    template = ws.StationTemplate.baseline(d.ctx)
     for cid in ("nr_3500", "nr_28000"):
         res, sec, mem = measured(lambda cid=cid: dist.distribute(d.ctx, d.carrier(cid), template, [], model="UMa",
                                                                  los=False))
         out["distribution"].append({"carrier": cid, "radius_m": res.radius_m, "spacing_m": res.spacing_m,
                                     "max_path_loss_db": res.radius.max_path_loss_db, "points": len(res.points),
                                     "stations": len(res.stations), "seconds": sec, "peak_mib": mem})
+    # the cell radius and the suggestion of every preset carrier, both models, NLOS and LOS (configured radio values)
+    out["cell_radius"] = []
+    for carrier in ws.preset_carriers(d.ctx):
+        for model in ("UMa", "UMi"):
+            for los in (False, True):
+                res = dist.distribute(d.ctx, carrier, template, [], model=model, los=los)
+                open_points = [p for p in res.points if p["roof"] is None]
+                out["cell_radius"].append({
+                    "carrier": carrier["id"], "frequency_hz": carrier["frequency_hz"], "model": model, "los": los,
+                    "radius_m": res.radius_m, "limited": res.radius.limited, "h_bs_m": res.radius.h_bs_m,
+                    "max_path_loss_db": res.radius.max_path_loss_db, "eirp_dbm": res.radius.eirp_dbm,
+                    "noise_dbm": res.radius.noise_dbm, "threshold_db": res.radius.threshold_db,
+                    "points": len(res.points), "stations": len(res.stations), "unplaced": len(open_points),
+                    "unplaced_inside_area": sum(1 for p in open_points if p["inside_area"])})
     rng = np.random.default_rng(0)
     buildings = d.ctx.exp.buildings
     times, blocked = [], 0

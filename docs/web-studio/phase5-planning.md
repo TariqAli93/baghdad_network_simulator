@@ -66,7 +66,7 @@ Same candidates, same cached stacks, seed 42, recorded load and threshold, targe
 - **Valid plans** (3 site plans of the study district, synthetic height variants low, baseline and high, 29–33
   candidates, preview profile, GPU traces; custom experiments): 12 cases (2 bands × 2 targets × 3 plans). The GA
   found **nothing better in any** case. Greedy and GA select the same 1 site (3.5 GHz) or 1–2 sites (28 GHz) at the
-  same coverage. 1.9–3.6 s for both together.
+  same coverage. 0.9–1.7 s for both together (an earlier run on the same data: 1.9–3.6 s).
 - **Invalidated development plans** (20 candidates; algorithm comparison only, not results): 16 cases. GA better in 3,
   all at 28 GHz where the greedy stopped below target ("no candidate raises coverage"):
 
@@ -79,7 +79,7 @@ Same candidates, same cached stacks, seed 42, recorded load and threshold, targe
 The GA buys coverage with sites at the provisional rate of 10 sites per percentage point. A different penalty gives
 a different trade-off.
 
-## 5. Benchmarks (this PC: 16 logical CPUs, Intel family 6 model 191; working tree on 4fab0cd)
+## 5. Benchmarks (this PC: 16 logical CPUs, Intel family 6 model 191; working tree on 6ca8445; timings vary between runs by up to a factor of two)
 
 Scaling on 20, 40 and 80 candidates. The 40 and 80 pools combine the three valid plans' candidates (same area and
 grid, 405 outdoor cells), so they measure time only and are not a planning result. Peak memory is the Python peak
@@ -87,17 +87,18 @@ grid, 405 outdoor cells), so they measure time only and are not a planning resul
 
 | Band, target | Candidates | Greedy s / MiB | GA (1 thread) s / MiB | GA (4 threads) s |
 |---|---|---|---|---|
-| 3.5 GHz, 0.95 | 20 / 40 / 80 | 0.15 / 0.19 / 0.43, 0.3 MiB | 1.85 / 2.77 / 3.42, ≤ 2.2 MiB | 2.02 / 2.74 / 3.40 |
-| 28 GHz, 1.0 | 20 / 40 / 80 | 0.29 / 0.16 / 0.31, ≤ 0.8 MiB | 2.35 / 1.71 / 1.61, ≤ 2.4 MiB | 1.29 / 1.79 / 1.77 |
+| 3.5 GHz, 0.95 | 20 / 40 / 80 | 0.04 / 0.07 / 0.15, 0.3 MiB | 0.96 / 1.11 / 1.40, ≤ 2.2 MiB | 1.00 / 1.30 / 1.62 |
+| 28 GHz, 1.0 | 20 / 40 / 80 | 0.13 / 0.18 / 0.30, ≤ 0.8 MiB | 1.31 / 1.68 / 1.64, ≤ 2.4 MiB | 1.36 / 1.71 / 1.52 |
 
 The GA needed 273–485 evaluations and stopped after 15 generations without improvement each time. On this small
 grid, four threads are not faster: each evaluation is short and holds the GIL. The API uses one.
 
-Distribution and profile (study district, `synthetic_urban-seed42+fp_3d_globfp`): 270 eligible roofs in 0.04 s; Poisson-disk pool at
+Distribution and profile (study district, `synthetic_urban-seed42+fp_3d_globfp`): 270 eligible roofs in 0.05 s; Poisson-disk pool at
 125 m: **30 candidates (in 20–40)** in 0.003 s; distribution 0.05 s per carrier; 50 profiles over 2,521 buildings:
-median 16.6 ms, max 22.3 ms (42 of 50 random roof-to-point paths blocked).
+median 16.3 ms, max 28.6 ms (42 of 50 random roof-to-point paths blocked).
 
-Cell radius and suggestion per carrier (same dataset, configured radio values; probe run 2026-11-29):
+Cell radius and suggestion per carrier (same dataset, configured radio values; `cell_radius` in the bench JSON, every
+preset carrier, UMa and UMi, NLOS and LOS):
 
 | Carrier | UMa NLOS R | Points / stations | UMi NLOS R | Points / stations | LOS |
 |---|---|---|---|---|---|

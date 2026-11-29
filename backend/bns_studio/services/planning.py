@@ -365,13 +365,14 @@ def auto_apply(base: Path, config: dict, patch: dict) -> dict:
 
 # ---------------------------------------------------------------- Phase 5: the genetic algorithm (P11)
 GA_NOTE = "heuristic, no optimality guarantee"
-GA_LIMITS = {"population": (2, 400), "generations": (0, 1000), "patience": (1, 1000), "seed": (0, 2**32 - 1),
-             "penalty_per_point": (0.0, 1e6)}
+# upper caps on the work of one request (the studio's own limits); every other constraint is the core's
+GA_CAPS = {"population": 400, "generations": 1000, "patience": 1000, "seed": 2**32 - 1, "penalty_per_point": 1e6}
 
 
 def ga_params(params: dict) -> dict:
     """The genetic algorithm's settings: the module's provisional defaults (bns.optimization.genetic), each changed
-    value checked against its range (422 value_range)."""
+    value under the request cap, then the whole set through the core's own checks (genetic.check_settings: population
+    at least min_population(), penalty greater than 0, ...): 422 value_range with the core's message."""
     from bns.optimization import genetic as gen
 
     out = {"seed": gen.SEED, "population": gen.POPULATION, "generations": gen.GENERATIONS,
@@ -379,10 +380,16 @@ def ga_params(params: dict) -> dict:
     for k, v in (params or {}).items():
         if v is None:
             continue
-        lo, hi = GA_LIMITS[k]
-        if not lo <= v <= hi:
-            raise ApiError(422, "value_range", f"{k} = {v} is outside {lo:g} to {hi:g}.", {"field": k})
+        if v > GA_CAPS[k]:
+            raise ApiError(422, "value_range", f"{k} = {v} is outside the limit of one request ({GA_CAPS[k]:g}).",
+                           {"field": k})
         out[k] = v
+    try:
+        gen.check_settings(population=int(out["population"]), generations=int(out["generations"]),
+                           patience=int(out["patience"]), seed=int(out["seed"]),
+                           weight=float(out["penalty_per_point"]))
+    except gen.SettingsError as exc:
+        raise ApiError(422, "value_range", str(exc), {"field": exc.field}) from exc
     return out
 
 

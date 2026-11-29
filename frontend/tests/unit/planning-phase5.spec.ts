@@ -44,6 +44,11 @@ describe('genetic algorithm helpers', () => {
     expect(gaSettingsValid({ ...GA_DEFAULTS, seed: 1.5 })).toBe(false)
     expect(gaSettingsValid({ ...GA_DEFAULTS, generations: 1001 })).toBe(false)
     expect(gaSettingsValid({ ...GA_DEFAULTS, penalty_per_point: -1 })).toBe(false)
+    // the core's own constraints: the tournament (3) and the elite (2) need a population of 3; no zero penalty
+    expect(gaSettingsValid({ ...GA_DEFAULTS, population: 2 })).toBe(false)
+    expect(gaSettingsValid({ ...GA_DEFAULTS, population: 3 })).toBe(true)
+    expect(gaSettingsValid({ ...GA_DEFAULTS, penalty_per_point: 0 })).toBe(false)
+    expect(gaSettingsValid({ ...GA_DEFAULTS, penalty_per_point: 0.5 })).toBe(true)
     expect(gaRequest(GA_DEFAULTS)).toEqual({ seed: 42, population: 40, generations: 60, patience: 15, penalty_per_point: 10 })
   })
 })

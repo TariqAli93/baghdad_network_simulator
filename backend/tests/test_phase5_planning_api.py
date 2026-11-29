@@ -150,3 +150,37 @@ def test_the_profile_is_the_cores_on_the_datasets_buildings(client, design):
     assert no_station.status_code == 422 and no_station.json()["error"]["code"] == "point_invalid"
     assert client.post("/api/v1/planning/profile", json={**body, "area": "nope"}, headers=H).status_code == 404
     assert client.post("/api/v1/planning/profile", json={**body, "point": {}}, headers=H).status_code == 422
+
+
+# ---------------------------------------------------------------- settings: the core's own constraints, answered 422
+@pytest.mark.parametrize(("field", "value", "words"), [
+    ("population", 2, "at least 3"),                      # the tournament (3) and the elite (2) need 3
+    ("penalty_per_point", 0, "greater than 0"),           # no coverage term: removing every site would win
+    ("penalty_per_point", -1, "greater than 0"),
+    ("patience", 0, "at least 1"),
+    ("seed", -1, "non-negative"),
+    ("generations", 1001, "outside"),                     # the API's own cap on the work of one request
+])
+def test_settings_outside_the_cores_constraints_are_refused_with_its_message(client, plan, field, value, words):
+    r = client.post("/api/v1/planning/genetic", json={"run_id": plan["run_id"], "scenario": "nr_3500",
+                                                       field: value}, headers=H)
+    assert r.status_code == 422, r.text
+    e = r.json()["error"]
+    assert e["code"] == "value_range" and words in e["message"] and e["details"]["field"] == field
+
+
+def test_the_smallest_population_the_core_accepts_runs(client, plan):
+    from bns.optimization import genetic as gen
+
+    r = client.post("/api/v1/planning/genetic", json={"run_id": plan["run_id"], "scenario": "nr_3500",
+                                                       "population": gen.min_population(), "generations": 3},
+                    headers=H)
+    assert r.status_code == 200, r.text
+    assert r.json()["genetic"]["params"]["population"] == gen.min_population()
+
+
+def test_a_design_refuses_a_penalty_of_zero_before_planning(client, plan):
+    config, _ = design_of_plan(PROJECT_ROOT, plan["run_id"], "nr_28000")
+    r = client.post("/api/v1/planning/auto/genetic", json={"config": config, "carrier": "nr_28000", "target": 1.0,
+                                                            "penalty_per_point": 0}, headers=H)
+    assert r.status_code == 422 and r.json()["error"]["details"]["field"] == "penalty_per_point"

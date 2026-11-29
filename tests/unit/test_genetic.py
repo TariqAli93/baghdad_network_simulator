@@ -128,3 +128,34 @@ def test_the_greedy_seed_is_kept_unless_something_is_strictly_better():
     # sites 0 and 1 each cover everything alone: equal fitness and coverage; the greedy chose 1
     r = ga.genetic_site_selection(lambda s: 1.0, 2, 0.95, seed=1, greedy_selection=[1])
     assert r.selected == [1]
+
+
+def test_the_population_must_hold_the_tournament_and_the_elite():
+    # the smallest population the operators work with comes from the operators themselves
+    assert ga.min_population() == max(ga.TOURNAMENT, ga.ELITE + 1) == 3
+    assert ga.min_population(tournament=5, elite=1) == 5 and ga.min_population(tournament=2, elite=4) == 5
+    f = cover(TRAP, 6)
+    with pytest.raises(ga.SettingsError) as e:
+        ga.genetic_site_selection(f, 3, 1.0, population=2)
+    assert e.value.field == "population" and "at least 3" in str(e.value)
+    assert ga.genetic_site_selection(f, 3, 1.0, population=3, seed=1).fitness <= 3.0
+
+
+@pytest.mark.parametrize("weight", [0.0, -1.0])
+def test_a_penalty_of_zero_or_less_is_refused(weight):
+    # without a coverage term the fitness rewards removing every site
+    with pytest.raises(ga.SettingsError) as e:
+        ga.genetic_site_selection(cover(TRAP, 6), 3, 1.0, weight=weight)
+    assert e.value.field == "penalty_per_point" and "greater than 0" in str(e.value)
+
+
+def test_every_setting_is_checked_by_one_function_with_the_field_named():
+    ok = {"population": 40, "generations": 60, "patience": 15, "seed": 42, "weight": 10.0}
+    ga.check_settings(**ok)
+    for field, bad in [("generations", -1), ("patience", 0), ("seed", -3), ("population", 1)]:
+        with pytest.raises(ga.SettingsError) as e:
+            ga.check_settings(**{**ok, field: bad})
+        assert e.value.field == field
+    with pytest.raises(ga.SettingsError) as e:
+        ga.check_settings(**{**ok, "weight": 0.0})
+    assert e.value.field == "penalty_per_point"

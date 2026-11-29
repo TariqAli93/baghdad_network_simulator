@@ -36,6 +36,52 @@ SEED = 42
 METHOD = "genetic algorithm seeded with the greedy solution: a heuristic, no optimality guarantee"
 
 
+class SettingsError(ValueError):
+    """A setting outside what the algorithm can run with; `field` names it (the API's field name)."""
+
+    def __init__(self, field: str, message: str):
+        super().__init__(message)
+        self.field = field
+
+
+def min_population(tournament: int = TOURNAMENT, elite: int = ELITE) -> int:
+    """The smallest population the operators work with: a tournament draws `tournament` entrants from it and at least
+    one place must remain after the `elite` copies."""
+    return max(int(tournament), int(elite) + 1, 2)
+
+
+def check_settings(*, population: int = POPULATION, generations: int = GENERATIONS, patience: int = PATIENCE,
+                   seed: int = SEED, weight: float = PENALTY_PER_POINT, tournament: int = TOURNAMENT,
+                   elite: int = ELITE, crossover: float = CROSSOVER, mutation: float | None = None,
+                   workers: int = 1) -> None:
+    """Every constraint on the settings, in one place (SettingsError naming the field). The penalty must be positive:
+    with no coverage term the fitness (sites only) rewards removing every site."""
+    if not 1 <= tournament:
+        raise SettingsError("tournament", "The tournament needs at least one entrant.")
+    if not 0 <= elite:
+        raise SettingsError("elite", "The elite cannot be negative.")
+    least = min_population(tournament, elite)
+    if population < least:
+        raise SettingsError("population", f"The population must be at least {least} (tournament {tournament}, "
+                                          f"elite {elite}); {population} was given.")
+    if generations < 0:
+        raise SettingsError("generations", f"The number of generations cannot be negative; {generations} was given.")
+    if patience < 1:
+        raise SettingsError("patience", f"The patience must be at least 1 generation; {patience} was given.")
+    if seed < 0:
+        raise SettingsError("seed", f"The seed must be a non-negative integer; {seed} was given.")
+    if not weight > 0:
+        raise SettingsError("penalty_per_point", f"The penalty per percentage point must be greater than 0 ({weight} "
+                                                 "was given): without a coverage term the fitness rewards removing "
+                                                 "every site.")
+    if not 0.0 <= crossover <= 1.0:
+        raise SettingsError("crossover", "The crossover probability must be between 0 and 1.")
+    if mutation is not None and not 0.0 <= mutation <= 1.0:
+        raise SettingsError("mutation", "The mutation probability must be between 0 and 1.")
+    if workers < 1:
+        raise SettingsError("workers", "At least one worker.")
+
+
 def fitness(sites: int, coverage: float, target: float, weight: float) -> float:
     """Sites plus `weight` per percentage point the coverage falls short of the target (never a bonus above it)."""
     return float(sites) + float(weight) * max(0.0, float(target) - float(coverage)) * 100.0
@@ -72,16 +118,12 @@ def genetic_site_selection(coverage_of, n_candidates: int, target_fraction: floa
         raise ValueError("There are no candidates.")
     if not 0.0 <= target_fraction <= 1.0:
         raise ValueError("target_fraction must be between 0 and 1.")
-    if population < 2 or generations < 0 or patience < 1 or not 1 <= tournament <= population:
-        raise ValueError("population >= 2, generations >= 0, patience >= 1 and 1 <= tournament <= population.")
-    if not 0.0 <= crossover <= 1.0 or elite < 0 or elite >= population or weight < 0 or workers < 1:
-        raise ValueError("crossover in [0, 1], 0 <= elite < population, weight >= 0 and workers >= 1.")
+    check_settings(population=population, generations=generations, patience=patience, seed=seed, weight=weight,
+                   tournament=tournament, elite=elite, crossover=crossover, mutation=mutation, workers=workers)
     greedy = sorted({int(i) for i in (greedy_selection or [])})
     if any(not 0 <= i < n for i in greedy):
         raise ValueError("The greedy selection names a candidate that does not exist.")
     mutation = 1.0 / n if mutation is None else float(mutation)
-    if not 0.0 <= mutation <= 1.0:
-        raise ValueError("mutation must be between 0 and 1.")
     rng = np.random.default_rng(seed)
     memo: dict[bytes, float] = {}
     computed = [0]                       # coverage_of calls (the empty selection is never computed)

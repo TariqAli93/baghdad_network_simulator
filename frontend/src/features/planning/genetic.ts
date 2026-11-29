@@ -16,21 +16,30 @@ export interface GaSettings {
 /** the module's provisional defaults (docs/assumptions.md section 15) */
 export const GA_DEFAULTS: GaSettings = { seed: 42, population: 40, generations: 60, patience: 15, penalty_per_point: 10 }
 
-/** the backend's ranges (bns_studio.services.planning.GA_LIMITS) */
+/**
+ * A form check before sending, mirroring the backend: the lower bounds are the core's own constraints
+ * (bns.optimization.genetic.check_settings: population at least max(tournament 3, elite 2 + 1) = 3, patience at least
+ * 1, penalty greater than 0 because without a coverage term the fitness rewards removing every site), the upper
+ * bounds the studio's caps on one request (GA_CAPS). The backend decides: anything else answers 422 with the core's
+ * message.
+ */
 export const GA_LIMITS: Record<keyof GaSettings, [number, number]> = {
   seed: [0, 2 ** 32 - 1],
-  population: [2, 400],
+  population: [3, 400],
   generations: [0, 1000],
   patience: [1, 1000],
   penalty_per_point: [0, 1e6],
 }
 
+/** the penalty's lower bound is exclusive */
+export function gaFieldValid(k: keyof GaSettings, v: unknown): boolean {
+  const [lo, hi] = GA_LIMITS[k]
+  if (typeof v !== 'number' || !Number.isFinite(v) || v > hi) return false
+  return k === 'penalty_per_point' ? v > lo : Number.isInteger(v) && v >= lo
+}
+
 export function gaSettingsValid(s: GaSettings): boolean {
-  return (Object.keys(GA_LIMITS) as (keyof GaSettings)[]).every((k) => {
-    const v = s[k]
-    const [lo, hi] = GA_LIMITS[k]
-    return typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi && (k === 'penalty_per_point' || Number.isInteger(v))
-  })
+  return (Object.keys(GA_LIMITS) as (keyof GaSettings)[]).every((k) => gaFieldValid(k, s[k]))
 }
 
 export function gaRequest(s: GaSettings): GaSettings {

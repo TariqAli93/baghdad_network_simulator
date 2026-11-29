@@ -17,7 +17,7 @@ import Chart, { type ChartOption } from '@/components/Chart.vue'
 import ClassificationBadge from '@/components/ClassificationBadge.vue'
 import Qty from '@/components/Qty.vue'
 import { usePlanningData } from '@/features/planning/data'
-import { convergence, gaRequest, gaRows, gaSettingsValid, gaVerdict, GA_DEFAULTS, GA_LIMITS, type GaSettings } from '@/features/planning/genetic'
+import { convergence, gaFieldValid, gaRequest, gaRows, gaSettingsValid, gaVerdict, GA_DEFAULTS, type GaSettings } from '@/features/planning/genetic'
 
 const { t } = useI18n()
 const theme = useTheme()
@@ -42,11 +42,7 @@ watch(
 
 const targetOk = computed(() => target.value !== null && Number.isFinite(target.value) && target.value > 0 && target.value <= 1)
 const valid = computed(() => targetOk.value && gaSettingsValid(settings))
-const fieldOk = (k: keyof GaSettings) => {
-  const v = settings[k]
-  const [lo, hi] = GA_LIMITS[k]
-  return typeof v === 'number' && v >= lo && v <= hi
-}
+const fieldOk = (k: keyof GaSettings) => gaFieldValid(k, settings[k])
 
 async function run(): Promise<void> {
   if (!key.value || !valid.value) return
