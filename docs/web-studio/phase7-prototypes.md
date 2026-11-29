@@ -78,3 +78,19 @@ Validated Research Results) readable in both themes; an approximate preview alwa
 every interaction state (hover, focus, active, disabled with its reason, loading, error, empty, stale, selected);
 visible focus; WCAG AA contrast; minimum 1366 × 768; no new dependency; Phase 6 performance protected (a direction's
 chunk loads only on its route).
+
+## Gate A decision (2026-11-29)
+
+The owner chose **Direction B "Atlas"** ("b", after reviewing both directions on the gate A page and in the studio at
+`/prototype/a` and `/prototype/b`). Gate B builds the Atlas design system across all seven production screens.
+
+Not answered with the choice, so the safe defaults hold until the owner decides otherwise: the backend's result colour
+ramp stays unchanged (a scientific-visualisation decision; options in `phase7-direction-a.md` §5 and
+`phase7-direction-b.md`), and the basemap shows no street labels (a local glyph set would have to be added and
+shipped).
+
+Gate B carries every feature of Phases 2–6 and of the functional completion audit (its "for the redesign" list), the
+Studio flows Atlas did not design at gate A (line-of-sight profile, automatic planning and distribution with the
+Planning screen's `studio.request`, station import, opening a run as an experiment, templates and New / Rename /
+Duplicate / Delete, the source panel, the first-run offer, the building card) and the review's gate B notes. Direction
+A is not carried forward; its code is removed once Atlas is in production (git history keeps it).
