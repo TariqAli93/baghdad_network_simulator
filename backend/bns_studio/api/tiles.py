@@ -34,7 +34,6 @@ router = APIRouter(tags=["tiles"])
 
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}")
 SUFFIX = ".pmtiles"
-RECORD_SUFFIX = ".pmtiles.json"
 MEDIA_TYPE = "application/vnd.pmtiles"
 OSM = "© OpenStreetMap contributors (ODbL)"
 PROTOMAPS = "protomaps-basemap"

@@ -20,7 +20,6 @@ import numpy as np
 from fastapi import APIRouter, Query, Request, Response
 from pydantic import BaseModel, Field
 
-from bns.app import carriers as ca
 from bns.app import design_actions as da
 from bns.app import experiments as xp
 from bns.app import workspace as ws
@@ -124,14 +123,6 @@ def _path(base: Path, experiment_id: str) -> Path:
     return path
 
 
-def _carriers(base: Path, e: xp.Experiment) -> list[dict]:
-    """The stored carriers (selected defaults to true, as scripts/run_workspace.py reads them); the presets when
-    none are stored (the workspace opens such an experiment with every preset selected)."""
-    if e.carriers:
-        return [{**c, "selected": bool(c.get("selected", True))} for c in e.carriers]
-    return [{**c, "selected": True} for c in ca.presets(base)]
-
-
 def _brief(c: dict) -> CarrierBrief:
     return CarrierBrief(id=c["id"], label=c.get("label"), preset=c.get("preset"), frequency_hz=float(c["frequency_hz"]),
                         bandwidth_hz=float(c["bandwidth_hz"]), selected=bool(c.get("selected", True)),
@@ -142,14 +133,15 @@ def _brief(c: dict) -> CarrierBrief:
 def list_experiments(request: Request) -> list[ExperimentSummary]:
     base = root(request)
     out = []
+    stamps = dz.manifests(base)                     # the runs of every experiment: read once per manifest state
     for e in _settled(xp.list_all, base):
         stations = [s for s in e.stations if isinstance(s, dict)]
-        runs = xp.runs_of(base, e.experiment_id)
+        runs = dz.runs_of(base, e.experiment_id, stamps)
         out.append(ExperimentSummary(
             experiment_id=e.experiment_id, name=e.name, area=e.area, variant=e.variant, profile=e.profile,
             backend=e.backend, created_utc=e.created_utc, modified_utc=e.modified_utc, stations=len(stations),
             enabled_stations=sum(1 for s in stations if s.get("enabled", True)),
-            carriers=[_brief(c) for c in _carriers(base, e)], runs=len(runs), run_ids=runs,
+            carriers=[_brief(c) for c in dz.carriers_of(base, e)], runs=len(runs), run_ids=runs,
             coverage_target=dz.coverage_target(base, e)))
     return out
 
@@ -161,12 +153,14 @@ def _classify(base: Path, e: xp.Experiment, path: Path):
 
     def compute():
         stations = xp.stations(e)
-        carriers = [c for c in _carriers(base, e) if c["selected"]]
+        carriers = [c for c in dz.carriers_of(base, e) if c["selected"]]
         if not any(s.enabled for s in stations) or not carriers:
             return None, "no enabled station or no selected carrier: the workspace shows no classification", None
         t0 = time.perf_counter()
         try:
-            ctx = xp.context(base, e)
+            # the design service's context (the Studio's next requests reuse it); the core's loader when the dataset
+            # names are not usable, so its own message is the note
+            ctx = xp.context(base, e) if dz.dataset_issues(base, e.area, e.variant) else dz.context(base, e)
             # missing radio values take the research baseline, as the workspace's apply_radio does
             radio = ws.RadioSettings(**{**asdict(ws.RadioSettings.baseline(ctx)), **(e.radio or {})})
             c = ws.classify(ctx, stations, radio, carriers=carriers, network=carriers)
@@ -255,7 +249,7 @@ def _detail(experiment_id: str, request: Request) -> ExperimentDetail:
         stations = xp.stations(e)
     except (ValueError, TypeError) as exc:
         raise not_found("experiment", experiment_id) from exc
-    carriers = _carriers(base, e)
+    carriers = dz.carriers_of(base, e)
     try:
         area = study_area(base, e.area)
         lonlat = to_wgs84(area, [s.x for s in stations], [s.y for s in stations])
@@ -276,7 +270,7 @@ def _detail(experiment_id: str, request: Request) -> ExperimentDetail:
     return ExperimentDetail(experiment_id=e.experiment_id, config=read_json(path),
                             carriers=[_brief(c) for c in carriers],
                             stations=derived, classification=cls, classification_note=note,
-                            classification_seconds=seconds, run_ids=xp.runs_of(base, e.experiment_id),
+                            classification_seconds=seconds, run_ids=dz.runs_of(base, e.experiment_id),
                             sha256=_sha256(path))
 
 

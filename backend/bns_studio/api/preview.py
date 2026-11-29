@@ -192,7 +192,9 @@ def _context(base: Path, e: xp.Experiment, configs: tuple) -> dict:
         raise ApiError(422, "invalid_config", f"The configuration cannot be loaded: {exc}") from exc
 
     def load():
-        ctx = xp.context(base, replace(e, backend="cpu"))
+        from bns_studio.services import design as dz
+
+        ctx = dz.context(base, replace(e, backend="cpu"))       # the same loaded context as the design endpoints
         return {"ctx": ctx, "blockage": ap.blockage_for(ctx), "radio": asdict(ws.RadioSettings.baseline(ctx)),
                 "template": asdict(ws.StationTemplate.baseline(ctx)), "presets": ca.presets(base)}
 

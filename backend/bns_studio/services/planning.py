@@ -198,7 +198,6 @@ class Store:
 
 
 STORE = Store()
-REEVALUATION_LAYERS = ("sinr_db", "covered", "uncovered", "rx_power_dbm", "rate_bps", "serving_site")
 
 
 def _check(values: dict) -> dict:

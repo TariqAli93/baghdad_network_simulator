@@ -2,7 +2,10 @@
 
 Nothing is written, moved or opened for writing. Every file is identified by its path relative to
 the project root and its SHA-256, so a later import can prove it read exactly these bytes and a
-repeated import can recognise what it already holds (idempotence).
+repeated import can recognise what it already holds (idempotence). An inventory for counts only
+(discover(checksums=False), the storage panel) computes no checksum, and incomplete() lists the run
+folders without a manifest without reading any manifest: hashing every run's files was most of the
+time of those requests (docs/web-studio/phase6-backend.md).
 
 Manifest generations (manifests carry no schema field; docs/web-studio/phase0-baseline.md §5):
   workspace-mixed   source "workspace" with network_carriers (mixed-generation networks, 2026-11-27 evening on)
@@ -34,7 +37,7 @@ def sha256(path: Path, chunk: int = 1 << 20) -> str:
 class FileRecord:
     path: str
     bytes: int
-    sha256: str
+    sha256: str | None              # None: an inventory for counts only (discover(checksums=False))
 
 
 @dataclass
@@ -83,8 +86,8 @@ class Inventory:
         return {"summary": self.summary(), **asdict(self)}
 
 
-def _record(root: Path, path: Path) -> FileRecord:
-    return FileRecord(path.relative_to(root).as_posix(), path.stat().st_size, sha256(path))
+def _record(root: Path, path: Path, checksums: bool = True) -> FileRecord:
+    return FileRecord(path.relative_to(root).as_posix(), path.stat().st_size, sha256(path) if checksums else None)
 
 
 def generation(manifest: dict) -> str:
@@ -93,7 +96,7 @@ def generation(manifest: dict) -> str:
     return "classified" if "classification" in manifest else "pre-classification"
 
 
-def _run(root: Path, folder: Path, inv: Inventory) -> RunRecord | None:
+def _run(root: Path, folder: Path, inv: Inventory, checksums: bool = True) -> RunRecord | None:
     mpath = folder / "manifest.json"
     try:
         manifest = json.loads(mpath.read_text(encoding="utf-8"))
@@ -112,31 +115,42 @@ def _run(root: Path, folder: Path, inv: Inventory) -> RunRecord | None:
         experiment_id=manifest["experiment"].get("id") if isinstance(manifest.get("experiment"), dict) else None,
         created_utc=manifest.get("created_utc"),
         classification=(cls.get("result") if isinstance(cls, dict) else cls) if cls else None,
-        files=len(files), bytes=sum(p.stat().st_size for p in files), manifest=_record(root, mpath),
-        arrays=_record(root, arrays) if arrays is not None and arrays.exists() else None, missing=missing)
+        files=len(files), bytes=sum(p.stat().st_size for p in files),
+        manifest=_record(root, mpath, checksums),
+        arrays=_record(root, arrays, checksums) if arrays is not None and arrays.exists() else None, missing=missing)
 
 
-def discover(root: Path) -> Inventory:
+def incomplete(root: Path) -> tuple[list[dict], list[str], list[str]]:
+    """(run folders without a manifest, other result folders, their warnings) under outputs/runs; no file is read."""
     root = Path(root).resolve()
-    inv = Inventory(root=str(root))
-    exp_dir = root / "outputs" / "experiments"
-    inv.experiments = [_record(root, p) for p in sorted(exp_dir.glob("*.json"))]
-    inv.deleted_experiments = [_record(root, p) for p in sorted((exp_dir / ".deleted").glob("*.json"))]
-    for manifest in sorted((root / "outputs" / "runs").glob("*/*/manifest.json")):
-        if (r := _run(root, manifest.parent, inv)) is not None:
-            inv.runs.append(r)
+    runs, other, warnings = [], [], []
     for folder in sorted((root / "outputs" / "runs").glob("*/*")):
         if not folder.is_dir() or (folder / "manifest.json").exists():
             continue
         rel = folder.relative_to(root).as_posix()
         if folder.parent.name in ("development", "research"):
             present = sorted(p.name for p in folder.iterdir() if p.is_file())
-            inv.incomplete_runs.append({"path": rel, "files_present": present})
-            inv.warnings.append(f"{rel}: no manifest.json (present: {', '.join(present) or 'nothing'})")
+            runs.append({"path": rel, "files_present": present})
+            warnings.append(f"{rel}: no manifest.json (present: {', '.join(present) or 'nothing'})")
         else:
-            inv.other_result_folders.append(rel)
+            other.append(rel)
+    return runs, other, warnings
+
+
+def discover(root: Path, *, checksums: bool = True) -> Inventory:
+    """The inventory; checksums=False: the same inventory without any file's SHA-256 (counts only)."""
+    root = Path(root).resolve()
+    inv = Inventory(root=str(root))
+    exp_dir = root / "outputs" / "experiments"
+    inv.experiments = [_record(root, p, checksums) for p in sorted(exp_dir.glob("*.json"))]
+    inv.deleted_experiments = [_record(root, p, checksums) for p in sorted((exp_dir / ".deleted").glob("*.json"))]
+    for manifest in sorted((root / "outputs" / "runs").glob("*/*/manifest.json")):
+        if (r := _run(root, manifest.parent, inv, checksums)) is not None:
+            inv.runs.append(r)
+    inv.incomplete_runs, inv.other_result_folders, warnings = incomplete(root)
+    inv.warnings.extend(warnings)
     for manifest in sorted((root / "outputs" / "validation").glob("*/manifest.json")):
-        if (r := _run(root, manifest.parent, inv)) is not None:
+        if (r := _run(root, manifest.parent, inv, checksums)) is not None:
             inv.validations.append(r)
     app_runs = root / "outputs" / "app_runs"
     inv.app_runs = {"workspace": len(list((app_runs / "workspace").glob("*/request.json"))),

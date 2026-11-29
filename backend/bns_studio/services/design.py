@@ -207,6 +207,37 @@ def _timed(key: tuple, compute):
     return value
 
 
+# ---------------------------------------------------------------- core lookups, remembered by the files they read
+_OVERRIDES = KeyedCache(size=64)
+_RUNS_OF = KeyedCache(size=256)
+
+
+def configs_signature(root: Path) -> tuple:
+    """Stamps of the configuration files (configs/*.yaml)."""
+    return signature((Path(root) / "configs").glob("*.yaml"))
+
+
+def overrides(root: Path, e: xp.Experiment, configs: tuple | None = None) -> dict:
+    """bns.app.experiments.overrides, remembered by what it reads: the profile, its custom cell size and rays, the
+    receiver height and the configuration files (it parses four of them: most of a design request's time, measured
+    in docs/web-studio/phase6-backend.md). `configs`: configs_signature(root) when the caller has it. A copy."""
+    configs = configs_signature(root) if configs is None else configs
+    key = (str(root), e.profile, repr(e.cell_size_m), repr(e.rays_per_site), repr(e.rx_height_m), configs)
+    return dict(_OVERRIDES.get(key, lambda: xp.overrides(root, e)))
+
+
+def manifests(root: Path) -> tuple:
+    """Stamps of the run manifests bns.app.experiments.runs_of reads (outputs/runs/*/*/manifest.json)."""
+    return signature((Path(root) / "outputs" / "runs").glob("*/*/manifest.json"))
+
+
+def runs_of(root: Path, experiment_id: str, stamps: tuple | None = None) -> list[str]:
+    """bns.app.experiments.runs_of (it reads every run manifest), remembered by the manifests' stamps: a new, removed
+    or rewritten manifest is read again. `stamps`: manifests(root) once for several experiments. A copy."""
+    stamps = manifests(root) if stamps is None else stamps
+    return list(_RUNS_OF.get((str(root), experiment_id, stamps), lambda: xp.runs_of(root, experiment_id)))
+
+
 # ---------------------------------------------------------------- contexts
 _CONTEXTS = KeyedCache(size=6)
 
@@ -219,8 +250,9 @@ def context(root: Path, e: xp.Experiment) -> ws.Context:
     if issues:
         raise DesignError(issues)
     scene = root / "data" / "scenes" / e.area / e.variant
+    configs = configs_signature(root)
     key = (str(root), e.area, e.variant, xp.base_profile(e), e.backend,
-           json.dumps(xp.overrides(root, e), sort_keys=True), signature((root / "configs").glob("*.yaml")),
+           json.dumps(overrides(root, e, configs), sort_keys=True), configs,
            signature([*scene.glob("*.json"), scene / "scene.xml"]))
     return _CONTEXTS.get(key, lambda: xp.context(root, e))
 
@@ -707,16 +739,24 @@ def validate(root: Path, config: dict) -> dict:
     return out
 
 
+_PROFILES = KeyedCache(size=8)
+
+
 def profiles(root: Path) -> dict:
     """The profiles a design may name with their cell size, ray count and status (configs/simulation.yaml): what
-    the workspace writes into a configuration when the profile changes (on_profile_change)."""
-    sim = read_yaml(Path(root) / "configs" / "simulation.yaml") or {}
-    out = {}
-    for name in ("preview", "standard"):
-        base = ex.baseline_values(root, name)
-        out[name] = {"cell_size_m": float(base["cell_size_m"]), "rays_per_site": int(base["rays_per_site"]),
-                     "status": str(((sim.get("profiles") or {}).get(name) or {}).get("status", ""))}
-    return out
+    the workspace writes into a configuration when the profile changes (on_profile_change). Remembered by the
+    configuration files' stamps (every live validation asked for it: two parses of four files); a copy."""
+    def compute() -> dict:
+        sim = read_yaml(Path(root) / "configs" / "simulation.yaml") or {}
+        out = {}
+        for name in ("preview", "standard"):
+            base = ex.baseline_values(root, name)
+            out[name] = {"cell_size_m": float(base["cell_size_m"]), "rays_per_site": int(base["rays_per_site"]),
+                         "status": str(((sim.get("profiles") or {}).get(name) or {}).get("status", ""))}
+        return out
+
+    found = _PROFILES.get((str(root), configs_signature(root)), compute)
+    return {name: dict(values) for name, values in found.items()}
 
 
 def spectrum_issues(root: Path, carriers: list[dict]) -> list[Issue]:
@@ -849,9 +889,10 @@ def evaluation_key(d: Design, carrier: dict, network: list[dict]) -> str:
     """SHA-256 of what the evaluation depends on: the context (dataset, scene, engine, grid-changing values, the
     configuration files), the stations, radio values, the carrier and the network's carriers."""
     e = d.experiment
+    configs = configs_signature(d.root)
     subset = {"kind": "carrier", "area": e.area, "variant": e.variant, "profile": xp.base_profile(e),
-              "overrides": xp.overrides(d.root, e), "backend": e.backend, "scene": d.ctx.scene_fingerprint,
-              "engine": d.ctx.engine, "configs": [list(s[1:]) for s in signature((d.root / "configs").glob("*.yaml"))],
+              "overrides": overrides(d.root, e, configs), "backend": e.backend, "scene": d.ctx.scene_fingerprint,
+              "engine": d.ctx.engine, "configs": [list(s[1:]) for s in configs],
               "stations": [asdict(s) for s in d.stations], "radio": asdict(d.radio), "carrier": carrier,
               "network": network}
     return hashlib.sha256(canonical(subset).encode("utf-8")).hexdigest()
@@ -860,7 +901,7 @@ def evaluation_key(d: Design, carrier: dict, network: list[dict]) -> str:
 def _runs_to_try(root: Path, e: xp.Experiment) -> list[Path]:
     """The experiment's own runs and the run it was opened from (as the workspace's saved_run_dirs)."""
     origin = (e.origin or {}).get("opened_from_run") if isinstance(e.origin, dict) else None
-    names = list(dict.fromkeys([*xp.runs_of(root, e.experiment_id), *([origin] if origin else [])]))
+    names = list(dict.fromkeys([*runs_of(root, e.experiment_id), *([origin] if origin else [])]))
     names = [n for n in names if isinstance(n, str) and RUN_ID.fullmatch(n) and ".." not in n]   # run keys only
     base = Path(root) / "outputs" / "runs"
     return [base / mode / n for n in names for mode in ("research", "development") if (base / mode / n).is_dir()]
@@ -1205,9 +1246,6 @@ def reset_to_baseline(root: Path, config: dict) -> dict:
     modified = [i.name for i in research_baseline.modified(root)]
     return {"config": json.loads(json.dumps(out.to_dict(), ensure_ascii=False)),
             "configuration_files": {"state": "modified" if modified else "baseline", "modified": modified}}
-
-
-STATION_OPS = ("set", "own", "one_set", "mast")
 
 
 def station_carriers(root: Path, config: dict, station_id: str | list[str], op: str, carrier_id: str | None = None,

@@ -240,3 +240,58 @@ def test_the_journal_comes_first_and_a_failed_rollback_leaves_a_restorable_batch
     st.restore(root, data, db, store, batch)
     for key in (FAKE_KEY, SPARE_KEY):
         assert (root / "data" / "cache" / "pathgain" / key[:2] / f"{key}.npz").is_file()
+
+
+# ---------------------------------------------------------------- one scan per usage (Phase 6)
+def test_usage_reads_the_manifests_and_lists_the_cache_once(setup, monkeypatch):
+    """GET /api/v1/data/storage took 0.7 s on the development PC: the manifests were scanned and the cache listed
+    twice (once for the categories, once for the cleanup offer) and the cleanable roots resolved for every candidate
+    file (docs/web-studio/phase6-backend.md). Once each now; the categories and offers are the same numbers."""
+    root, db, store, data, _x = setup
+    expected = {c: st.summary(st.candidates(root, db, store, c)) for c in st.CATEGORIES}
+    calls = {"referenced_keys": 0, "_scan_cache": 0}
+    for name in calls:
+        real = getattr(st, name)
+
+        def counted(*a, _real=real, _name=name, **k):
+            calls[_name] += 1
+            return _real(*a, **k)
+        monkeypatch.setattr(st, name, counted)
+    u = st.usage(root, data, db, store)
+    assert calls == {"referenced_keys": 1, "_scan_cache": 1}
+    assert u["cleanup"] == expected
+    cats = {c["id"]: c for c in u["categories"]}
+    assert cats["pathgain_unreferenced"]["entries"] == expected["pathgain_unreferenced"]["count"] == 1
+    assert cats["pathgain_unreferenced"]["bytes"] == expected["pathgain_unreferenced"]["bytes"]
+
+
+def test_every_offered_file_is_still_guarded(setup, monkeypatch):
+    root, db, store, data, _x = setup
+    guarded = []
+    real = st.guard
+
+    def counted(root_, store_, path, *a, **k):
+        guarded.append(path)
+        return real(root_, store_, path, *a, **k)
+    monkeypatch.setattr(st, "guard", counted)
+    items = st.candidates(root, db, store, "pathgain_unreferenced")
+    assert sorted(map(str, guarded)) == sorted(str(p) for i in items for p in i["path"])
+
+
+def test_the_cache_listing_finds_what_a_glob_finds(setup):
+    """One listing per shard (os.scandir) gives the entries and sizes the per-file glob and stat gave: files under
+    the wrong shard, other names and folders are not entries."""
+    root, *_ = setup
+    cache = root / "data" / "cache" / "pathgain"
+    (cache / "ab" / "notes.txt").write_text("x", encoding="utf-8")
+    (cache / "cd").mkdir(exist_ok=True)
+    (cache / "cd" / f"{FAKE_KEY}.npz").write_bytes(b"wrong shard")
+    (cache / "ab" / ("ab" + "d" * 62)).mkdir()
+    expected: dict = {}
+    for p in sorted(cache.glob("*/*")):
+        if p.is_file() and st.CACHE_NAME.fullmatch(p.stem) and p.parent.name == p.stem[:2]:
+            expected.setdefault(p.stem, []).append(p)
+    entries, sizes = st._scan_cache(root)
+    assert {k: sorted(v) for k, v in entries.items()} == expected
+    assert sizes == {k: sum(p.stat().st_size for p in v) for k, v in expected.items()}
+    assert st.cache_entries(root) == entries

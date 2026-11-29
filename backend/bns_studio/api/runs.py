@@ -48,7 +48,7 @@ from bns_studio.api.common import (
     to_wgs84,
 )
 from bns_studio.errors import ApiError
-from bns_studio.migration.discover import discover, generation
+from bns_studio.migration.discover import generation, incomplete
 
 router = APIRouter(prefix="/api/v1/runs", tags=["runs"])
 MODES = ("research", "development")
@@ -420,7 +420,7 @@ def list_runs(request: Request) -> list[RunListItem]:
 def list_incomplete_runs(request: Request) -> list[IncompleteRun]:
     """Run folders without a manifest (bns_studio.migration.discover): listed as found, nothing inferred."""
     return [IncompleteRun(run_id=Path(r["path"]).name, path=r["path"], files_present=list(r["files_present"]))
-            for r in discover(root(request)).incomplete_runs]
+            for r in incomplete(root(request))[0]]
 
 
 # ---------------------------------------------------------------- detail

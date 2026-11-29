@@ -137,12 +137,36 @@ def busy(root: Path, db: Database | None) -> str | None:
 
 
 def cache_entries(root: Path) -> dict[str, list[Path]]:
+    """The path-gain cache's entries: key -> its files (<shard>/<key>.npz, .json; the shard is the key's first two
+    characters)."""
+    return _scan_cache(root)[0]
+
+
+def _scan_cache(root: Path) -> tuple[dict[str, list[Path]], dict[str, int]]:
+    """(entries, bytes of each): one listing per shard folder. The listing gives every file's type and size on
+    Windows (os.scandir), so no file is opened or stat-ed one by one (4,340 files: most of the storage panel's time,
+    docs/web-studio/phase6-backend.md)."""
     out: dict[str, list[Path]] = {}
+    sizes: dict[str, int] = {}
     base = Path(root) / "data" / "cache" / "pathgain"
-    for p in base.glob("*/*"):
-        if p.is_file() and CACHE_NAME.fullmatch(p.stem) and p.parent.name == p.stem[:2]:
-            out.setdefault(p.stem, []).append(p)
-    return out
+    try:
+        shards = sorted(os.scandir(base), key=lambda d: d.name)
+    except OSError:
+        return out, sizes
+    for shard in shards:
+        if not shard.is_dir():
+            continue
+        try:
+            with os.scandir(shard.path) as it:
+                files = sorted(it, key=lambda f: f.name)
+        except OSError:
+            continue
+        for f in files:
+            stem = Path(f.name).stem
+            if f.is_file() and CACHE_NAME.fullmatch(stem) and shard.name == stem[:2]:
+                out.setdefault(stem, []).append(Path(base / shard.name / f.name))
+                sizes[stem] = sizes.get(stem, 0) + f.stat().st_size
+    return out, sizes
 
 
 def _alive(pid: int) -> bool:
@@ -162,8 +186,10 @@ def referenced_artifacts(db: Database) -> set[str]:
 
 
 # ---------------------------------------------------------------- candidates
-def candidates(root: Path, db: Database, store: ArtifactStore, category: str, now: float | None = None) -> list[dict]:
-    """[{id, path (absolute), rel, bytes, files}] of one cleanup category, sorted by id."""
+def candidates(root: Path, db: Database, store: ArtifactStore, category: str, now: float | None = None, *,
+               scanned: tuple[set[str], dict[str, list[Path]], dict[str, int]] | None = None) -> list[dict]:
+    """[{id, path (absolute), rel, bytes, files}] of one cleanup category, sorted by id. `scanned`: the referenced
+    keys, the cache entries and their sizes when the caller has just read them (usage: one scan of each)."""
     now = time.time() if now is None else now
     root = Path(root)
     out = []
@@ -184,29 +210,34 @@ def candidates(root: Path, db: Database, store: ArtifactStore, category: str, no
             if a.kind in EXPORT_KINDS and a.id not in used and store.path_of(a).is_file():
                 out.append({"id": a.id, "path": store.path_of(a), "bytes": a.bytes, "files": 1, "artifact": a})
     elif category == "pathgain_unreferenced":
-        used = referenced_keys(root)
-        for key, files in sorted(cache_entries(root).items()):
+        used, entries, sizes = scanned or (referenced_keys(root), *_scan_cache(root))
+        for key, files in sorted(entries.items()):
             if key not in used:
-                out.append({"id": key, "path": files, "bytes": sum(p.stat().st_size for p in files),
-                            "files": len(files)})
+                out.append({"id": key, "path": files, "bytes": sizes[key], "files": len(files)})
     else:
         raise StorageError("unknown_category", f"No cleanup category {category!r}", {"categories": list(CATEGORIES)})
+    roots = _roots(root, store)
     for c in out:
         paths = c["path"] if isinstance(c["path"], list) else [c["path"]]
         for p in paths:
-            guard(root, store, p)
+            guard(root, store, p, roots)
     return out
 
 
-def guard(root: Path, store: ArtifactStore, path: Path) -> None:
-    """Only data under the cleanable roots may ever be moved; anything else is refused."""
+def _roots(root: Path, store: ArtifactStore) -> tuple[list[Path], Path, Path, Path]:
+    """(the cleanable roots, the artifact store, its staging and orphan folders), resolved."""
+    return ([(Path(root) / "data" / "cache" / "work").resolve(), (Path(root) / "data" / "cache" / "pathgain")
+             .resolve(), store.root.resolve()], store.root.resolve(), store.staging.resolve(), store.orphans.resolve())
+
+
+def guard(root: Path, store: ArtifactStore, path: Path, roots: tuple | None = None) -> None:
+    """Only data under the cleanable roots may ever be moved; anything else is refused. `roots`: _roots(root, store)
+    when the caller guards many paths (resolved once, not for every file)."""
+    allowed, art, staging, orphans = roots or _roots(root, store)
     p = Path(path).resolve()
-    allowed = [(Path(root) / "data" / "cache" / "work").resolve(), (Path(root) / "data" / "cache" / "pathgain")
-               .resolve(), store.root.resolve()]
     if not any(p != a and p.is_relative_to(a) for a in allowed):
         raise StorageError("not_cleanable", f"{p.name} is not regenerable data", {"path": p.name})
-    if p.is_relative_to(store.root.resolve()) and (store.staging.resolve() in p.parents or
-                                                   store.orphans.resolve() in p.parents):
+    if p.is_relative_to(art) and (staging in p.parents or orphans in p.parents):
         raise StorageError("not_cleanable", "staged or orphaned artifact files are never moved by a cleanup")
 
 
@@ -223,14 +254,14 @@ def usage(root: Path, data_dir: Path, db: Database, store: ArtifactStore) -> dic
         b, f = folder_size(p) if p.is_dir() else ((p.stat().st_size, 1) if p.is_file() else (0, 0))
         return {"bytes": b, "files": f}
 
-    used = referenced_keys(root)
+    used, (entries, sizes) = referenced_keys(root), _scan_cache(root)   # read once: the offer below reuses them
     ref = {"bytes": 0, "files": 0, "entries": 0}
     unref = {"bytes": 0, "files": 0, "entries": 0}
-    for key, files in cache_entries(root).items():
+    for key, files in entries.items():
         bucket = ref if key in used else unref
         bucket["entries"] += 1
         bucket["files"] += len(files)
-        bucket["bytes"] += sum(p.stat().st_size for p in files)
+        bucket["bytes"] += sizes[key]
     arts = {"exports": {"bytes": 0, "files": 0}, "photos": {"bytes": 0, "files": 0},
             "other": {"bytes": 0, "files": 0}}
     for a in store.all():
@@ -259,7 +290,7 @@ def usage(root: Path, data_dir: Path, db: Database, store: ArtifactStore) -> dic
         {"id": "tiles", "cleanable": False, **size("data/tiles")},
         {"id": "recycle", "cleanable": False, **size(data_dir / "recycle")},
     ]
-    offers = {c: summary(candidates(root, db, store, c)) for c in CATEGORIES}
+    offers = {c: summary(candidates(root, db, store, c, scanned=(used, entries, sizes))) for c in CATEGORIES}
     try:
         st = shutil.disk_usage(root)
         disk = {"total": st.total, "used": st.used, "free": st.free}

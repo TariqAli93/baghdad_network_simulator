@@ -67,6 +67,7 @@ from bns.app import carriers as ca
 from bns.app import experiments as xp
 from bns.app import results
 from bns.app import workspace as ws
+from bns.app.area_statistics import display_category
 from bns.geospatial import sites
 from bns.geospatial.osm_source import LICENCE as OSM_LICENCE
 from bns.geospatial.study_area import StudyArea as AreaConfig
@@ -74,7 +75,6 @@ from bns.geospatial.study_area import load_study_areas
 from bns.simulation.cache import scene_fingerprint
 from bns.simulation.experiment import load_scenarios
 from bns_studio.api import runs as runs_api
-from bns_studio.api.areas import display_category
 from bns_studio.api.catalog import raw_unit
 from bns_studio.api.common import densified_box, finite, proj_string, to_wgs84
 from bns_studio.database import Database, upgrade, uuid7
@@ -110,7 +110,6 @@ def _default(f) -> Any:
 
 
 EXPERIMENT_FIELDS = [f.name for f in fields(xp.Experiment)]
-STATION_FIELDS = [f.name for f in fields(ws.Station)]
 CARRIER_FIELDS = [f.name for f in fields(ws.StationCarrier)]
 EXPERIMENT_DEFAULTS = {f.name: _default(f) for f in fields(xp.Experiment) if _default(f) is not MISSING}
 STATION_DEFAULTS = {f.name: _default(f) for f in fields(ws.Station) if _default(f) is not MISSING}

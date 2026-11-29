@@ -24,6 +24,7 @@ from fastapi import APIRouter, FastAPI, File, Form, Query, Request, Response, Up
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
+from bns.app.area_statistics import display_category
 from bns_studio.api import geometry as geo
 from bns_studio.api.common import (
     AREA_ID,
@@ -117,13 +118,6 @@ class QualityOut(BaseModel):
     non_finite_replaced: list[str] = Field(description="where the stored report held Infinity or NaN (not JSON)")
     buildings: int
     display_category_counts: dict[str, int]
-
-
-def display_category(props: dict) -> str:
-    """app/ui.py height_display_category on a buildings.geojson record."""
-    if props.get("height_category") == "placeholder" and str(props.get("height_source") or "").startswith("model:"):
-        return "synthetic"
-    return str(props.get("height_category"))
 
 
 def variants(base: Path, area: str) -> list[str]:

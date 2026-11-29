@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import os
-from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, Request
@@ -11,6 +9,7 @@ from pydantic import BaseModel, Field
 
 from bns_studio.api.common import root
 from bns_studio.migration.discover import discover
+from bns_studio.services.storage import folder_size
 
 router = APIRouter(prefix="/api/v1", tags=["storage"])
 FOLDERS = ("data/cache/pathgain", "data/cache/drjit", "outputs/runs")
@@ -29,29 +28,10 @@ class Storage(BaseModel):
     warnings: list[str]
 
 
-def folder_size(path: Path) -> tuple[int, int]:
-    """(bytes, files) under path, without following links."""
-    total = count = 0
-    stack = [str(path)]
-    while stack:
-        current = stack.pop()
-        try:
-            with os.scandir(current) as entries:
-                for e in entries:
-                    if e.is_dir(follow_symlinks=False):
-                        stack.append(e.path)
-                    elif e.is_file(follow_symlinks=False):
-                        total += e.stat(follow_symlinks=False).st_size
-                        count += 1
-        except OSError:
-            continue
-    return total, count
-
-
 @router.get("/storage", response_model=Storage)
 def get_storage(request: Request) -> Storage:
     base = root(request)
-    inv = discover(base)
+    inv = discover(base, checksums=False)          # counts only: checksums are the import's business
     folders = []
     for rel in FOLDERS:
         p = base / rel
