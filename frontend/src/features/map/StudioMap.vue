@@ -506,7 +506,9 @@ function syncHandle(): void {
       const step = e.shiftKey ? 15 : 1
       const d = e.key === 'ArrowRight' || e.key === 'ArrowUp' ? step : e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? -step : 0
       if (!d) return
+      // the map's keyboard handler listens on the canvas container: without this, Shift+Arrow also rotated the map
       e.preventDefault()
+      e.stopPropagation()
       emit('bearing', cur.stationId, (((cur.bearingDeg + d) % 360) + 360) % 360, true)
     })
     handleMarker = new maplibregl.Marker({ element: node, anchor: 'center', draggable: true }).setLngLat(handlePoint(h)).addTo(m)

@@ -20,7 +20,8 @@ const groups: { keys: string[]; label: string }[][] = [
     { keys: ['Ctrl', 'Y'], label: 'redo' },
     { keys: ['Ctrl', 'S'], label: 'save' },
     { keys: ['Ctrl', 'Enter'], label: 'run' },
-    { keys: ['[', ']'], label: 'panels' },
+    { keys: ['['], label: 'panels' },
+    { keys: [']'], label: 'panelsEnd' },
     { keys: ['B'], label: 'drawer' },
   ],
   [

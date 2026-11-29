@@ -163,7 +163,6 @@
     }
   },
   "results": {
-    "from": "Results of run",
     "noRun": "No completed run of this experiment yet",
     "stale": "Results of the saved experiment: your local edits are not simulated",
     "cdf": "CDF",
@@ -422,7 +421,6 @@
   },
   "stations": {
     "count": "Roofs",
-    "ruleRoofs": "Place on rule roofs ({n} available)",
     "ruleNote": "The first roofs the site rule accepts in the receiver area, tallest first, at least {spacing} m apart; they replace the stations.",
     "clear": "Remove every station",
     "placedRule": "{n} stations placed on rule roofs"
