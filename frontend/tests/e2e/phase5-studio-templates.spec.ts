@@ -1,5 +1,7 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
 
+import { field, openStage } from './studio-helpers'
+
 /**
  * Phase 5, Studio: the WRC-27 band check as a live warning that never blocks (A6), and new experiments from templates
  * (A13: the research baseline and the recorded rain sensitivity cases, classified by bns). Against a studio server with
@@ -30,12 +32,12 @@ test.afterAll(async ({ request }) => {
 test('a candidate 6G carrier moved outside the WRC-27 bands is a warning beside it, and Save and Simulate stay open', async ({ page }) => {
   test.setTimeout(120_000)
   await openDemo(page)
-  await page.getByTestId('tab-carriers').click()
+  await openStage(page, 'carriers')
   const row = page.getByTestId('carriers-panel').locator('li[data-carrier="c6g_8000"]')
   await expect(row).toBeVisible()
   await expect(page.getByTestId('carrier-wrc27').locator('[data-testid="issue-warning"]')).toHaveCount(0)
   // 8.45 GHz / 200 MHz: 8350-8550 MHz, beyond the studied 7750-8400 MHz
-  await row.getByTitle('Frequency and bandwidth').click()
+  await row.getByTestId('carrier-expand-c6g_8000').click()                  // its properties: frequency and bandwidth
   await row.locator('form input').nth(0).fill('8.45')
   await row.locator('form input').nth(1).fill('200')
   const edited = page.waitForResponse((r) => r.url().endsWith('/api/v1/experiments/carriers'))
@@ -72,6 +74,6 @@ test('new experiments from templates: the research baseline and a recorded rain 
   await expect(page.getByTestId('dirty-state')).toHaveAttribute('data-dirty', 'false')
   const detail = (await (await request.get(`/api/v1/experiments/${body.experiment_id}`)).json()) as { config: { name: string } }
   expect(detail.config.name).toBe('Sensitivity: rain 18.6 mm/h')
-  await page.getByTestId('tab-settings').click()
-  await expect(page.getByTestId('radio-rain_rate_mm_h').locator('input')).toHaveValue('18.6')
+  await openStage(page, 'simulate')
+  await expect(field(page, 'radio-rain_rate_mm_h')).toHaveValue('18.6')
 })

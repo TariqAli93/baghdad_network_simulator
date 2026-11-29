@@ -6,6 +6,7 @@
  * design that changed since (the core's ids and placements belong to the snapshot). Nothing happens silently: the
  * preview lists every row, refused rows with the core's reason, and the result is said.
  */
+import { X } from '@lucide/vue'
 import { computed, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -49,17 +50,33 @@ function apply(stations: Record<string, unknown>[]): void {
 </script>
 
 <template>
-  <v-dialog v-model="open" max-width="640" scrollable>
-    <v-card class="tw:border tw:border-line" data-testid="station-import-dialog">
-      <div class="tw:border-b tw:border-line tw:px-4 tw:py-2.5 tw:text-sm tw:font-semibold">{{ t('studio.import.title') }}</div>
-      <v-card-text class="tw:grid tw:gap-2">
-        <p class="tw:text-2xs tw:text-ink-3">{{ t('studio.import.note') }}</p>
+  <v-dialog v-model="open" max-width="680" scrollable>
+    <div class="at-dialog sid" role="dialog" aria-labelledby="studio-import-title" data-testid="station-import-dialog">
+      <div class="at-dialog__head">
+        <h2 id="studio-import-title" class="at-dialog__title">{{ t('studio.import.title') }}</h2>
+        <button type="button" class="at-icon" :aria-label="t('common.close')" :title="t('common.close')" @click="open = false"><X :size="17" /></button>
+      </div>
+      <p class="at-dialog__text">{{ t('studio.import.note') }}</p>
+      <div class="sid__body">
         <StationImportPanel v-if="open && snapshot && experimentId" :experiment-id="experimentId" :config="snapshot" @apply="apply" />
-        <p v-if="refusal" class="tw:text-2xs tw:text-bad" role="alert" data-testid="station-import-refused">{{ refusal }}</p>
-      </v-card-text>
-      <v-card-actions class="tw:justify-end tw:px-4 tw:pb-3">
-        <v-btn variant="text" @click="open = false">{{ t('common.cancel') }}</v-btn>
-      </v-card-actions>
-    </v-card>
+      </div>
+      <p v-if="refusal" class="at-note at-note--bad" role="alert" data-testid="station-import-refused">{{ refusal }}</p>
+      <div class="at-dialog__actions">
+        <button type="button" class="at-btn at-btn--quiet" @click="open = false">{{ t('common.cancel') }}</button>
+      </div>
+    </div>
   </v-dialog>
 </template>
+
+<style scoped>
+.sid {
+  display: flex;
+  flex-direction: column;
+  max-block-size: calc(100dvh - 48px);
+}
+.sid__body {
+  min-block-size: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+</style>

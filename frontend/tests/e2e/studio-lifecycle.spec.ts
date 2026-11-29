@@ -3,6 +3,8 @@ import { join } from 'node:path'
 
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
 
+import { field, openStage, setField, showCarrier } from './studio-helpers'
+
 /** the experiments folder of the studio under test (BNS_EXPERIMENTS_DIR of its server), for a Streamlit-like write */
 const EXPERIMENTS = process.env.BNS_EXPERIMENTS_DIR
 
@@ -41,18 +43,13 @@ async function newExperiment(page: Page, name: string): Promise<string> {
 }
 
 async function addStation(page: Page, at: { lon: number; lat: number }): Promise<void> {
-  await page.getByTestId('add-lat').locator('input').fill(at.lat.toFixed(7))
-  await page.getByTestId('add-lon').locator('input').fill(at.lon.toFixed(7))
+  await openStage(page, 'stations')
+  await field(page, 'add-lat').fill(at.lat.toFixed(7))
+  await field(page, 'add-lon').fill(at.lon.toFixed(7))
   const placed = page.waitForResponse((r) => r.url().includes('/placement'))
   await page.getByTestId('add-at').click()
   expect((await placed).status()).toBe(200)
   await expect(page.getByTestId('station-list').locator('[data-station="S1"]')).toBeVisible()
-}
-
-async function setField(page: Page, testId: string, value: string): Promise<void> {
-  const input = page.getByTestId(testId).locator('input')
-  await input.fill(value)
-  await input.blur()
 }
 
 test.afterAll(async ({ request }) => {
@@ -78,6 +75,7 @@ test('create, place on a roof, save, reload, evaluate instantly, resolve a confl
   // place a station on the demonstration's roof (the core's placement), sector 1 towards 23°
   await addStation(page, await demoStation(request))
   await expect(page.getByTestId('dirty-state')).toHaveAttribute('data-dirty', 'true')
+  await page.getByTestId('station-editor').getByTestId('card-more').click() // the station card's full set of values
   await setField(page, 'station-azimuth_deg', '23')
 
   // Save (Ctrl+S) and reload: the station is stored
@@ -91,18 +89,17 @@ test('create, place on a roof, save, reload, evaluate instantly, resolve a confl
   await expect(page.getByTestId('station-list').locator('[data-station="S1"]')).toBeVisible({ timeout: 20_000 })
 
   // the 1.8 GHz traces of this station exist: the result is evaluated from the cache, at once
-  await page.locator('button.band[data-carrier="lte_1800"]').click()
+  await showCarrier(page, 'lte_1800')
   await expect(page.getByTestId('result-state')).toHaveAttribute('data-kind', 'current', { timeout: 20_000 })
   await expect(page.getByTestId('result-state')).toContainText('cache')
   const row = page.getByTestId('metrics-table').locator('tr[data-carrier="lte_1800"]')
   const before = await row.getByTestId('metric-sinr').innerText()
   // the load is a radio value: re-evaluated from the cache, nothing traced
-  await page.getByTestId('tab-settings').click()
+  await openStage(page, 'simulate')
   const jobsOf = async () => ((await (await request.get('/api/v1/jobs?limit=200')).json()) as { experiment?: { id?: string } }[]).filter((j) => j.experiment?.id === id).length
   expect(await jobsOf()).toBe(0)
   const evaluated = page.waitForResponse((r) => r.url().endsWith('/api/v1/experiments/evaluate') && r.status() === 200)
-  await page.getByTestId('radio-load').getByRole('slider').focus()
-  await page.keyboard.press('Home')
+  await setField(page, 'radio-load', '0')
   await evaluated
   await expect(row.getByTestId('metric-sinr')).not.toHaveText(before, { timeout: 10_000 })
   await expect(page.getByTestId('result-state')).toHaveAttribute('data-kind', 'current')
@@ -151,7 +148,7 @@ test('a draft keeps unsaved edits and is offered back; reloading their version d
   await page.goto('/studio')
   await expect(page.getByTestId('dirty-state')).toBeVisible({ timeout: 20_000 })
   const id = await newExperiment(page, `E2E draft ${Date.now()}`)
-  await page.getByTestId('tab-settings').click()
+  await openStage(page, 'simulate')
   const drafted = page.waitForResponse((r) => r.url().endsWith(`/api/v1/experiments/${id}/draft`) && r.request().method() === 'PUT')
   await setField(page, 'radio-coverage_threshold', '-3')
   await drafted
@@ -159,8 +156,8 @@ test('a draft keeps unsaved edits and is offered back; reloading their version d
   await expect(page.getByTestId('draft-banner')).toBeVisible({ timeout: 20_000 })
   await page.getByTestId('draft-restore').click()
   await expect(page.getByTestId('dirty-state')).toHaveAttribute('data-dirty', 'true')
-  await page.getByTestId('tab-settings').click()
-  await expect(page.getByTestId('radio-coverage_threshold').locator('input')).toHaveValue('-3')
+  await openStage(page, 'simulate')
+  await expect(field(page, 'radio-coverage_threshold')).toHaveValue('-3')
 
   // their version wins: the conflict dialog reloads it
   const csrf = await token(request)
@@ -171,7 +168,7 @@ test('a draft keeps unsaved edits and is offered back; reloading their version d
   await page.getByTestId('conflict-reload').click()
   await expect(page.getByTestId('conflict-dialog')).toBeHidden()
   await expect(page.getByTestId('dirty-state')).toHaveAttribute('data-dirty', 'false')
-  await expect(page.getByTestId('rx-height').locator('input')).toHaveValue('2')
+  await expect(field(page, 'rx-height')).toHaveValue('2')
 })
 
 test('validation errors block Save and Simulate; a refused carrier is explained', async ({ page }) => {
@@ -180,17 +177,16 @@ test('validation errors block Save and Simulate; a refused carrier is explained'
   await page.goto('/studio')
   await expect(page.getByTestId('dirty-state')).toBeVisible({ timeout: 20_000 })
   await newExperiment(page, `E2E validation ${Date.now()}`)
-  await page.getByTestId('tab-settings').click()
+  await openStage(page, 'simulate')
   await setField(page, 'rx-height', '50')
-  await expect(page.getByTestId('settings-panel').getByTestId('issue-error')).toBeVisible({ timeout: 10_000 })
+  await expect(page.getByTestId('simulate-sheet').getByTestId('issue-error').first()).toBeVisible({ timeout: 10_000 })
   await expect(page.getByTestId('save')).toBeDisabled()
   await setField(page, 'rx-height', '1.5')
   await expect(page.getByTestId('save')).toBeEnabled({ timeout: 10_000 })
-  await page.getByTestId('tab-carriers').click()
+  await openStage(page, 'carriers')
   const panel = page.getByTestId('carriers-panel')
-  await panel.locator('summary').click()
-  await panel.getByLabel('Frequency').last().fill('500')
-  await panel.getByRole('button', { name: 'Add' }).click()
+  await panel.getByTestId('carrier-add-f').fill('500')
+  await panel.getByTestId('carrier-add-submit').click()
   await expect(page.getByTestId('carrier-error')).toContainText('500 GHz')
 })
 
@@ -201,7 +197,7 @@ test('an outdated draft, once restored, is saved against its own base: 409 with 
   await page.goto('/studio')
   await expect(page.getByTestId('dirty-state')).toBeVisible({ timeout: 20_000 })
   const id = await newExperiment(page, `E2E outdated draft ${Date.now()}`)
-  await page.getByTestId('tab-settings').click()
+  await openStage(page, 'simulate')
   const drafted = page.waitForResponse((r) => r.url().endsWith(`/api/v1/experiments/${id}/draft`) && r.request().method() === 'PUT')
   await setField(page, 'radio-coverage_threshold', '-4')
   expect((await drafted).status()).toBe(200)
@@ -231,14 +227,14 @@ test('an experiment deleted elsewhere keeps the unsaved edits, which can be save
   await page.goto('/studio')
   await expect(page.getByTestId('dirty-state')).toBeVisible({ timeout: 20_000 })
   const id = await newExperiment(page, `E2E deleted elsewhere ${Date.now()}`)
-  await page.getByTestId('tab-settings').click()
+  await openStage(page, 'simulate')
   await setField(page, 'radio-coverage_threshold', '-2')
   await expect(page.getByTestId('dirty-state')).toHaveAttribute('data-dirty', 'true')
   const csrf = await token(request)
   expect((await request.delete(`/api/v1/experiments/${id}`, { headers: { 'X-CSRF-Token': csrf } })).status()).toBe(200)
   created.splice(created.indexOf(id), 1)
   await expect(page.getByTestId('deleted-elsewhere')).toBeVisible({ timeout: 20_000 })
-  await expect(page.getByTestId('radio-coverage_threshold').locator('input')).toHaveValue('-2')
+  await expect(field(page, 'radio-coverage_threshold')).toHaveValue('-2')
   await page.getByTestId('deleted-elsewhere').click()
   await page.getByTestId('name-input').locator('input').fill(`E2E kept ${Date.now()}`)
   const saved = page.waitForResponse((r) => r.url().includes(`/api/v1/experiments/${id}/save-as`))

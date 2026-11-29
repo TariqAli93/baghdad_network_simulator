@@ -1,24 +1,30 @@
 <script setup lang="ts">
 /**
- * Simulate: saves the experiment first when it has unsaved edits (a run records a saved configuration), shows how
- * many traces the run computes and the run's own time estimate (trace status from the backend), and queues the job
- * (POST /jobs). Progress and the finished run arrive through the server's events.
+ * Simulate: saves the experiment first when it has unsaved edits (a run records a saved configuration), shows how many
+ * traces the run computes and the run's own time estimate (trace status from the backend), lets it start later (A17:
+ * the server keeps it queued until then), and queues the job (POST /jobs). Progress and the finished run arrive through
+ * the server's events. Nothing here is a fake counter: every number is the backend's.
  */
 import { useQueryClient } from '@tanstack/vue-query'
-import { computed, ref } from 'vue'
+import { Play } from '@lucide/vue'
+import { computed, ref, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { createJob, getListJobsQueryKey } from '@/api/generated/jobs/jobs'
 import type { Job } from '@/api/generated/model'
 import { ApiError } from '@/api/http'
+import Segmented from '@/components/Segmented.vue'
+import Toggle from '@/components/Toggle.vue'
 import { jobRequest, retryAllowance, scheduleIso } from '@/features/studio/actions'
 import { useDesign } from '@/features/studio/design'
 import { useLifecycle } from '@/features/studio/lifecycle'
 import { useStudioStore } from '@/features/studio/store'
+import { ltr } from '@/features/studio/text'
 
 const open = defineModel<boolean>('open', { required: true })
 const emit = defineEmits<{ started: [job: Job, known: boolean]; failed: [message: string] }>()
 const { t } = useI18n()
+const id = useId()
 const studio = useStudioStore()
 const design = useDesign()
 const life = useLifecycle()
@@ -38,6 +44,11 @@ const allowance = computed(() => retryAllowance(traces.value?.retry_rate, traces
 const later = ref(false)
 const startAt = ref('')
 const notBefore = computed(() => (later.value ? scheduleIso(startAt.value) : null))
+const scopes = computed(() => [
+  { value: 'all' as const, label: t('studio.run.scopeAll', { n: studio.selectedCarriers.length }) },
+  { value: 'shown' as const, label: t('studio.run.scopeShown'), disabled: !studio.carrier, title: studio.carrier ? t('studio.run.scopeShown') : t('studio.reasons.noShownCarrier') },
+])
+const startReason = computed(() => (blocked.value ? t('studio.run.blocked') : !carriers.value.length ? t('studio.reasons.noCarrier') : later.value && !notBefore.value ? t('studio.run.needsTime') : null))
 
 async function start(): Promise<void> {
   if (!studio.config || !carriers.value.length || blocked.value) return
@@ -58,38 +69,101 @@ async function start(): Promise<void> {
 </script>
 
 <template>
-  <v-dialog v-model="open" max-width="500">
-    <v-card class="tw:border tw:border-line" data-testid="simulate-dialog">
-      <div class="tw:border-b tw:border-line tw:px-4 tw:py-2.5 tw:text-sm tw:font-semibold">{{ t('studio.run.title') }}</div>
-      <v-card-text class="tw:grid tw:gap-3 tw:text-sm">
-        <p>{{ t('studio.run.confirm', { name: studio.config?.name ?? '' }) }}</p>
-        <div>
-          <div class="tw:mb-1 tw:text-2xs tw:text-ink-2">{{ t('studio.run.scope') }}</div>
-          <v-btn-toggle v-model="scope" mandatory class="tw:w-full">
-            <v-btn value="all" class="tw:flex-1">{{ t('studio.run.scopeAll', { n: studio.selectedCarriers.length }) }}</v-btn>
-            <v-btn value="shown" class="tw:flex-1" :disabled="!studio.carrier">{{ t('studio.run.scopeShown') }}</v-btn>
-          </v-btn-toggle>
-        </div>
-        <p v-if="counts" class="tw:text-xs" data-testid="simulate-traces" :data-missing="counts.missing">
+  <v-dialog v-model="open" max-width="520" scrollable>
+    <div class="at-dialog sd" role="dialog" :aria-labelledby="`${id}-title`" data-testid="simulate-dialog">
+      <h2 :id="`${id}-title`" class="at-dialog__title">{{ t('studio.run.title') }}</h2>
+      <p class="at-dialog__text">{{ t('studio.run.confirm', { name: studio.config?.name ?? '' }) }}</p>
+      <div class="sd__group">
+        <p class="sd__label">{{ t('studio.run.scope') }}</p>
+        <Segmented v-model="scope" :options="scopes" :label="t('studio.run.scope')" block testid="simulate-scope" />
+      </div>
+      <div class="sd__facts">
+        <p v-if="counts" class="sd__strong num" data-testid="simulate-traces" :data-missing="counts.missing">
           {{ counts.missing ? t('studio.run.traces', { missing: counts.missing, cached: counts.cached, jobs: counts.jobs }) : t('studio.run.allCached') }}
         </p>
-        <p v-if="counts?.missing && counts.estimate_seconds" class="tw:text-xs tw:text-ink-2">{{ t('studio.run.estimate', { m: (counts.estimate_seconds / 60).toFixed(1) }) }}</p>
-        <p v-else-if="counts?.missing" class="tw:text-xs tw:text-ink-3">{{ t('studio.run.noEstimate') }}</p>
-        <p v-if="counts?.missing && allowance !== null" class="tw:text-2xs tw:text-ink-3" data-testid="simulate-allowance">{{ t('studio.run.allowance', { pct: allowance }) }}</p>
-        <p v-if="target !== null" class="tw:text-2xs tw:text-ink-3" data-testid="simulate-target">{{ t('studio.run.target', { pct: (target * 100).toFixed(0) }) }}</p>
-        <p class="tw:text-2xs tw:text-ink-3">{{ t('studio.run.commitNote') }}</p>
-        <v-checkbox v-model="later" density="compact" hide-details :label="t('studio.run.later')" data-testid="simulate-later" />
+        <p v-else class="at-note" role="status">{{ t('studio.result.checking') }}</p>
+        <p v-if="counts?.missing && counts.estimate_seconds" class="sd__text">{{ t('studio.run.estimate', { m: ltr((counts.estimate_seconds / 60).toFixed(1)) }) }}</p>
+        <p v-else-if="counts?.missing" class="at-note">{{ t('studio.run.noEstimate') }}</p>
+        <p v-if="counts?.missing && allowance !== null" class="at-note" data-testid="simulate-allowance">{{ t('studio.run.allowance', { pct: ltr(allowance) }) }}</p>
+        <p v-if="target !== null" class="at-note" data-testid="simulate-target">{{ t('studio.run.target', { pct: ltr((target * 100).toFixed(0)) }) }}</p>
+        <p class="at-note">{{ t('studio.run.commitNote') }}</p>
+      </div>
+      <div class="sd__group">
+        <Toggle v-model="later" :label="t('studio.run.later')" show-label testid="simulate-later" />
         <template v-if="later">
-          <v-text-field v-model="startAt" type="datetime-local" density="compact" hide-details :label="t('studio.run.startAt')" dir="ltr" data-testid="simulate-start-at" />
-          <p class="tw:text-2xs tw:text-warn" role="note" data-testid="simulate-awake">{{ t('studio.run.awake') }}</p>
+          <label :for="`${id}-at`" class="sd__label">{{ t('studio.run.startAt') }}</label>
+          <input :id="`${id}-at`" :value="startAt" type="datetime-local" class="sd__input" dir="ltr" data-testid="simulate-start-at" @input="startAt = ($event.target as HTMLInputElement).value" />
+          <p class="at-callout at-callout--warn" role="note" data-testid="simulate-awake">{{ t('studio.run.awake') }}</p>
         </template>
-        <p v-if="studio.dirty" class="tw:text-xs tw:text-warn">{{ t('studio.run.needsSave') }}</p>
-        <p v-if="blocked" class="tw:text-xs tw:text-bad" role="alert">{{ t('studio.run.blocked') }}</p>
-      </v-card-text>
-      <v-card-actions class="tw:justify-end tw:gap-2 tw:px-4 tw:pb-3">
-        <v-btn variant="text" @click="open = false">{{ t('common.cancel') }}</v-btn>
-        <v-btn color="primary" :loading="busy" :disabled="blocked || !carriers.length || (later && !notBefore)" data-testid="simulate-start" @click="start">{{ later ? t('studio.run.schedule') : t('studio.run.start') }}</v-btn>
-      </v-card-actions>
-    </v-card>
+      </div>
+      <p v-if="studio.dirty" class="at-note at-note--warn">{{ t('studio.run.needsSave') }}</p>
+      <p v-if="blocked" class="at-note at-note--bad" role="alert">{{ t('studio.run.blocked') }}</p>
+      <div class="at-dialog__actions">
+        <button type="button" class="at-btn at-btn--quiet" @click="open = false">{{ t('common.cancel') }}</button>
+        <button type="button" class="at-btn at-btn--primary" :disabled="busy || !!startReason" :title="startReason ?? undefined" data-testid="simulate-start" @click="start">
+          <span v-if="busy" class="sd__spin at-spin" aria-hidden="true" /><Play v-else :size="15" aria-hidden="true" />{{ later ? t('studio.run.schedule') : t('studio.run.start') }}
+        </button>
+      </div>
+      <p v-if="startReason" class="at-note sd__reason">{{ startReason }}</p>
+    </div>
   </v-dialog>
 </template>
+
+<style scoped>
+.sd {
+  max-block-size: calc(100dvh - 48px);
+  overflow: auto;
+}
+.sd__group {
+  display: grid;
+  gap: 6px;
+}
+.sd__label {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: rgb(var(--v-theme-ink-2));
+}
+.sd__facts {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgb(var(--v-theme-surface-variant));
+}
+.sd__strong {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.sd__text {
+  font-size: 0.8125rem;
+  color: rgb(var(--v-theme-ink-2));
+}
+.sd__input {
+  block-size: 34px;
+  padding-inline: 10px;
+  border-radius: 8px;
+  border: 1px solid rgb(var(--v-theme-field-border));
+  background: rgb(var(--v-theme-surface-sunken));
+  color: rgb(var(--v-theme-ink));
+  font: inherit;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+  color-scheme: light dark;
+}
+.sd__input:focus-visible {
+  border-color: rgb(var(--v-theme-ink));
+  box-shadow: 0 0 0 1px rgb(var(--v-theme-ink));
+  outline: none;
+}
+.sd__spin {
+  display: inline-block;
+  inline-size: 14px;
+  block-size: 14px;
+  border: 2px solid currentColor;
+  border-inline-end-color: transparent;
+  border-radius: 50%;
+}
+.sd__reason {
+  text-align: end;
+}
+</style>

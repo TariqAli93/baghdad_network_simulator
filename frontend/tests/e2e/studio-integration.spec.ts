@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test'
 
+import { openStage, resultsView } from './studio-helpers'
+
 /**
  * Phase 4 integration in the Studio: the automatic planning (features/planning/AutoPlan.vue) in the results drawer
  * and the source of a radio value (features/reports/SourcePanel.vue) from the settings. Read-only: the demonstration
@@ -10,13 +12,13 @@ test('the Studio offers automatic planning and the source of each radio value', 
   await page.goto('/studio')
   await expect(page.getByTestId('dirty-state')).toBeVisible({ timeout: 20_000 })
 
-  await page.getByTestId('tab-autoplan').click()
+  await resultsView(page, 'autoplan')
   const plan = page.getByTestId('studio-autoplan').getByTestId('auto-plan')
   await expect(plan).toBeVisible()
   await expect(plan).not.toHaveAttribute('data-state', '', { timeout: 20_000 })
   await expect(page.getByTestId('dirty-state')).toHaveAttribute('data-dirty', 'false') // looking changes nothing
 
-  await page.getByTestId('tab-settings').click()
+  await openStage(page, 'simulate')
   await page.getByTestId('source-noise_figure_db').click()
   const dialog = page.getByTestId('source-dialog')
   await expect(dialog).toBeVisible()
@@ -51,7 +53,7 @@ test('keeping an automatic plan in the Studio is one undoable edit', async ({ pa
   await page.goto('/studio')
   await expect(page.getByTestId('dirty-state')).toHaveAttribute('data-dirty', 'false', { timeout: 20_000 })
   await page.locator(`[data-carrier="${pick!.carrier}"]`).first().click()
-  await page.getByTestId('tab-autoplan').click()
+  await resultsView(page, 'autoplan')
   await page.getByTestId('auto-plan-run').click()
   await expect(page.getByTestId('auto-plan-result')).toBeVisible({ timeout: 60_000 })
   const applied = page.waitForResponse((r) => r.url().endsWith('/api/v1/planning/auto/apply'))

@@ -1,7 +1,6 @@
 {
   "experiment": "Experiment",
   "noExperiment": "No saved experiment for this study area",
-  "edited": "Unsaved",
   "editedNote": "The working copy differs from the saved experiment (a real comparison of the configuration).",
   "revert": "Discard edits (back to the saved version)",
   "undo": "Undo",
@@ -13,7 +12,6 @@
     "move": "Move",
     "measure": "Measure",
     "fit": "Fit the study area",
-    "candidates": "Candidate roofs of the site rule ({n})",
     "candidatesLabel": "Show the candidate roofs of the site rule"
   },
   "hint": {
@@ -77,14 +75,9 @@
     "awake": "The computer must stay awake and the studio server running until then: a browser cannot keep a computer awake or restart a stopped server. A stopped server starts the job when it runs again."
   },
   "panel": {
-    "network": "Network",
-    "carriers": "Carriers",
-    "display": "Display",
-    "stations": "Stations",
-    "inspector": "Inspector"
+    "display": "Display"
   },
   "station": {
-    "transmitsOn": "Transmits on",
     "allCarriers": "every selected carrier",
     "ownCarriers": "own carriers",
     "off": "switched off",
@@ -94,7 +87,6 @@
     },
     "position": "Position",
     "height": "Antenna height",
-    "building": "Building",
     "origin": "Origin",
     "enabled": "Station on",
     "remove": "Remove station",
@@ -114,8 +106,6 @@
     "mast": "Mast above roof",
     "hypHeight": "Antenna height above ground",
     "traced": "Traced: {have} of {n} on this carrier",
-    "selectHint": "Shift-click or Ctrl-click to select several",
-    "checks": "Checks of this station",
     "nearestLabel": "Nearest station",
     "add": "Add",
     "addAt": "Add a station at coordinates (the core places it on the roof)",
@@ -126,7 +116,6 @@
     "bandwidth": "Bandwidth",
     "candidate6g": "Candidate 6G: research assumption, not a 6G specification",
     "assumed": "Assumed for Iraq (not assigned)",
-    "stations": "{n} stations transmit",
     "on": "On",
     "edit": "Frequency and bandwidth",
     "apply": "Apply",
@@ -140,8 +129,6 @@
     "equalNote": "Every carrier with the same bandwidth (a controlled comparison).",
     "reset": "Reset to the five presets",
     "custom": "custom",
-    "presetState": "preset",
-    "p676": "gas {g} dB/km (ITU-R P.676)",
     "noGas": "no gas loss (recorded)",
     "customNote": "Custom carrier: results are a custom experiment.",
     "none": "No carrier selected",
@@ -156,7 +143,6 @@
     "rangeRun": "This run's range"
   },
   "inspect": {
-    "empty": "Select a station, a building or a grid cell on the map",
     "building": "Building",
     "cell": "Grid cell",
     "heightSource": "Height source",
@@ -164,7 +150,6 @@
     "reference": "Reference",
     "uncertainty": "Uncertainty",
     "footprint": "Footprint",
-    "category": "Height class",
     "synthetic": "Synthetic height (Synthetic Urban Model): an estimate, not a measurement",
     "outside": "Outside the result grid",
     "indoor": "Indoor or excluded cell",
@@ -181,12 +166,10 @@
     "from": "Results of run",
     "noRun": "No completed run of this experiment yet",
     "stale": "Results of the saved experiment: your local edits are not simulated",
-    "metrics": "Metrics",
     "cdf": "CDF",
     "generations": "By generation",
     "log": "Run log",
     "coverage": "Coverage",
-    "criterion": "Criterion",
     "rxMedian": "Rx power, median",
     "sinrMedian": "SINR, median",
     "sinrP5": "SINR, 5th pct",
@@ -199,7 +182,7 @@
     "cdfRate": "CDF of Shannon rate over outdoor cells",
     "generation": "Generation",
     "servingShare": "Served share by carrier",
-    "noGenerations": "One carrier per generation: see Metrics",
+    "noGenerations": "One carrier per generation: see Every carrier",
     "legendClamped": "Values outside the range are shown in the end colours",
     "legendNoPath": "No path",
     "legendIndoor": "Indoor (transparent)",
@@ -346,7 +329,6 @@
     "template_hypothetical_height_range": "New stations: an antenna {height_m} m above open ground is higher than the scene's vertical extent ({max_m} m, its tallest building). The radio system defines no range for it."
   },
   "settings": {
-    "tab": "Settings",
     "instant": "instant",
     "trace": "needs ray tracing",
     "radio": "Radio values",
@@ -380,21 +362,18 @@
     "perTrace": "About {s} s per trace on this computer (recorded {basis} traces).",
     "noTiming": "No recorded trace time for this resolution yet.",
     "cells": "{n} outdoor cells",
-    "baseline": "baseline {v}",
     "source": "Source of this value"
   },
   "bulk": {
     "title": "{n} stations selected",
     "note": "A value set here applies to every selected station (to each of its own carriers).",
-    "set": "Set",
     "on": "Switch on",
     "off": "Switch off",
     "carrierOn": "On",
     "carrierOff": "Off",
     "carriers": "Per carrier",
     "remove": "Remove {n} stations",
-    "clear": "Clear selection",
-    "mixed": "different values"
+    "clear": "Clear selection"
   },
   "result": {
     "current": "Current",
@@ -442,7 +421,6 @@
     "filesModified": "Reset to the configuration files' values; they differ from the recorded research baseline in: {items}"
   },
   "stations": {
-    "sources": "Stations from the site rule or a saved run",
     "count": "Roofs",
     "ruleRoofs": "Place on rule roofs ({n} available)",
     "ruleNote": "The first roofs the site rule accepts in the receiver area, tallest first, at least {spacing} m apart; they replace the stations.",
@@ -512,8 +490,6 @@
   },
   "mechanisms": {
     "title": "Propagation and site rule (read-only)",
-    "line": "Interactions per path: {depth} · specular reflection: {reflection} · diffraction: {diffraction} · refraction: {refraction}",
-    "siteRule": "Site rule: roof at least {height} m and {area} m², stations at least {spacing} m apart, antennas at the {position}",
     "readOnly": "From the configuration files; changing them is a configuration change, not an experiment setting.",
     "yes": "yes",
     "no": "no"
@@ -558,14 +534,14 @@
     "synthetic": "Synthetic heights are model draws, not measurements.",
     "repick": "Pick another point",
     "close": "Close the profile",
-    "empty": "Open a profile from a station (its inspector) and click a point on the map."
+    "empty": "Open a profile from a station’s card and click a point on the map."
   },
   "reasons": {
     "noExperiment": "Open or create an experiment first.",
-    "noCarrier": "Select at least one carrier (Carriers tab).",
+    "noCarrier": "Select at least one carrier (Carriers stage).",
     "noStation": "Add or enable at least one station.",
     "notSaved": "This experiment is not saved as a file (deleted elsewhere): save it as a new experiment first.",
-    "noShownCarrier": "Choose the carrier to work on in the toolbar.",
+    "noShownCarrier": "Choose the carrier to work on in the legend or the results.",
     "checking": "The design is being checked: the site rule's roofs come with the check.",
     "noRuleRoof": "No roof of this dataset in the receiver area meets the site rule.",
     "pickRun": "Choose a saved run of this area above."

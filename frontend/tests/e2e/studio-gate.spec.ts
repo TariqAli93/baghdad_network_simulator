@@ -4,6 +4,8 @@ import { fileURLToPath } from 'node:url'
 
 import { expect, test, type APIRequestContext } from '@playwright/test'
 
+import { field, openStage, setField } from './studio-helpers'
+
 /**
  * Phase 3 gate: a real simulation started from the Vue interface. A new experiment (preview profile) with one
  * station on the demonstration's roof, 1.8 GHz only, at a sector bearing whose three preview traces are not in the
@@ -55,16 +57,17 @@ test('Simulate from the Studio: 3 preview traces at 1.8 GHz, followed to complet
     expect(bearing, 'a bearing without cached traces').not.toBeNull()
 
     // the station, through the interface: placed by the core on the roof; 1.8 GHz only
-    await page.getByTestId('add-lat').locator('input').fill(demo.stations[0]!.lat.toFixed(7))
-    await page.getByTestId('add-lon').locator('input').fill(demo.stations[0]!.lon.toFixed(7))
+    await openStage(page, 'stations')
+    await field(page, 'add-lat').fill(demo.stations[0]!.lat.toFixed(7))
+    await field(page, 'add-lon').fill(demo.stations[0]!.lon.toFixed(7))
     await page.getByTestId('add-at').click()
     await expect(page.getByTestId('station-list').locator('[data-station="S1"]')).toBeVisible()
-    const azimuth = page.getByTestId('station-azimuth_deg').locator('input')
-    await azimuth.fill(String(bearing))
-    await azimuth.blur()
-    await page.getByTestId('tab-carriers').click()
+    await page.getByTestId('station-editor').getByTestId('card-more').click()
+    await setField(page, 'station-azimuth_deg', String(bearing))
+    await openStage(page, 'carriers')
     for (const cid of ['nr_3500', 'c6g_8000', 'c6g_15000', 'nr_28000']) {
-      await page.getByTestId('carriers-panel').locator(`[data-carrier="${cid}"] input[type="checkbox"]`).uncheck()
+      await page.getByTestId(`carrier-on-${cid}`).click()
+      await expect(page.getByTestId(`carrier-on-${cid}`)).toHaveAttribute('aria-checked', 'false')
     }
     await expect(page.getByTestId('result-state')).toHaveAttribute('data-kind', 'not_simulated', { timeout: 20_000 })
     await expect(page.getByTestId('result-state')).toContainText('3 traces missing')
@@ -82,16 +85,16 @@ test('Simulate from the Studio: 3 preview traces at 1.8 GHz, followed to complet
 
     // running, then completed: the interface switches to the run when the job's completion event arrives
     await expect(page.getByTestId('result-state')).toHaveAttribute('data-kind', 'running', { timeout: 30_000 })
-    const runOverlay = page.getByText('Saved run ·')
+    const runOverlay = page.getByTestId('run-banner')
     await expect(runOverlay).toBeVisible({ timeout: 14 * 60_000 })
     const seenAfter = (Date.now() - t0) / 1000
     const done = (await (await request.get(`/api/v1/jobs/${job.job_id}`)).json()) as Record<string, unknown> & { state: string; output_run: string; legacy_folder: string; checkpoints: unknown[]; attempts: unknown[] }
     expect(done.state).toBe('completed')
-    await expect(page.locator('.overlay')).toContainText(done.output_run)
+    await expect(runOverlay).toHaveAttribute('data-run', done.output_run)
     const row = page.getByTestId('metrics-table').locator('tr[data-carrier="lte_1800"]')
     await expect(row.getByTestId('metric-coverage')).toContainText('%')
     // back to the design: its traces are cached now, so it is current (evaluated from the cache)
-    await page.getByTestId('view-design').click()
+    await page.getByTestId('show-design').click()
     await expect(page.getByTestId('result-state')).toHaveAttribute('data-kind', 'current', { timeout: 20_000 })
 
     mkdirSync(OUT, { recursive: true })

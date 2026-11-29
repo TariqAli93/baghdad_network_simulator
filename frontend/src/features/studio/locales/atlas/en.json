@@ -1,0 +1,194 @@
+{
+  "run": {
+    "needsTime": "Choose the start time first."
+  },
+  "station": {
+    "bothNeeded": "Enter both the latitude and the longitude."
+  },
+  "carriers": {
+    "offNote": "Switched off for this experiment: switch it on to show it",
+    "show": "Show this carrier on the map",
+    "shown": "Shown on the map",
+    "properties": "Properties of {carrier}",
+    "id": "Identifier",
+    "generation": "Generation",
+    "gas": "Gas loss",
+    "gasPreset": "Stored ITU-R P.676 value of the preset (research baseline)",
+    "gasComputed": "computed with ITU-Rpy (ITU-R P.676), recorded with the carrier",
+    "transmitting": "Transmitting stations",
+    "traces": "Traces",
+    "tracesAll": "All {jobs} cached",
+    "tracesMissing": "{missing} of {jobs} missing",
+    "editNote": "the backend refuses a value the models do not cover"
+  },
+  "inspect": {
+    "buildingFailed": "The building could not be loaded",
+    "noBuilding": "This building is not in the dataset"
+  },
+  "results": {
+    "title": "Results",
+    "view": "Details shown",
+    "carriers": "Every carrier",
+    "notes": "Notes",
+    "notesTitle": "Details, interference, classification, deviations and limitations",
+    "details": "Details of the shown carrier",
+    "classification": "Classification",
+    "fromSavedRun": "Saved run",
+    "fromRunArrays": "Recorded arrays of a run of exactly this design",
+    "noRunText": "Simulate this experiment to record a run.",
+    "notSimulatedText": "The path gains of this design are not all in the cache yet: a run traces the missing ones.",
+    "goSimulate": "Go to Simulate",
+    "staleTag": "stale",
+    "nrApprox": "NR-based approximation (candidate 6G)",
+    "source": "Results of",
+    "pickRun": "Saved run shown"
+  },
+  "keyboard": {
+    "results": "Open or fold the results"
+  },
+  "lifecycle": {
+    "experimentsOf": "Experiments of {area}",
+    "experimentMeta": "{stations} stations on · {runs} runs · {profile}",
+    "editing": "Edit history and save",
+    "changedShort": "Saved elsewhere",
+    "nothingToRevert": "No unsaved edits"
+  },
+  "diff": {
+    "part": "Part",
+    "item": "Item",
+    "change": "Change"
+  },
+  "stations": {
+    "rule": "Place on the site rule’s roofs",
+    "more": "More sources",
+    "filter": "Filter stations by name or building",
+    "selected": "{n} selected",
+    "onAir": "On air",
+    "offAir": "Switched off",
+    "empty": "No station yet",
+    "emptyText": "Place one on the map (the core snaps it to a roof), or add one by coordinates below.",
+    "noMatch": "No station matches “{q}”",
+    "toggle": "Select {station} as well",
+    "notOn": "not on this carrier",
+    "own": "own",
+    "noCarrier": "no carrier",
+    "explicitEmpty": "Own carriers, none switched on: the station transmits on no carrier",
+    "hypo": "hypothetical",
+    "errors": "{n} errors",
+    "warnings": "{n} warnings",
+    "place": "Place on rule roofs",
+    "available": "{n} roofs of this dataset in the receiver area meet the site rule."
+  },
+  "reopen": {
+    "title": "Open a saved run as an experiment",
+    "choose": "Choose a run"
+  },
+  "stage": {
+    "label": "Workflow stages",
+    "area": "Area",
+    "stations": "Stations",
+    "carriers": "Carriers",
+    "simulate": "Simulate",
+    "results": "Results",
+    "current": "current stage",
+    "issues": "{n} errors",
+    "goTo": "Stage: {stage}",
+    "state": {
+      "done": "done",
+      "stale": "stale",
+      "todo": "not started",
+      "running": "running"
+    },
+    "meta": {
+      "stations": "{on} of {n} on",
+      "carriers": "{on} of {n} selected",
+      "results": "{n} saved runs"
+    }
+  },
+  "toolbar": {
+    "label": "Actions of the stage {stage}",
+    "ruleRoofs": "Rule roofs ({n})",
+    "addCentre": "Add at centre",
+    "carriersOn": "{n} of {total} carriers selected",
+    "carriersNote": "A frequency or bandwidth change needs ray tracing",
+    "toTrace": "{n} traces to compute",
+    "allCached": "Every trace cached"
+  },
+  "area": {
+    "failed": "The study areas could not be loaded",
+    "none": "No study area",
+    "noneText": "Create a study area first (the Study area screen).",
+    "open": "Open the Study area screen",
+    "study": "Study area",
+    "buildings": "Buildings",
+    "ruleRoofs": "Rule roofs",
+    "synthetic": "Synthetic heights",
+    "depth": "Interactions per path",
+    "reflection": "Specular reflection",
+    "diffraction": "Diffraction",
+    "refraction": "Refraction",
+    "minRoof": "Site rule: roof at least",
+    "minArea": "Site rule: roof area at least",
+    "spacing": "Site rule: station spacing",
+    "position": "Antenna position"
+  },
+  "simulate": {
+    "traces": "What a run traces",
+    "missing": "{missing} of {jobs} to trace",
+    "cached": "all {jobs} cached",
+    "fromProfile": "Set by the profile; choose Custom in the toolbar to change it"
+  },
+  "runs": {
+    "label": "Sources of results",
+    "noResult": "no result yet",
+    "note": "Where the results sheet’s numbers come from: this design, or a saved run (an immutable record).",
+    "report": "Printable report of this run"
+  },
+  "card": {
+    "label": "Station {station}",
+    "site": "Site",
+    "roof": "roof",
+    "openGround": "Open ground (hypothetical location)",
+    "mast": "mast {m} m above the roof",
+    "transmits": "Transmits on",
+    "oneSet": "one set for every carrier",
+    "perCarrier": "per carrier",
+    "mode": {
+      "all": "Every selected carrier, one set of values",
+      "explicit": "Own carriers, values per carrier",
+      "none": "Own carriers, none switched on: no transmission"
+    },
+    "ok": "No issues",
+    "errors": "{n} errors",
+    "warnings": "{n} warnings",
+    "drag": "Drag on the map",
+    "more": "More",
+    "less": "Fewer",
+    "pin": "Pin to the edge",
+    "unpin": "Unpin: follow the station",
+    "sectorAntenna": "Sector (TR 38.901)",
+    "isotropic": "Isotropic",
+    "isoReason": "An isotropic antenna has one sector and no bearing or tilt",
+    "coordinates": "Coordinates",
+    "sourceRun": "From run",
+    "offMakesOwn": "Switching one carrier off gives the station its own carriers (values per carrier)."
+  },
+  "legend": {
+    "display": "Display options"
+  },
+  "status": {
+    "stale": "Stale",
+    "staleText": "edits since the last result · {n} traces missing",
+    "notSimulated": "Not simulated",
+    "missing": "{n} traces missing",
+    "draft": "Unsaved edits kept",
+    "bearing": "sector 1 bearing {deg}°"
+  },
+  "map": {
+    "loading": "Loading the study area’s buildings…"
+  },
+  "empty": {
+    "text": "This study area has no saved experiment yet.",
+    "failed": "The experiment could not be loaded"
+  }
+}

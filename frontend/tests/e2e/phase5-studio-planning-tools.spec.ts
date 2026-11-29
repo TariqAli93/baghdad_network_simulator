@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 
+import { freeMapPoint, openStage, showCarrier } from './studio-helpers'
+
 /**
  * Phase 5, Studio: the Planning screen's tools mounted in the Studio. "Distribute stations" (U5) on the demonstration
  * design for one carrier: a suggestion drawn as a labelled preview on the map (never as stations), added as ONE edit
@@ -22,8 +24,8 @@ test('distribute stations for one carrier: a labelled preview, added as one edit
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(String(e)))
   await openDemo(page)
-  await page.locator('[role="radiogroup"] button[data-carrier="nr_28000"]').click()        // the 28 GHz carrier
-  await page.getByTestId('tab-network').click()
+  await showCarrier(page, 'nr_28000')                                       // the 28 GHz carrier
+  await openStage(page, 'stations')
   const list = page.getByTestId('station-list')
   await expect(list.locator('[data-station="S1"]')).toBeVisible()        // the demonstration's stations are listed
   const before = await list.locator('[data-station]').count()
@@ -60,16 +62,16 @@ test('distribute stations for one carrier: a labelled preview, added as one edit
 test('the line-of-sight profile from a station to a point clicked on the map: chart and clearance verdict', async ({ page }) => {
   test.setTimeout(120_000)
   await openDemo(page)
-  await page.getByTestId('tab-network').click()
+  await openStage(page, 'stations')
   await page.getByTestId('station-list').locator('[data-station="S1"]').click()
   await page.getByTestId('station-profile').click()
   await expect(page.getByTestId('profile-pick-hint')).toContainText('S1')
   await expect(page.getByTestId('station-profile-picking')).toBeVisible()
 
-  // a point on the map, away from the station marker
-  const box = (await page.locator('.studio-map canvas').boundingBox())!
+  // a point of the free map, away from the station marker, the sheets and the station's card
+  const at = await freeMapPoint(page)
   const answered = page.waitForResponse((r) => r.url().endsWith('/api/v1/planning/profile'))
-  await page.mouse.click(box.x + box.width * 0.72, box.y + box.height * 0.3)
+  await page.mouse.click(at.x, at.y)
   expect((await answered).status()).toBe(200)
   await expect(page.getByTestId('profile-pick-hint')).toBeHidden()
   const drawer = page.getByTestId('studio-profile')

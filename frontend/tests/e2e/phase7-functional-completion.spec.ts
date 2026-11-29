@@ -114,7 +114,8 @@ for (const lang of ['en', 'ar'] as const) {
       await page.waitForLoadState('networkidle')
       const covered = await page.evaluate(() => {
         const out: string[] = []
-        for (const e of document.querySelectorAll('#screen-toolbar button, #screen-toolbar [role=radio]')) {
+        // the experiment bar in the top bar, and the command sheet (workflow rail, Simulate, the stage's actions)
+        for (const e of document.querySelectorAll('#screen-toolbar button, #screen-toolbar [role=radio], [data-testid=command-sheet] button, [data-testid=command-sheet] [role=radio]')) {
           const r = e.getBoundingClientRect()
           if (!r.width) continue
           let left = r.left
@@ -144,24 +145,29 @@ for (const lang of ['en', 'ar'] as const) {
 }
 
 for (const lang of ['en', 'ar'] as const) {
-  test(`folding a panel keeps the other panes in their columns (${lang})`, async ({ page }) => {
+  // Atlas (gate B): the map runs edge to edge and never moves; folding the stage sheet ([) leaves its pill at the start
+  // edge, and the results sheet takes the room at the reading start (it replaced the docked panes of WorkspaceLayout)
+  test(`folding the stage sheet keeps the map edge to edge and widens the results sheet (${lang})`, async ({ page }) => {
     await open(page, '/studio', lang)
-    const centre = page.locator('[data-pane="centre"]')
-    const end = page.locator('[data-pane="end"]')
     await expect(page.locator('.studio-map canvas')).toBeVisible({ timeout: 30_000 })
-    const before = (await centre.boundingBox())!
+    const map = page.locator('.studio-map')
+    const results = page.getByTestId('results-sheet')
+    await expect(results).toBeVisible()
+    const mapBefore = (await map.boundingBox())!
+    const before = (await results.boundingBox())!
     await page.locator('body').click({ position: { x: 5, y: 300 } })
-    await page.keyboard.press('[') // fold the start panel
-    await expect(page.locator('[data-pane="start"]')).toBeHidden()
-    const c = (await centre.boundingBox())!
-    const e = (await end.boundingBox())!
-    // the viewport widened by the folded panel and still sits beside the inspector, which keeps its own width
-    expect(c.width).toBeGreaterThan(before.width)
-    expect(e.width).toBeLessThan(600)
-    if (lang === 'en') expect(c.x + c.width).toBeLessThanOrEqual(e.x + 6)
-    else expect(e.x + e.width).toBeLessThanOrEqual(c.x + 6)
+    await page.keyboard.press('[') // fold the stage sheet
+    await expect(page.getByTestId('stage-sheet')).toBeHidden()
+    await expect(page.getByTestId('stage-sheet-pill')).toBeVisible()
+    const mapAfter = (await map.boundingBox())!
+    const after = (await results.boundingBox())!
+    expect(mapAfter).toEqual(mapBefore)
+    expect(after.width).toBeGreaterThan(before.width)
+    // it grows towards the reading start; its end edge stays where it was
+    if (lang === 'en') expect(Math.abs(after.x + after.width - (before.x + before.width))).toBeLessThan(2)
+    else expect(Math.abs(after.x - before.x)).toBeLessThan(2)
     await page.keyboard.press('[')
-    await expect(page.locator('[data-pane="start"]')).toBeVisible()
+    await expect(page.getByTestId('stage-sheet')).toBeVisible()
   })
 }
 
@@ -208,7 +214,7 @@ test('the re-evaluation tab of Network Planning opens without a script error', a
   page.on('pageerror', (e) => errors.push(String(e)))
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
   await open(page, '/planning')
-  await page.getByTestId('plan-tab-reevaluate').click()
+  await page.getByTestId('plan-tabs').locator('[data-value="reevaluate"]').click()
   await expect(page.getByTestId('reeval-reproduction')).toBeVisible({ timeout: 30_000 })
   expect(errors, errors.join('\n')).toEqual([])
 })

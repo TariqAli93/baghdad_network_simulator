@@ -1,5 +1,7 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
 
+import { openStage, setField } from './studio-helpers'
+
 /**
  * Two tabs of the studio on the same experiment at the same time (Phase 4 closure). The suite runs its files one
  * after another (playwright.config.ts: one worker), so this file makes the overlap itself: two pages of one browser,
@@ -28,9 +30,8 @@ async function openOn(page: Page, id: string): Promise<void> {
 }
 
 async function edit(page: Page): Promise<void> {
-  await page.getByTestId('tab-settings').click()
-  await page.getByTestId('radio-load').getByRole('slider').focus()
-  await page.keyboard.press('Home')
+  await openStage(page, 'simulate')
+  await setField(page, 'radio-load', '0')
   await expect(page.getByTestId('dirty-state')).toHaveAttribute('data-dirty', 'true')
 }
 
@@ -68,7 +69,7 @@ test('two tabs editing one experiment: one save wins, the other gets the conflic
     await expect(dialog).toBeHidden()
     await expect(b.getByTestId('dirty-state')).toHaveAttribute('data-dirty', 'false')
 
-    // what is saved is tab A's whole edit (the load slider at its minimum, 0), not tab B's nor a mix
+    // what is saved is tab A's whole edit (the load at its minimum, 0), not tab B's nor a mix
     const onDisk = (await (await request.get(`/api/v1/experiments/${id}`)).json()) as { config: { radio: { interference_activity?: number } } }
     expect(onDisk.config.radio.interference_activity).toBe(0)
   } finally {

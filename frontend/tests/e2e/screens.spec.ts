@@ -76,6 +76,6 @@ test('the job menu lists jobs with their states and the run log shows a job of t
   await page.locator('header button.job').click()
   await expect(page.locator('.v-overlay__content li').first()).toBeVisible()
   await page.keyboard.press('Escape')
-  await page.getByRole('tab', { name: 'Run log' }).click()
+  await page.getByTestId('results-view').getByRole('radio', { name: 'Run log' }).click()
   await expect(page.getByTestId('run-log')).toBeVisible()
 })

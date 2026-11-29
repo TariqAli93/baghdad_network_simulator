@@ -1,5 +1,7 @@
 import { expect, test, type APIRequestContext, type Page, type Route } from '@playwright/test'
 
+import { field, openStage, resultsView } from './studio-helpers'
+
 /**
  * Phase 4, Simulation Studio parity, against a studio server with its own data folder and a temporary experiments
  * folder holding a copy of the demonstration experiment (BNS_STUDIO_DATA, BNS_EXPERIMENTS_DIR,
@@ -81,9 +83,9 @@ test('template, apply to all, reset to the baseline and rule roofs are undoable 
   await expect(stations.first()).toBeVisible({ timeout: 20_000 })
   const before = await stations.evaluateAll((els) => els.map((e) => e.getAttribute('data-station')))
 
-  await page.getByTestId('tab-settings').click()
+  await openStage(page, 'area')
   await expect(page.getByTestId('synthetic-note')).toContainText('%')                 // the dataset's synthetic share
-  const power = page.getByTestId('template-tx_power_dbm').locator('input')
+  const power = field(page, 'template-tx_power_dbm')
   await power.fill('40')
   await power.blur()
   const applied = page.waitForResponse((r) => r.url().endsWith('/api/v1/experiments/template'))
@@ -98,9 +100,9 @@ test('template, apply to all, reset to the baseline and rule roofs are undoable 
   expect(body.config.template.tx_power_dbm).not.toBe(40)                                // the baseline value again
 
   // rule roofs: S1..S2 from the site rule replace the stations; undo brings the demonstration's stations back
-  await page.getByTestId('tab-network').click()
+  await openStage(page, 'stations')
   await expect(page.getByTestId('rule-place')).toBeEnabled({ timeout: 20_000 })
-  await page.getByTestId('rule-count').locator('input').fill('2')
+  await field(page, 'rule-count').fill('2')
   const placed = page.waitForResponse((r) => r.url().endsWith('/api/v1/experiments/rule-stations'))
   await page.getByTestId('rule-place').click()
   const out = (await (await placed).json()) as { placed: number; stations: { origin: string }[] }
@@ -124,13 +126,13 @@ test('traced k/n per station, CDFs of the evaluation and a dataset change', asyn
   expect(await traced.getAttribute('data-cached')).toBe(String(jobs))                  // current: every trace cached
 
   // the CDF of the design's evaluation (the run's function, from the cache)
-  await page.getByTestId('tab-cdf').click()
+  await resultsView(page, 'cdf')
   const cdf = page.getByTestId('cdf-sinr')
   await expect(cdf).toHaveAttribute('data-source', 'design')
   expect(Number(await cdf.getAttribute('data-carriers'))).toBeGreaterThan(0)
 
   // another variant: the station is re-bound to its building there (or reported as dropped)
-  await page.getByTestId('tab-settings').click()
+  await openStage(page, 'area')
   await page.getByTestId('dataset-variant').click()
   const options = page.locator('.v-overlay-container .v-list-item')
   const count = await options.count()
@@ -178,7 +180,7 @@ test('simulate passes the coverage target; a running job shows its progress and 
 test('a saved run opens as a new experiment with its job keys reproduced; duplicate as candidate 6G', async ({ page, request }) => {
   test.setTimeout(120_000)
   await openDemo(page)
-  await page.getByTestId('tab-network').click()
+  await openStage(page, 'stations')
   await page.getByTestId('reopen-pick').click()
   await page.locator('.v-overlay-container .v-list-item').filter({ hasText: '2026-11-27 16:28' }).first().click()
   await expect(page.getByTestId('reopen-ok')).toBeVisible({ timeout: 20_000 })
@@ -210,13 +212,14 @@ test('review: CDF counts and share, every scientific figure of the result, candi
   page.on('pageerror', (e) => errors.push(String(e)))
   await openDemo(page)
 
-  // the shown carrier's other figures, every deviation and the limitations (all from bns)
+  // the shown carrier's other figures, every deviation and the limitations (all from bns): the results' notes
+  await resultsView(page, 'notes')
   await expect(page.getByTestId('carrier-details')).toBeVisible()
   await expect(page.getByTestId('detail-unreached')).toContainText('%')
   await expect(page.getByTestId('limitations').locator('li').first()).toBeVisible()
 
   // CDFs say their rule, what F is the share of and what was floored or left out
-  await page.getByTestId('tab-cdf').click()
+  await resultsView(page, 'cdf')
   await expect(page.getByTestId('cdf-sinr-rule')).toContainText('dB')
   await expect(page.getByTestId('cdf-sinr-note').first()).toContainText('outdoor cells')
 
@@ -230,7 +233,7 @@ test('review: CDF counts and share, every scientific figure of the result, candi
 
   // the newest run's report from the experiment bar; the read-only mechanisms line
   await expect(page.getByTestId('experiment-report')).toHaveAttribute('href', /\/api\/v1\/runs\/.+\/report\?lang=en/)
-  await page.getByTestId('tab-settings').click()
-  await expect(page.getByTestId('mechanisms')).toContainText('diffraction')
+  await openStage(page, 'area')
+  await expect(page.getByTestId('mechanisms')).toContainText('Diffraction')
   expect(errors).toEqual([])
 })

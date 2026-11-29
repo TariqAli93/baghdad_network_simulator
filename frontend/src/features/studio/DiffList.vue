@@ -30,13 +30,19 @@ const rows = computed(() => {
 </script>
 
 <template>
-  <table class="diff tw:w-full tw:text-2xs" data-testid="diff-list">
+  <table class="at-table at-table--compact diff" data-testid="diff-list">
+    <thead>
+      <tr>
+        <th scope="col">{{ t('studio.diff.part') }}</th>
+        <th scope="col">{{ t('studio.diff.item') }}</th>
+        <th scope="col">{{ t('studio.diff.change') }}</th>
+      </tr>
+    </thead>
     <tbody>
       <tr v-for="(r, i) in rows" :key="i">
-        <td class="tw:py-0.5 tw:pe-2 tw:text-ink-3">{{ r.group }}</td>
-        <td class="tw:pe-2"><bdi dir="ltr" class="mono">{{ r.what }}</bdi></td>
-        <td v-if="r.old !== undefined"><bdi dir="ltr" class="mono tw:break-all"><span class="tw:text-ink-3">{{ r.old }}</span> → {{ r.new }}</bdi></td>
-        <td v-else />
+        <td class="diff__group">{{ r.group }}</td>
+        <td><bdi dir="ltr">{{ r.what }}</bdi></td>
+        <td><bdi v-if="r.old !== undefined" dir="ltr" class="diff__change"><span class="diff__old">{{ r.old }}</span> → {{ r.new }}</bdi></td>
       </tr>
     </tbody>
   </table>
@@ -44,7 +50,16 @@ const rows = computed(() => {
 
 <style scoped>
 .diff td {
-  border-block-end: 1px solid rgb(var(--v-theme-border));
   vertical-align: top;
+}
+.diff__group {
+  color: rgb(var(--v-theme-ink-3));
+  white-space: nowrap;
+}
+.diff__change {
+  overflow-wrap: anywhere;
+}
+.diff__old {
+  color: rgb(var(--v-theme-ink-3));
 }
 </style>

@@ -1,5 +1,7 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
 
+import { openStage } from './studio-helpers'
+
 /**
  * Phase 5, Studio: stations imported from a file (A4) through the Data engineer's panel, mounted in the Studio. The
  * preview places every row with the core's rules (two roofs of the demonstration dataset, one row outside the area,
@@ -42,7 +44,7 @@ test('a file of two roofs and one point outside: preview, refused reason, one un
   const csv = ['name,lon,lat', `roof A,${roofs[0]!.lon.toFixed(7)},${roofs[0]!.lat.toFixed(7)}`, `roof B,${roofs[1]!.lon.toFixed(7)},${roofs[1]!.lat.toFixed(7)}`, 'far away,44.0000000,33.0000000'].join('\n')
 
   await openDemo(page)
-  await page.getByTestId('tab-network').click()
+  await openStage(page, 'stations')
   const list = page.getByTestId('station-list')
   await expect(list.locator('[data-station="S1"]')).toBeVisible()        // the demonstration's stations are listed
   const before = await list.locator('[data-station]').count()
