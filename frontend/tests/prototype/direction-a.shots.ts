@@ -31,10 +31,22 @@ async function open(page: Page, lang: Lang, theme: Theme, query: Record<string, 
   await expect(page.getByTestId('experiment-picker')).not.toHaveText(/^\s*$/)
 }
 
-/** the map and its result layer have drawn (legend shown), and every request has finished */
-async function mapReady(page: Page, legend = true): Promise<void> {
-  if (legend) await expect(page.getByTestId('legend')).toBeVisible({ timeout: 60_000 })
-  await settle(page, 1500)
+/**
+ * The map has drawn what the state shows: InstrumentMap marks its root data-idle="1" on MapLibre's idle event with
+ * every tile loaded, and records whether the basemap, the buildings and the result raster were loaded by then. Every
+ * Studio state shot here has a result layer, so all three must be there; the check repeats after the page is quiet
+ * (a late answer marks the map busy again, and it must become idle with everything drawn once more).
+ */
+async function mapReady(page: Page): Promise<void> {
+  const map = page.getByTestId('pa-map')
+  await expect(page.getByTestId('legend')).toBeVisible({ timeout: 60_000 })
+  for (let pass = 0; pass < 2; pass++) {
+    await expect(map).toHaveAttribute('data-idle', '1', { timeout: 90_000 })
+    await expect(map).toHaveAttribute('data-basemap', '1')
+    await expect(map).toHaveAttribute('data-raster', '1')
+    await expect(map).toHaveAttribute('data-buildings', /^[1-9]\d*$/)
+    await settle(page, 600)
+  }
 }
 
 const overview = { experiment: DEMO, run: DEMO_RUN, layer: 'sinr_db', carrier: 'lte_1800' }
@@ -63,7 +75,7 @@ for (const [lang, theme] of [['ar', 'light'], ['ar', 'dark'], ['en', 'dark']] as
   test(`mixed-generation ${lang}-${theme}`, async ({ page }) => {
     await open(page, lang, theme, { experiment: MIXED, select: 'BS-04', carrier: 'nr_3500', layer: 'sinr_db' })
     await expect(page.getByTestId('carrier-matrix')).toBeVisible()
-    await mapReady(page, false)
+    await mapReady(page)
     await shot(page, 'a', `${lang}-${theme}-mixed-generation`)
   })
 }
@@ -72,7 +84,7 @@ for (const [lang, theme] of [['ar', 'light'], ['ar', 'dark'], ['en', 'light']] a
   test(`carrier ${lang}-${theme}`, async ({ page }) => {
     await open(page, lang, theme, { experiment: VARIANT, inspect: 'nr_3500.f3550b100', carrier: 'nr_3500.f3550b100', layer: 'sinr_db' })
     await expect(page.getByTestId('carrier-sheet')).toBeVisible()
-    await mapReady(page, false)
+    await mapReady(page)
     await shot(page, 'a', `${lang}-${theme}-carrier`)
   })
 }

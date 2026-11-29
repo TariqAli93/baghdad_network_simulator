@@ -190,6 +190,13 @@ belongs in `bns.reporting.plotstyle` so maps, charts and reports stay one system
 Shots were taken from my own server (`BNS_STUDIO_DATA` / `BNS_EXPERIMENTS_DIR` in a scratch folder, port 8711) serving
 a scratch build; nothing was saved, simulated or created.
 
+**Map readiness.** Each Studio shot waits until the map has drawn its state. Waiting for network idle plus a fixed
+delay is not enough, and the first run produced an `ar-light-inspector` with an empty map. `map/InstrumentMap.vue`
+writes `data-idle` on its root. It is `1` only after MapLibre's `idle` event with every tile loaded, and it goes back
+to `0` on any data load or move. Next to it, `data-basemap`, `data-raster` and `data-buildings` record what was loaded
+at that point. The spec requires `data-idle=1`, basemap `1`, raster `1` and a non-zero building count, in two passes
+separated by a quiet period. The suite was then run again in full.
+
 ## 7. Not yet designed (or carried unchanged)
 
 - Street and place labels on the basemap (glyph assets, §3 issue 2).

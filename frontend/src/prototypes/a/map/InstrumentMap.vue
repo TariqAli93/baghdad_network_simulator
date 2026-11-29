@@ -98,6 +98,7 @@ const emit = defineEmits<{
 }>()
 
 const el = ref<HTMLDivElement | null>(null)
+const root = ref<HTMLDivElement | null>(null)
 const map = shallowRef<MlMap | null>(null)
 const ui = useUiStore()
 const theme = useTheme()
@@ -198,6 +199,7 @@ function setData(id: string, data: FeatureCollection): void {
 function setBasemap(): void {
   const m = map.value
   if (!m || !loaded) return
+  markBusy()
   const archive = basemap.value
   const url = archive ? sourceUrl(archive.url) : null
   if (url !== basemapUrl) {
@@ -242,6 +244,7 @@ function applyTheme(): void {
 function setRaster(): void {
   const m = map.value
   if (!m || !loaded) return
+  markBusy()
   const src = m.getSource('raster') as ImageSource | undefined
   if (!props.raster) {
     if (src) {
@@ -256,6 +259,34 @@ function setRaster(): void {
     m.addSource('raster', { type: 'image', url: props.raster.url, coordinates })
     m.addLayer({ id: 'raster', type: 'raster', source: 'raster', paint: { 'raster-resampling': 'nearest', 'raster-fade-duration': 0, 'raster-opacity': 1 } }, 'buildings-fill')
   }
+}
+
+/**
+ * Readiness on the map's root element (read by the screenshot spec and usable by tests): data-idle is 1 only after
+ * MapLibre's idle event with every tile loaded; data-basemap, data-raster (1 loaded, 0 loading, none) and
+ * data-buildings (feature count) say what was drawn by then. Any change of data marks the map busy again.
+ */
+function markBusy(): void {
+  if (root.value) root.value.dataset.idle = '0'
+}
+function sourceLoaded(m: MlMap, id: string): boolean {
+  try {
+    return !!m.getSource(id) && m.isSourceLoaded(id)
+  } catch {
+    return false
+  }
+}
+function markIdle(): void {
+  const m = map.value
+  const r = root.value
+  if (!m || !r || !loaded) return
+  const basemapState = basemapUrl ? (sourceLoaded(m, BASEMAP_SOURCE) ? '1' : '0') : 'none'
+  const rasterState = props.raster ? (sourceLoaded(m, 'raster') ? '1' : '0') : 'none'
+  const buildings = sourceLoaded(m, 'buildings') ? buildingData().features.length : 0
+  r.dataset.basemap = basemapState
+  r.dataset.raster = rasterState
+  r.dataset.buildings = String(buildings)
+  r.dataset.idle = m.areTilesLoaded() && basemapState !== '0' && rasterState !== '0' ? '1' : '0'
 }
 
 const GLYPH = `<svg class="pa-stn__g" viewBox="0 0 20 20" aria-hidden="true">
@@ -460,6 +491,9 @@ onMounted(() => {
   })
 
   m.on('move', schedule)
+  m.on('movestart', markBusy)
+  m.on('dataloading', markBusy)
+  m.on('idle', markIdle)
   m.on('resize', schedule)
   m.on('moveend', () => {
     const c = m.getCenter()
@@ -493,7 +527,11 @@ onBeforeUnmount(() => {
   map.value = null
 })
 
-watch(() => props.buildings, () => loaded && setData('buildings', buildingData()))
+watch(() => props.buildings, () => {
+  if (!loaded) return
+  markBusy()
+  setData('buildings', buildingData())
+})
 watch(() => [props.receiverBox, props.clipBox], () => {
   if (!loaded) return
   setData('area', areaFeatures())
@@ -550,7 +588,7 @@ defineExpose({ map, fitArea, measureFrom, syncMarkers, flyTo, north })
 </script>
 
 <template>
-  <div class="pa-map">
+  <div ref="root" class="pa-map" data-testid="pa-map" data-idle="0">
     <div ref="el" class="pa-map__canvas" />
     <div class="pa-map__cross" aria-hidden="true" />
     <div v-if="controls" class="pa-map__ctl" role="group" :aria-label="t('map.label')">
