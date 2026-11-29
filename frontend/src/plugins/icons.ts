@@ -121,11 +121,6 @@ export const aliases: IconAliases = {
 
 const registry: Record<string, Component> = { search: Search, close: X, info: Info, check: Check }
 
-/** String icon names (kebab-case) for the few places that pass names; components are preferred. */
-export function registerIcons(icons: Record<string, Component>): void {
-  Object.assign(registry, icons)
-}
-
 const LucideByName = defineComponent({
   name: 'LucideByName',
   props: { icon: { type: [String, Object, Function], required: true }, tag: { type: String, default: 'i' } },

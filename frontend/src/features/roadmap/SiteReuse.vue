@@ -12,8 +12,8 @@ import { useI18n } from 'vue-i18n'
 import { useGetSiteReuse } from '@/api/generated/catalog/catalog'
 import ClassificationBadge from '@/components/ClassificationBadge.vue'
 import Qty from '@/components/Qty.vue'
-import { ghz, mbps, mhz, pct, stamp } from '@/features/analysis/runs'
 import { pointsText, reuseView } from '@/features/roadmap/reuse'
+import { ghz, mbps, mhz, pct, stamp } from '@/lib/format'
 
 const props = defineProps<{ evidenceRun: string | null }>()
 const { t } = useI18n()

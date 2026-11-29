@@ -12,6 +12,7 @@ import { useGetSitesVsFrequency } from '@/api/generated/analysis/analysis'
 import Chart, { type ChartOption } from '@/components/Chart.vue'
 import Qty from '@/components/Qty.vue'
 import { seriesCase, seriesPoints } from '@/features/planning/reevaluate'
+import { pct } from '@/lib/format'
 import { useUiStore } from '@/stores/ui'
 
 const { t } = useI18n()
@@ -44,7 +45,6 @@ const option = computed<ChartOption>(() => {
     })),
   }
 })
-const pct = (v: number | null | undefined) => (v == null ? null : (v * 100).toFixed(1))
 const reason = (p: { stopped_because: string | null; stopped_because_ar: string | null }) => (ui.lang === 'ar' ? (p.stopped_because_ar ?? p.stopped_because) : p.stopped_because)
 </script>
 

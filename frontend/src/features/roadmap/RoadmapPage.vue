@@ -13,13 +13,13 @@ import { useI18n } from 'vue-i18n'
 import { useGetRoadmap } from '@/api/generated/catalog/catalog'
 import type { RoadmapItemKind } from '@/api/generated/model'
 import { useListRuns } from '@/api/generated/runs/runs'
-import { ApiError } from '@/api/http'
 import ToolbarSelect from '@/components/ToolbarSelect.vue'
-import { classKind, defaultBandRun, networkRuns, stamp } from '@/features/analysis/runs'
+import { classKind, defaultBandRun, networkRuns } from '@/features/analysis/runs'
 import RoadmapResult from '@/features/roadmap/RoadmapResult.vue'
 import SiteReuse from '@/features/roadmap/SiteReuse.vue'
 import StudentNotes from '@/features/roadmap/StudentNotes.vue'
 import { itemText, noteText, stageText } from '@/features/roadmap/text'
+import { errorMessage, stamp } from '@/lib/format'
 import { useUiStore } from '@/stores/ui'
 import '@/features/analysis/sheet.css'
 
@@ -70,7 +70,7 @@ const recorded = computed(() => (roadmap.data.value ? noteText(roadmap.data.valu
 const errorText = computed(() => {
   const e = roadmap.error.value
   if (!e) return null
-  return e instanceof ApiError && e.offline ? t('common.offline') : String((e as Error).message ?? e)
+  return errorMessage(e, t('common.offline'))
 })
 
 // stepper keyboard: arrows follow the reading direction

@@ -11,11 +11,10 @@ import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import type { MatlabCase, MatlabComparison, Tr38901Folder } from '@/api/generated/model'
-import { ApiError } from '@/api/http'
 import Qty from '@/components/Qty.vue'
 import { compareMatlab, downloadMatlabCase } from '@/features/analysis/data'
 import RecordedDoc from '@/features/analysis/RecordedDoc.vue'
-import { ghz, stamp } from '@/features/analysis/runs'
+import { errorMessage, ghz, stamp } from '@/lib/format'
 
 const props = defineProps<{ cases: MatlabCase[]; folders: Tr38901Folder[] }>()
 const emit = defineEmits<{ recorded: [] }>()
@@ -42,7 +41,7 @@ async function exportCase(): Promise<void> {
   try {
     exported.value = await downloadMatlabCase(folder.value, scenario.value, perClass.value)
   } catch (e) {
-    exportError.value = e instanceof ApiError ? (e.offline ? t('common.offline') : e.message) : String(e)
+    exportError.value = errorMessage(e, t('common.offline'))
   } finally {
     exporting.value = false
   }
@@ -76,7 +75,7 @@ async function compare(): Promise<void> {
     if (comparison.value.recorded) emit('recorded')
   } catch (e) {
     comparison.value = null
-    compareError.value = e instanceof ApiError ? (e.offline ? t('common.offline') : e.message) : String(e)
+    compareError.value = errorMessage(e, t('common.offline'))
   } finally {
     comparing.value = false
   }

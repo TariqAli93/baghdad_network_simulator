@@ -22,6 +22,7 @@ import type { KeptPlan } from '@/features/planning/reevaluate'
 import { useStudioData } from '@/features/studio/data'
 import { missingFromGeneration, useDesign } from '@/features/studio/design'
 import { useStudioStore } from '@/features/studio/store'
+import { db, ghz, mbps, pct } from '@/lib/format'
 import { useUiStore } from '@/stores/ui'
 
 const { t } = useI18n()
@@ -74,10 +75,6 @@ async function keepPlan(plan: KeptPlan): Promise<void> {
 }
 
 const colors = computed(() => (d.presentation.data.value?.scenario_colors ?? {}) as Record<string, string>)
-const ghz = (hz: number) => (hz / 1e9).toFixed(hz % 1e8 === 0 ? 1 : 2)
-const pct = (v: number | null | undefined) => (v == null ? null : (v * 100).toFixed(1))
-const mbps = (v: number | null | undefined) => (v == null ? null : (v / 1e6).toFixed(v >= 1e8 ? 0 : 1))
-const db = (v: number | null | undefined) => (v == null ? null : v.toFixed(1))
 
 interface Row {
   id: string

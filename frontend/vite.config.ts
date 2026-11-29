@@ -6,6 +6,8 @@ import vue from '@vitejs/plugin-vue'
 import { defineConfig } from 'vite'
 import vuetify from 'vite-plugin-vuetify'
 
+import { chunkGroups } from './build/chunks.ts'
+
 // Development only: the Vite server proxies the API to the studio backend, so the browser sees one origin
 // (as in production, where backend/bns_studio serves frontend/dist itself).
 const backend = process.env.BNS_STUDIO_BACKEND ?? 'http://127.0.0.1:8600'
@@ -26,17 +28,8 @@ export default defineConfig({
   build: {
     target: 'es2022',
     chunkSizeWarningLimit: 1200,
-    rollupOptions: {
-      output: {
-        manualChunks(id: string) {
-          if (id.includes('maplibre-gl')) return 'maplibre'
-          if (id.includes('echarts') || id.includes('zrender')) return 'echarts'
-          if (id.includes('vuetify')) return 'vuetify'
-          if (id.includes('terra-draw')) return 'terra-draw'
-          return undefined
-        },
-      },
-    },
+    // one chunk per large library, matched by package name (build/chunks.ts: Vue apart, so no library chunk takes it)
+    rolldownOptions: { output: { codeSplitting: { groups: chunkGroups() } } },
   },
   worker: { format: 'es' },
   test: {

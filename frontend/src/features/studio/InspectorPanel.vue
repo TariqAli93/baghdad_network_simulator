@@ -14,6 +14,7 @@ import { useDesign } from '@/features/studio/design'
 import IssueList from '@/features/studio/IssueList.vue'
 import StationEditor from '@/features/studio/StationEditor.vue'
 import { useStudioStore } from '@/features/studio/store'
+import { ghz } from '@/lib/format'
 
 const props = defineProps<{ cell: { index: number; row: number; col: number } | null; grid: { meta: GridMeta } | null; source: GridSource | null; layers: string[]; stale: boolean }>()
 const { t } = useI18n()
@@ -31,7 +32,7 @@ const buildingQuery = useGetBuilding(
 const building = computed(() => buildingQuery.data.value?.properties as Record<string, unknown> | undefined)
 const carrierLabel = (id: string) => {
   const c = d.carriers.value.find((x) => x.id === id)
-  return c ? `${(c.frequency_hz / 1e9).toFixed(c.frequency_hz % 1e8 === 0 ? 1 : 2)} GHz · ${(c.bandwidth_hz / 1e6).toFixed(0)} MHz` : id
+  return c ? `${ghz(c.frequency_hz)} GHz · ${(c.bandwidth_hz / 1e6).toFixed(0)} MHz` : id
 }
 const cellLayers = computed(() => {
   const specs = d.presentation.data.value?.layers ?? []

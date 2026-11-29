@@ -72,7 +72,6 @@
     "invalid": "Invalid run",
     "invalidShort": "invalid",
     "invalidCount": "Invalid: {n}",
-    "open": "Open this run in the Simulation Studio",
     "kinds": {
       "multi_site": "Multi-site",
       "single_site": "Single site",

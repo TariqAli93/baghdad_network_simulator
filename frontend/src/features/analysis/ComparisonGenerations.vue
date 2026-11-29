@@ -12,13 +12,14 @@ import { useTheme } from 'vuetify'
 import { useGetPresentation } from '@/api/generated/catalog/catalog'
 import type { ComparisonCdf, RunCarrier } from '@/api/generated/model'
 import { useGetRun } from '@/api/generated/runs/runs'
-import { ApiError, api } from '@/api/http'
+import { api } from '@/api/http'
 import Chart, { type ChartOption } from '@/components/Chart.vue'
 import Qty from '@/components/Qty.vue'
 import RunContext from '@/features/analysis/RunContext.vue'
 import RunNetworkSection from '@/features/analysis/RunNetworkSection.vue'
 import { cdfPoints } from '@/features/analysis/compare'
-import { criterion, db, ghz, mbps, mhz, pct } from '@/features/analysis/runs'
+import { criterion } from '@/features/analysis/runs'
+import { db, errorMessage, ghz, mbps, mhz, pct } from '@/lib/format'
 import '@/features/analysis/sheet.css'
 
 const props = defineProps<{ runId: string }>()
@@ -130,7 +131,7 @@ const generations = computed(() => run.data.value?.generations ?? [])
 const errorText = computed(() => {
   const e = run.error.value
   if (!e) return null
-  return e instanceof ApiError ? (e.offline ? t('common.offline') : e.message) : String(e)
+  return errorMessage(e, t('common.offline'))
 })
 </script>
 

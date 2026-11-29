@@ -15,16 +15,15 @@ import { useGetPresentation } from '@/api/generated/catalog/catalog'
 import type { ErrorStats, ModelBand } from '@/api/generated/model'
 import { useListStudyAreas } from '@/api/generated/study-areas/study-areas'
 import { useListTechnologies } from '@/api/generated/catalog/catalog'
-import { ApiError } from '@/api/http'
 import Chart, { type ChartOption } from '@/components/Chart.vue'
 import Qty from '@/components/Qty.vue'
 import ToolbarSelect from '@/components/ToolbarSelect.vue'
 import MatlabCases from '@/features/analysis/MatlabCases.vue'
-import { db, ghz, stamp } from '@/features/analysis/runs'
 import ValidationPathLoss from '@/features/analysis/ValidationPathLoss.vue'
 import ValidationRecords from '@/features/analysis/ValidationRecords.vue'
 import ValidationScopes from '@/features/analysis/ValidationScopes.vue'
 import { useAnalysisStore } from '@/features/analysis/store'
+import { db, errorMessage, ghz, stamp } from '@/lib/format'
 import '@/features/analysis/sheet.css'
 
 const { t } = useI18n()
@@ -162,7 +161,7 @@ const matlab = computed(() => v.value?.matlab ?? [])
 const errorText = computed(() => {
   const e = validation.error.value
   if (!e) return null
-  return e instanceof ApiError && e.offline ? t('common.offline') : String((e as Error).message ?? e)
+  return errorMessage(e, t('common.offline'))
 })
 </script>
 

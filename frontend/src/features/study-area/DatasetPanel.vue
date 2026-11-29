@@ -10,12 +10,13 @@ import { computed, ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { ApiError } from '@/api/http'
-import { errorInfo, stamp } from '@/features/projects/util'
+import { errorInfo } from '@/features/projects/util'
 import { areaApi, isActive, keys, type Build, type OsmFormat } from '@/features/study-area/api'
 import BuildCard from '@/features/study-area/BuildCard.vue'
 import { useStudyAreaData } from '@/features/study-area/data'
 import IssueList from '@/features/study-area/IssueList.vue'
 import { useStudyAreaStore } from '@/features/study-area/store'
+import { stamp } from '@/lib/format'
 
 const { t } = useI18n()
 const d = useStudyAreaData()

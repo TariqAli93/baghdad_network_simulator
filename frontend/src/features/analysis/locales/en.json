@@ -230,12 +230,10 @@
     "matlab": {
       "title": "MATLAB case packages",
       "export": "Export case",
-      "import": "Import results",
       "none": "No case package prepared.",
       "bands": "Bands",
       "receivers": "Receivers",
       "source": "Exported from",
-      "folder": "Folder",
       "meets": "Meets B1",
       "notEvaluated": "Not evaluated",
       "noComparison": "No MATLAB result exists: nothing here is verified by MATLAB.",
@@ -261,7 +259,6 @@
       "packageUnverified": "The results do not name this package (written before checksums, or by another package): compared only, never recorded."
     },
     "scope": {
-      "title": "Scope of validation evidence",
       "text": "Evidence counts only for runs with the same scene, receiver grid, ray count, engine, transmit antennas and mechanisms; changes to radio parameters keep it. A run outside that scope is never marked validated (docs/validation.md, section 11)."
     },
     "engine": {

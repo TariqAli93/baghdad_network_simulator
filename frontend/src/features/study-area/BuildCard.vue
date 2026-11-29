@@ -4,8 +4,8 @@ import { CircleCheck, CircleX, LoaderCircle, TriangleAlert } from '@lucide/vue'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { stamp } from '@/features/projects/util'
 import { isActive, type Build } from '@/features/study-area/api'
+import { stamp } from '@/lib/format'
 
 const props = defineProps<{ build: Build }>()
 const { t } = useI18n()

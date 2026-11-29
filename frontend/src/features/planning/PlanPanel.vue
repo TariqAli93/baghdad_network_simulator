@@ -11,9 +11,10 @@ import { useI18n } from 'vue-i18n'
 import ClassificationBadge from '@/components/ClassificationBadge.vue'
 import Qty from '@/components/Qty.vue'
 import QueryState from '@/features/projects/QueryState.vue'
-import { ghz, stamp } from '@/features/projects/util'
 import { usePlanningData } from '@/features/planning/data'
 import { usePlanningStore } from '@/features/planning/store'
+import { categoryLabel } from '@/features/projects/util'
+import { ghz, pct, stamp } from '@/lib/format'
 import { useUiStore } from '@/stores/ui'
 
 const emit = defineEmits<{ focusSite: [id: string] }>()
@@ -22,10 +23,9 @@ const store = usePlanningStore()
 const ui = useUiStore()
 const d = usePlanningData()
 
-const pct = (v: number | null | undefined, digits = 1) => (v == null ? null : (v * 100).toFixed(digits))
 const rule = computed(() => (d.plan.value?.candidate_rule ?? {}) as Record<string, unknown>)
 const timing = computed(() => (d.plan.value?.timing ?? {}) as Record<string, unknown>)
-const cat = (c: string | null) => (c && te(`studyArea.category.${c}`) ? t(`studyArea.category.${c}`) : (c ?? '—'))
+const cat = (c: string | null) => categoryLabel(c, t, te)
 
 function onPlanKey(e: KeyboardEvent, i: number): void {
   const list = d.areaPlans.value

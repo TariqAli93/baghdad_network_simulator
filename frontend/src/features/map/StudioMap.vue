@@ -15,7 +15,7 @@ import * as maplibregl from 'maplibre-gl'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
 import type { GeoJSONSource, ImageSource, LngLatLike, Map as MlMap } from 'maplibre-gl'
 import { Compass, Maximize2, Minus, Plus } from '@lucide/vue'
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, toRaw, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useTheme } from 'vuetify'
 
@@ -30,6 +30,7 @@ import {
   sourceUrl,
 } from '@/features/map/basemap'
 import { distance, wedge } from '@/features/map/geo'
+import { perfEnabled, perfMark } from '@/lib/perf'
 import { useUiStore } from '@/stores/ui'
 import { palettes } from '@/styles/tokens'
 
@@ -202,6 +203,15 @@ function cellFeatures(): FeatureCollection {
     : EMPTY
 }
 
+/**
+ * The buildings as MapLibre receives them: the raw objects. Vue Query keeps its data in a deep reactive proxy, and
+ * MapLibre walks every property to post GeoJSON to its worker; through the proxy that walk took 135 ms of one long task
+ * at Studio start, 12 ms without it (Phase 6 measurement, docs/web-studio/phase6-frontend.md). The map only reads it.
+ */
+function buildingData(): FeatureCollection {
+  return toRaw(props.buildings) ?? EMPTY
+}
+
 function setData(id: string, data: FeatureCollection): void {
   ;(map.value?.getSource(id) as GeoJSONSource | undefined)?.setData(data as never)
 }
@@ -265,6 +275,12 @@ function setRaster(): void {
   else {
     m.addSource('raster', { type: 'image', url: props.raster.url, coordinates })
     m.addLayer({ id: 'raster', type: 'raster', source: 'raster', paint: { 'raster-resampling': 'nearest', 'raster-fade-duration': 0, 'raster-opacity': 1 } }, 'buildings-fill')
+  }
+  if (perfEnabled()) {
+    // performance suite only: the image handed to the map, and the first idle frame that shows it
+    const { url } = props.raster
+    perfMark('raster-set', { view: props.viewKey, url })
+    m.once('idle', () => perfMark('raster-idle', { view: props.viewKey, url }))
   }
 }
 
@@ -357,6 +373,7 @@ function fitArea(): void {
 
 onMounted(() => {
   const saved = ui.mapViews[props.viewKey]
+  perfMark('map-create', { view: props.viewKey })
   const m = new maplibregl.Map({
     container: el.value!,
     style: {
@@ -379,8 +396,9 @@ onMounted(() => {
   placeControls()
 
   m.on('load', () => {
+    perfMark('map-load', { view: props.viewKey })
     m.addSource('area', { type: 'geojson', data: areaFeatures() as never })
-    m.addSource('buildings', { type: 'geojson', data: (props.buildings ?? EMPTY) as never, promoteId: 'id' })
+    m.addSource('buildings', { type: 'geojson', data: buildingData() as never, promoteId: 'id' })
     m.addSource('sectors', { type: 'geojson', data: sectorFeatures() as never })
     m.addSource('candidates', { type: 'geojson', data: candidateFeatures() as never })
     m.addSource('measure', { type: 'geojson', data: measureFeatures() as never })
@@ -403,6 +421,7 @@ onMounted(() => {
     syncMarkers()
     if (!saved) fitArea()
     else fitted = true
+    if (perfEnabled()) m.once('idle', () => perfMark('map-idle', { view: props.viewKey }))
     emit('ready', m)
   })
 
@@ -436,7 +455,7 @@ onBeforeUnmount(() => {
   map.value = null
 })
 
-watch(() => props.buildings, (b) => loaded && setData('buildings', b ?? EMPTY))
+watch(() => props.buildings, () => loaded && setData('buildings', buildingData()))
 watch(() => [props.receiverBox, props.clipBox], () => {
   if (!loaded) return
   setData('area', areaFeatures())

@@ -67,7 +67,6 @@
     "includeScenes": "تضمين المشاهد المبنية",
     "make": "إنشاء الأرشيف",
     "built": "{runs} تشغيلات و{experiments} تجارب و{files} ملفًا، {size}",
-    "download": "تنزيل",
     "gba": "لا تُضمَّن أبدًا قيم المباني المفردة من GlobalBuildingAtlas (رخصة CC BY-NC 4.0).",
     "import": "استيراد مشروع",
     "choose": "الأرشيف (.bnsproj)",

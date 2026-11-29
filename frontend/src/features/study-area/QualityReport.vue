@@ -10,8 +10,10 @@ import { useI18n } from 'vue-i18n'
 
 import Qty from '@/components/Qty.vue'
 import QueryState from '@/features/projects/QueryState.vue'
+import { categoryLabel } from '@/features/projects/util'
 import { useStudyAreaData } from '@/features/study-area/data'
 import { categoryRows } from '@/features/study-area/report'
+import { pct } from '@/lib/format'
 
 const emit = defineEmits<{ focusBuilding: [id: string] }>()
 const { t, te } = useI18n()
@@ -25,9 +27,8 @@ const worklistShare = computed(() => {
   const w = facts.value.worklist
   return w && w.listed > 0 ? w.observed / w.listed : 0
 })
-const label = (c: string) => (te(`studyArea.category.${c}`) ? t(`studyArea.category.${c}`) : c)
+const label = (c: string) => categoryLabel(c, t, te)
 const note = (c: string) => (te(`studyArea.categoryNote.${c}`) ? t(`studyArea.categoryNote.${c}`) : '')
-const pct = (v: number | null) => (v == null ? null : (v * 100).toFixed(1))
 </script>
 
 <template>

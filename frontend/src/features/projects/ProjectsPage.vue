@@ -32,7 +32,7 @@ import ProjectList from '@/features/projects/ProjectList.vue'
 import QueryState from '@/features/projects/QueryState.vue'
 import ResearchStatus from '@/features/projects/ResearchStatus.vue'
 import RunTable from '@/features/projects/RunTable.vue'
-import { countsByArea, defaultRow, keyOf, receiverKm2, rowsFromAreas, rowsFromProjects } from '@/features/projects/util'
+import { countsByArea, defaultRow, receiverKm2, roleLabel, rowsFromAreas, rowsFromProjects } from '@/features/projects/util'
 import NameDialog from '@/features/studio/NameDialog.vue'
 import { useStudioStore } from '@/features/studio/store'
 import { useUiStore } from '@/stores/ui'
@@ -75,10 +75,7 @@ const invalidRuns = computed(() => areaRuns.value.filter((r) => r.invalid).lengt
 const colors = computed(() => presentation.data.value?.scenario_colors as Record<string, string> | undefined)
 const isActive = computed(() => !!area.value && ui.activeProject === area.value.name)
 
-function role(r: string): string {
-  const k = `projects.role.${keyOf(r)}`
-  return te(k) ? t(k) : r
-}
+const role = (r: string) => roleLabel(r, t, te)
 
 function setActive(): void {
   if (area.value) ui.activeProject = area.value.name

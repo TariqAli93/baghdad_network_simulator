@@ -16,10 +16,10 @@ import { useTheme } from 'vuetify'
 
 import { losProfile } from '@/api/generated/analysis/analysis'
 import type { ProfilePoint, ProfileStation } from '@/api/generated/model'
-import { ApiError } from '@/api/http'
 import Chart, { type ChartOption } from '@/components/Chart.vue'
 import Qty from '@/components/Qty.vue'
 import { blockers, profileSamples, profileSeries, profileVerdict } from '@/features/planning/profile'
+import { errorMessage } from '@/lib/format'
 
 const props = withDefaults(
   defineProps<{ area: string | null; variant: string | null; station: ProfileStation | null; point: ProfilePoint | null; frequencyHz: number | null; rxHeightM?: number | null }>(),
@@ -43,7 +43,7 @@ const q = useQuery({
 const p = computed(() => (body.value ? (q.data.value ?? null) : null))
 const error = computed(() => {
   const e = q.error.value
-  return e ? (e instanceof ApiError ? (e.offline ? t('common.offline') : e.message) : String(e)) : null
+  return e ? errorMessage(e, t('common.offline')) : null
 })
 const verdict = computed(() => (p.value ? profileVerdict(p.value) : null))
 const crossed = computed(() => (p.value?.obstructions ?? []) as Record<string, unknown>[])

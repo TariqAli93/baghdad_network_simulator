@@ -11,11 +11,11 @@ import { useI18n } from 'vue-i18n'
 import { exportArchive } from '@/api/generated/data/data'
 import type { ArchiveExport, ArchiveImport } from '@/api/generated/model'
 import { useListStudyAreas } from '@/api/generated/study-areas/study-areas'
-import { ApiError } from '@/api/http'
 import ToolbarSelect from '@/components/ToolbarSelect.vue'
 import { importArchive, inspectArchive } from '@/features/data/api'
 import type { ArchivePlan } from '@/features/data/schemas'
 import { downloadArtifact, formatBytes } from '@/features/reports/exports'
+import { errorMessage } from '@/lib/format'
 
 const { t } = useI18n()
 const areas = useListStudyAreas({ query: { staleTime: 60_000 } })
@@ -38,7 +38,7 @@ const busy = ref<string | null>(null)
 const failure = ref<string | null>(null)
 
 function errorText(e: unknown): string {
-  return e instanceof ApiError ? (e.offline ? t('common.offline') : e.message) : String((e as Error).message ?? e)
+  return errorMessage(e, t('common.offline'))
 }
 async function run<T>(key: string, fn: () => Promise<T>): Promise<T | null> {
   busy.value = key

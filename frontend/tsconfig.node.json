@@ -7,8 +7,9 @@
     "moduleResolution": "Bundler",
     "strict": true,
     "noEmit": true,
+    "allowImportingTsExtensions": true,
     "skipLibCheck": true,
     "types": ["node"]
   },
-  "include": ["vite.config.ts", "orval.config.ts", "playwright.config.ts", "eslint.config.js", "tests/e2e/**/*.ts"]
+  "include": ["build/**/*.ts", "vite.config.ts", "orval.config.ts", "playwright.config.ts", "eslint.config.js", "tests/e2e/**/*.ts"]
 }

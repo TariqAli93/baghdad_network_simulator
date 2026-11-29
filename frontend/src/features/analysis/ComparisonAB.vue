@@ -23,11 +23,12 @@ import AbMapPane from '@/features/analysis/AbMapPane.vue'
 import AnalysisLegend from '@/features/analysis/AnalysisLegend.vue'
 import { gridIssues, sharedRange, type GridField } from '@/features/analysis/compare'
 import { useDifference } from '@/features/analysis/data'
-import { configRows, ghz, mhz, stamp } from '@/features/analysis/runs'
+import { configRows } from '@/features/analysis/runs'
 import { useAnalysisStore } from '@/features/analysis/store'
 import type { FeatureCollection } from '@/features/map/StudioMap.vue'
 import { scaleFor, useRasterImage, type Scale } from '@/features/map/raster'
 import { useGrid } from '@/features/studio/data'
+import { ghz, mhz, stamp } from '@/lib/format'
 import '@/features/analysis/sheet.css'
 
 const props = defineProps<{ runA: string; runB: string }>()

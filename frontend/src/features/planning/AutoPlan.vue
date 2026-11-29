@@ -17,9 +17,9 @@ import { useI18n } from 'vue-i18n'
 
 import { autoPlanDesign, getAutoPlanStatus } from '@/api/generated/analysis/analysis'
 import type { AutoPlan } from '@/api/generated/model'
-import { ApiError } from '@/api/http'
 import Qty from '@/components/Qty.vue'
 import { autoPlanState, designSignature, inRange, keptPlan, type KeptPlan } from '@/features/planning/reevaluate'
+import { errorMessage, pct } from '@/lib/format'
 import { useUiStore } from '@/stores/ui'
 
 const props = withDefaults(defineProps<{ config: Record<string, unknown> | null; carrier: string | null; disabled?: boolean }>(), { disabled: false })
@@ -71,7 +71,7 @@ async function run(): Promise<void> {
   } catch (e) {
     if (designKey.value !== key) return
     plan.value = null
-    planError.value = e instanceof ApiError ? (e.offline ? t('common.offline') : e.message) : String(e)
+    planError.value = errorMessage(e, t('common.offline'))
     void status.refetch()
   } finally {
     planning.value = false
@@ -83,11 +83,10 @@ function keep(): void {
 }
 
 const state = computed(() => autoPlanState(status.data.value, plan.value, status.error.value))
-const pct = (v: number | null | undefined, d = 1) => (v == null ? null : (v * 100).toFixed(d))
 const reason = (p: AutoPlan) => (ui.lang === 'ar' ? (p.stopped_because_ar ?? p.stopped_because) : p.stopped_because)
 const statusError = computed(() => {
   const e = status.error.value
-  return e ? (e instanceof ApiError ? (e.offline ? t('common.offline') : e.message) : String(e)) : null
+  return e ? errorMessage(e, t('common.offline')) : null
 })
 </script>
 

@@ -8,7 +8,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import ToolbarSelect from '@/components/ToolbarSelect.vue'
-import { keyOf } from '@/features/projects/util'
+import { roleLabel } from '@/features/projects/util'
 import AreaStatistics from '@/features/study-area/AreaStatistics.vue'
 import type { AreaProposal } from '@/features/study-area/api'
 import CreateAreaPanel from '@/features/study-area/CreateAreaPanel.vue'
@@ -26,7 +26,7 @@ const ui = useUiStore()
 const store = useStudyAreaStore()
 const d = useStudyAreaData()
 
-const role = (r: string) => (te(`projects.role.${keyOf(r)}`) ? t(`projects.role.${keyOf(r)}`) : r)
+const role = (r: string) => roleLabel(r, t, te)
 const areaOptions = computed(() => (d.areas.data.value ?? []).map((a) => ({ value: a.name, title: a.name, subtitle: role(a.role), ltr: true })))
 const variantOptions = computed(() => (d.area.value?.variants ?? []).map((v) => ({ value: v, title: v, subtitle: v === d.area.value?.primary_variant ? t('studyArea.defaultVariant') : undefined, ltr: true })))
 /** the selected drawn outline, when the backend could measure it (the new-area form's source) */

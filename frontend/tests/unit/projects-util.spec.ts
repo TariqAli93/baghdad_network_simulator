@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
 import type { ExperimentSummary, RunListItem, StudyAreaOut } from '@/api/generated/model'
-import { carrierColor, countsByArea, defaultArea, ghz, keyOf, receiverKm2, sortRows, stamp } from '@/features/projects/util'
+import { carrierColor, categoryLabel, countsByArea, defaultArea, keyOf, receiverKm2, roleLabel, sortRows } from '@/features/projects/util'
+import { ghz, stamp } from '@/lib/format'
 
 const area = (name: string, role: string): StudyAreaOut =>
   ({ name, role, approved: false, research_dataset: false, receiver_area_m: [1000, 800], variants: [] }) as unknown as StudyAreaOut
@@ -58,5 +59,17 @@ describe('projects display helpers', () => {
   it('turns recorded values into i18n key segments', () => {
     expect(keyOf('study district')).toBe('study_district')
     expect(keyOf('Provisional study area')).toBe('provisional_study_area')
+  })
+
+  it('words a recorded category or area role in the interface language, else as recorded, a dash when missing', () => {
+    const texts: Record<string, string> = { 'studyArea.category.observed': 'مرصود', 'projects.role.study_district': 'منطقة الدراسة' }
+    const t = (k: string) => texts[k] ?? k
+    const te = (k: string) => k in texts
+    expect(categoryLabel('observed', t, te)).toBe('مرصود')
+    expect(categoryLabel('model:synthetic', t, te)).toBe('model:synthetic')
+    expect(categoryLabel(null, t, te)).toBe('—')
+    expect(roleLabel('study district', t, te)).toBe('منطقة الدراسة')
+    expect(roleLabel('development fixture', t, te)).toBe('development fixture')
+    expect(roleLabel(null, t, te)).toBe('—')
   })
 })

@@ -15,6 +15,7 @@ import { useDesignActions } from '@/features/studio/actions'
 import IssueList from '@/features/studio/IssueList.vue'
 import { usePlacement } from '@/features/studio/placement'
 import { onCarrier, useStudioStore, type StationCarrierRecord, type StationField, type StationRecord } from '@/features/studio/store'
+import { ghz } from '@/lib/format'
 
 const props = defineProps<{ station: StationRecord }>()
 const { t } = useI18n()
@@ -43,9 +44,9 @@ const fields: { key: StationField; label: string; unit: string; step: number }[]
 /** the carriers this station is shown on: the selected carriers and any of its own (the workspace's inspector) */
 const listed = computed(() => [...new Set([...studio.selectedCarriers.map((c) => c.id), ...(s.value.carriers ?? []).map((c) => c.carrier_id)])])
 const selectedIds = computed(() => studio.selectedCarriers.map((c) => c.id))
-const ghz = (id: string) => {
+const carrierText = (id: string) => {
   const c = d.carriers.value.find((x) => x.id === id)
-  return c ? `${(c.frequency_hz / 1e9).toFixed(c.frequency_hz % 1e8 === 0 ? 1 : 2)} GHz · ${(c.bandwidth_hz / 1e6).toFixed(0)} MHz` : id
+  return c ? `${ghz(c.frequency_hz)} GHz · ${(c.bandwidth_hz / 1e6).toFixed(0)} MHz` : id
 }
 
 function num(raw: unknown): number | null {
@@ -209,7 +210,7 @@ async function moveTo(): Promise<void> {
 
     <section class="tw:mt-3 tw:grid tw:gap-2">
       <div v-for="cid in listed" :key="cid" class="tw:rounded-control tw:border tw:border-line tw:p-2" :data-station-carrier="cid">
-        <v-switch :model-value="entry(cid).enabled" :label="ghz(cid)" :data-testid="`station-carrier-on-${cid}`" @update:model-value="(v) => setCarrierValue(cid, 'enabled', v)" />
+        <v-switch :model-value="entry(cid).enabled" :label="carrierText(cid)" :data-testid="`station-carrier-on-${cid}`" @update:model-value="(v) => setCarrierValue(cid, 'enabled', v)" />
         <div v-if="s.carriers != null && entry(cid).enabled" class="tw:mt-2 tw:grid tw:grid-cols-2 tw:gap-2">
           <v-text-field
             v-for="f in fields"

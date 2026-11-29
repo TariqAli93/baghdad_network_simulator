@@ -10,6 +10,7 @@ import { usePlacement } from '@/features/studio/placement'
 import SettingsPanel from '@/features/studio/SettingsPanel.vue'
 import StationSources from '@/features/studio/StationSources.vue'
 import { onCarrier, useStudioStore } from '@/features/studio/store'
+import { ghz } from '@/lib/format'
 
 const { t } = useI18n()
 const studio = useStudioStore()
@@ -18,7 +19,6 @@ const design = useDesign()
 const tab = ref<'network' | 'carriers' | 'settings' | 'display'>('network')
 
 const colors = computed(() => (d.presentation.data.value?.scenario_colors ?? {}) as Record<string, string>)
-const ghz = (hz: number) => (hz / 1e9).toFixed(hz % 1e8 === 0 ? 1 : 2)
 const flagged = computed(() => new Set([...design.errors.value, ...design.warnings.value].map((i) => i.station).filter(Boolean)))
 
 // adding by coordinates: the keyboard and numeric alternative to clicking the map (the core places the station)

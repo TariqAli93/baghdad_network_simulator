@@ -12,8 +12,10 @@ import { useI18n } from 'vue-i18n'
 import { useGetAreaStatistics } from '@/api/generated/study-areas/study-areas'
 import Qty from '@/components/Qty.vue'
 import QueryState from '@/features/projects/QueryState.vue'
+import { categoryLabel } from '@/features/projects/util'
 import { useStudyAreaData } from '@/features/study-area/data'
 import { evaluationRows, progress } from '@/features/study-area/statistics'
+import { pct } from '@/lib/format'
 import '@/features/analysis/sheet.css'
 
 const emit = defineEmits<{ focusBuilding: [id: string] }>()
@@ -21,8 +23,7 @@ const { t, te, locale } = useI18n()
 const d = useStudyAreaData()
 const q = useGetAreaStatistics(d.areaName, d.variant, { query: { enabled: computed(() => !!d.areaName.value && !!d.variant.value), staleTime: 5 * 60_000 } })
 const s = computed(() => q.data.value ?? null)
-const pct = (v: number | null | undefined) => (v == null ? null : (v * 100).toFixed(1))
-const category = (c: string) => (te(`studyArea.category.${c}`) ? t(`studyArea.category.${c}`) : c)
+const category = (c: string) => categoryLabel(c, t, te)
 /** a translated label for a recorded text with a key; the recorded (English) text when no translation exists */
 const label = (group: string, key: string | undefined | null, recorded: string | undefined) =>
   key && te(`studyArea.stats.${group}.${key}`) ? t(`studyArea.stats.${group}.${key}`) : (recorded ?? '—')

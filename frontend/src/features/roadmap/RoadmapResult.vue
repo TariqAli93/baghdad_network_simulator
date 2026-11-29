@@ -13,7 +13,7 @@ import type { RunCarrier, SitePlanRow } from '@/api/generated/model'
 import { useGetRun } from '@/api/generated/runs/runs'
 import ClassificationBadge from '@/components/ClassificationBadge.vue'
 import Qty from '@/components/Qty.vue'
-import { db, ghz, mbps, mhz, pct, stamp } from '@/features/analysis/runs'
+import { db, ghz, mbps, mhz, pct, stamp } from '@/lib/format'
 import '@/features/analysis/sheet.css'
 
 const props = defineProps<{ metric: string; runId: string }>()

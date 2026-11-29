@@ -104,7 +104,6 @@
     "refused": "Re-evaluation refused: {message}",
     "reproduced": "The recorded selection reproduces all {n} recorded numbers of the final network exactly from the cache.",
     "notReproduced": "The recorded selection does not reproduce the recorded network: {items}",
-    "valuesChanged": "Radio values changed since the run: {items}. Results may differ from the recorded ones.",
     "statesChanged": "{n} parameters changed approval state only since the run (values unchanged).",
     "sites": "Transmitting sites",
     "load": "Load (interference activity)",

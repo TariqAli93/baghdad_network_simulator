@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
 import type { RunDetail, RunListItem } from '@/api/generated/model'
-import { classKind, configRows, criterion, defaultBandRun, ghz, networkRuns, reportableRuns, stamp } from '@/features/analysis/runs'
+import { classKind, configRows, criterion, defaultBandRun, networkRuns, reportableRuns } from '@/features/analysis/runs'
+import { ghz, stamp } from '@/lib/format'
 
 function item(over: Partial<RunListItem>): RunListItem {
   return {

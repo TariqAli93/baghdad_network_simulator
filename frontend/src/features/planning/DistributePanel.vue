@@ -15,10 +15,10 @@ import { useI18n } from 'vue-i18n'
 
 import { candidatePool, distributeStations } from '@/api/generated/analysis/analysis'
 import type { CandidatePool, DistributionOut } from '@/api/generated/model'
-import { ApiError } from '@/api/http'
 import Qty from '@/components/Qty.vue'
 import { distributionSummary, stationsToAdd, type PreviewPoint } from '@/features/planning/distribute'
 import { designSignature } from '@/features/planning/reevaluate'
+import { errorMessage } from '@/lib/format'
 
 const props = withDefaults(defineProps<{ config: Record<string, unknown> | null; carrier: string | null; disabled?: boolean }>(), { disabled: false })
 const emit = defineEmits<{ add: [stations: Record<string, unknown>[]]; preview: [points: PreviewPoint[]] }>()
@@ -50,7 +50,7 @@ watch([model, los], () => {
   emit('preview', [])
 })
 
-const message = (e: unknown) => (e instanceof ApiError ? (e.offline ? t('common.offline') : e.message) : String(e))
+const message = (e: unknown) => errorMessage(e, t('common.offline'))
 
 async function run(): Promise<void> {
   if (!props.config || !props.carrier) return

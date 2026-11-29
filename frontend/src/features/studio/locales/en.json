@@ -54,7 +54,6 @@
     "confirm": "Start a real simulation of “{name}”? Traces already in the cache are reused.",
     "start": "Start",
     "started": "Simulation started",
-    "running": "A simulation is already running",
     "queued": "Queued: it starts when the simulation in progress ends",
     "already": "This configuration is already queued or running",
     "traces": "{missing} traces to compute ({cached} of {jobs} cached)",
@@ -82,8 +81,7 @@
     "carriers": "Carriers",
     "display": "Display",
     "stations": "Stations",
-    "inspector": "Inspector",
-    "results": "Results"
+    "inspector": "Inspector"
   },
   "station": {
     "transmitsOn": "Transmits on",
@@ -126,10 +124,6 @@
   "carriers": {
     "frequency": "Frequency",
     "bandwidth": "Bandwidth",
-    "status": "Status",
-    "generation": "Generation",
-    "selected": "Selected",
-    "added": "Added carrier",
     "candidate6g": "Candidate 6G: research assumption, not a 6G specification",
     "assumed": "Assumed for Iraq (not assigned)",
     "stations": "{n} stations transmit",
@@ -156,7 +150,6 @@
   "display": {
     "opacity": "Result opacity",
     "sectors": "Sector bearings",
-    "candidates": "Candidate roofs",
     "beamwidth": "Wedges show the {deg}° half-power beamwidth of the traced pattern",
     "range": "Colour range",
     "rangeFixed": "Fixed (comparable)",
@@ -195,7 +188,6 @@
     "coverage": "Coverage",
     "criterion": "Criterion",
     "rxMedian": "Rx power, median",
-    "rxP5": "Rx power, 5th pct",
     "sinrMedian": "SINR, median",
     "sinrP5": "SINR, 5th pct",
     "rateMedian": "Shannon rate, median",
@@ -203,17 +195,14 @@
     "rate3gppP5": "3GPP-mapped rate, 5th pct",
     "interferenceLimited": "Interference-limited cells",
     "transmitting": "Transmitting stations",
-    "otherCarriers": "Interference from other carriers",
     "cdfSinr": "CDF of SINR over outdoor cells",
     "cdfRate": "CDF of Shannon rate over outdoor cells",
-    "cells": "{n} outdoor cells, {m} without a path",
     "generation": "Generation",
     "servingShare": "Served share by carrier",
     "noGenerations": "One carrier per generation: see Metrics",
     "legendClamped": "Values outside the range are shown in the end colours",
     "legendNoPath": "No path",
     "legendIndoor": "Indoor (transparent)",
-    "notTraced": "This layer is not in the run",
     "legendRunRange": "Range of this run's recorded values (display only; not comparable with other maps)",
     "approx": "Mapped with NR constants: an approximation for candidate 6G",
     "candidate": "candidate",
@@ -313,8 +302,7 @@
     "checking": "Checking…",
     "ok": "No errors",
     "preview": "This design would be",
-    "deviations": "Deviations from the research baseline",
-    "placement": "Placement"
+    "deviations": "Deviations from the research baseline"
   },
   "issues": {
     "name_required": "An experiment needs a name.",

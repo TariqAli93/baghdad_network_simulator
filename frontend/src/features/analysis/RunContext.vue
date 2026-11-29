@@ -8,7 +8,7 @@ import { useI18n } from 'vue-i18n'
 
 import type { RunDetail } from '@/api/generated/model'
 import ClassificationBadge from '@/components/ClassificationBadge.vue'
-import { stamp } from '@/features/analysis/runs'
+import { stamp } from '@/lib/format'
 
 const props = defineProps<{ run: RunDetail }>()
 const { t } = useI18n()

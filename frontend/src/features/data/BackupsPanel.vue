@@ -10,7 +10,7 @@ import { createStudioBackup, getListStudioBackupsQueryKey, useListStudioBackups,
 import type { BackupCheck } from '@/api/generated/model'
 import { ApiError } from '@/api/http'
 import { formatBytes } from '@/features/reports/exports'
-import { stamp } from '@/features/analysis/runs'
+import { stamp } from '@/lib/format'
 
 const { t } = useI18n()
 const qc = useQueryClient()

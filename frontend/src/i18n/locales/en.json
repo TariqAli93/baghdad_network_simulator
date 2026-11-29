@@ -16,36 +16,19 @@
     "settings": "Settings",
     "commands": "Commands"
   },
-  "stage": {
-    "done": "Done",
-    "current": "Current",
-    "stale": "Stale: inputs changed after the last run",
-    "notStarted": "Not started"
-  },
   "common": {
     "loading": "Loading…",
     "none": "None",
     "close": "Close",
     "cancel": "Cancel",
-    "apply": "Apply",
-    "save": "Save",
-    "open": "Open",
-    "search": "Search",
     "retry": "Retry",
-    "details": "Details",
     "unknown": "Unknown",
-    "notAvailable": "Not available",
     "comingInPhase": "Available in phase {phase}",
     "error": "Something went wrong",
     "offline": "The local server does not answer",
     "empty": "Nothing here yet",
     "yes": "Yes",
     "no": "No",
-    "of": "of",
-    "show": "Show",
-    "hide": "Hide",
-    "collapse": "Collapse panel",
-    "expand": "Expand panel",
     "resize": "Resize panel",
     "exportFigure": "Export figure (SVG or PNG)"
   },
@@ -97,11 +80,8 @@
     "engine": "Engine",
     "storage": "Storage",
     "server": "Local server",
-    "version": "Version",
-    "dataFolder": "Data folder",
     "cache": "Path-gain cache",
-    "entries": "{n} entries",
-    "shortcuts": "Keyboard shortcuts"
+    "entries": "{n} entries"
   },
   "palette": {
     "placeholder": "Type a command or a screen",
@@ -131,18 +111,6 @@
     "view3d": "Toggle 2D / 3D",
     "escape": "Cancel the current tool"
   },
-  "units": {
-    "ghz": "GHz",
-    "mhz": "MHz",
-    "dbm": "dBm",
-    "db": "dB",
-    "m": "m",
-    "km2": "km²",
-    "mbps": "Mbit/s",
-    "percent": "%",
-    "deg": "°",
-    "s": "s"
-  },
   "map": {
     "zoomIn": "Zoom in",
     "zoomOut": "Zoom out",
@@ -152,7 +120,6 @@
   },
   "events": {
     "lost": "Live updates interrupted — reconnecting",
-    "lostShort": "Live updates lost",
-    "connecting": "Connecting live updates"
+    "lostShort": "Live updates lost"
   }
 }

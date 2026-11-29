@@ -3,6 +3,7 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import { categoryLabel } from '@/features/projects/util'
 import { CATEGORY_ORDER } from '@/features/study-area/report'
 
 const props = defineProps<{
@@ -25,7 +26,7 @@ const gradient = computed(() => {
   return `linear-gradient(to right, ${stops.join(', ')})`
 })
 const ticks = computed(() => Array.from({ length: 4 }, (_, i) => Math.round(props.range[0] + ((props.range[1] - props.range[0]) * i) / 3)))
-const label = (c: string) => (te(`studyArea.category.${c}`) ? t(`studyArea.category.${c}`) : c)
+const label = (c: string) => categoryLabel(c, t, te)
 </script>
 
 <template>

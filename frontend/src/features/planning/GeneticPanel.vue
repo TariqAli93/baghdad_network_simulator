@@ -12,12 +12,12 @@ import { useTheme } from 'vuetify'
 
 import { geneticPlan } from '@/api/generated/analysis/analysis'
 import type { GeneticComparison } from '@/api/generated/model'
-import { ApiError } from '@/api/http'
 import Chart, { type ChartOption } from '@/components/Chart.vue'
 import ClassificationBadge from '@/components/ClassificationBadge.vue'
 import Qty from '@/components/Qty.vue'
 import { usePlanningData } from '@/features/planning/data'
 import { convergence, gaFieldValid, gaRequest, gaRows, gaSettingsValid, gaVerdict, GA_DEFAULTS, type GaSettings } from '@/features/planning/genetic'
+import { errorMessage, pct } from '@/lib/format'
 
 const { t } = useI18n()
 const theme = useTheme()
@@ -56,7 +56,7 @@ async function run(): Promise<void> {
   } catch (e) {
     if (key.value !== asked) return
     result.value = null
-    error.value = e instanceof ApiError ? (e.offline ? t('common.offline') : e.message) : String(e)
+    error.value = errorMessage(e, t('common.offline'))
   } finally {
     busy.value = false
   }
@@ -64,7 +64,6 @@ async function run(): Promise<void> {
 
 const rows = computed(() => (result.value ? gaRows(result.value) : []))
 const verdict = computed(() => (result.value ? gaVerdict(result.value) : null))
-const pct = (v: number) => (v * 100).toFixed(1)
 const option = computed<ChartOption>(() => {
   const c = theme.current.value.colors as Record<string, string>
   const r = result.value

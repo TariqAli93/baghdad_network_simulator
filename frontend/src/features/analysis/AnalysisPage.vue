@@ -10,7 +10,6 @@ import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 
 import { useListRuns } from '@/api/generated/runs/runs'
-import { ApiError } from '@/api/http'
 import ToolbarSelect from '@/components/ToolbarSelect.vue'
 import { provideCommands } from '@/composables/commands'
 import ComparisonAB from '@/features/analysis/ComparisonAB.vue'
@@ -20,9 +19,10 @@ import RecordedAnalyses from '@/features/analysis/RecordedAnalyses.vue'
 import { runsFromQuery } from '@/features/analysis/compare'
 import ScreenTabs from '@/features/analysis/ScreenTabs.vue'
 import ValidationTab from '@/features/analysis/ValidationTab.vue'
-import { classKind, defaultBandRun, networkRuns, reportableRuns, stamp } from '@/features/analysis/runs'
+import { classKind, defaultBandRun, networkRuns, reportableRuns } from '@/features/analysis/runs'
 import { useAnalysisStore, type AnalysisTab, type ComparisonMode } from '@/features/analysis/store'
 import type { RunListItem } from '@/api/generated/model'
+import { errorMessage, stamp } from '@/lib/format'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -114,7 +114,7 @@ const tabs = computed(() => [
 const listError = computed(() => {
   const e = runs.error.value
   if (!e) return null
-  return e instanceof ApiError && e.offline ? t('common.offline') : String((e as Error).message ?? e)
+  return errorMessage(e, t('common.offline'))
 })
 
 provideCommands(() =>

@@ -28,7 +28,7 @@ import StudioMap, { type MapTool, type StationMarker } from '@/features/map/Stud
 import { PREVIEW_LAYERS, usePreview, type DragPosition, type PreviewConfig, type PreviewLayer } from '@/features/preview/preview'
 import PreviewBadge from '@/features/preview/PreviewBadge.vue'
 import ConflictDialog from '@/features/studio/ConflictDialog.vue'
-import { cellAt, useGrid, useStudioData, type GridSource } from '@/features/studio/data'
+import { cellAt, pendingRunReady, useGrid, useStudioData, type GridSource } from '@/features/studio/data'
 import { ACTIVE_JOB, provideDesign } from '@/features/studio/design'
 import ExperimentBar from '@/features/studio/ExperimentBar.vue'
 import FirstRunOffer from '@/features/studio/FirstRunOffer.vue'
@@ -43,6 +43,7 @@ import ResultState from '@/features/studio/ResultState.vue'
 import RunProgress from '@/features/studio/RunProgress.vue'
 import SimulateDialog from '@/features/studio/SimulateDialog.vue'
 import { onCarrier, useStudioStore } from '@/features/studio/store'
+import { ghz } from '@/lib/format'
 import { useUiStore } from '@/stores/ui'
 
 const { t } = useI18n()
@@ -58,7 +59,7 @@ const theme = useTheme()
 const router = useRouter()
 
 // /studio?run=<id>: show that saved run (from the Projects screen), also one that is not of the open experiment. It is
-// applied once the experiment being opened has loaded (loading an experiment shows its design).
+// applied once the experiment being opened has loaded (loading an experiment shows its design; pendingRunReady).
 const pendingRun = ref<string | null>(null)
 watch(
   () => route.query.run,
@@ -72,9 +73,7 @@ watch(
 watch(
   [pendingRun, () => studio.saved?.config.experiment_id ?? null, () => d.experiments.data.value] as const,
   ([run, loaded, list]) => {
-    if (!run) return
-    const loading = !!studio.experimentId && loaded !== studio.experimentId
-    if (loading && (list?.length ?? 0) > 0) return
+    if (!run || !pendingRunReady({ experimentId: studio.experimentId, loaded, listed: list?.length })) return
     studio.runId = run
     studio.view = 'run'
     pendingRun.value = null
@@ -309,7 +308,6 @@ provideCommands(() => [
 ])
 
 const hint = computed(() => (studio.tool === 'add' || studio.tool === 'move' || studio.tool === 'measure' ? t(`studio.hint.${studio.tool}`) : null))
-const ghz = (hz: number) => (hz / 1e9).toFixed(hz % 1e8 === 0 ? 1 : 2)
 const attribution = computed(() => (d.variant.value.includes('3d_globfp') ? '© OpenStreetMap contributors (ODbL) · 3D-GloBFP (CC BY 4.0)' : '© OpenStreetMap contributors (ODbL)'))
 </script>
 

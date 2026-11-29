@@ -2,11 +2,11 @@ import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { reactive } from 'vue'
 
-import { onDetail } from '@/features/studio/data'
+import { onDetail, pendingRunReady } from '@/features/studio/data'
 import { resultState, type ResultInput } from '@/features/studio/design'
 import { issueText, short } from '@/features/studio/issues'
 import { changes, recoverable, type Difference } from '@/features/studio/lifecycle'
-import { clone, newCarrier, normalized, onCarrier, setStationCarrier, setStationValue, signature, useStudioStore, type ExperimentConfig, type StationRecord } from '@/features/studio/store'
+import { clone, newCarrier, normalized, onCarrier, setStationValue, signature, useStudioStore, type ExperimentConfig, type StationRecord } from '@/features/studio/store'
 
 function station(id: string, extra: Partial<StationRecord> = {}): StationRecord {
   return {
@@ -164,15 +164,30 @@ describe('station values (the workspace data model)', () => {
     expect(signature(c)).toBe(signature(config([old])))
   })
 
-  it('switching one carrier off makes the station carry its own carriers (edit_carrier)', () => {
+  it('own carriers take the station values; a value set on the station is set on each own carrier', () => {
     const s = station('S1')
-    setStationCarrier(s, 'nr_3500', false, ['lte_1800', 'nr_3500'], ['lte_1800', 'nr_3500'])
-    expect(s.carriers!.map((c) => [c.carrier_id, c.enabled])).toEqual([['lte_1800', true], ['nr_3500', false]])
-    expect(s.carriers![0]!.tx_power_dbm).toBe(46)
+    s.carriers = [newCarrier(s, 'lte_1800', true), newCarrier(s, 'nr_3500', false)]
+    expect(s.carriers.map((c) => [c.carrier_id, c.enabled])).toEqual([['lte_1800', true], ['nr_3500', false]])
+    expect(s.carriers[0]!.tx_power_dbm).toBe(46)
     const n = newCarrier({ ...s, tx_power_dbm: 1 }, 'c6g_8000')
     expect(n.tx_power_dbm).toBe(46) // the first own carrier that is on, not the station's value
     setStationValue(s, 'azimuth_deg', -30)
     expect(s.carriers!.map((c) => c.azimuth_deg)).toEqual([330, 330])
+  })
+})
+
+describe('a saved run asked for by the address (/studio?run=…)', () => {
+  it('waits until the experiment being opened has loaded, so loading it cannot replace the run with the design', () => {
+    // a fresh tab: the experiment list is not there yet, or an experiment is about to be chosen from it
+    expect(pendingRunReady({ experimentId: null, loaded: null, listed: undefined })).toBe(false)
+    expect(pendingRunReady({ experimentId: null, loaded: null, listed: 3 })).toBe(false)
+    // chosen (or opened from Projects), not loaded yet, or another one still shown
+    expect(pendingRunReady({ experimentId: 'exp-1', loaded: null, listed: undefined })).toBe(false)
+    expect(pendingRunReady({ experimentId: 'exp-1', loaded: 'exp-0', listed: 3 })).toBe(false)
+    // loaded: show the run
+    expect(pendingRunReady({ experimentId: 'exp-1', loaded: 'exp-1', listed: 3 })).toBe(true)
+    // no experiment at all: nothing will be loaded, show the run at once
+    expect(pendingRunReady({ experimentId: null, loaded: null, listed: 0 })).toBe(true)
   })
 })
 

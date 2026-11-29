@@ -9,7 +9,7 @@ import { useI18n } from 'vue-i18n'
 
 import { useListValidationScopes } from '@/api/generated/analysis/analysis'
 import ClassificationBadge from '@/components/ClassificationBadge.vue'
-import { stamp } from '@/features/analysis/runs'
+import { stamp } from '@/lib/format'
 import '@/features/analysis/sheet.css'
 
 const { t } = useI18n()

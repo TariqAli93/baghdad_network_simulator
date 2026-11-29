@@ -186,20 +186,6 @@ export function setStationValue(s: StationRecord, field: StationField, value: nu
   else for (const c of s.carriers) c[field] = v
 }
 
-/**
- * Switch one carrier of a station on or off (the workspace's edit_carrier): a station on every selected carrier
- * becomes a station with its own carriers, every listed carrier as it was (on where it transmitted).
- */
-export function setStationCarrier(s: StationRecord, carrierId: string, enabled: boolean, listed: string[], selected: string[]): void {
-  if (s.carriers == null) s.carriers = listed.map((c) => newCarrier(s, c, selected.includes(c)))
-  let e = s.carriers.find((c) => c.carrier_id === carrierId)
-  if (!e) {
-    e = newCarrier(s, carrierId, false)
-    s.carriers.push(e)
-  }
-  e.enabled = enabled
-}
-
 export const useStudioStore = defineStore('studio', () => {
   const experimentId = ref<string | null>(null)
   const saved = shallowRef<SavedVersion | null>(null)

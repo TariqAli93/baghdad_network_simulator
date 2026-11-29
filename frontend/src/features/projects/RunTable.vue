@@ -14,7 +14,8 @@ import ClassificationBadge from '@/components/ClassificationBadge.vue'
 import CarrierChips from '@/features/projects/CarrierChips.vue'
 import { reopenable, reportUrl } from '@/features/projects/history'
 import SortButton from '@/features/projects/SortButton.vue'
-import { carrierColor, sortRows, stamp, type SortDir } from '@/features/projects/util'
+import { carrierColor, sortRows, type SortDir } from '@/features/projects/util'
+import { stamp } from '@/lib/format'
 
 const props = defineProps<{ runs: RunListItem[]; colors: Record<string, string> | undefined; experiments: ExperimentSummary[]; lang: string; busy?: string | null }>()
 const emit = defineEmits<{ view: [run: RunListItem]; reopen: [run: RunListItem] }>()

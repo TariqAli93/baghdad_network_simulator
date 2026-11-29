@@ -5,6 +5,7 @@
 import { onBeforeUnmount, ref, toRaw, watch, type Ref } from 'vue'
 
 import type { GridMeta, LayerSpec, Presentation } from '@/api/generated/model'
+import { perfMark } from '@/lib/perf'
 
 import type { ColorizeRequest } from './colorize'
 
@@ -55,7 +56,8 @@ export function useRasterImage(input: Ref<RasterInput | null>, scale: Ref<Scale 
   const worker = new Worker(new URL('../../workers/raster.worker.ts', import.meta.url), { type: 'module' })
   let seq = 0
 
-  worker.onmessage = (e: MessageEvent<{ id: number; blob?: Blob; error?: string; clampedLow?: number; clampedHigh?: number }>) => {
+  worker.onmessage = (e: MessageEvent<{ id: number; blob?: Blob; error?: string; clampedLow?: number; clampedHigh?: number; colorMs?: number; encodeMs?: number }>) => {
+    perfMark('raster-image', { id: e.data.id, current: e.data.id === seq, colorMs: e.data.colorMs, encodeMs: e.data.encodeMs })
     if (e.data.id !== seq) return
     if (e.data.error || !e.data.blob) {
       error.value = e.data.error ?? 'no image'
@@ -90,6 +92,7 @@ export function useRasterImage(input: Ref<RasterInput | null>, scale: Ref<Scale 
         noPath: noPath.value,
         opacity: opacity.value,
       }
+      perfMark('raster-post', { id: seq, cells: nx * ny })
       worker.postMessage({ id: seq, req })
     },
     { immediate: true },

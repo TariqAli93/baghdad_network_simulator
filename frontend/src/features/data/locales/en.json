@@ -67,7 +67,6 @@
     "includeScenes": "Include the scene builds",
     "make": "Build the archive",
     "built": "{runs} run(s), {experiments} experiment(s), {files} files, {size}",
-    "download": "Download",
     "gba": "GlobalBuildingAtlas per-building values are never included (CC BY-NC 4.0).",
     "import": "Import a project",
     "choose": "Archive (.bnsproj)",

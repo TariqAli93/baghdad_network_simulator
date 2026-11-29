@@ -12,6 +12,7 @@ import type { ExperimentDetail, GridMeta } from '@/api/generated/model'
 import { useGetRun, useListRuns } from '@/api/generated/runs/runs'
 import { useListBuildings, useListStudyAreas } from '@/api/generated/study-areas/study-areas'
 import { api, ApiError } from '@/api/http'
+import { perfMark } from '@/lib/perf'
 import { signature, useStudioStore, type ExperimentConfig } from '@/features/studio/store'
 import { useUiStore } from '@/stores/ui'
 
@@ -37,6 +38,16 @@ export function onDetail(
   if (current.sha256 === detail.sha256) return 'none'
   if (!current.dirty) return 'refresh'
   return signature(current.working) === signature(detail.config) ? 'refresh' : 'conflict'
+}
+
+/**
+ * Whether a saved run asked for by the address (/studio?run=…, Projects › View) can be shown now. Loading an experiment
+ * shows its design, so the run waits until the experiment being opened (or about to be chosen from a list still
+ * loading) has loaded; with no experiment at all it is shown at once. Pure: unit-tested.
+ */
+export function pendingRunReady(o: { experimentId: string | null; loaded: string | null; listed: number | undefined }): boolean {
+  if (o.experimentId) return o.loaded === o.experimentId
+  return o.listed === 0
 }
 
 const LAST = 'bns-studio.experiment'
@@ -206,9 +217,13 @@ export function useGrid(source: Ref<GridSource | string | null>, carrier: Ref<st
     retry: false,
     queryFn: async ({ signal }) => {
       const base = gridUrl(src.value!, carrier.value!, layer.value!)
+      perfMark('grid-start', { base })
       const [meta, bin] = await Promise.all([api.get<GridMeta>(`${base}/meta`, { masked: true }, signal), api.binary(`${base}?masked=true`, signal)])
+      perfMark('grid-loaded', { base, bytes: bin.data.byteLength, shape: meta.shape })
       if (bin.data.byteLength !== meta.bytes) throw new Error(`grid size ${bin.data.byteLength} ≠ ${meta.bytes}`)
-      return { meta, values: new Float32Array(bin.data) }
+      const values = new Float32Array(bin.data)
+      perfMark('grid-decoded', { base })
+      return { meta, values }
     },
   })
 }

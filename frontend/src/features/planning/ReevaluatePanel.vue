@@ -13,12 +13,13 @@ import { useI18n } from 'vue-i18n'
 
 import { reevaluatePlan, useGetReevaluationDefaults } from '@/api/generated/analysis/analysis'
 import type { Reevaluation } from '@/api/generated/model'
-import { ApiError } from '@/api/http'
 import ClassificationBadge from '@/components/ClassificationBadge.vue'
 import Qty from '@/components/Qty.vue'
 import { usePlanningData } from '@/features/planning/data'
 import { changedValues, formFromDefaults, inRange, type ReevaluationForm } from '@/features/planning/reevaluate'
 import { usePlanningStore } from '@/features/planning/store'
+import { categoryLabel } from '@/features/projects/util'
+import { errorMessage, ghz, pct } from '@/lib/format'
 import { useUiStore } from '@/stores/ui'
 
 const { t, te } = useI18n()
@@ -43,7 +44,7 @@ const sourceOptions = computed(() => [
   ...networkRuns.value.map((r) => ({ value: r.run_id, title: `${r.created_utc?.slice(0, 16).replace('T', ' ') ?? '—'} · ${r.profile ?? '—'} · ${t('planning.reeval.sitesN', { n: r.sites })}` })),
 ])
 const sourceValue = computed({ get: () => store.reevalRunId ?? '', set: (v: string) => (store.reevalRunId = v || null) })
-const carrierOptions = computed(() => (source.value?.carriers ?? []).map((c) => ({ value: c.id, title: `${(c.frequency_hz / 1e9).toFixed(c.frequency_hz % 1e8 === 0 ? 1 : 2)} GHz · ${c.id}` })))
+const carrierOptions = computed(() => (source.value?.carriers ?? []).map((c) => ({ value: c.id, title: `${ghz(c.frequency_hz)} GHz · ${c.id}` })))
 const todays = computed(() => Object.entries((defaults.data.value?.todays_values ?? {}) as Record<string, { recorded: unknown; today: unknown }>))
 const defaults = useGetReevaluationDefaults(runId, band, { query: { enabled: computed(() => !!runId.value && !!band.value), staleTime: Infinity, retry: false } })
 
@@ -78,7 +79,7 @@ async function evaluate(): Promise<void> {
     store.reevaluationSites = [...result.value.sites]
   } catch (e) {
     result.value = null
-    failure.value = e instanceof ApiError ? (e.offline ? t('common.offline') : e.message) : String(e)
+    failure.value = errorMessage(e, t('common.offline'))
   } finally {
     busy.value = false
   }
@@ -97,13 +98,12 @@ const toggleSite = (id: string, on: boolean) => {
   const rest = form.value.sites.filter((s) => s !== id)
   form.value.sites = on ? [...rest, id] : rest
 }
-const pct = (v: unknown, digits = 1) => (typeof v === 'number' ? (v * 100).toFixed(digits) : null)
 const num = (v: unknown, digits = 1) => (typeof v === 'number' ? v.toFixed(digits) : null)
 const mbps = (v: unknown) => (typeof v === 'number' ? (v / 1e6).toFixed(1) : null)
-const cat = (c: string | null | undefined) => (c && te(`studyArea.category.${c}`) ? t(`studyArea.category.${c}`) : (c ?? '—'))
+const cat = (c: string | null | undefined) => categoryLabel(c, t, te)
 const loadError = computed(() => {
   const e = defaults.error.value
-  return e ? (e instanceof ApiError ? (e.offline ? t('common.offline') : e.message) : String(e)) : null
+  return e ? errorMessage(e, t('common.offline')) : null
 })
 const reason = (r: Reevaluation) => (ui.lang === 'ar' ? (r.greedy.stopped_because_ar ?? r.greedy.stopped_because) : r.greedy.stopped_because)
 </script>

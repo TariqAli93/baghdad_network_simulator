@@ -11,7 +11,8 @@ import type { ExperimentSummary, Job } from '@/api/generated/model'
 import CarrierChips from '@/features/projects/CarrierChips.vue'
 import { experimentState } from '@/features/projects/history'
 import SortButton from '@/features/projects/SortButton.vue'
-import { carrierColor, sortRows, stamp, type SortDir } from '@/features/projects/util'
+import { carrierColor, sortRows, type SortDir } from '@/features/projects/util'
+import { stamp } from '@/lib/format'
 
 const props = defineProps<{ experiments: ExperimentSummary[]; colors: Record<string, string> | undefined; jobs: Job[]; busy?: string | null }>()
 const emit = defineEmits<{ open: [id: string]; runAgain: [e: ExperimentSummary]; rename: [e: ExperimentSummary]; duplicate: [e: ExperimentSummary]; remove: [e: ExperimentSummary] }>()

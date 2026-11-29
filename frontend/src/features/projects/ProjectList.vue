@@ -7,17 +7,14 @@ import { useI18n } from 'vue-i18n'
 
 import Qty from '@/components/Qty.vue'
 import type { ProjectRow } from '@/features/projects/util'
-import { keyOf, stamp } from '@/features/projects/util'
+import { roleLabel } from '@/features/projects/util'
+import { stamp } from '@/lib/format'
 
 const props = defineProps<{ rows: ProjectRow[]; selected: string | null; active: string | null }>()
 const emit = defineEmits<{ select: [key: string] }>()
 const { t, te } = useI18n()
 
-function role(r: string | null): string {
-  if (!r) return '—'
-  const k = `projects.role.${keyOf(r)}`
-  return te(k) ? t(k) : r
-}
+const role = (r: string | null) => roleLabel(r, t, te)
 
 function onKey(e: KeyboardEvent, i: number): void {
   const next = e.key === 'ArrowDown' ? i + 1 : e.key === 'ArrowUp' ? i - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? props.rows.length - 1 : null

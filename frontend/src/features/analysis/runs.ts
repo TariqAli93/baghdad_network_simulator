@@ -1,15 +1,9 @@
 /**
- * Run helpers shared by Analysis, Roadmap and Reports: formatting of recorded values (never recomputed), the
- * run lists the pickers offer, and the configuration fields of two runs side by side.
+ * Run helpers shared by Analysis, Roadmap and Reports: the run lists the pickers offer and the configuration fields
+ * of two runs side by side (the formatting of recorded values is src/lib/format.ts).
  */
 import type { NetworkSummary, RunDetail, RunListItem } from '@/api/generated/model'
 
-/** GHz with one decimal for round carriers (3.5), two otherwise (3.55) */
-export const ghz = (hz: number): string => (hz / 1e9).toFixed(hz % 1e8 === 0 ? 1 : 2)
-export const mhz = (hz: number): string => (hz / 1e6).toFixed(hz % 1e6 === 0 ? 0 : 1)
-export const pct = (v: number | null | undefined, digits = 1): string | null => (v == null ? null : (v * 100).toFixed(digits))
-export const mbps = (v: number | null | undefined): string | null => (v == null ? null : (v / 1e6).toFixed(Math.abs(v) >= 1e8 ? 0 : 1))
-export const db = (v: number | null | undefined, digits = 1): string | null => (v == null ? null : v.toFixed(digits))
 
 export type ClassKind = 'preliminary' | 'custom' | 'sensitivity' | 'baseline' | 'validated' | 'notRecorded'
 
@@ -22,11 +16,6 @@ export function classKind(result: string | null | undefined): ClassKind {
   if (r.includes('custom')) return 'custom'
   if (r.includes('not recorded')) return 'notRecorded'
   return 'preliminary'
-}
-
-/** "2026-11-27 16:28" (UTC, as recorded) */
-export function stamp(created: string | null | undefined): string {
-  return created ? created.slice(0, 16).replace('T', ' ') : '—'
 }
 
 function newestFirst<T extends { created_utc: string | null }>(list: T[]): T[] {

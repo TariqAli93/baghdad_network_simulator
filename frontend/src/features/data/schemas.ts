@@ -51,7 +51,6 @@ export const stationImportSchema = z
   })
 
 export type StationImport = z.infer<typeof stationImportSchema>
-export type ImportRow = z.infer<typeof importRowSchema>
 
 export const archivePlanSchema = z.object({
   sha256: z.string().regex(/^[0-9a-f]{64}$/),

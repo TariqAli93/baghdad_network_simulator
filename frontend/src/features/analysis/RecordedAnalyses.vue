@@ -17,8 +17,8 @@ import Chart, { type ChartOption } from '@/components/Chart.vue'
 import Qty from '@/components/Qty.vue'
 import RecordedDoc from '@/features/analysis/RecordedDoc.vue'
 import { curvePoints, curvesAt, rmseSeries, type CurvesAtLoad, type RmseRow } from '@/features/analysis/recorded'
-import { ghz } from '@/features/analysis/runs'
 import { useAnalysisStore } from '@/features/analysis/store'
+import { ghz, pct } from '@/lib/format'
 import { useUiStore } from '@/stores/ui'
 import '@/features/analysis/sheet.css'
 
@@ -111,7 +111,6 @@ const sensOption = computed<ChartOption>(() => {
   }
 })
 
-const pct = (v: unknown, d = 1) => (typeof v === 'number' ? (v * 100).toFixed(d) : null)
 const heightRows = computed(() => heights.data.value?.analyses ?? [])
 </script>
 

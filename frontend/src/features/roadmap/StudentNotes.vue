@@ -13,7 +13,7 @@ import { useI18n } from 'vue-i18n'
 import { getGetRoadmapQueryKey, saveRoadmapNote } from '@/api/generated/catalog/catalog'
 import type { StudentNote } from '@/api/generated/model'
 import { ApiError } from '@/api/http'
-import { stamp } from '@/features/analysis/runs'
+import { errorMessage, stamp } from '@/lib/format'
 
 const props = defineProps<{ stage: string; note: StudentNote | null; problem?: string | null }>()
 const { t } = useI18n()
@@ -57,7 +57,7 @@ async function save(): Promise<void> {
     if (e instanceof ApiError && e.code === 'note_conflict') {
       conflict.value = ((e.details as Record<string, unknown>).current as StudentNote | null) ?? null
     } else {
-      failure.value = e instanceof ApiError ? (e.offline ? t('common.offline') : e.message) : String(e)
+      failure.value = errorMessage(e, t('common.offline'))
     }
   } finally {
     saving.value = false

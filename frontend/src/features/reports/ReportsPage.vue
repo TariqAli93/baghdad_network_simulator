@@ -10,15 +10,16 @@ import { computed, onActivated, onDeactivated, onMounted, ref, shallowRef, watch
 import { useI18n } from 'vue-i18n'
 
 import { useGetRun, useListRuns } from '@/api/generated/runs/runs'
-import { ApiError, request } from '@/api/http'
+import { request } from '@/api/http'
 import ClassificationBadge from '@/components/ClassificationBadge.vue'
 import ToolbarSelect from '@/components/ToolbarSelect.vue'
 import WorkspaceLayout from '@/components/WorkspaceLayout.vue'
 import { provideCommands } from '@/composables/commands'
-import { classKind, reportableRuns, stamp } from '@/features/analysis/runs'
+import { classKind, reportableRuns } from '@/features/analysis/runs'
 import ExportPanel from '@/features/reports/ExportPanel.vue'
 import { readOutline, reportUrl, scrollToSection, type ReportOutline } from '@/features/reports/outline'
 import ParametersSection from '@/features/reports/ParametersSection.vue'
+import { errorMessage, stamp } from '@/lib/format'
 import { useUiStore } from '@/stores/ui'
 import '@/features/analysis/sheet.css'
 
@@ -87,7 +88,7 @@ async function onLoad(): Promise<void> {
     if (url.value) await request<string>({ url: url.value, method: 'GET', responseType: 'text' })
     failure.value = t('reports.preview.unreadable')
   } catch (e) {
-    failure.value = e instanceof ApiError ? (e.offline ? t('common.offline') : e.message) : String(e)
+    failure.value = errorMessage(e, t('common.offline'))
   }
 }
 
@@ -106,7 +107,7 @@ const gba = computed(() => (item.value?.variant ?? '').toLowerCase().includes('g
 const listError = computed(() => {
   const e = runs.error.value
   if (!e) return null
-  return e instanceof ApiError && e.offline ? t('common.offline') : String((e as Error).message ?? e)
+  return errorMessage(e, t('common.offline'))
 })
 
 provideCommands(() => (active.value && url.value ? [{ id: 'reports-open', label: t('reports.export.open'), icon: ExternalLink, run: openPrintable }] : []))

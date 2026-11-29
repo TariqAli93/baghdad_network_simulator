@@ -19,9 +19,9 @@ import {
   useGetRunExports,
 } from '@/api/generated/exports/exports'
 import type { ArtifactOut } from '@/api/generated/model'
-import { ApiError } from '@/api/http'
 import ToolbarSelect from '@/components/ToolbarSelect.vue'
 import { downloadArtifact, formatBytes, gridChoices, splitGrid } from '@/features/reports/exports'
+import { errorMessage } from '@/lib/format'
 
 const props = defineProps<{ runId: string; lang: 'ar' | 'en' }>()
 const { t } = useI18n()
@@ -63,7 +63,7 @@ async function run(key: string, make: () => Promise<ArtifactOut>): Promise<void>
   try {
     done[key] = await make()
   } catch (e) {
-    failed[key] = e instanceof ApiError ? (e.offline ? t('common.offline') : e.message) : String(e)
+    failed[key] = errorMessage(e, t('common.offline'))
   } finally {
     busy.value = null
   }
@@ -88,7 +88,7 @@ function exportFigure(): void {
 }
 const catalogError = computed(() => {
   const e = catalog.error.value
-  return e ? (e instanceof ApiError && e.offline ? t('common.offline') : String((e as Error).message ?? e)) : null
+  return e ? errorMessage(e, t('common.offline')) : null
 })
 </script>
 

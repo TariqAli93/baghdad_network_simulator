@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** Carriers as compact frequency chips in their scenario colour (colours come from the backend's plot style). */
-import { ghz } from '@/features/projects/util'
+import { ghz } from '@/lib/format'
 
 export interface ChipCarrier {
   id: string

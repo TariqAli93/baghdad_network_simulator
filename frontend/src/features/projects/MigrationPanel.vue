@@ -15,7 +15,8 @@ import { getGetImportQueryKey, getListImportsQueryKey, useGetImport, useListImpo
 import type { MigrationReport } from '@/api/generated/model'
 import { getListProjectsQueryKey } from '@/api/generated/projects/projects'
 import { ApiError } from '@/api/http'
-import { entityOutcomes, migrationTotals, stamp, type MigrationTotals } from '@/features/projects/util'
+import { entityOutcomes, migrationTotals, type MigrationTotals } from '@/features/projects/util'
+import { stamp } from '@/lib/format'
 
 const { t } = useI18n()
 const queryClient = useQueryClient()

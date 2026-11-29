@@ -14,13 +14,13 @@ import Qty from '@/components/Qty.vue'
 import { downloadFile } from '@/features/analysis/data'
 import { usePlanningData } from '@/features/planning/data'
 import { historySteps } from '@/features/planning/reevaluate'
+import { pct } from '@/lib/format'
 
 const { t } = useI18n()
 const d = usePlanningData()
 const runId = computed(() => d.plan.value?.run_id ?? '')
 const history = useGetPlanHistory(runId, { query: { enabled: computed(() => !!runId.value), staleTime: Infinity } })
 const steps = computed(() => (history.data.value && d.band.value ? historySteps(history.data.value.rows, d.band.value.scenario_id) : []))
-const pct = (v: number) => (v * 100).toFixed(1)
 const signed = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v * 100).toFixed(1)}`
 const failed = ref<string | null>(null)
 

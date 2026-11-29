@@ -13,6 +13,7 @@ import { useGetBuilding } from '@/api/generated/study-areas/study-areas'
 import { ApiError } from '@/api/http'
 import Qty from '@/components/Qty.vue'
 import QueryState from '@/features/projects/QueryState.vue'
+import { categoryLabel } from '@/features/projects/util'
 import { useStudyAreaData } from '@/features/study-area/data'
 import { useAreaObservations } from '@/features/study-area/observationData'
 import ObservationEditor from '@/features/study-area/ObservationEditor.vue'
@@ -61,7 +62,7 @@ const tags = computed(() => {
   const s = p.value.structure_tags
   return s && typeof s === 'object' && !Array.isArray(s) ? Object.entries(s as Record<string, unknown>).map(([k, v]) => [k, text(v) ?? '—'] as const) : []
 })
-const catLabel = (c: string) => (te(`studyArea.category.${c}`) ? t(`studyArea.category.${c}`) : c)
+const catLabel = (c: string) => categoryLabel(c, t, te)
 </script>
 
 <template>

@@ -13,6 +13,7 @@ import { getListJobsQueryKey, useCancelJob } from '@/api/generated/jobs/jobs'
 import type { Job } from '@/api/generated/model'
 import { progressView } from '@/features/studio/actions'
 import { useStudioData } from '@/features/studio/data'
+import { ghz } from '@/lib/format'
 
 const props = defineProps<{ job: Job }>()
 const { t } = useI18n()
@@ -23,7 +24,7 @@ const cancel = useCancelJob({ mutation: { onSettled: () => client.invalidateQuer
 const v = computed(() => progressView(props.job))
 const carrierName = (id: string) => {
   const c = d.carriers.value.find((x) => x.id === id)
-  return c ? `${(c.frequency_hz / 1e9).toFixed(c.frequency_hz % 1e8 === 0 ? 1 : 2)} GHz` : id
+  return c ? `${ghz(c.frequency_hz)} GHz` : id
 }
 const fraction = computed(() => (v.value.total ? Math.min(v.value.done / v.value.total, 1) : 0))
 </script>

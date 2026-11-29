@@ -11,7 +11,6 @@ import { useTheme } from 'vuetify'
 
 import Chart, { type ChartOption } from '@/components/Chart.vue'
 import Qty from '@/components/Qty.vue'
-import { ghz } from '@/features/projects/util'
 import { usePlanningData } from '@/features/planning/data'
 import GeneticPanel from '@/features/planning/GeneticPanel.vue'
 import LosProfile from '@/features/planning/LosProfile.vue'
@@ -20,6 +19,7 @@ import PlanHistory from '@/features/planning/PlanHistory.vue'
 import ReevaluatePanel from '@/features/planning/ReevaluatePanel.vue'
 import SitesVsFrequency from '@/features/planning/SitesVsFrequency.vue'
 import { usePlanningStore, type DrawerTab } from '@/features/planning/store'
+import { ghz, pct } from '@/lib/format'
 
 const emit = defineEmits<{ focusSite: [id: string] }>()
 const { t } = useI18n()
@@ -82,7 +82,6 @@ const reference = computed(() => {
   return typeof v === 'number' ? v : null
 })
 const building = (id: string) => d.roofs.value.find((r) => r.id === id)?.buildingId ?? '—'
-const pct = (v: number | null | undefined) => (v == null ? null : (v * 100).toFixed(1))
 const signed = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v * 100).toFixed(1)}`
 </script>
 

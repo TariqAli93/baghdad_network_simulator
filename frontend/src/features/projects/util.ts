@@ -7,17 +7,6 @@ import { ApiError } from '@/api/http'
 
 export type SortDir = 'asc' | 'desc'
 
-/** a recorded UTC timestamp as "YYYY-MM-DD HH:MM" (the record's own clock; no conversion) */
-export function stamp(iso: string | null | undefined): string {
-  if (!iso) return '—'
-  return iso.slice(0, 16).replace('T', ' ')
-}
-
-/** carrier frequency in GHz as the studio shows it (one decimal for whole 100 MHz steps) */
-export function ghz(hz: number): string {
-  return (hz / 1e9).toFixed(hz % 1e8 === 0 ? 1 : 2)
-}
-
 /** a stable sort that keeps rows without a key last, whatever the direction */
 export function sortRows<T>(rows: readonly T[], key: (row: T) => string | number | null | undefined, dir: SortDir): T[] {
   const sign = dir === 'asc' ? 1 : -1
@@ -89,6 +78,21 @@ export function errorInfo(e: unknown): ErrorInfo {
 /** a known value as an i18n key segment ("study district" → "study_district") */
 export function keyOf(value: string): string {
   return value.trim().toLowerCase().replace(/[^a-z0-9]+/g, '_')
+}
+
+type T = (key: string) => string
+type Te = (key: string) => boolean
+
+/** a recorded height category (observed, estimated, placeholder) in the interface language, else as recorded */
+export function categoryLabel(c: string | null | undefined, t: T, te: Te): string {
+  return c && te(`studyArea.category.${c}`) ? t(`studyArea.category.${c}`) : (c ?? '—')
+}
+
+/** a study area's recorded role ("study district") in the interface language, else as recorded */
+export function roleLabel(r: string | null | undefined, t: T, te: Te): string {
+  if (!r) return '—'
+  const k = `projects.role.${keyOf(r)}`
+  return te(k) ? t(k) : r
 }
 
 /**

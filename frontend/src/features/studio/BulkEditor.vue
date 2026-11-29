@@ -12,6 +12,7 @@ import { useI18n } from 'vue-i18n'
 import { useDesignActions } from '@/features/studio/actions'
 import { useStudioData } from '@/features/studio/data'
 import { setStationValue, useStudioStore, type StationField, type StationRecord } from '@/features/studio/store'
+import { ghz } from '@/lib/format'
 
 const { t } = useI18n()
 const studio = useStudioStore()
@@ -39,7 +40,6 @@ function apply(key: StationField): void {
   typed.value = { ...typed.value, [key]: '' }
 }
 
-const ghz = (hz: number) => (hz / 1e9).toFixed(hz % 1e8 === 0 ? 1 : 2)
 </script>
 
 <template>

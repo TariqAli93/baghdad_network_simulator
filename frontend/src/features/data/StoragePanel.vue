@@ -11,9 +11,9 @@ import { useI18n } from 'vue-i18n'
 
 import { emptyRecycle, getGetStorageUsageQueryKey, restoreRecycle, runCleanup, useGetStorageUsage, verifyArtifacts } from '@/api/generated/data/data'
 import type { Integrity, RecycleBatch } from '@/api/generated/model'
-import { ApiError } from '@/api/http'
 import { formatBytes } from '@/features/reports/exports'
 import QueryState from '@/features/projects/QueryState.vue'
+import { errorMessage } from '@/lib/format'
 import '@/features/analysis/sheet.css'
 
 type Category = 'work_folders' | 'exports' | 'pathgain_unreferenced'
@@ -32,7 +32,7 @@ const ask = ref<null | { kind: 'move'; category: Category; count: number; bytes:
 const integrity = ref<Integrity | null>(null)
 
 function errorText(e: unknown): string {
-  return e instanceof ApiError ? (e.offline ? t('common.offline') : e.message) : String((e as Error).message ?? e)
+  return errorMessage(e, t('common.offline'))
 }
 async function act(key: string, fn: () => Promise<unknown>): Promise<void> {
   busy.value = key

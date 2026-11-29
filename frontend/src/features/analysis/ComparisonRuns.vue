@@ -13,12 +13,11 @@ import { useTheme } from 'vuetify'
 
 import { useCompareRuns } from '@/api/generated/analysis/analysis'
 import type { RunListItem } from '@/api/generated/model'
-import { ApiError } from '@/api/http'
 import ClassificationBadge from '@/components/ClassificationBadge.vue'
 import Chart, { type ChartOption } from '@/components/Chart.vue'
 import { metricValue, type RunMetric } from '@/features/analysis/compare'
-import { stamp } from '@/features/analysis/runs'
 import { useAnalysisStore } from '@/features/analysis/store'
+import { errorMessage, stamp } from '@/lib/format'
 import '@/features/analysis/sheet.css'
 
 const props = defineProps<{ runs: RunListItem[] }>()
@@ -39,7 +38,7 @@ const params = computed(() => ({ runs: chosen.value.join(',') }))
 const cmp = useCompareRuns(params, { query: { enabled: enough, staleTime: 60_000, retry: false } })
 const errorText = computed(() => {
   const e = cmp.error.value
-  return e ? (e instanceof ApiError ? (e.offline ? t('common.offline') : e.message) : String(e)) : null
+  return e ? errorMessage(e, t('common.offline')) : null
 })
 
 const METRICS: RunMetric[] = ['coverage', 'sinr_median_db', 'rate_p5_mbps', 'rate_median_mbps']

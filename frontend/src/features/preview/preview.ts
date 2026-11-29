@@ -14,6 +14,7 @@ import { computed, onScopeDispose, ref, shallowRef, toValue, watch, type MaybeRe
 import type { GridMeta, Presentation } from '@/api/generated/model'
 import { ApiError, request } from '@/api/http'
 import { scaleFor, useRasterImage, type RasterInput } from '@/features/map/raster'
+import { perfMark } from '@/lib/perf'
 
 export const PREVIEW_DEBOUNCE_MS = 80
 export const PREVIEW_LAYERS = ['rx_power_dbm', 'sinr_db', 'serving_station'] as const
@@ -324,6 +325,7 @@ export function usePreview(o: PreviewOptions) {
     // and only the grid travels. Otherwise the metadata request computes the preview and the grid request is
     // served from the server's preview cache.
     const reuse = !!toValue(o.dragging) && id === metaKey && info.value !== null
+    perfMark('preview-send', { drag: !!b.stations, reuse })
     const meta = reuse ? info.value! : await client.meta(b, signal)
     const buffer = await client.grid(b, signal)
     if (buffer.byteLength !== meta.meta.bytes) throw new Error(`preview grid ${buffer.byteLength} bytes, expected ${meta.meta.bytes}`)
@@ -339,6 +341,7 @@ export function usePreview(o: PreviewOptions) {
       else if (s === 'answered') state.value = grid.value ? 'ready' : state.value
     },
     onResult: (a, _b, ms) => {
+      perfMark('preview-result', { ms })
       metaKey = a.identity
       info.value = a.info
       grid.value = { meta: asGridMeta(a.info.meta), values: new Float32Array(a.buffer) }
@@ -349,6 +352,7 @@ export function usePreview(o: PreviewOptions) {
     },
     onError: (e) => {
       code.value = e instanceof ApiError ? e.code : null
+      perfMark('preview-error', { code: code.value })
       error.value = e instanceof Error ? e.message : String(e)
       const refusal = code.value?.startsWith('placement_')
       if (code.value === 'no_transmitter') {

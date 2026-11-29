@@ -10,7 +10,7 @@ import { useI18n } from 'vue-i18n'
 import { useGetRunNetwork } from '@/api/generated/analysis/analysis'
 import Chart, { type ChartOption } from '@/components/Chart.vue'
 import Qty from '@/components/Qty.vue'
-import { ghz, pct } from '@/features/analysis/runs'
+import { ghz, pct } from '@/lib/format'
 import '@/features/analysis/sheet.css'
 
 const props = defineProps<{ runId: string; colors: Record<string, string> }>()

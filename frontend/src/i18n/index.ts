@@ -13,7 +13,6 @@ import arCommon from './locales/ar.json'
 import enCommon from './locales/en.json'
 
 export type Lang = 'ar' | 'en'
-export const LANGS: Lang[] = ['ar', 'en']
 
 type Messages = Record<string, unknown>
 

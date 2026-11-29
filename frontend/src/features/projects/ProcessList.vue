@@ -11,7 +11,7 @@ import { useI18n } from 'vue-i18n'
 import { getListJobsQueryKey, useCancelJob } from '@/api/generated/jobs/jobs'
 import type { Job } from '@/api/generated/model'
 import { getListScriptRunsQueryKey, useCancelScriptRun, useListScriptRuns } from '@/api/generated/projects/projects'
-import { stamp } from '@/features/projects/util'
+import { stamp } from '@/lib/format'
 
 const props = defineProps<{ jobs: Job[] }>()
 const { t } = useI18n()

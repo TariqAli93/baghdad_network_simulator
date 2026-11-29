@@ -1,7 +1,6 @@
 {
   "badge": "Approximate preview",
   "detail": "TR 38.901 + footprint blockage, not ray-traced",
-  "label": "Approximate preview (TR 38.901 + footprint blockage), not ray-traced",
   "note": "An instant estimate while you place stations: 3GPP TR 38.901 median path loss, with line of sight from the building footprints and roof heights. No reflections, no diffraction, no shadow fading. It is never saved, compared or reported as a result. Run the simulation for results.",
   "losRule": {
     "height_2_5d": "Line of sight over the recorded roof heights",

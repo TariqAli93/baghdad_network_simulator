@@ -10,11 +10,11 @@ import { useI18n } from 'vue-i18n'
 
 import { useGetRadioOverview, useListParameterSources } from '@/api/generated/catalog/catalog'
 import Qty from '@/components/Qty.vue'
-import { ghz, mhz } from '@/features/analysis/runs'
 import QueryState from '@/features/projects/QueryState.vue'
 import SourceList from '@/features/reports/SourceList.vue'
 import SourcePanel from '@/features/reports/SourcePanel.vue'
 import { sourceGroups, valueText } from '@/features/reports/exports'
+import { ghz, mhz } from '@/lib/format'
 import '@/features/analysis/sheet.css'
 
 const { t } = useI18n()
