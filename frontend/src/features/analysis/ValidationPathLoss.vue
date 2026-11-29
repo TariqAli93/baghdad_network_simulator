@@ -11,6 +11,9 @@ import { useTheme } from 'vuetify'
 import { useGetTr38901Cells } from '@/api/generated/analysis/analysis'
 import { useGetPresentation } from '@/api/generated/catalog/catalog'
 import Chart, { type ChartOption } from '@/components/Chart.vue'
+import Segmented from '@/components/Segmented.vue'
+import StateBlock from '@/components/StateBlock.vue'
+import { tooltip } from '@/features/analysis/chart'
 import { useAnalysisStore } from '@/features/analysis/store'
 
 const props = defineProps<{ folder: string; bandLabel: (id: string) => string }>()
@@ -30,17 +33,18 @@ watch(
   },
   { immediate: true },
 )
+const bandOptions = computed(() => bands.value.map((b) => ({ value: b, label: props.bandLabel(b), ltr: true })))
 const option = computed<ChartOption>(() => {
   const lut = presentation.data.value?.colormaps.diverging ?? []
   const c = theme.current.value.colors as Record<string, string>
   const tone: Record<string, string> = { LOS: lut[40] ?? '#2a78d6', NLOS: lut[215] ?? '#e34948' }
   const sel = groups.value.filter((g) => g.model === store.trModel && g.band === store.trBand)
   return {
-    grid: { left: 48, right: 16, top: 40, bottom: 36 },
-    legend: { top: 0 },
-    xAxis: { type: 'log', name: t('analysis.validation.pathloss.distance'), nameLocation: 'middle', nameGap: 22, min: 10 },
+    grid: { left: 48, right: 16, top: 40, bottom: 40 },
+    legend: { type: 'scroll' },
+    xAxis: { type: 'log', name: t('analysis.validation.pathloss.distance'), nameLocation: 'middle', nameGap: 24, min: 10 },
     yAxis: { type: 'value', name: 'dB', scale: true, inverse: false },
-    tooltip: { trigger: 'item' },
+    tooltip: tooltip(c, { trigger: 'item' }),
     series: sel.flatMap((g) => [
       {
         type: 'scatter' as const,
@@ -62,16 +66,33 @@ const option = computed<ChartOption>(() => {
 </script>
 
 <template>
-  <figure class="tw:m-0 tw:border-t tw:border-line" data-testid="tr-pathloss">
-    <div class="tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-2 tw:pe-4">
-      <figcaption class="an-sect">{{ t('analysis.validation.pathloss.title', { model: store.trModel ?? '' }) }}</figcaption>
-      <v-btn-toggle v-if="bands.length" v-model="store.trBand" mandatory density="compact" :aria-label="t('analysis.validation.tr.band')">
-        <v-btn v-for="b in bands" :key="b" :value="b" height="26" class="tw:text-xs">{{ bandLabel(b) }}</v-btn>
-      </v-btn-toggle>
+  <figure class="pl" data-testid="tr-pathloss">
+    <div class="pl__head">
+      <figcaption class="pl__cap">{{ t('analysis.validation.pathloss.title', { model: store.trModel ?? '' }) }}</figcaption>
+      <Segmented v-if="bands.length" :model-value="store.trBand ?? ''" :options="bandOptions" :label="t('analysis.validation.tr.band')" size="sm" testid="tr-band" @update:model-value="(b) => (store.trBand = b)" />
     </div>
-    <p v-if="cells.isPending.value" class="tw:px-4 tw:text-xs tw:text-ink-3" role="status">{{ t('common.loading') }}</p>
-    <p v-else-if="cells.error.value" class="tw:px-4 tw:text-xs tw:text-ink-3">{{ t('analysis.validation.pathloss.none') }}</p>
-    <Chart v-else :option="option" height="280px" :export-name="`tr38901-pathloss-${store.trModel}-${store.trBand}`" />
-    <p class="tw:px-4 tw:pb-2 tw:text-2xs tw:text-ink-3">{{ t('analysis.validation.pathloss.note') }}</p>
+    <StateBlock v-if="cells.isPending.value" kind="loading" :title="t('analysis.validation.pathloss.loading')" compact plain />
+    <StateBlock v-else-if="cells.error.value" kind="empty" :title="t('analysis.validation.pathloss.none')" compact plain />
+    <Chart v-else :option="option" height="280px" :export-name="`tr38901-pathloss-${store.trModel}-${store.trBand}`" :label="t('analysis.validation.pathloss.title', { model: store.trModel ?? '' })" />
+    <p class="at-note">{{ t('analysis.validation.pathloss.note') }}</p>
   </figure>
 </template>
+
+<style scoped>
+.pl {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+}
+.pl__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.pl__cap {
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+</style>

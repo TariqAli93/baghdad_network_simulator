@@ -1,9 +1,9 @@
 <script setup lang="ts">
 /**
  * Comparison › recorded analyses (legacy Comparison page tabs "3GPP model check", "Sensitivity Analysis",
- * "Limitations"): the TR 38.901 RMSE of the latest comparison (model-to-model, category 2), the threshold × load
- * sensitivity sweeps of scripts/run_sensitivity.py (coverage vs SINR threshold at one load, all sites and site 1 alone;
- * the reference threshold is the record's sourced value), the height-model comparisons of
+ * "Limitations"), a Folio page: the TR 38.901 RMSE of the latest comparison (model-to-model, category 2), the
+ * threshold × load sensitivity sweeps of scripts/run_sensitivity.py (coverage vs SINR threshold at one load, all sites
+ * and site 1 alone; the reference threshold is the record's sourced value), the height-model comparisons of
  * scripts/run_height_sensitivity.py (their own path-loss criterion, illustrative), and the general limitations.
  */
 import { computed, watch } from 'vue'
@@ -12,15 +12,18 @@ import { useTheme } from 'vuetify'
 
 import { useGetHeightSensitivity, useGetLimitations, useGetSensitivity, useGetValidation } from '@/api/generated/analysis/analysis'
 import { useGetPresentation, useListTechnologies } from '@/api/generated/catalog/catalog'
-import ClassificationBadge from '@/components/ClassificationBadge.vue'
 import Chart, { type ChartOption } from '@/components/Chart.vue'
-import Qty from '@/components/Qty.vue'
+import ClassificationBadge from '@/components/ClassificationBadge.vue'
+import Folio from '@/components/Folio.vue'
+import Segmented from '@/components/Segmented.vue'
+import StateBlock from '@/components/StateBlock.vue'
+import AnSection from '@/features/analysis/AnSection.vue'
+import { tooltip } from '@/features/analysis/chart'
 import RecordedDoc from '@/features/analysis/RecordedDoc.vue'
 import { curvePoints, curvesAt, rmseSeries, type CurvesAtLoad, type RmseRow } from '@/features/analysis/recorded'
 import { useAnalysisStore } from '@/features/analysis/store'
-import { ghz, pct } from '@/lib/format'
+import { errorMessage, ghz, pct } from '@/lib/format'
 import { useUiStore } from '@/stores/ui'
-import '@/features/analysis/sheet.css'
 
 const { t } = useI18n()
 const theme = useTheme()
@@ -36,37 +39,39 @@ const technologies = useListTechnologies({ query: FOREVER })
 const colors = computed(() => (presentation.data.value?.scenario_colors ?? {}) as Record<string, string>)
 const freq = (id: string) => technologies.data.value?.find((x) => x.id === id)?.frequency_hz ?? null
 const bandLabel = (id: string) => (freq(id) ? `${ghz(freq(id)!)} GHz` : id)
+const c = computed(() => theme.current.value.colors as Record<string, string>)
+const fail = (e: unknown) => (e ? errorMessage(e, t('common.offline')) : null)
 
 // ------------------------------------------------------------------ TR 38.901 RMSE (recorded)
 const rows = computed(() => (validation.data.value?.rows ?? []) as unknown as RmseRow[])
 const bands = computed(() => [...new Set(rows.value.map((r) => r.scenario_id))].sort((a, b) => (freq(a) ?? 0) - (freq(b) ?? 0)))
 const rmseOption = computed<ChartOption>(() => {
-  const c = theme.current.value.colors as Record<string, string>
   const lut = presentation.data.value?.colormaps.diverging ?? []
-  const tone = { LOS: lut[40] ?? c.primary, NLOS: lut[215] ?? c.error }
+  const tone = { LOS: lut[40] ?? c.value.ink, NLOS: lut[215] ?? c.value.error }
   const series = (['UMa', 'UMi'] as const).flatMap((model) =>
     (['LOS', 'NLOS'] as const).map((cls) => ({
       type: 'line' as const,
       name: `${model} ${cls}`,
       data: rmseSeries(rows.value, model, cls, bands.value),
       symbol: cls === 'LOS' ? 'circle' : 'rect',
-      lineStyle: { type: model === 'UMa' ? ('solid' as const) : ('dashed' as const), color: tone[cls] },
+      symbolSize: 8,
+      lineStyle: { width: 2, type: model === 'UMa' ? ('solid' as const) : ('dashed' as const), color: tone[cls] },
       itemStyle: { color: tone[cls] },
     })),
   )
   return {
-    grid: { left: 40, right: 16, top: 40, bottom: 30 },
-    legend: { top: 0 },
+    grid: { left: 44, right: 16, top: 40, bottom: 32 },
+    legend: { type: 'scroll' },
     xAxis: { type: 'category', data: bands.value.map(bandLabel), axisTick: { show: false } },
     yAxis: { type: 'value', name: 'dB', min: 0 },
-    tooltip: { trigger: 'axis', valueFormatter: (v) => (typeof v === 'number' ? `${v.toFixed(1)} dB` : '—') },
+    tooltip: tooltip(c.value, { trigger: 'axis', valueFormatter: (v: unknown) => (typeof v === 'number' ? `${v.toFixed(1)} dB` : '—') }),
     series,
   }
 })
 
 // ------------------------------------------------------------------ threshold × load sensitivity (recorded)
 const analysis = computed(() => sensitivity.data.value?.analyses[0] ?? null)
-const loads = computed(() => ((analysis.value?.loads ?? []) as number[]))
+const loads = computed(() => (analysis.value?.loads ?? []) as number[])
 watch(
   loads,
   (l) => {
@@ -74,29 +79,29 @@ watch(
   },
   { immediate: true },
 )
-const curves = computed(() => curvesAt(((analysis.value?.curves ?? []) as unknown as CurvesAtLoad[]), store.sensLoad))
-const labels = computed(() => ((analysis.value?.labels ?? {}) as Record<string, string>))
+const loadOptions = computed(() => loads.value.map((l) => ({ value: l, label: t('analysis.recorded.sens.loadN', { load: l }) })))
+const curves = computed(() => curvesAt((analysis.value?.curves ?? []) as unknown as CurvesAtLoad[], store.sensLoad))
+const labels = computed(() => (analysis.value?.labels ?? {}) as Record<string, string>)
 const sensOption = computed<ChartOption>(() => {
-  const c = theme.current.value.colors as Record<string, string>
   const cv = curves.value
   if (!cv) return {}
   const refs = cv.reference_thresholds_db
   return {
-    grid: { left: 44, right: 16, top: 48, bottom: 34 },
-    legend: { top: 0, type: 'scroll' },
-    xAxis: { type: 'value', name: t('analysis.recorded.sens.thresholdAxis'), nameLocation: 'middle', nameGap: 20 },
+    grid: { left: 44, right: 16, top: 52, bottom: 40 },
+    legend: { type: 'scroll' },
+    xAxis: { type: 'value', name: t('analysis.recorded.sens.thresholdAxis'), nameLocation: 'middle', nameGap: 24 },
     yAxis: { type: 'value', name: '%', min: 0, max: 100 },
-    tooltip: { trigger: 'axis', valueFormatter: (v) => (typeof v === 'number' ? `${v.toFixed(1)} %` : String(v)) },
+    tooltip: tooltip(c.value, { trigger: 'axis', valueFormatter: (v: unknown) => (typeof v === 'number' ? `${v.toFixed(1)} %` : String(v)) }),
     series: cv.scenarios.flatMap((s, i) => [
       {
         type: 'line' as const,
         name: `${labels.value[s.scenario] ?? s.scenario} — ${t('analysis.recorded.sens.allSites')}`,
         data: curvePoints(s, 'all'),
-        lineStyle: { color: colors.value[s.scenario] ?? c.primary, width: 1.8 },
-        itemStyle: { color: colors.value[s.scenario] ?? c.primary },
+        lineStyle: { color: colors.value[s.scenario] ?? c.value.ink, width: 2 },
+        itemStyle: { color: colors.value[s.scenario] ?? c.value.ink },
         markLine:
           i === 0 && refs.length
-            ? { silent: true, symbol: 'none', lineStyle: { type: 'dashed' as const, color: c['ink-2'] }, label: { formatter: `${t('analysis.recorded.sens.reference')} {c} dB`, fontSize: 10 }, data: refs.map((x) => ({ xAxis: x })) }
+            ? { silent: true, symbol: 'none', lineStyle: { type: 'dashed' as const, color: c.value['ink-2'] }, label: { formatter: `${t('analysis.recorded.sens.reference')} {c} dB`, fontSize: 11, color: c.value['ink-2'] }, data: refs.map((x) => ({ xAxis: x })) }
             : undefined,
       },
       {
@@ -104,121 +109,194 @@ const sensOption = computed<ChartOption>(() => {
         name: `${labels.value[s.scenario] ?? s.scenario} — ${t('analysis.recorded.sens.site1')}`,
         data: curvePoints(s, 'site1'),
         showSymbol: false,
-        lineStyle: { color: colors.value[s.scenario] ?? c.primary, width: 1, type: 'dotted' as const },
-        itemStyle: { color: colors.value[s.scenario] ?? c.primary },
+        lineStyle: { color: colors.value[s.scenario] ?? c.value.ink, width: 1.25, type: 'dotted' as const },
+        itemStyle: { color: colors.value[s.scenario] ?? c.value.ink },
       },
     ]),
   }
 })
 
 const heightRows = computed(() => heights.data.value?.analyses ?? [])
+type Crit = { max_path_loss_db: number; share_all_sites: number | null; target_reached: boolean; greedy_sites: number }
+const criteriaOf = (v: Record<string, unknown>) => (v.criteria ?? []) as Crit[]
+const meanHeight = (v: Record<string, unknown>) => {
+  const h = (v.building_height_m ?? {}) as Record<string, number>
+  return typeof h.mean === 'number' ? h.mean.toFixed(1) : null
+}
 </script>
 
 <template>
-  <div class="tw:h-full tw:overflow-auto tw:bg-surface" data-testid="recorded-analyses">
+  <Folio :kicker="t('analysis.recorded.kicker')" :title="t('analysis.mode.recorded')" :description="t('analysis.recorded.description')" :measure="1240" testid="recorded-analyses">
     <!-- TR 38.901 RMSE -->
-    <section class="tw:border-b tw:border-line" aria-labelledby="ra-tr">
-      <h2 id="ra-tr" class="an-sect">{{ t('analysis.recorded.tr.title') }}</h2>
-      <p v-if="!rows.length" class="tw:px-4 tw:pb-3 tw:text-xs tw:text-ink-3">{{ t('analysis.validation.tr.none') }}</p>
+    <AnSection id="ra-tr" :title="t('analysis.recorded.tr.title')">
+      <StateBlock v-if="validation.isPending.value" kind="loading" :title="t('analysis.state.loading')" compact plain />
+      <StateBlock v-else-if="validation.error.value" kind="error" :title="t('analysis.recorded.failed')" :text="fail(validation.error.value)" compact />
+      <StateBlock v-else-if="!rows.length" kind="empty" :title="t('analysis.validation.tr.none')" compact plain />
       <template v-else>
-        <p class="tw:px-4 tw:text-2xs tw:text-ink-3">{{ t('analysis.recorded.tr.caption', { folder: validation.data.value?.latest_tr38901 ?? '—' }) }}</p>
-        <Chart :option="rmseOption" height="260px" export-name="tr38901-rmse" />
-        <div class="tw:overflow-x-auto tw:pb-3">
-          <table class="an-table">
+        <p class="at-note">{{ t('analysis.recorded.tr.caption', { folder: validation.data.value?.latest_tr38901 ?? '—' }) }}</p>
+        <Chart :option="rmseOption" height="260px" export-name="tr38901-rmse" :label="t('analysis.recorded.tr.title')" />
+        <div class="ra__scroll">
+          <table class="at-table at-table--compact">
+            <caption class="tw:sr-only">{{ t('analysis.recorded.tr.title') }}</caption>
             <thead>
               <tr>
-                <th>{{ t('analysis.validation.tr.model') }}</th>
-                <th>{{ t('analysis.validation.tr.band') }}</th>
-                <th>{{ t('analysis.recorded.tr.class') }}</th>
-                <th class="an-num">n</th>
-                <th class="an-num">{{ t('analysis.validation.tr.mean') }}</th>
-                <th class="an-num">σ</th>
-                <th class="an-num">RMSE</th>
+                <th scope="col">{{ t('analysis.validation.tr.model') }}</th>
+                <th scope="col">{{ t('analysis.validation.tr.band') }}</th>
+                <th scope="col">{{ t('analysis.recorded.tr.class') }}</th>
+                <th scope="col" class="num">n</th>
+                <th scope="col" class="num">{{ t('analysis.validation.tr.mean') }} <span class="ra__unit">dB</span></th>
+                <th scope="col" class="num">σ <span class="ra__unit">dB</span></th>
+                <th scope="col" class="num">RMSE <span class="ra__unit">dB</span></th>
               </tr>
             </thead>
             <tbody>
               <tr v-for="(r, i) in validation.data.value?.rows ?? []" :key="i">
                 <td><bdi dir="ltr">{{ r.model }}</bdi></td>
-                <td>{{ bandLabel(String(r.scenario_id)) }}</td>
+                <td><bdi dir="ltr" class="num">{{ bandLabel(String(r.scenario_id)) }}</bdi></td>
                 <td><bdi dir="ltr">{{ r.class }}</bdi></td>
-                <td class="an-num num">{{ r.n }}</td>
-                <td class="an-num"><Qty :value="typeof r.mean_error_db === 'number' ? r.mean_error_db.toFixed(1) : null" unit="dB" /></td>
-                <td class="an-num"><Qty :value="typeof r.std_db === 'number' ? r.std_db.toFixed(1) : null" unit="dB" /></td>
-                <td class="an-num tw:font-semibold"><Qty :value="typeof r.rmse_db === 'number' ? r.rmse_db.toFixed(1) : null" unit="dB" /></td>
+                <td class="num">{{ r.n }}</td>
+                <td class="num"><bdi dir="ltr">{{ typeof r.mean_error_db === 'number' ? r.mean_error_db.toFixed(1).replace('-', '−') : '—' }}</bdi></td>
+                <td class="num">{{ typeof r.std_db === 'number' ? r.std_db.toFixed(1) : '—' }}</td>
+                <td class="num ra__strong">{{ typeof r.rmse_db === 'number' ? r.rmse_db.toFixed(1) : '—' }}</td>
               </tr>
             </tbody>
           </table>
         </div>
       </template>
-    </section>
+    </AnSection>
 
     <!-- threshold × load sensitivity -->
-    <section class="tw:border-b tw:border-line" aria-labelledby="ra-sens" data-testid="recorded-sensitivity">
-      <div class="tw:flex tw:flex-wrap tw:items-center tw:gap-3 tw:pe-4">
-        <h2 id="ra-sens" class="an-sect">{{ t('analysis.recorded.sens.title') }}</h2>
-        <v-btn-toggle v-if="loads.length > 1" v-model="store.sensLoad" mandatory density="compact" :aria-label="t('analysis.recorded.sens.load')">
-          <v-btn v-for="l in loads" :key="l" :value="l" height="26" class="tw:text-xs">{{ t('analysis.recorded.sens.loadN', { load: l }) }}</v-btn>
-        </v-btn-toggle>
-      </div>
-      <p v-if="!analysis" class="tw:px-4 tw:pb-3 tw:text-xs tw:text-ink-3" data-testid="recorded-sensitivity-none">{{ t('analysis.recorded.sens.none') }}</p>
+    <AnSection id="ra-sens" :title="t('analysis.recorded.sens.title')" testid="recorded-sensitivity">
+      <template v-if="loads.length > 1" #actions>
+        <Segmented :model-value="store.sensLoad ?? loads[0]!" :options="loadOptions" :label="t('analysis.recorded.sens.load')" size="sm" @update:model-value="(l) => (store.sensLoad = l)" />
+      </template>
+      <StateBlock v-if="sensitivity.isPending.value" kind="loading" :title="t('analysis.state.loading')" compact plain />
+      <StateBlock v-else-if="!analysis" kind="empty" :title="t('analysis.recorded.sens.noneTitle')" :text="t('analysis.recorded.sens.none')" compact plain data-testid="recorded-sensitivity-none" />
       <template v-else>
-        <div class="tw:flex tw:flex-wrap tw:items-center tw:gap-2 tw:px-4 tw:text-2xs tw:text-ink-3">
+        <div class="ra__badges">
           <ClassificationBadge :result="String(analysis.label ?? '')" :label="String(analysis.label ?? '')" />
-          <span>{{ t('analysis.recorded.sens.caption', { run: analysis.run_id, threshold: (curves?.reference_thresholds_db ?? []).join(', ') || '—' }) }}</span>
+          <span class="at-note">{{ t('analysis.recorded.sens.caption', { run: analysis.run_id, threshold: (curves?.reference_thresholds_db ?? []).join(', ') || '—' }) }}</span>
         </div>
-        <Chart :option="sensOption" height="300px" export-name="coverage-vs-threshold" />
-        <details class="tw:px-4 tw:pb-3">
-          <summary class="tw:cursor-pointer tw:text-xs tw:text-ink-2">{{ t('analysis.recorded.sens.table') }}</summary>
+        <Chart :option="sensOption" height="300px" export-name="coverage-vs-threshold" :label="t('analysis.recorded.sens.title')" />
+        <details class="ra__details">
+          <summary>{{ t('analysis.recorded.sens.table') }}</summary>
           <RecordedDoc :blocks="(analysis.markdown as Record<string, unknown>[]) ?? []" />
         </details>
       </template>
-    </section>
+    </AnSection>
 
     <!-- height sensitivity -->
-    <section class="tw:border-b tw:border-line" aria-labelledby="ra-height" data-testid="recorded-heights">
-      <h2 id="ra-height" class="an-sect">{{ t('analysis.recorded.heights.title') }}</h2>
-      <p v-if="!heightRows.length" class="tw:px-4 tw:pb-3 tw:text-xs tw:text-ink-3">{{ t('analysis.recorded.heights.none') }}</p>
-      <article v-for="h in heightRows" :key="String(h.name)" class="tw:pb-3">
-        <p class="tw:mx-4 tw:mb-2 tw:rounded-control tw:border tw:border-warn/40 tw:bg-warn/5 tw:px-3 tw:py-2 tw:text-xs" role="note">
+    <AnSection id="ra-height" :title="t('analysis.recorded.heights.title')" testid="recorded-heights">
+      <StateBlock v-if="heights.isPending.value" kind="loading" :title="t('analysis.state.loading')" compact plain />
+      <StateBlock v-else-if="!heightRows.length" kind="empty" :title="t('analysis.recorded.heights.noneTitle')" :text="t('analysis.recorded.heights.none')" compact plain />
+      <article v-for="h in heightRows" :key="String(h.name)" class="ra__height">
+        <p class="at-callout at-callout--warn" role="note">
           <bdi dir="ltr" lang="en">{{ h.note }}</bdi> · {{ t('analysis.recorded.heights.criterion') }}
         </p>
-        <p class="tw:px-4 tw:text-2xs tw:text-ink-3"><bdi dir="ltr" class="mono">{{ h.name }}</bdi> · {{ h.band }} · {{ t('analysis.recorded.heights.sites', { n: h.sites }) }}</p>
-        <div class="tw:overflow-x-auto">
-          <table class="an-table">
+        <p class="at-note"><bdi dir="ltr">{{ h.name }}</bdi> · {{ h.band }} · {{ t('analysis.recorded.heights.sites', { n: h.sites }) }}</p>
+        <div class="ra__scroll">
+          <table class="at-table at-table--compact">
+            <caption class="tw:sr-only">{{ t('analysis.recorded.heights.title') }}</caption>
             <thead>
               <tr>
-                <th>{{ t('analysis.recorded.heights.model') }}</th>
-                <th class="an-num">{{ t('analysis.recorded.heights.meanHeight') }}</th>
-                <th class="an-num">{{ t('analysis.recorded.heights.los') }}</th>
-                <th class="an-num">{{ t('analysis.recorded.heights.diffraction') }}</th>
-                <th v-for="c in (((h.variants as Record<string, unknown>[])[0]?.criteria as Record<string, unknown>[]) ?? [])" :key="String(c.max_path_loss_db)" class="an-num">
-                  ≤ <Qty :value="Number(c.max_path_loss_db)" unit="dB" />
+                <th scope="col">{{ t('analysis.recorded.heights.model') }}</th>
+                <th scope="col" class="num">{{ t('analysis.recorded.heights.meanHeight') }} <span class="ra__unit">m</span></th>
+                <th scope="col" class="num">{{ t('analysis.recorded.heights.los') }} <span class="ra__unit">%</span></th>
+                <th scope="col" class="num">{{ t('analysis.recorded.heights.diffraction') }} <span class="ra__unit">%</span></th>
+                <th v-for="cr in criteriaOf(((h.variants as Record<string, unknown>[])[0] ?? {}))" :key="String(cr.max_path_loss_db)" scope="col" class="num">
+                  <bdi dir="ltr">≤ {{ cr.max_path_loss_db }} dB</bdi>
                 </th>
               </tr>
             </thead>
             <tbody>
               <tr v-for="v in (h.variants as Record<string, unknown>[])" :key="String(v.model)">
-                <td><bdi dir="ltr" class="mono">{{ v.model }}</bdi><span v-if="v.approved === false" class="an-tag an-tag--warn tw:ms-1.5">{{ t('analysis.recorded.heights.unapproved') }}</span></td>
-                <td class="an-num"><Qty :value="typeof (v.building_height_m as Record<string, number>)?.mean === 'number' ? (v.building_height_m as Record<string, number>).mean!.toFixed(1) : null" unit="m" /></td>
-                <td class="an-num"><Qty :value="pct(v.los_fraction_any_site)" unit="%" /></td>
-                <td class="an-num"><Qty :value="pct(v.diffraction_only_fraction)" unit="%" /></td>
-                <td v-for="c in (v.criteria as Record<string, unknown>[])" :key="String(c.max_path_loss_db)" class="an-num">
-                  <Qty :value="pct(c.share_all_sites)" unit="%" />
-                  <span class="tw:block tw:text-2xs" :class="c.target_reached ? 'tw:text-ink-3' : 'tw:text-warn'">{{ c.target_reached ? t('analysis.recorded.heights.sitesFor', { n: c.greedy_sites }) : t('analysis.recorded.heights.notReached', { n: c.greedy_sites }) }}</span>
+                <td>
+                  <bdi dir="ltr" class="ra__strong">{{ v.model }}</bdi>
+                  <span v-if="v.approved === false" class="at-tag at-tag--warn ra__tag">{{ t('analysis.recorded.heights.unapproved') }}</span>
+                </td>
+                <td class="num">{{ meanHeight(v) ?? '—' }}</td>
+                <td class="num">{{ pct(v.los_fraction_any_site) ?? '—' }}</td>
+                <td class="num">{{ pct(v.diffraction_only_fraction) ?? '—' }}</td>
+                <td v-for="cr in criteriaOf(v)" :key="String(cr.max_path_loss_db)" class="num">
+                  <bdi dir="ltr" class="ra__crit">{{ cr.share_all_sites == null ? '—' : `${pct(cr.share_all_sites)} %` }}</bdi>
+                  <span class="ra__crit-note" :class="cr.target_reached ? '' : 'ra__warn'">{{ cr.target_reached ? t('analysis.recorded.heights.sitesFor', { n: cr.greedy_sites }) : t('analysis.recorded.heights.notReached', { n: cr.greedy_sites }) }}</span>
                 </td>
               </tr>
             </tbody>
           </table>
         </div>
       </article>
-    </section>
+    </AnSection>
 
     <!-- limitations -->
-    <section class="tw:pb-4" aria-labelledby="ra-lim" data-testid="recorded-limitations">
-      <h2 id="ra-lim" class="an-sect">{{ t('analysis.recorded.limitations') }}</h2>
-      <ul class="tw:grid tw:list-disc tw:gap-1 tw:ps-8 tw:pe-4 tw:text-xs tw:text-ink-2">
+    <AnSection id="ra-lim" :title="t('analysis.recorded.limitations')" testid="recorded-limitations">
+      <StateBlock v-if="limits.isPending.value" kind="loading" :title="t('analysis.state.loading')" compact plain />
+      <ol v-else class="ra__lims">
         <li v-for="l in limits.data.value?.items ?? []" :key="l.key">{{ ui.lang === 'ar' ? l.ar : l.en }}</li>
-      </ul>
-    </section>
-  </div>
+      </ol>
+    </AnSection>
+  </Folio>
 </template>
+
+<style scoped>
+.ra__scroll {
+  overflow-x: auto;
+}
+.ra__unit {
+  font-weight: 500;
+}
+.ra__strong {
+  font-weight: 600;
+}
+.ra__badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.ra__details summary {
+  cursor: pointer;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: rgb(var(--v-theme-ink-2));
+}
+.ra__details[open] summary {
+  margin-block-end: 8px;
+}
+.ra__height {
+  display: grid;
+  gap: 8px;
+}
+.ra__height + .ra__height {
+  padding-block-start: 12px;
+}
+.ra__tag {
+  margin-inline-start: 6px;
+}
+.ra__crit {
+  display: block;
+  white-space: nowrap;
+}
+.ra__crit-note {
+  display: block;
+  font-size: 0.75rem;
+  color: rgb(var(--v-theme-ink-3));
+}
+.ra__warn {
+  color: rgb(var(--v-theme-warning));
+}
+.ra__lims {
+  display: grid;
+  gap: 8px;
+  max-inline-size: 80ch;
+  padding-inline-start: 22px;
+  list-style: decimal;
+  font-size: 0.875rem;
+  line-height: 1.55;
+  color: rgb(var(--v-theme-ink-2));
+}
+.ra__lims li::marker {
+  font-variant-numeric: tabular-nums;
+  color: rgb(var(--v-theme-ink-3));
+}
+</style>

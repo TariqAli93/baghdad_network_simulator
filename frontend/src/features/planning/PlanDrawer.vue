@@ -1,8 +1,11 @@
 <script setup lang="ts">
 /**
- * Bottom drawer of Network Planning: coverage against the number of selected sites for every band (the run's
- * recorded greedy curve, target as a line), and the selection steps of the chosen band. The greedy selection is
- * a heuristic: a sufficient set on these candidates, never a proven minimum.
+ * The planning tools of Network Planning (the bottom sheet's body; the page holds the sheet and its view switch,
+ * store.drawerTab). "Curve": coverage against the number of selected sites for every band (the run's recorded greedy
+ * curve, the target as a dashed line) beside the selection steps of the chosen band. The other views are their own
+ * components: the selection history, sites vs frequency, the re-evaluation from the cache, the genetic algorithm and
+ * the line-of-sight profile. The greedy selection is a heuristic: a sufficient set on these candidates, never a proven
+ * minimum.
  */
 import { TriangleAlert } from '@lucide/vue'
 import { computed } from 'vue'
@@ -10,7 +13,8 @@ import { useI18n } from 'vue-i18n'
 import { useTheme } from 'vuetify'
 
 import Chart, { type ChartOption } from '@/components/Chart.vue'
-import Qty from '@/components/Qty.vue'
+import StateBlock from '@/components/StateBlock.vue'
+import { tooltip } from '@/features/analysis/chart'
 import { usePlanningData } from '@/features/planning/data'
 import GeneticPanel from '@/features/planning/GeneticPanel.vue'
 import LosProfile from '@/features/planning/LosProfile.vue'
@@ -18,7 +22,7 @@ import { coverageCurve, degradingAdditions, maxSites } from '@/features/planning
 import PlanHistory from '@/features/planning/PlanHistory.vue'
 import ReevaluatePanel from '@/features/planning/ReevaluatePanel.vue'
 import SitesVsFrequency from '@/features/planning/SitesVsFrequency.vue'
-import { usePlanningStore, type DrawerTab } from '@/features/planning/store'
+import { usePlanningStore } from '@/features/planning/store'
 import { ghz, pct } from '@/lib/format'
 
 const emit = defineEmits<{ focusSite: [id: string] }>()
@@ -26,8 +30,6 @@ const { t } = useI18n()
 const theme = useTheme()
 const store = usePlanningStore()
 const d = usePlanningData()
-
-const TABS: DrawerTab[] = ['curve', 'history', 'frequency', 'reevaluate', 'genetic', 'profile']
 
 // the line-of-sight profile: the selected site's antenna (its recorded height) to the last point inspected on the map
 const profileStation = computed(() => {
@@ -40,11 +42,11 @@ const option = computed<ChartOption>(() => {
   const targets = new Map<number, string>()
   for (const b of bands.value) if (b.target != null && !targets.has(b.target)) targets.set(b.target, b.scenario_id)
   return {
-    grid: { left: 46, right: 18, top: 44, bottom: 36 },
-    legend: { top: 0, type: 'scroll' },
-    xAxis: { type: 'value', name: t('planning.chart.x'), nameLocation: 'middle', nameGap: 22, min: 0, max: maxSites(bands.value), minInterval: 1 },
+    grid: { left: 44, right: 16, top: 48, bottom: 40 },
+    legend: { type: 'scroll' },
+    xAxis: { type: 'value', name: t('planning.chart.x'), nameLocation: 'middle', nameGap: 24, min: 0, max: maxSites(bands.value), minInterval: 1 },
     yAxis: { type: 'value', name: '%', nameGap: 8, min: 0, max: 100, splitNumber: 5 },
-    tooltip: { trigger: 'axis', valueFormatter: (v) => (typeof v === 'number' ? `${v.toFixed(1)} %` : String(v)) },
+    tooltip: tooltip(c, { trigger: 'axis', valueFormatter: (v: unknown) => (typeof v === 'number' ? `${v.toFixed(1)} %` : String(v)) }),
     series: bands.value.map((b) => {
       const color = d.colors.value[b.scenario_id] ?? c['ink-2'] ?? '#888'
       const on = d.band.value?.scenario_id === b.scenario_id
@@ -53,10 +55,10 @@ const option = computed<ChartOption>(() => {
         name: `${ghz(b.frequency_hz)} GHz`,
         data: coverageCurve(b),
         showSymbol: true,
-        symbolSize: on ? 7 : 5,
+        symbolSize: on ? 8 : 6,
         z: on ? 3 : 2,
-        lineStyle: { width: on ? 2.4 : 1.4, color, opacity: on ? 1 : 0.75 },
-        itemStyle: { color },
+        lineStyle: { width: on ? 2.5 : 1.5, color, opacity: on ? 1 : 0.7 },
+        itemStyle: { color, borderColor: c.surface, borderWidth: 1.5 },
         markLine:
           b.target != null && targets.get(b.target) === b.scenario_id
             ? {
@@ -64,7 +66,7 @@ const option = computed<ChartOption>(() => {
                 symbol: 'none',
                 lineStyle: { type: 'dashed' as const, color: c['ink-2'], width: 1 },
                 // numbers only inside the chart (its text is drawn left to right); the caption names the line
-                label: { formatter: `${(b.target * 100).toFixed(0)} %`, color: c['ink-2'], fontSize: 10, position: 'insideStartTop' as const },
+                label: { formatter: `${(b.target * 100).toFixed(0)} %`, color: c['ink-2'], fontSize: 11, position: 'insideStartTop' as const },
                 data: [{ yAxis: b.target * 100 }],
               }
             : undefined,
@@ -86,105 +88,102 @@ const signed = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v *
 </script>
 
 <template>
-  <div class="tw:flex tw:h-full tw:min-h-0 tw:flex-col">
-    <div class="tw:flex tw:h-[30px] tw:shrink-0 tw:items-stretch tw:border-b tw:border-line" role="tablist" :aria-label="t('planning.drawer.label')">
-      <button
-        v-for="tab in TABS"
-        :key="tab"
-        type="button"
-        role="tab"
-        class="dtab tw:px-3 tw:text-2xs tw:font-medium"
-        :class="{ 'dtab--on': store.drawerTab === tab }"
-        :aria-selected="store.drawerTab === tab"
-        :data-testid="`plan-tab-${tab}`"
-        @click="store.drawerTab = tab"
-      >
-        {{ t(`planning.drawer.${tab}`) }}
-      </button>
-    </div>
-    <PlanHistory v-if="store.drawerTab === 'history'" class="tw:min-h-0 tw:flex-1" />
-    <SitesVsFrequency v-else-if="store.drawerTab === 'frequency'" class="tw:min-h-0 tw:flex-1" />
-    <ReevaluatePanel v-else-if="store.drawerTab === 'reevaluate'" class="tw:min-h-0 tw:flex-1" />
-    <GeneticPanel v-else-if="store.drawerTab === 'genetic'" class="tw:min-h-0 tw:flex-1" />
+  <div class="pd" :data-tab="store.drawerTab">
+    <PlanHistory v-if="store.drawerTab === 'history'" class="pd__view" />
+    <SitesVsFrequency v-else-if="store.drawerTab === 'frequency'" class="pd__view" />
+    <ReevaluatePanel v-else-if="store.drawerTab === 'reevaluate'" class="pd__view" />
+    <GeneticPanel v-else-if="store.drawerTab === 'genetic'" class="pd__view" />
     <LosProfile
       v-else-if="store.drawerTab === 'profile'"
-      class="tw:min-h-0 tw:flex-1"
+      class="pd__view"
       :area="d.plan.value?.area ?? null"
       :variant="d.plan.value?.variant ?? null"
       :station="profileStation"
       :point="store.profilePoint"
       :frequency-hz="d.band.value?.frequency_hz ?? null"
     />
-    <div v-else class="tw:grid tw:min-h-0 tw:flex-1 tw:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
-      <figure class="tw:m-0 tw:flex tw:min-h-0 tw:min-w-0 tw:flex-col tw:border-e tw:border-line tw:p-2">
-        <figcaption class="tw:flex tw:items-baseline tw:gap-2 tw:px-1 tw:text-2xs">
-          <span class="tw:font-semibold tw:text-ink-2">{{ t('planning.chart.title') }}</span>
-          <span class="tw:truncate tw:text-ink-3">{{ t('planning.chart.note') }}</span>
-          <span v-if="bands.length" class="tw:ms-auto tw:flex tw:shrink-0 tw:items-center tw:gap-1.5 tw:text-ink-3"><span class="dash" aria-hidden="true" />{{ t('planning.chart.targetLine') }}</span>
+    <div v-else class="pd__view pd__split">
+      <figure class="pd__fig">
+        <figcaption class="pd__cap">
+          <span class="pd__cap-title">{{ t('planning.chart.title') }}</span>
+          <span class="pd__cap-note">{{ t('planning.chart.note') }}</span>
+          <span v-if="bands.length" class="pd__cap-key"><span class="pd__dash" aria-hidden="true" />{{ t('planning.chart.targetLine') }}</span>
         </figcaption>
-        <p v-if="!bands.length" class="tw:p-3 tw:text-xs tw:text-ink-3">{{ t('planning.noPlanSelected') }}</p>
-        <Chart v-else :option="option" class="tw:min-h-0 tw:flex-1" export-name="coverage-vs-sites" />
+        <StateBlock v-if="!bands.length" kind="empty" :title="t('planning.noPlanSelected')" compact plain />
+        <Chart v-else :option="option" class="pd__chart" export-name="coverage-vs-sites" :label="t('planning.chart.title')" />
       </figure>
 
-      <div class="tw:flex tw:min-h-0 tw:min-w-0 tw:flex-col">
-        <div class="tw:flex tw:h-[30px] tw:shrink-0 tw:items-center tw:gap-2 tw:border-b tw:border-line tw:px-3 tw:text-2xs">
-          <span class="tw:font-semibold tw:text-ink-2">{{ t('planning.steps.title') }}</span>
+      <div class="pd__side">
+        <div class="pd__side-head">
+          <span class="pd__cap-title">{{ t('planning.steps.title') }}</span>
           <template v-if="d.band.value">
-            <span class="sw" :style="{ background: d.colors.value[d.band.value.scenario_id] ?? 'transparent' }" aria-hidden="true" />
-            <Qty :value="ghz(d.band.value.frequency_hz)" unit="GHz" />
-            <span v-if="d.band.value.evaluations != null" class="tw:ms-auto tw:text-ink-3">{{ t('planning.steps.evaluations', { n: d.band.value.evaluations }) }}</span>
+            <span class="pd__sw" :style="{ background: d.colors.value[d.band.value.scenario_id] ?? 'transparent' }" aria-hidden="true" />
+            <bdi dir="ltr" class="num">{{ ghz(d.band.value.frequency_hz) }} GHz</bdi>
+            <span v-if="d.band.value.evaluations != null" class="pd__cap-note pd__end">{{ t('planning.steps.evaluations', { n: d.band.value.evaluations }) }}</span>
           </template>
         </div>
-        <div class="tw:min-h-0 tw:flex-1 tw:overflow-auto">
-          <p v-if="!d.band.value" class="tw:p-3 tw:text-xs tw:text-ink-3">{{ t('planning.noPlanSelected') }}</p>
-          <p v-else-if="!steps.length" class="tw:p-3 tw:text-xs tw:text-ink-3">{{ t('planning.steps.empty') }}</p>
-          <table v-else class="tbl tw:w-full tw:text-xs">
-            <thead class="tw:sticky tw:top-0 tw:bg-surface-variant tw:text-ink-2">
+        <div class="pd__scroll">
+          <StateBlock v-if="!d.band.value" kind="empty" :title="t('planning.noPlanSelected')" compact plain />
+          <StateBlock v-else-if="!steps.length" kind="empty" :title="t('planning.steps.empty')" compact plain />
+          <table v-else class="at-table at-table--compact">
+            <caption class="tw:sr-only">{{ t('planning.steps.title') }}</caption>
+            <thead>
               <tr>
-                <th class="tw:ps-3 tw:pe-2 tw:py-1 tw:text-end tw:font-medium">{{ t('planning.steps.step') }}</th>
-                <th class="tw:px-2 tw:text-start tw:font-medium">{{ t('planning.steps.candidate') }}</th>
-                <th class="tw:px-2 tw:text-start tw:font-medium">{{ t('planning.building') }}</th>
-                <th class="tw:px-2 tw:text-end tw:font-medium">{{ t('planning.steps.before') }}</th>
-                <th class="tw:px-2 tw:text-end tw:font-medium">{{ t('planning.steps.after') }}</th>
-                <th class="tw:pe-3 tw:ps-2 tw:text-end tw:font-medium">{{ t('planning.steps.change') }}</th>
+                <th scope="col" class="num">{{ t('planning.steps.step') }}</th>
+                <th scope="col">{{ t('planning.steps.candidate') }}</th>
+                <th scope="col">{{ t('planning.building') }}</th>
+                <th scope="col" class="num">{{ t('planning.steps.before') }} <span class="pd__unit">%</span></th>
+                <th scope="col" class="num">{{ t('planning.steps.after') }} <span class="pd__unit">%</span></th>
+                <th scope="col" class="num">{{ t('planning.steps.change') }} <span class="pd__unit">pt</span></th>
               </tr>
             </thead>
             <tbody>
-              <tr v-for="s in steps" :key="s.step" data-testid="plan-step" class="tbl__row tw:cursor-pointer" :class="{ 'tbl__row--bad': s.change < 0, 'tbl__row--on': store.selectedSite === s.candidate }" @click="emit('focusSite', s.candidate)">
-                <td class="tw:ps-3 tw:pe-2 tw:py-1 tw:text-end"><span class="num">{{ s.step }}</span></td>
-                <td class="tw:px-2"><bdi dir="ltr" class="mono">{{ s.candidate }}</bdi></td>
-                <td class="tw:px-2"><bdi dir="ltr" class="mono tw:text-2xs! tw:text-ink-2">{{ building(s.candidate) }}</bdi></td>
-                <td class="tw:px-2 tw:text-end tw:text-ink-2"><Qty :value="pct(s.coverage_before)" unit="%" /></td>
-                <td class="tw:px-2 tw:text-end tw:font-semibold"><Qty :value="pct(s.coverage_after)" unit="%" /></td>
-                <td class="tw:pe-3 tw:ps-2 tw:text-end" :class="s.change < 0 ? 'tw:text-bad' : 'tw:text-ok'">
-                  <TriangleAlert v-if="s.change < 0" :size="12" class="tw:me-1 tw:inline" :aria-label="t('planning.steps.loweredShort')" />
-                  <Qty :value="signed(s.change)" unit="pt" />
+              <tr
+                v-for="s in steps"
+                :key="s.step"
+                data-testid="plan-step"
+                tabindex="0"
+                :aria-selected="store.selectedSite === s.candidate"
+                :class="{ 'pd__row--bad': s.change < 0 }"
+                @click="emit('focusSite', s.candidate)"
+                @keydown.enter.prevent="emit('focusSite', s.candidate)"
+              >
+                <td class="num">{{ s.step }}</td>
+                <td><bdi dir="ltr" class="pd__id">{{ s.candidate }}</bdi></td>
+                <td><bdi dir="ltr" class="pd__quiet">{{ building(s.candidate) }}</bdi></td>
+                <td class="num pd__quiet"><bdi dir="ltr">{{ pct(s.coverage_before) ?? '—' }}</bdi></td>
+                <td class="num pd__strong"><bdi dir="ltr">{{ pct(s.coverage_after) ?? '—' }}</bdi></td>
+                <td class="num" :class="s.change < 0 ? 'pd__bad' : 'pd__ok'">
+                  <span class="pd__change">
+                    <TriangleAlert v-if="s.change < 0" :size="12" role="img" :aria-label="t('planning.steps.loweredShort')" />
+                    <bdi dir="ltr">{{ signed(s.change) }}</bdi>
+                  </span>
                 </td>
               </tr>
             </tbody>
             <tfoot v-if="reference !== null">
-              <tr class="tw:text-ink-3">
-                <td colspan="4" class="tw:ps-3 tw:pe-2 tw:py-1 tw:text-2xs">{{ t('planning.steps.reference') }}</td>
-                <td class="tw:px-2 tw:text-end tw:text-2xs"><Qty :value="pct(reference)" unit="%" /></td>
+              <tr>
+                <td colspan="4" class="pd__quiet">{{ t('planning.steps.reference') }}</td>
+                <td class="num pd__quiet"><bdi dir="ltr">{{ pct(reference) }}</bdi></td>
                 <td />
               </tr>
             </tfoot>
           </table>
 
-          <div v-if="d.band.value" class="tw:grid tw:gap-1.5 tw:px-3 tw:py-2 tw:text-2xs">
-            <p v-if="lowered.length" class="flag flag--bad">{{ t('planning.steps.lowered', { n: lowered.length }) }}</p>
-            <div v-if="degrading.length" class="flag flag--warn">
+          <div v-if="d.band.value" class="pd__notes">
+            <p v-if="lowered.length" class="at-callout at-callout--bad">{{ t('planning.steps.lowered', { n: lowered.length }) }}</p>
+            <div v-if="degrading.length" class="at-callout at-callout--warn">
               <p>{{ t('planning.steps.degrading', { n: degrading.length }) }}</p>
-              <ul class="tw:mt-0.5 tw:list-none tw:ps-0">
+              <ul class="pd__list">
                 <li v-for="(g, i) in degrading" :key="i">
                   {{ t('planning.steps.degradingItem', { step: g.step ?? '—' }) }}
-                  <bdi dir="ltr" class="mono">{{ g.candidate }}</bdi>
-                  <Qty :value="g.change == null ? null : signed(g.change)" unit="pt" />
+                  <bdi dir="ltr" class="pd__id">{{ g.candidate }}</bdi>
+                  <bdi dir="ltr" class="num">{{ g.change == null ? '—' : signed(g.change) }} pt</bdi>
                 </li>
               </ul>
             </div>
-            <p v-else-if="steps.length" class="tw:text-ink-3">{{ t('planning.steps.noneLowered') }}</p>
-            <p class="tw:text-ink-3">{{ t('planning.greedyNote') }}</p>
+            <p v-else-if="steps.length" class="at-note">{{ t('planning.steps.noneLowered') }}</p>
+            <p class="at-note">{{ t('planning.greedyNote') }}</p>
           </div>
         </div>
       </div>
@@ -193,49 +192,121 @@ const signed = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v *
 </template>
 
 <style scoped>
-.dtab {
-  color: rgb(var(--v-theme-ink-2));
-  box-shadow: inset 0 -2px 0 transparent;
+.pd {
+  display: flex;
+  flex-direction: column;
+  block-size: 100%;
+  min-block-size: 0;
+  font-size: 0.8125rem;
 }
-.dtab--on {
+.pd__view {
+  flex: 1;
+  min-block-size: 0;
+}
+.pd__split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+}
+.pd__fig {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-block-size: 0;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 10px 12px 8px;
+  border-inline-end: 1px solid rgb(var(--v-theme-border));
+}
+.pd__chart {
+  flex: 1;
+  min-block-size: 140px;
+}
+.pd__cap,
+.pd__side-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  font-size: 0.75rem;
+}
+.pd__cap-title {
+  font-size: 0.8125rem;
+  font-weight: 600;
   color: rgb(var(--v-theme-ink));
-  box-shadow: inset 0 -2px 0 rgb(var(--v-theme-primary));
 }
-.tbl td,
-.tbl th {
-  border-block-end: 1px solid rgb(var(--v-theme-border));
-  white-space: nowrap;
+.pd__cap-note {
+  color: rgb(var(--v-theme-ink-3));
 }
-.tbl__row:hover {
-  background: rgb(var(--v-theme-surface-variant));
+.pd__cap-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-inline-start: auto;
+  color: rgb(var(--v-theme-ink-3));
 }
-.tbl__row--on {
-  background: rgba(var(--v-theme-primary), 0.08);
-}
-.tbl__row--bad {
-  background: rgba(var(--v-theme-error), 0.06);
-}
-.dash {
+.pd__dash {
   inline-size: 16px;
   border-block-start: 1px dashed rgb(var(--v-theme-ink-2));
 }
-.sw {
+.pd__side {
+  display: flex;
+  flex-direction: column;
+  min-block-size: 0;
+  min-inline-size: 0;
+}
+.pd__side-head {
+  align-items: center;
+  min-block-size: 36px;
+  padding: 6px 14px;
+  border-block-end: 1px solid rgb(var(--v-theme-border));
+}
+.pd__end {
+  margin-inline-start: auto;
+}
+.pd__sw {
   inline-size: 9px;
   block-size: 9px;
-  border-radius: 2px;
-  flex: none;
+  border-radius: 50%;
 }
-.flag {
-  border-radius: 4px;
-  padding: 5px 8px;
+.pd__scroll {
+  flex: 1;
+  min-block-size: 0;
+  overflow: auto;
 }
-.flag--bad {
+.pd__unit {
+  font-weight: 500;
+}
+.pd__id {
+  font-weight: 500;
+}
+.pd__quiet {
+  color: rgb(var(--v-theme-ink-3));
+}
+.pd__strong {
+  font-weight: 600;
+}
+.pd__ok {
+  color: rgb(var(--v-theme-success));
+}
+.pd__bad {
   color: rgb(var(--v-theme-error));
-  background: rgba(var(--v-theme-error), 0.08);
 }
-.flag--warn {
-  color: rgb(var(--v-theme-ink));
-  background: rgba(var(--v-theme-warning), 0.1);
-  border: 1px solid rgba(var(--v-theme-warning), 0.3);
+.pd__row--bad td {
+  background: rgba(var(--v-theme-error), 0.05);
+}
+.pd__change {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.pd__notes {
+  display: grid;
+  gap: 8px;
+  padding: 10px 14px 14px;
+}
+.pd__list {
+  display: grid;
+  gap: 2px;
+  margin-block-start: 4px;
 }
 </style>

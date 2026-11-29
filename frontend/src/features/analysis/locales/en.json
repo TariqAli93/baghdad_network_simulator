@@ -20,7 +20,7 @@
   "runB": "B",
   "carriersN": "carriers: {n}",
   "stationsN": "stations: {n}",
-  "noRuns": "No completed multi-site run yet. Run a network in the Simulation studio, then compare it here.",
+  "noRuns": "Run a network in the Simulation Studio; its saved runs are compared here. The recorded analyses need no run.",
   "loadFailed": "Could not load the data: {message}",
   "context": {
     "dataset": "Dataset",
@@ -47,7 +47,10 @@
     "rate3gppP5": "3GPP-mapped p5",
     "custom": "custom",
     "approx": "NR-based approximation for candidate 6G (labelled, not a 6G specification)",
-    "noNetwork": "No network summary recorded for this carrier"
+    "noNetwork": "No network summary recorded for this carrier",
+    "caption": "Every carrier of the run with its recorded network summary; choose a row to lead with its key figures",
+    "approxShort": "NR-based approximation",
+    "mapping": "3GPP mapping used:"
   },
   "status": {
     "deployed": "Deployed in Iraq",
@@ -66,14 +69,22 @@
     "coverage": "Coverage per carrier",
     "loading": "Loading distributions…",
     "rxMedian": "Median received power per carrier",
-    "sinrMedian": "Median SINR per carrier"
+    "sinrMedian": "Median SINR per carrier",
+    "distributions": "Distributions over the outdoor cells",
+    "failed": "The distributions could not be loaded",
+    "floored": "{n} of {of} outdoor cells without a value, entered at the floor",
+    "dropped": "{n} of {of} outdoor cells with a rate of zero, left out of the logarithmic axis",
+    "logAxis": "logarithmic axis",
+    "perCarrier": "Per carrier",
+    "dotNote": "Coverage is a share and starts at zero; the medians in dB and dBm are positions on their scale, drawn as dots so no bar starts at an arbitrary value."
   },
   "generations": {
     "title": "By generation",
     "generation": "Generation",
     "servedShare": "Share served by each carrier",
     "none": "This run recorded no by-generation summary (only mixed networks with several carriers per generation have one).",
-    "note": "Each cell takes the carrier with the best SINR in its generation, as the run recorded it."
+    "note": "Each cell takes the carrier with the best SINR in its generation, as the run recorded it.",
+    "noneTitle": "No by-generation summary"
   },
   "layers": {
     "sinr_db": "SINR",
@@ -99,7 +110,7 @@
     "carrierB": "Carrier of run B",
     "layer": "Layer",
     "noLayer": "The two carriers share no result layer.",
-    "pickTwo": "Choose run A and run B in the toolbar.",
+    "pickTwo": "Choose run A and run B above.",
     "sameRun": "A and B show the same grid of the same run.",
     "same": "same",
     "grid": {
@@ -161,13 +172,29 @@
       "limit": "Colour limit",
       "sites": "Station locations",
       "sitesSame": "identical: differences come from carriers and radio values",
-      "sitesDiffer": "different: differences mix placement and carrier effects"
+      "sitesDiffer": "different: differences mix placement and carrier effects",
+      "refusedTitle": "Difference refused by the core"
     },
     "map": {
       "a": "Run A map",
       "b": "Run B map",
       "shared": "One colour scale for A and B.",
       "sameScale": "Same colour scale as A."
+    },
+    "title": "A / B comparison",
+    "runA": "Run A",
+    "runB": "Run B",
+    "meta": {
+      "same": "same cells",
+      "refused": "difference refused"
+    },
+    "cell": {
+      "title": "Inspected cell",
+      "how": "Click any of the three maps: the same cell is read in A, B and B − A.",
+      "outside": "outside the grid",
+      "indoor": "indoor or excluded",
+      "noPath": "no path",
+      "notServed": "not served"
     }
   },
   "validation": {
@@ -255,7 +282,13 @@
       "notRecorded": "Not recorded: compared only.",
       "statement": "A MATLAB comparison is model-to-model evidence for the source run's propagation scope only. It marks nothing validated by itself: Validated Research Results also need the research baseline, a complete dataset and an accepted final-scene convergence for the same scope.",
       "packageVerified": "The results name this package (SHA-256 of receivers.csv and case.json).",
-      "packageUnverified": "The results do not name this package (written before checksums, or by another package): compared only, never recorded."
+      "packageUnverified": "The results do not name this package (written before checksums, or by another package): compared only, never recorded.",
+      "cases": "Case packages",
+      "needFolder": "Choose a TR 38.901 comparison first.",
+      "perClassRange": "A whole number between 1 and 1,000",
+      "needCase": "Choose a case first.",
+      "needFile": "Choose the matlab_results.csv written by run_case.m first.",
+      "needComparison": "A case package is exported from a saved TR 38.901 comparison (scripts/validate_tr38901.py)."
     },
     "scope": {
       "text": "Evidence counts only for runs with the same scene, receiver grid, ray count, engine, transmit antennas and mechanisms; changes to radio parameters keep it. A run outside that scope is never marked validated (docs/validation.md, section 11)."
@@ -266,21 +299,25 @@
       "passed": "Passed",
       "note": "Recorded note",
       "notRecorded": "not recorded",
-      "note2": "Analytical references (free space, ground reflection, knife-edge diffraction), a city block and the ray-count convergence of the engine itself (outputs/runs/phase0)."
+      "note2": "Analytical references (free space, ground reflection, knife-edge diffraction), a city block and the ray-count convergence of the engine itself (outputs/runs/phase0).",
+      "loading": "Loading the records…",
+      "failed": "The engine experiments could not be loaded"
     },
     "records": {
       "near_site": "Near-site diagnosis",
       "antenna_placement": "Antenna placement experiment",
       "backend_agreement": "Backend agreement (CPU / GPU)",
       "convergence": "Ray-count convergence",
-      "none": "Not recorded on this computer."
+      "none": "Not recorded on this computer.",
+      "failed": "The records could not be loaded"
     },
     "pathloss": {
       "title": "Path loss vs distance, {model}",
       "distance": "2D distance [m]",
       "traced": "traced",
       "none": "This comparison has no recorded cell data.",
-      "note": "Each point is one outdoor cell of the recorded comparison (cells.csv); model-to-model, not measurements."
+      "note": "Each point is one outdoor cell of the recorded comparison (cells.csv); model-to-model, not measurements.",
+      "loading": "Loading the recorded cells…"
     },
     "scopes": {
       "title": "Validation scope of each run",
@@ -290,8 +327,14 @@
       "missing": "Missing for this scope",
       "fewer": "Show fewer",
       "all": "Show all {n}",
-      "note": "Computed by the core (bns.analysis.validation_scope.run_evidence); the recorded classification of a run is never improved here."
-    }
+      "note": "Computed by the core (bns.analysis.validation_scope.run_evidence); the recorded classification of a run is never improved here.",
+      "loading": "Loading the scopes…",
+      "failed": "The validation scopes could not be loaded"
+    },
+    "kicker": "Analysis",
+    "description": "Four categories of evidence, kept apart. Evidence applies only to runs with the same propagation scope; nothing on this page marks a result validated by itself.",
+    "failed": "The validation records could not be loaded",
+    "loading": "Loading the validation records…"
   },
   "runs": {
     "select": "Runs to compare (the first is the reference)",
@@ -332,6 +375,20 @@
       "sensitivity_overrides": "sensitivity overrides",
       "backend": "backend",
       "mode": "mode"
+    },
+    "kicker": "Comparability check",
+    "description": "The core checks whether the runs are one experiment; a metric is then read against frequency from each run's recorded band table.",
+    "chosen": "Runs chosen: {n}",
+    "clear": "Clear the selection",
+    "failed": "The comparison could not be made",
+    "checking": "Checking the runs…",
+    "actions": "Actions",
+    "toAbHint": "Open the reference and this run as A and B maps",
+    "metricsShort": {
+      "coverage": "Coverage",
+      "sinr_median_db": "SINR median",
+      "rate_p5_mbps": "Shannon p5",
+      "rate_median_mbps": "Shannon median"
     }
   },
   "network": {
@@ -362,7 +419,8 @@
       "allSites": "all sites",
       "site1": "site 1 alone (dotted)",
       "reference": "reference",
-      "table": "The recorded table"
+      "table": "The recorded table",
+      "noneTitle": "No sensitivity analysis recorded"
     },
     "heights": {
       "title": "Height sensitivity (recorded)",
@@ -375,7 +433,38 @@
       "diffraction": "Diffraction only",
       "unapproved": "unapproved",
       "sitesFor": "{n} sites for the target",
-      "notReached": "target not reached with {n}"
+      "notReached": "target not reached with {n}",
+      "noneTitle": "No height-model comparison recorded"
+    },
+    "kicker": "Comparison",
+    "description": "Analyses recorded by the scripts, as recorded: model-to-model RMSE, threshold × load sensitivity, height sensitivity and the general limitations.",
+    "failed": "The recorded analyses could not be loaded"
+  },
+  "state": {
+    "failed": "The saved runs could not be loaded",
+    "loading": "Loading the saved runs…",
+    "noRuns": "No completed multi-site run yet",
+    "toStudio": "Open the Simulation Studio",
+    "runFailed": "The run could not be loaded",
+    "runLoading": "Loading the run…"
+  },
+  "single": {
+    "kicker": "Carriers of one saved run",
+    "none": "Choose a run",
+    "description": "{n} carriers side by side, as the run recorded them; choose a carrier in the table to lead with its key figures.",
+    "figures": "Publication figures",
+    "figuresHint": "Every chart on this page exports SVG and PNG (×4, its download button). Publication figures redrawn by the backend from the recorded arrays (SVG, PNG 150–600 dpi, 300 by default) are in Reports & Export: choose this run there."
+  },
+  "index": {
+    "network": "Saved network runs",
+    "saved": "Saved runs",
+    "filter": "Filter by time, variant or profile",
+    "none": "No run matches the filter.",
+    "manyNote": "Tick two or more runs; the first one ticked is the reference.",
+    "kind": {
+      "multi_site": "network",
+      "site_plan": "site plan",
+      "single_site": "single site"
     }
   }
 }

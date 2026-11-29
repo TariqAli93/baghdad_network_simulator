@@ -1,11 +1,14 @@
 <script setup lang="ts">
 /**
- * Comparison › generations in one run: every carrier of a saved network run side by side (recorded network
- * summaries), the CDFs of SINR and Shannon rate the backend computes over the outdoor cells, coverage per carrier,
- * and the by-generation summary of mixed networks. Nothing is recomputed here.
+ * Comparison › one run (the Folio page's body): the facts the result must be read with, the chosen carrier's key
+ * figures first (coverage with its criterion, SINR p5 / median, Shannon rate p5 / median, the 3GPP-mapped p5 with its
+ * caveat), every carrier of the saved network run in one table (a row chooses the carrier), the distributions the
+ * backend computes over the outdoor cells (CDF of SINR with the −40 dB floor, CDF of the Shannon rate on a logarithmic
+ * axis), coverage, median received power and median SINR per carrier, the network against each site alone, and the
+ * by-generation summary of mixed networks. Nothing is recomputed here.
  */
 import { useQueries } from '@tanstack/vue-query'
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useTheme } from 'vuetify'
 
@@ -14,13 +17,15 @@ import type { ComparisonCdf, RunCarrier } from '@/api/generated/model'
 import { useGetRun } from '@/api/generated/runs/runs'
 import { api } from '@/api/http'
 import Chart, { type ChartOption } from '@/components/Chart.vue'
-import Qty from '@/components/Qty.vue'
+import KeyFigure from '@/components/KeyFigure.vue'
+import StateBlock from '@/components/StateBlock.vue'
+import AnSection from '@/features/analysis/AnSection.vue'
+import { tooltip } from '@/features/analysis/chart'
+import { cdfPoints } from '@/features/analysis/compare'
 import RunContext from '@/features/analysis/RunContext.vue'
 import RunNetworkSection from '@/features/analysis/RunNetworkSection.vue'
-import { cdfPoints } from '@/features/analysis/compare'
 import { criterion } from '@/features/analysis/runs'
 import { db, errorMessage, ghz, mbps, mhz, pct } from '@/lib/format'
-import '@/features/analysis/sheet.css'
 
 const props = defineProps<{ runId: string }>()
 const { t } = useI18n()
@@ -37,6 +42,19 @@ const color = (c: RunCarrier) => colors.value[c.preset ?? c.id] ?? colors.value[
 const label = (c: RunCarrier) => `${ghz(c.frequency_hz)} GHz${c.custom ? ` · ${mhz(c.bandwidth_hz)} MHz` : ''}`
 const hasCandidate6g = computed(() => carriers.value.some((c) => c.generation === '6g' || c.status === 'candidate'))
 const statusKey = (s: string | null) => (s === 'deployed' || s === 'assumed' || s === 'candidate' ? s : null)
+const minus = (v: string | null) => (v == null ? '—' : v.replace('-', '−'))
+
+// the carrier whose key figures lead the page (a row of the table chooses it)
+const focusId = ref<string | null>(null)
+watch(
+  network,
+  (n) => {
+    if (!n.some((c) => c.id === focusId.value)) focusId.value = n[0]?.id ?? null
+  },
+  { immediate: true },
+)
+const focus = computed(() => network.value.find((c) => c.id === focusId.value) ?? null)
+const net = computed(() => focus.value?.network ?? null)
 
 // CDFs from the backend (bns.app.results.comparison_cdf over the outdoor cells: unreached cells at the SINR floor,
 // positive rates only for the logarithmic axis, shares of all cells with a value)
@@ -59,24 +77,36 @@ const cdfError = computed(() => {
   const e = [...sinr.value, ...rate.value].find((r) => r.error)?.error
   return e ? (e instanceof Error ? e.message : String(e)) : null
 })
+const rule = (results: { data?: ComparisonCdf }[]) => results.find((r) => r.data)?.data?.rule ?? null
+/** per carrier: how many outdoor cells the core put at the floor (SINR) or left out (zero rates) */
+function counts(results: { data?: ComparisonCdf }[], metric: 'sinr' | 'rate') {
+  return results.flatMap((r, i) => {
+    const c = network.value[i]
+    if (!r.data || !c) return []
+    const n = metric === 'sinr' ? r.data.floored : r.data.dropped
+    return [{ id: c.id, label: label(c), n, of: r.data.outdoor_cells }]
+  })
+}
 
+const c = computed(() => theme.current.value.colors as Record<string, string>)
 function cdfOption(results: { data?: ComparisonCdf }[], scale: number, unit: string, log: boolean): ChartOption {
   return {
-    grid: { left: 44, right: 18, top: network.value.length > 4 ? 52 : 36, bottom: 30 },
-    xAxis: { type: log ? 'log' : 'value', name: unit, nameLocation: 'end', nameGap: 4, scale: true },
-    yAxis: { type: 'value', min: 0, max: 1, splitNumber: 4 },
-    tooltip: { trigger: 'axis', valueFormatter: (v) => (typeof v === 'number' ? v.toFixed(3) : String(v)) },
+    grid: { left: 44, right: 16, top: network.value.length > 3 ? 52 : 36, bottom: 32 },
+    legend: { type: 'scroll' },
+    xAxis: { type: log ? 'log' : 'value', name: unit, nameLocation: 'end', nameGap: 6, scale: true },
+    yAxis: { type: 'value', name: 'F', min: 0, max: 1, splitNumber: 4 },
+    tooltip: tooltip(c.value, { trigger: 'axis', valueFormatter: (v: unknown) => (typeof v === 'number' ? v.toFixed(3) : String(v)) }),
     series: results.flatMap((r, i) => {
-      const c = network.value[i]
-      if (!r.data || !c) return []
+      const carrier = network.value[i]
+      if (!r.data || !carrier) return []
       return [
         {
           type: 'line' as const,
-          name: label(c),
+          name: label(carrier),
           showSymbol: false,
           step: 'end' as const,
-          lineStyle: { width: 1.6, color: color(c), type: c.custom ? ('dashed' as const) : ('solid' as const) },
-          itemStyle: { color: color(c) },
+          lineStyle: { width: carrier.id === focusId.value ? 2.5 : 1.75, color: color(carrier), type: carrier.custom ? ('dashed' as const) : ('solid' as const) },
+          itemStyle: { color: color(carrier) },
           data: cdfPoints(r.data, scale, log),
         },
       ]
@@ -84,204 +114,372 @@ function cdfOption(results: { data?: ComparisonCdf }[], scale: number, unit: str
   }
 }
 const sinrOption = computed(() => cdfOption(sinr.value, 1, 'dB', false))
-const ink2 = computed(() => (theme.current.value.colors as Record<string, string>)['ink-2'] ?? '#4a5261')
 const rateOption = computed(() => cdfOption(rate.value, 1e-6, 'Mbit/s', true))
+const categories = computed(() => network.value.map((x) => ghz(x.frequency_hz)))
 
+// coverage is a share of the whole: bars from zero; medians in dB and dBm are positions, drawn as dots (no truncated bars)
 const coverageOption = computed<ChartOption>(() => ({
-  grid: { left: 44, right: 18, top: 40, bottom: 30 },
+  grid: { left: 44, right: 16, top: 36, bottom: 32 },
   legend: { show: false },
-  xAxis: { type: 'category', name: 'GHz', nameGap: 6, data: network.value.map((c) => ghz(c.frequency_hz)), axisTick: { show: false }, axisLabel: { interval: 0 } },
+  xAxis: { type: 'category', name: 'GHz', nameGap: 6, data: categories.value, axisTick: { show: false } },
   yAxis: { type: 'value', min: 0, max: 100, name: '%', splitNumber: 4 },
-  tooltip: { trigger: 'axis', valueFormatter: (v) => (typeof v === 'number' ? `${v.toFixed(1)} %` : String(v)) },
+  tooltip: tooltip(c.value, { trigger: 'axis', valueFormatter: (v: unknown) => (typeof v === 'number' ? `${v.toFixed(1)} %` : String(v)) }),
   series: [
     {
       type: 'bar' as const,
       name: t('analysis.bands.coverage'),
-      barMaxWidth: 34,
-      label: { show: true, position: 'top' as const, fontSize: 10, formatter: '{c}', color: ink2.value, textBorderWidth: 0 },
-      data: network.value.map((c) => ({
-        value: Number(pct(c.network?.coverage_fraction) ?? Number.NaN),
-        itemStyle: c.custom ? { color: color(c), opacity: 0.55, borderColor: color(c), borderType: 'dashed' as const, borderWidth: 1 } : { color: color(c) },
+      barMaxWidth: 28,
+      itemStyle: { borderRadius: [4, 4, 0, 0] },
+      label: { show: true, position: 'top' as const, fontSize: 11, formatter: (p: { value: unknown }) => (typeof p.value === 'number' ? p.value.toFixed(1) : ''), color: c.value['ink-2'] },
+      data: network.value.map((x) => ({
+        value: Number(pct(x.network?.coverage_fraction) ?? Number.NaN),
+        itemStyle: x.custom ? { color: color(x), opacity: 0.55, borderColor: color(x), borderType: 'dashed' as const, borderWidth: 1 } : { color: color(x) },
       })),
     },
   ],
 }))
-
-function barOption(values: (number | null)[], unit: string, digits: number): ChartOption {
+function dotOption(values: (number | null)[], unit: string, digits: number): ChartOption {
   return {
-    grid: { left: 44, right: 18, top: 40, bottom: 30 },
+    grid: { left: 48, right: 16, top: 36, bottom: 32 },
     legend: { show: false },
-    xAxis: { type: 'category', name: 'GHz', nameGap: 6, data: network.value.map((c) => ghz(c.frequency_hz)), axisTick: { show: false }, axisLabel: { interval: 0 } },
+    xAxis: { type: 'category', name: 'GHz', nameGap: 6, data: categories.value, axisTick: { show: false } },
     yAxis: { type: 'value', name: unit, splitNumber: 4, scale: true },
-    tooltip: { trigger: 'axis', valueFormatter: (v) => (typeof v === 'number' ? `${v.toFixed(digits)} ${unit}` : String(v)) },
+    tooltip: tooltip(c.value, { trigger: 'axis', valueFormatter: (v: unknown) => (typeof v === 'number' ? `${v.toFixed(digits)} ${unit}` : String(v)) }),
     series: [
       {
-        type: 'bar' as const,
-        barMaxWidth: 34,
-        label: { show: true, position: 'top' as const, fontSize: 10, formatter: (p: { value: unknown }) => (typeof p.value === 'number' ? p.value.toFixed(digits) : ''), color: ink2.value, textBorderWidth: 0 },
-        data: network.value.map((c, i) => ({ value: values[i] ?? Number.NaN, itemStyle: { color: color(c), opacity: c.custom ? 0.55 : 1 } })),
+        type: 'scatter' as const,
+        symbolSize: 11,
+        label: { show: true, position: 'top' as const, fontSize: 11, distance: 8, formatter: (p: { value: unknown }) => (typeof p.value === 'number' ? p.value.toFixed(digits).replace('-', '−') : ''), color: c.value['ink-2'] },
+        data: network.value.map((x, i) => ({ value: values[i] ?? Number.NaN, itemStyle: { color: color(x), opacity: x.custom ? 0.6 : 1, borderColor: c.value.surface, borderWidth: 1.5 } })),
       },
     ],
   }
 }
-const rxOption = computed(() => barOption(network.value.map((c) => c.network?.rx_power_dbm_median ?? null), 'dBm', 1))
-const sinrBarOption = computed(() => barOption(network.value.map((c) => c.network?.sinr_db_median ?? null), 'dB', 1))
+const rxOption = computed(() => dotOption(network.value.map((x) => x.network?.rx_power_dbm_median ?? null), 'dBm', 1))
+const sinrDotOption = computed(() => dotOption(network.value.map((x) => x.network?.sinr_db_median ?? null), 'dB', 1))
 
 const generations = computed(() => run.data.value?.generations ?? [])
-const errorText = computed(() => {
-  const e = run.error.value
-  if (!e) return null
-  return errorMessage(e, t('common.offline'))
-})
+const errorText = computed(() => (run.error.value ? errorMessage(run.error.value, t('common.offline')) : null))
 </script>
 
 <template>
-  <div class="tw:h-full tw:overflow-auto tw:bg-surface">
-    <p v-if="!runId" class="tw:p-6 tw:text-xs tw:text-ink-3">{{ t('analysis.noRuns') }}</p>
-    <div v-else-if="errorText" class="tw:flex tw:items-center tw:gap-3 tw:p-6 tw:text-xs" role="alert">
-      <span class="tw:text-bad">{{ t('analysis.loadFailed', { message: errorText }) }}</span>
-      <v-btn size="small" variant="outlined" @click="run.refetch()">{{ t('common.retry') }}</v-btn>
-    </div>
-    <div v-else-if="!run.data.value" class="tw:p-6 tw:text-xs tw:text-ink-3" role="status">{{ t('common.loading') }}</div>
+  <div class="cg">
+    <StateBlock v-if="!runId" kind="empty" :title="t('analysis.single.none')" :text="t('analysis.noRuns')" />
+    <StateBlock v-else-if="errorText" kind="error" :title="t('analysis.state.runFailed')" :text="errorText">
+      <button type="button" class="at-btn at-btn--secondary at-btn--sm" @click="run.refetch()">{{ t('common.retry') }}</button>
+    </StateBlock>
+    <StateBlock v-else-if="!run.data.value" kind="loading" :title="t('analysis.state.runLoading')" />
 
     <template v-else>
       <RunContext :run="run.data.value" />
 
-      <!-- band table -->
-      <section class="tw:border-b tw:border-line" aria-labelledby="an-bands">
-        <h2 id="an-bands" class="an-sect">{{ t('analysis.bands.title') }}</h2>
-        <div class="tw:overflow-x-auto">
-          <table class="an-table">
+      <!-- the chosen carrier: key figures first -->
+      <AnSection id="an-bands" :title="t('analysis.bands.title')">
+        <div v-if="focus && net" class="cg__lead" data-testid="an-key-figures" :data-carrier="focus.id">
+          <div class="cg__carrier">
+            <span class="cg__sw" :class="{ 'cg__sw--custom': focus.custom }" :style="{ '--sw': color(focus) }" aria-hidden="true" />
+            <span class="cg__cname">{{ focus.label ?? focus.id }}</span>
+            <bdi dir="ltr" class="cg__cq">{{ ghz(focus.frequency_hz) }} GHz · {{ mhz(focus.bandwidth_hz) }} MHz</bdi>
+            <span v-if="focus.custom" class="at-tag at-tag--custom">{{ t('analysis.bands.custom') }}</span>
+            <span v-if="statusKey(focus.status)" class="cg__status">{{ t(`analysis.status.${statusKey(focus.status)}`) }}</span>
+          </div>
+          <div class="cg__figures">
+            <KeyFigure :label="t('analysis.bands.coverage')" :value="pct(net.coverage_fraction)" unit="%" :note="criterion(net)" />
+            <KeyFigure :label="t('analysis.bands.sinrP5')" :value="db(net.sinr_db_p5)" unit="dB" />
+            <KeyFigure :label="t('analysis.bands.sinrMedian')" :value="db(net.sinr_db_median)" unit="dB" />
+            <KeyFigure :label="t('analysis.bands.rateP5')" :value="mbps(net.rate_p5_bps)" unit="Mbit/s" />
+            <KeyFigure :label="t('analysis.bands.rateMedian')" :value="mbps(net.rate_median_bps)" unit="Mbit/s" />
+            <KeyFigure
+              :label="t('analysis.bands.rate3gppP5')"
+              :value="mbps(net.rate_3gpp_p5_bps)"
+              unit="Mbit/s"
+              size="md"
+              :approx="!!net.rate_3gpp_caveat"
+              :approx-title="t('analysis.bands.approx')"
+              :note="net.rate_3gpp_caveat ? t('analysis.bands.approxShort') : null"
+            />
+          </div>
+          <p v-if="net.rate_3gpp_model" class="at-note">{{ t('analysis.bands.mapping') }} <bdi dir="ltr" lang="en">{{ net.rate_3gpp_model }}</bdi></p>
+        </div>
+        <div class="cg__scroll">
+          <table class="at-table at-table--compact cg__table">
+            <caption class="tw:sr-only">{{ t('analysis.bands.caption') }}</caption>
             <thead>
               <tr>
-                <th>{{ t('analysis.bands.carrier') }}</th>
-                <th class="an-num">{{ t('analysis.bands.bandwidth') }}</th>
-                <th>{{ t('analysis.bands.status') }}</th>
-                <th class="an-num">{{ t('analysis.bands.coverage') }}</th>
-                <th>{{ t('analysis.bands.criterion') }}</th>
-                <th class="an-num">{{ t('analysis.bands.sinrMedian') }}</th>
-                <th class="an-num">{{ t('analysis.bands.sinrP5') }}</th>
-                <th class="an-num">{{ t('analysis.bands.rxMedian') }}</th>
-                <th class="an-num">{{ t('analysis.bands.rateMedian') }}</th>
-                <th class="an-num">{{ t('analysis.bands.rateP5') }}</th>
-                <th class="an-num">{{ t('analysis.bands.rate3gppP5') }}</th>
+                <th scope="col">{{ t('analysis.bands.carrier') }}</th>
+                <th scope="col" class="num">{{ t('analysis.bands.bandwidth') }} <span class="cg__unit">MHz</span></th>
+                <th scope="col">{{ t('analysis.bands.status') }}</th>
+                <th scope="col" class="num">{{ t('analysis.bands.coverage') }} <span class="cg__unit">%</span></th>
+                <th scope="col">{{ t('analysis.bands.criterion') }}</th>
+                <th scope="col" class="num">{{ t('analysis.bands.sinrMedian') }} <span class="cg__unit">dB</span></th>
+                <th scope="col" class="num">{{ t('analysis.bands.sinrP5') }} <span class="cg__unit">dB</span></th>
+                <th scope="col" class="num">{{ t('analysis.bands.rxMedian') }} <span class="cg__unit">dBm</span></th>
+                <th scope="col" class="num">{{ t('analysis.bands.rateMedian') }} <span class="cg__unit">Mbit/s</span></th>
+                <th scope="col" class="num">{{ t('analysis.bands.rateP5') }} <span class="cg__unit">Mbit/s</span></th>
+                <th scope="col" class="num">{{ t('analysis.bands.rate3gppP5') }} <span class="cg__unit">Mbit/s</span></th>
               </tr>
             </thead>
             <tbody>
-              <tr v-for="c in carriers" :key="c.id">
+              <tr
+                v-for="x in carriers"
+                :key="x.id"
+                :tabindex="x.network ? 0 : undefined"
+                :aria-selected="x.network ? x.id === focusId : undefined"
+                :data-carrier="x.id"
+                @click="x.network && (focusId = x.id)"
+                @keydown.enter.prevent="x.network && (focusId = x.id)"
+                @keydown.space.prevent="x.network && (focusId = x.id)"
+              >
                 <td>
-                  <span class="tw:flex tw:items-center tw:gap-2">
-                    <span class="an-swatch" :class="{ 'an-swatch--custom': c.custom }" :style="{ '--sw': color(c) }" aria-hidden="true" />
-                    <Qty :value="ghz(c.frequency_hz)" unit="GHz" />
-                    <bdi dir="ltr" class="tw:max-w-[14rem] tw:truncate tw:text-ink-3">{{ c.label ?? c.id }}</bdi>
-                    <span v-if="c.custom" class="an-tag">{{ t('analysis.bands.custom') }}</span>
+                  <span class="cg__cell-carrier">
+                    <span class="cg__sw" :class="{ 'cg__sw--custom': x.custom }" :style="{ '--sw': color(x) }" aria-hidden="true" />
+                    <bdi dir="ltr" class="num cg__strong">{{ ghz(x.frequency_hz) }} GHz</bdi>
+                    <bdi dir="ltr" class="cg__label">{{ x.label ?? x.id }}</bdi>
+                    <span v-if="x.custom" class="at-tag at-tag--custom">{{ t('analysis.bands.custom') }}</span>
                   </span>
                 </td>
-                <td class="an-num"><Qty :value="mhz(c.bandwidth_hz)" unit="MHz" /></td>
-                <td class="tw:text-ink-2">{{ statusKey(c.status) ? t(`analysis.status.${statusKey(c.status)}`) : (c.status ?? '—') }}</td>
-                <template v-if="c.network">
-                  <td class="an-num tw:font-semibold"><Qty :value="pct(c.network.coverage_fraction)" unit="%" /></td>
-                  <td class="tw:text-ink-3"><bdi dir="ltr" class="num">{{ criterion(c.network) ?? '—' }}</bdi></td>
-                  <td class="an-num"><Qty :value="db(c.network.sinr_db_median)" unit="dB" /></td>
-                  <td class="an-num"><Qty :value="db(c.network.sinr_db_p5)" unit="dB" /></td>
-                  <td class="an-num"><Qty :value="db(c.network.rx_power_dbm_median)" unit="dBm" /></td>
-                  <td class="an-num"><Qty :value="mbps(c.network.rate_median_bps)" unit="Mbit/s" /></td>
-                  <td class="an-num tw:font-semibold"><Qty :value="mbps(c.network.rate_p5_bps)" unit="Mbit/s" /></td>
-                  <td class="an-num">
-                    <span class="tw:inline-flex tw:items-center tw:gap-1" :title="c.network.rate_3gpp_model ?? ''">
-                      <span v-if="c.network.rate_3gpp_caveat" class="an-tag an-tag--warn" :title="t('analysis.bands.approx')">≈</span>
-                      <Qty :value="mbps(c.network.rate_3gpp_p5_bps)" unit="Mbit/s" />
+                <td class="num">{{ mhz(x.bandwidth_hz) }}</td>
+                <td class="cg__quiet">{{ statusKey(x.status) ? t(`analysis.status.${statusKey(x.status)}`) : (x.status ?? '—') }}</td>
+                <template v-if="x.network">
+                  <td class="num cg__strong">{{ pct(x.network.coverage_fraction) ?? '—' }}</td>
+                  <td class="cg__quiet"><bdi dir="ltr" class="num">{{ criterion(x.network) ?? '—' }}</bdi></td>
+                  <td class="num"><bdi dir="ltr">{{ minus(db(x.network.sinr_db_median)) }}</bdi></td>
+                  <td class="num"><bdi dir="ltr">{{ minus(db(x.network.sinr_db_p5)) }}</bdi></td>
+                  <td class="num"><bdi dir="ltr">{{ minus(db(x.network.rx_power_dbm_median)) }}</bdi></td>
+                  <td class="num">{{ mbps(x.network.rate_median_bps) ?? '—' }}</td>
+                  <td class="num cg__strong">{{ mbps(x.network.rate_p5_bps) ?? '—' }}</td>
+                  <td class="num">
+                    <span class="cg__approx" :title="x.network.rate_3gpp_model ?? ''">
+                      <span v-if="x.network.rate_3gpp_caveat" class="at-tag at-tag--warn" :title="t('analysis.bands.approx')">≈</span>
+                      {{ mbps(x.network.rate_3gpp_p5_bps) ?? '—' }}
                     </span>
                   </td>
                 </template>
-                <td v-else colspan="8" class="tw:text-ink-3">{{ t('analysis.bands.noNetwork') }}</td>
+                <td v-else colspan="8" class="cg__quiet">{{ t('analysis.bands.noNetwork') }}</td>
               </tr>
             </tbody>
           </table>
         </div>
-        <ul class="tw:grid tw:list-none tw:gap-0.5 tw:px-4 tw:py-2 tw:text-2xs tw:text-ink-3">
-          <li v-if="hasCandidate6g">{{ t('analysis.notes.candidate6g') }}</li>
-          <li>{{ t('analysis.notes.shannon') }}</li>
-          <li v-if="network.some((c) => c.network?.rate_3gpp_caveat)" class="tw:flex tw:items-center tw:gap-1.5">
-            <span class="an-tag an-tag--warn">≈</span>{{ t('analysis.bands.approx') }}
-          </li>
-        </ul>
-      </section>
+        <template #notes>
+          <p v-if="hasCandidate6g">{{ t('analysis.notes.candidate6g') }}</p>
+          <p>{{ t('analysis.notes.shannon') }}</p>
+          <p v-if="network.some((x) => x.network?.rate_3gpp_caveat)" class="cg__note-approx"><span class="at-tag at-tag--warn">≈</span>{{ t('analysis.bands.approx') }}</p>
+        </template>
+      </AnSection>
 
-      <!-- charts -->
-      <section class="tw:grid tw:grid-cols-1 tw:border-b tw:border-line tw:lg:grid-cols-3" :aria-label="t('analysis.charts.title')">
-        <figure class="fig tw:m-0">
-          <figcaption class="an-sect">{{ t('analysis.charts.cdfSinr') }}</figcaption>
-          <Chart :option="sinrOption" height="250px" export-name="cdf-sinr" />
-        </figure>
-        <figure class="fig tw:m-0">
-          <figcaption class="an-sect">{{ t('analysis.charts.cdfRate') }}</figcaption>
-          <Chart :option="rateOption" height="250px" export-name="cdf-rate" />
-        </figure>
-        <figure class="fig tw:m-0">
-          <figcaption class="an-sect">{{ t('analysis.charts.coverage') }}</figcaption>
-          <Chart :option="coverageOption" height="250px" export-name="coverage-per-carrier" />
-        </figure>
-        <figure class="fig tw:m-0">
-          <figcaption class="an-sect">{{ t('analysis.charts.rxMedian') }}</figcaption>
-          <Chart :option="rxOption" height="230px" export-name="rx-median-per-carrier" />
-        </figure>
-        <figure class="fig tw:m-0">
-          <figcaption class="an-sect">{{ t('analysis.charts.sinrMedian') }}</figcaption>
-          <Chart :option="sinrBarOption" height="230px" export-name="sinr-median-per-carrier" />
-        </figure>
-        <p class="tw:col-span-full tw:px-4 tw:pb-2 tw:text-2xs" :class="cdfError ? 'tw:text-bad' : 'tw:text-ink-3'" role="status">
-          {{ cdfError ? t('analysis.loadFailed', { message: cdfError }) : cdfLoading ? t('analysis.charts.loading') : t('analysis.notes.cdf') }}
-        </p>
-      </section>
+      <!-- distributions over the outdoor cells -->
+      <AnSection id="an-cdf" :title="t('analysis.charts.distributions')">
+        <StateBlock v-if="cdfError" kind="error" :title="t('analysis.charts.failed')" :text="cdfError" compact />
+        <StateBlock v-else-if="cdfLoading" kind="loading" :title="t('analysis.charts.loading')" compact plain />
+        <div v-else class="cg__pair">
+          <figure class="cg__fig">
+            <figcaption class="cg__cap">{{ t('analysis.charts.cdfSinr') }}</figcaption>
+            <Chart :option="sinrOption" height="260px" export-name="cdf-sinr" :label="t('analysis.charts.cdfSinr')" />
+            <p v-if="rule(sinr)" class="at-note"><bdi dir="ltr" lang="en">{{ rule(sinr) }}</bdi></p>
+            <p v-for="n in counts(sinr, 'sinr')" :key="n.id" class="at-note">
+              <bdi dir="ltr" class="num">{{ n.label }}</bdi>: {{ t('analysis.charts.floored', { n: n.n, of: n.of }) }}
+            </p>
+          </figure>
+          <figure class="cg__fig">
+            <figcaption class="cg__cap">{{ t('analysis.charts.cdfRate') }} <span class="cg__axis">{{ t('analysis.charts.logAxis') }}</span></figcaption>
+            <Chart :option="rateOption" height="260px" export-name="cdf-rate" :label="t('analysis.charts.cdfRate')" />
+            <p v-if="rule(rate)" class="at-note"><bdi dir="ltr" lang="en">{{ rule(rate) }}</bdi></p>
+            <p v-for="n in counts(rate, 'rate')" :key="n.id" class="at-note">
+              <bdi dir="ltr" class="num">{{ n.label }}</bdi>: {{ t('analysis.charts.dropped', { n: n.n, of: n.of }) }}
+            </p>
+          </figure>
+        </div>
+        <template #notes><p>{{ t('analysis.notes.cdf') }}</p></template>
+      </AnSection>
+
+      <!-- per carrier -->
+      <AnSection id="an-per-carrier" :title="t('analysis.charts.perCarrier')">
+        <div class="cg__three">
+          <figure class="cg__fig">
+            <figcaption class="cg__cap">{{ t('analysis.charts.coverage') }}</figcaption>
+            <Chart :option="coverageOption" height="230px" export-name="coverage-per-carrier" :label="t('analysis.charts.coverage')" />
+          </figure>
+          <figure class="cg__fig">
+            <figcaption class="cg__cap">{{ t('analysis.charts.rxMedian') }}</figcaption>
+            <Chart :option="rxOption" height="230px" export-name="rx-median-per-carrier" :label="t('analysis.charts.rxMedian')" />
+          </figure>
+          <figure class="cg__fig">
+            <figcaption class="cg__cap">{{ t('analysis.charts.sinrMedian') }}</figcaption>
+            <Chart :option="sinrDotOption" height="230px" export-name="sinr-median-per-carrier" :label="t('analysis.charts.sinrMedian')" />
+          </figure>
+        </div>
+        <template #notes><p>{{ t('analysis.charts.dotNote') }}</p></template>
+      </AnSection>
 
       <RunNetworkSection :run-id="runId" :colors="colors" />
 
       <!-- by generation -->
-      <section aria-labelledby="an-gens">
-        <h2 id="an-gens" class="an-sect">{{ t('analysis.generations.title') }}</h2>
-        <p v-if="!generations.length" class="tw:px-4 tw:pb-4 tw:text-xs tw:text-ink-3">{{ t('analysis.generations.none') }}</p>
-        <div v-else class="tw:overflow-x-auto tw:pb-3">
-          <table class="an-table">
+      <AnSection id="an-gens" :title="t('analysis.generations.title')">
+        <StateBlock v-if="!generations.length" kind="empty" :title="t('analysis.generations.noneTitle')" :text="t('analysis.generations.none')" compact plain />
+        <div v-else class="cg__scroll">
+          <table class="at-table at-table--compact">
+            <caption class="tw:sr-only">{{ t('analysis.generations.title') }}</caption>
             <thead>
               <tr>
-                <th>{{ t('analysis.generations.generation') }}</th>
-                <th class="an-num">{{ t('analysis.bands.coverage') }}</th>
-                <th class="an-num">{{ t('analysis.bands.sinrMedian') }}</th>
-                <th class="an-num">{{ t('analysis.bands.sinrP5') }}</th>
-                <th class="an-num">{{ t('analysis.bands.rateMedian') }}</th>
-                <th class="an-num">{{ t('analysis.bands.rateP5') }}</th>
-                <th>{{ t('analysis.generations.servedShare') }}</th>
+                <th scope="col">{{ t('analysis.generations.generation') }}</th>
+                <th scope="col" class="num">{{ t('analysis.bands.coverage') }} <span class="cg__unit">%</span></th>
+                <th scope="col" class="num">{{ t('analysis.bands.sinrMedian') }} <span class="cg__unit">dB</span></th>
+                <th scope="col" class="num">{{ t('analysis.bands.sinrP5') }} <span class="cg__unit">dB</span></th>
+                <th scope="col" class="num">{{ t('analysis.bands.rateMedian') }} <span class="cg__unit">Mbit/s</span></th>
+                <th scope="col" class="num">{{ t('analysis.bands.rateP5') }} <span class="cg__unit">Mbit/s</span></th>
+                <th scope="col">{{ t('analysis.generations.servedShare') }}</th>
               </tr>
             </thead>
             <tbody>
               <tr v-for="g in generations" :key="g.generation">
-                <td class="tw:font-medium"><bdi dir="ltr">{{ g.generation.toUpperCase() }}</bdi></td>
-                <td class="an-num"><Qty :value="pct(g.coverage_fraction)" unit="%" /></td>
-                <td class="an-num"><Qty :value="db(g.sinr_db_median)" unit="dB" /></td>
-                <td class="an-num"><Qty :value="db(g.sinr_db_p5)" unit="dB" /></td>
-                <td class="an-num"><Qty :value="mbps(g.rate_median_bps)" unit="Mbit/s" /></td>
-                <td class="an-num"><Qty :value="mbps(g.rate_p5_bps)" unit="Mbit/s" /></td>
+                <th scope="row" class="cg__rowhead"><bdi dir="ltr">{{ g.generation.toUpperCase() }}</bdi></th>
+                <td class="num cg__strong">{{ pct(g.coverage_fraction) ?? '—' }}</td>
+                <td class="num"><bdi dir="ltr">{{ minus(db(g.sinr_db_median)) }}</bdi></td>
+                <td class="num"><bdi dir="ltr">{{ minus(db(g.sinr_db_p5)) }}</bdi></td>
+                <td class="num">{{ mbps(g.rate_median_bps) ?? '—' }}</td>
+                <td class="num">{{ mbps(g.rate_p5_bps) ?? '—' }}</td>
                 <td>
-                  <span v-for="(share, cid) in g.served_share_per_carrier ?? {}" :key="cid" class="tw:me-3 tw:inline-flex tw:gap-1">
-                    <bdi dir="ltr" class="mono tw:text-2xs tw:text-ink-2">{{ cid }}</bdi><Qty :value="pct(share)" unit="%" />
+                  <span v-for="(share, cid) in g.served_share_per_carrier ?? {}" :key="cid" class="cg__share">
+                    <bdi dir="ltr">{{ cid }} <span class="num">{{ pct(share) }} %</span></bdi>
                   </span>
                 </td>
               </tr>
             </tbody>
           </table>
-          <p class="tw:px-4 tw:pt-2 tw:text-2xs tw:text-ink-3">{{ t('analysis.generations.note') }}</p>
         </div>
-      </section>
+        <template v-if="generations.length" #notes><p>{{ t('analysis.generations.note') }}</p></template>
+      </AnSection>
     </template>
   </div>
 </template>
 
 <style scoped>
-.fig {
-  min-inline-size: 0;
+.cg {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  font-size: 0.8125rem;
 }
-.fig + .fig {
-  border-inline-start: 1px solid rgb(var(--v-theme-border));
+.cg__lead {
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px 16px;
+  border-radius: 10px;
+  background: rgb(var(--v-theme-surface-variant));
+}
+.cg__carrier {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+.cg__cname {
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+.cg__cq {
+  color: rgb(var(--v-theme-ink-2));
+  font-variant-numeric: tabular-nums;
+}
+.cg__status {
+  font-size: 0.75rem;
+  color: rgb(var(--v-theme-ink-3));
+}
+.cg__figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
+  gap: 14px 20px;
+}
+.cg__sw {
+  flex: none;
+  inline-size: 10px;
+  block-size: 10px;
+  border-radius: 50%;
+  background: var(--sw);
+}
+.cg__sw--custom {
+  background: transparent;
+  box-shadow: inset 0 0 0 2px var(--sw);
+}
+.cg__scroll {
+  overflow-x: auto;
+}
+.cg__table th {
+  white-space: normal;
+  min-inline-size: 64px;
+  vertical-align: bottom;
+}
+.cg__table td {
+  white-space: nowrap;
+}
+.cg__unit {
+  font-weight: 500;
+  white-space: nowrap;
+}
+.cg__cell-carrier {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.cg__label {
+  overflow: hidden;
+  max-inline-size: 13rem;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: rgb(var(--v-theme-ink-3));
+}
+.cg__strong {
+  font-weight: 600;
+}
+.cg__quiet {
+  color: rgb(var(--v-theme-ink-3));
+}
+.cg__approx {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.cg__note-approx {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.cg__pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  gap: 16px 24px;
+}
+.cg__three {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 16px 24px;
+}
+.cg__fig {
+  display: grid;
+  gap: 4px;
+  min-inline-size: 0;
+  margin: 0;
+}
+.cg__cap {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: rgb(var(--v-theme-ink));
+}
+.cg__axis {
+  font-weight: 400;
+  color: rgb(var(--v-theme-ink-3));
+}
+.cg__rowhead {
+  position: static;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: rgb(var(--v-theme-ink));
+  background: transparent;
+  border-block-end: 1px solid rgb(var(--v-theme-border));
+}
+.cg__share {
+  display: inline-block;
+  margin-inline-end: 12px;
+  white-space: nowrap;
+  color: rgb(var(--v-theme-ink-2));
 }
 </style>

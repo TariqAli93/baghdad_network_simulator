@@ -6,7 +6,8 @@
  * nearest free eligible roofs (site rule: never a monument, memorial or artwork). Nothing is traced or saved: "Add"
  * emits the new stations (bns.app.workspace.Station records) for the parent to add as ONE edit, so a single undo
  * removes them all. The candidate pool shows the Poisson-disk thinning of the eligible roofs against the 20-40 target.
- * A suggestion to edit, not an optimised or minimal set. Answers for an older design are ignored.
+ * A suggestion to edit, not an optimised or minimal set. Answers for an older design are ignored. It fills the width
+ * of the sheet it sits in.
  *
  *   <DistributePanel :config="design" :carrier="carrierId" @add="(stations) => …" @preview="(points) => …" />
  */
@@ -15,8 +16,12 @@ import { useI18n } from 'vue-i18n'
 
 import { candidatePool, distributeStations } from '@/api/generated/analysis/analysis'
 import type { CandidatePool, DistributionOut } from '@/api/generated/model'
+import EngField from '@/components/EngField.vue'
 import ExplainedAction from '@/components/ExplainedAction.vue'
+import KeyFigure from '@/components/KeyFigure.vue'
 import Qty from '@/components/Qty.vue'
+import Segmented from '@/components/Segmented.vue'
+import StateBlock from '@/components/StateBlock.vue'
 import { distributionSummary, stationsToAdd, type PreviewPoint } from '@/features/planning/distribute'
 import { designSignature } from '@/features/planning/reevaluate'
 import { errorMessage } from '@/lib/format'
@@ -129,73 +134,86 @@ const radius = computed(() => (result.value?.radius ?? {}) as Record<string, unk
 const spacingOk = computed(() => spacing.value === null || (Number.isFinite(spacing.value) && spacing.value >= 1 && spacing.value <= 2000))
 const f0 = (v: unknown) => (typeof v === 'number' ? v.toFixed(0) : null)
 const f1 = (v: unknown) => (typeof v === 'number' ? v.toFixed(1) : null)
+const modelOptions = [
+  { value: 'UMa' as const, label: 'UMa', ltr: true },
+  { value: 'UMi' as const, label: 'UMi', ltr: true },
+]
+const losOptions = [
+  { value: false, label: 'NLOS', ltr: true },
+  { value: true, label: 'LOS', ltr: true },
+]
+const addReason = computed(() => props.disabledReason || (props.disabled ? t('planning.auto.busy') : null) || (summary.value && !summary.value.added ? t('planning.distribute.noneToAdd') : null))
+const poolReason = computed(() => (!props.config ? t('planning.distribute.noDesign') : spacingOk.value ? null : t('planning.distribute.spacingRange')))
+function setSpacing(v: number | string): void {
+  if (typeof v === 'number') spacing.value = v
+}
 </script>
 
 <template>
-  <section class="tw:grid tw:gap-2 tw:text-xs" data-testid="distribute" :aria-label="t('planning.distribute.title')">
-    <header>
-      <h3 class="tw:font-semibold tw:text-ink">{{ t('planning.distribute.title') }}</h3>
+  <section class="dp" data-testid="distribute" :aria-label="t('planning.distribute.title')">
+    <header class="dp__head">
+      <h3 class="dp__title">{{ t('planning.distribute.title') }}</h3>
+      <span class="at-tag at-tag--warn">{{ t('planning.distribute.approxTag') }}</span>
     </header>
-    <p class="tw:text-2xs tw:text-ink-3">{{ t('planning.distribute.note') }}</p>
-    <p v-if="!config || !carrier" class="tw:text-ink-3">{{ t('planning.distribute.noDesign') }}</p>
+    <p class="at-note">{{ t('planning.distribute.note') }}</p>
+    <StateBlock v-if="!config || !carrier" kind="empty" :title="t('planning.distribute.noDesign')" compact />
     <template v-else>
-      <div class="tw:flex tw:flex-wrap tw:items-center tw:gap-2">
-        <span class="tw:text-ink-3">{{ t('planning.distribute.model') }}</span>
-        <div class="seg" role="radiogroup" :aria-label="t('planning.distribute.model')">
-          <button v-for="m in ['UMa', 'UMi'] as const" :key="m" type="button" role="radio" :aria-checked="model === m" class="seg__btn" :class="{ 'seg__btn--on': model === m }" :data-testid="`distribute-model-${m}`" @click="model = m">{{ m }}</button>
-        </div>
-        <div class="seg" role="radiogroup" aria-label="LOS">
-          <button v-for="v in [false, true]" :key="String(v)" type="button" role="radio" :aria-checked="los === v" class="seg__btn" :class="{ 'seg__btn--on': los === v }" :data-testid="`distribute-los-${v}`" @click="los = v">{{ v ? 'LOS' : 'NLOS' }}</button>
+      <div class="dp__choice">
+        <span class="dp__label">{{ t('planning.distribute.model') }}</span>
+        <div class="dp__segs">
+          <Segmented v-model="model" :options="modelOptions" :label="t('planning.distribute.model')" size="sm" testid="distribute-model" />
+          <Segmented v-model="los" :options="losOptions" :label="t('planning.distribute.los')" size="sm" testid="distribute-los" />
         </div>
       </div>
-      <p class="tw:text-2xs tw:text-ink-3">{{ t('planning.distribute.losNote') }}</p>
+      <p class="at-note">{{ t('planning.distribute.losNote') }}</p>
       <div>
-        <ExplainedAction :reason="disabledReason">
-          <v-btn size="small" color="primary" variant="flat" :loading="busy" :disabled="blocked" data-testid="distribute-run" @click="run">{{ t('planning.distribute.run') }}</v-btn>
+        <ExplainedAction v-slot="{ disabled: off }" :reason="disabledReason || (disabled ? t('planning.auto.busy') : null)">
+          <button type="button" class="at-btn at-btn--primary at-btn--sm" :disabled="off || blocked || busy" :aria-busy="busy" data-testid="distribute-run" @click="run">
+            <span v-if="busy" class="dp__spin at-spin" aria-hidden="true" />{{ t('planning.distribute.run') }}
+          </button>
         </ExplainedAction>
       </div>
-      <p v-if="error" class="tw:text-bad" role="alert" data-testid="distribute-error">{{ t('planning.distribute.failed', { message: error }) }}</p>
+      <p v-if="error" class="at-callout at-callout--bad" role="alert" data-testid="distribute-error">{{ t('planning.distribute.failed', { message: error }) }}</p>
 
-      <div v-if="result && summary" class="tw:grid tw:gap-1 tw:border-t tw:border-line tw:pt-2" data-testid="distribute-result">
-        <dl class="tw:grid tw:grid-cols-[auto_1fr] tw:gap-x-3 tw:gap-y-0.5">
-          <dt class="tw:text-ink-3">{{ t('planning.distribute.radius') }}</dt><dd><Qty :value="f0(summary.radiusM)" unit="m" /> <bdi dir="ltr" class="tw:text-ink-3">({{ radius.model }} {{ radius.los ? 'LOS' : 'NLOS' }})</bdi></dd>
-          <dt class="tw:text-ink-3">{{ t('planning.distribute.spacing') }}</dt><dd><Qty :value="f0(summary.spacingM)" unit="m" /></dd>
-          <dt class="tw:text-ink-3">{{ t('planning.distribute.budget') }}</dt><dd><Qty :value="f1(radius.max_path_loss_db)" unit="dB" /></dd>
-          <dt class="tw:text-ink-3">{{ t('planning.distribute.hbs') }}</dt><dd><Qty :value="f0(radius.h_bs_m)" unit="m" /></dd>
+      <div v-if="result && summary" class="dp__result" data-testid="distribute-result" aria-live="polite">
+        <div class="dp__figures">
+          <KeyFigure :label="t('planning.distribute.addedShort')" :value="summary.added" size="md" />
+          <KeyFigure :label="t('planning.distribute.radius')" :value="f0(summary.radiusM)" unit="m" size="md" :note="`${radius.model} ${radius.los ? 'LOS' : 'NLOS'}`" />
+        </div>
+        <dl class="at-rows dp__rows">
+          <div><dt>{{ t('planning.distribute.spacing') }}</dt><dd><Qty :value="f0(summary.spacingM)" unit="m" /></dd></div>
+          <div><dt>{{ t('planning.distribute.budget') }}</dt><dd><Qty :value="f1(radius.max_path_loss_db)" unit="dB" /></dd></div>
+          <div><dt>{{ t('planning.distribute.hbs') }}</dt><dd><Qty :value="f0(radius.h_bs_m)" unit="m" /></dd></div>
         </dl>
-        <p v-if="summary.limited" class="tw:text-2xs tw:text-warn">{{ t('planning.distribute.limited', { reason: summary.limited }) }}</p>
-        <p data-testid="distribute-added">{{ t('planning.distribute.added', { n: summary.added }) }}</p>
-        <p v-if="summary.unplacedInside" class="tw:text-2xs tw:text-warn">{{ t('planning.distribute.unplacedInside', { n: summary.unplacedInside }) }}</p>
-        <p v-if="summary.unplacedOutside" class="tw:text-2xs tw:text-ink-3">{{ t('planning.distribute.unplacedOutside', { n: summary.unplacedOutside }) }}</p>
-        <div class="tw:flex tw:flex-wrap tw:items-center tw:gap-2">
-          <v-btn size="small" variant="outlined" :disabled="blocked || !summary.added" data-testid="distribute-add" @click="add">{{ t('planning.distribute.add', { n: summary.added }) }}</v-btn>
-          <span class="tw:text-2xs tw:text-ink-3">{{ t('planning.distribute.addNote') }}</span>
+        <p v-if="summary.limited" class="at-note at-note--warn">{{ t('planning.distribute.limited', { reason: summary.limited }) }}</p>
+        <p class="dp__added" data-testid="distribute-added">{{ t('planning.distribute.added', { n: summary.added }) }}</p>
+        <p v-if="summary.unplacedInside" class="at-note at-note--warn">{{ t('planning.distribute.unplacedInside', { n: summary.unplacedInside }) }}</p>
+        <p v-if="summary.unplacedOutside" class="at-note">{{ t('planning.distribute.unplacedOutside', { n: summary.unplacedOutside }) }}</p>
+        <div class="dp__row">
+          <ExplainedAction v-slot="{ disabled: off }" :reason="addReason">
+            <button type="button" class="at-btn at-btn--secondary at-btn--sm" :disabled="off" data-testid="distribute-add" @click="add">{{ t('planning.distribute.add', { n: summary.added }) }}</button>
+          </ExplainedAction>
+          <span class="at-note">{{ t('planning.distribute.addNote') }}</span>
         </div>
       </div>
 
-      <div class="tw:grid tw:gap-1.5 tw:border-t tw:border-line tw:pt-2">
-        <h4 class="tw:font-semibold tw:text-ink-2">{{ t('planning.distribute.pool') }}</h4>
-        <div class="tw:flex tw:flex-wrap tw:items-end tw:gap-2">
-          <v-text-field
-            v-model.number="spacing"
-            type="number"
-            density="compact"
-            hide-details="auto"
-            :label="t('planning.distribute.spacingInput')"
-            :error-messages="spacingOk ? [] : [t('planning.genetic.range')]"
-            class="tw:max-w-[9rem]"
-            dir="ltr"
-            data-testid="distribute-spacing"
-          />
-          <v-btn size="small" variant="outlined" :loading="poolBusy" :disabled="!spacingOk" data-testid="distribute-pool" @click="count">{{ t('planning.distribute.poolRun') }}</v-btn>
+      <div class="dp__pool">
+        <h4 class="dp__sub">{{ t('planning.distribute.pool') }}</h4>
+        <div class="dp__row dp__row--end">
+          <EngField :model-value="spacing" :label="t('planning.distribute.spacingInput')" unit="m" :step="5" :error="spacingOk ? null : t('planning.distribute.spacingRange')" testid="distribute-spacing" class="dp__spacing" @update:model-value="setSpacing" />
+          <ExplainedAction v-slot="{ disabled: off }" :reason="poolReason">
+            <button type="button" class="at-btn at-btn--secondary at-btn--sm" :disabled="off || poolBusy" :aria-busy="poolBusy" data-testid="distribute-pool" @click="count">
+              <span v-if="poolBusy" class="dp__spin dp__spin--ink at-spin" aria-hidden="true" />{{ t('planning.distribute.poolRun') }}
+            </button>
+          </ExplainedAction>
         </div>
-        <p v-if="poolError" class="tw:text-bad" role="alert">{{ t('planning.distribute.failed', { message: poolError }) }}</p>
+        <p v-if="poolError" class="at-callout at-callout--bad" role="alert">{{ t('planning.distribute.failed', { message: poolError }) }}</p>
         <template v-if="pool">
-          <p data-testid="distribute-pool-count" :data-in-range="pool.in_range">{{ t('planning.distribute.poolCount', { count: pool.count, eligible: pool.eligible }) }}</p>
-          <p :class="pool.in_range ? 'tw:text-ok' : 'tw:text-warn'">
+          <p class="dp__added" data-testid="distribute-pool-count" :data-in-range="pool.in_range">{{ t('planning.distribute.poolCount', { count: pool.count, eligible: pool.eligible }) }}</p>
+          <p class="dp__range" :class="pool.in_range ? 'dp__ok' : 'dp__warn'">
             {{ t(pool.in_range ? 'planning.distribute.inRange' : 'planning.distribute.outRange', { min: pool.target_range[0], max: pool.target_range[1] }) }}
           </p>
-          <p class="tw:text-2xs tw:text-ink-3">{{ t('planning.distribute.ruleSpacing', { m: pool.rule_spacing_m }) }}</p>
+          <p class="at-note">{{ t('planning.distribute.ruleSpacing', { m: pool.rule_spacing_m }) }}</p>
         </template>
       </div>
     </template>
@@ -203,18 +221,98 @@ const f1 = (v: unknown) => (typeof v === 'number' ? v.toFixed(1) : null)
 </template>
 
 <style scoped>
-.seg {
-  display: inline-flex;
-  border: 1px solid rgb(var(--v-theme-border));
-  border-radius: 4px;
-  overflow: hidden;
+.dp {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  min-inline-size: 0;
+  font-size: 0.8125rem;
 }
-.seg__btn {
-  padding: 2px 8px;
+.dp__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.dp__title {
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.dp__choice {
+  display: grid;
+  gap: 4px;
+}
+.dp__label {
+  font-size: 0.75rem;
+  font-weight: 500;
   color: rgb(var(--v-theme-ink-2));
 }
-.seg__btn--on {
-  color: rgb(var(--v-theme-on-primary));
-  background: rgb(var(--v-theme-primary));
+.dp__segs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.dp__spin {
+  inline-size: 12px;
+  block-size: 12px;
+  border-radius: 50%;
+  border: 2px solid rgba(var(--v-theme-on-primary), 0.35);
+  border-block-start-color: rgb(var(--v-theme-on-primary));
+}
+.dp__spin--ink {
+  border-color: rgba(var(--v-theme-ink-3), 0.35);
+  border-block-start-color: rgb(var(--v-theme-ink));
+}
+.dp__result {
+  display: grid;
+  gap: 8px;
+  padding-block-start: 10px;
+  border-block-start: 1px solid rgb(var(--v-theme-border));
+}
+.dp__figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 10px 16px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgb(var(--v-theme-surface-variant));
+}
+.dp__rows > div {
+  grid-template-columns: minmax(110px, 50%) minmax(0, 1fr);
+}
+.dp__added {
+  font-weight: 600;
+}
+.dp__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.dp__row--end {
+  align-items: flex-end;
+}
+.dp__spacing {
+  inline-size: 10rem;
+}
+.dp__pool {
+  display: grid;
+  gap: 8px;
+  padding-block-start: 10px;
+  border-block-start: 1px solid rgb(var(--v-theme-border));
+}
+.dp__sub {
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.dp__range {
+  font-size: 0.75rem;
+}
+.dp__ok {
+  color: rgb(var(--v-theme-success));
+}
+.dp__warn {
+  color: rgb(var(--v-theme-warning));
 }
 </style>

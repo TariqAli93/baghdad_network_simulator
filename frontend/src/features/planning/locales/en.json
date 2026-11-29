@@ -1,6 +1,6 @@
 {
-  "plans": "Site-plan runs",
-  "noPlans": "No site-plan run for this project. Site plans are recorded by scripts/plan_sites.py (the SINR greedy over rooftop candidates); in the Simulation Studio, automatic planning applies the same greedy to an experiment's stations from cached traces.",
+  "plans": "Site plans",
+  "noPlans": "Site plans are recorded by scripts/plan_sites.py (the SINR greedy over rooftop candidates). To plan an experiment's design, use automatic planning or the approximate placement in the Simulation Studio.",
   "otherAreas": "Plans in other projects: {n}",
   "noPlanSelected": "Choose a plan run.",
   "candidates": "Candidate roofs: {n}",
@@ -36,7 +36,9 @@
   "view": {
     "2d": "2D map",
     "3d": "3D buildings",
-    "toggle": "Switch 2D / 3D"
+    "toggle": "Switch 2D / 3D",
+    "2dShort": "2D",
+    "3dShort": "3D"
   },
   "legend": {
     "candidate": "Candidate roof",
@@ -66,13 +68,21 @@
   },
   "switchProject": "Show this project",
   "drawer": {
-    "label": "Planning results",
+    "label": "Planning tools",
     "curve": "Greedy curve and steps",
     "history": "Selection history",
     "frequency": "Sites vs frequency",
     "reevaluate": "Re-evaluate from the cache",
     "genetic": "Genetic algorithm",
-    "profile": "Line-of-sight profile"
+    "profile": "Line-of-sight profile",
+    "short": {
+      "curve": "Curve",
+      "history": "History",
+      "frequency": "Frequency",
+      "reevaluate": "Re-evaluate",
+      "genetic": "Genetic",
+      "profile": "Profile"
+    }
   },
   "rule": {
     "title": "Candidate rule",
@@ -90,7 +100,11 @@
   "history": {
     "title": "Every candidate evaluated at every step",
     "evaluated": "Coverage with each candidate (chosen one framed)",
-    "note": "As recorded in selection_history.csv: the coverage the whole network would have with each candidate added; red values lowered coverage."
+    "note": "As recorded in selection_history.csv: the coverage the whole network would have with each candidate added; red values lowered coverage.",
+    "loading": "Loading the selection history…",
+    "failed": "The selection history could not be loaded",
+    "downloadFailed": "selection_history.csv could not be downloaded",
+    "chosen": "(chosen)"
   },
   "freq": {
     "title": "Sites selected vs frequency",
@@ -98,7 +112,9 @@
     "case": "threshold {threshold} dB, load {load}",
     "sensitivity": "sensitivity case",
     "plan": "Plan",
-    "note": "Greedy over each plan's saved candidates (a heuristic, never a minimum site count). “no candidate raises coverage” is a local stall, not proof that the target is unreachable."
+    "note": "Greedy over each plan's saved candidates (a heuristic, never a minimum site count). “no candidate raises coverage” is a local stall, not proof that the target is unreachable.",
+    "loading": "Loading the saved plans…",
+    "failed": "Sites vs frequency could not be loaded"
   },
   "reeval": {
     "title": "Re-evaluation settings",
@@ -129,7 +145,13 @@
     "source": "Run to re-evaluate",
     "sourcePlan": "The plan shown",
     "todaysValues": "Computed with today's radio values (configs/), which differ from the run's record; the result is classified accordingly:",
-    "sitesN": "{n} sites"
+    "sitesN": "{n} sites",
+    "rangeOf": "Between {min} and {max}",
+    "needSite": "Choose at least one transmitting site.",
+    "outOfRange": "A value is outside the core's range: correct the field marked in red.",
+    "loading": "Reading the recorded values…",
+    "refusedTitle": "This run cannot be re-evaluated from the cache",
+    "noneTitle": "No re-evaluation yet"
   },
   "auto": {
     "title": "Automatic planning",
@@ -154,7 +176,14 @@
     "withEach": "Coverage with each station",
     "keep": "Keep plan",
     "keepNote": "switches on exactly these stations in the design",
-    "label": "evaluated from the cache (not a saved run)"
+    "label": "evaluated from the cache (not a saved run)",
+    "busy": "Wait until the current operation has finished.",
+    "targetFirst": "Enter a coverage target inside the range first.",
+    "nothingSelected": "The plan selected no station: nothing to keep.",
+    "noDesignText": "Open an experiment and choose the carrier to plan in the toolbar.",
+    "checking": "Checking which traces are cached…",
+    "missingTitle": "Traces missing from the cache",
+    "sites": "Stations selected"
   },
   "layers": {
     "covered": "Covered (final)",
@@ -162,7 +191,9 @@
     "uncoveredYes": "uncovered outdoor cell",
     "uncoveredNo": "covered",
     "sinr_db": "SINR (final)",
-    "serving_site": "Serving site"
+    "serving_site": "Serving site",
+    "coveredYes": "covered",
+    "coveredNo": "not covered"
   },
   "genetic": {
     "title": "Genetic algorithm seeded with the greedy",
@@ -198,7 +229,12 @@
     "noPlan": "Choose a plan run and a band.",
     "overrides": "Values other than the recorded ones make this a sensitivity case.",
     "failed": "The comparison failed: {message}",
-    "candidates": "Candidates: {n}"
+    "candidates": "Candidates: {n}",
+    "rangeOf": "Between {min} and {max}",
+    "rangeAbove": "Greater than {min} and at most {max}",
+    "outOfRange": "A setting is outside its range: correct the field marked in red.",
+    "targetRange": "Greater than 0 and at most 1",
+    "noResult": "Compare with the greedy to see the convergence."
   },
   "distribute": {
     "title": "Distribute stations",
@@ -224,7 +260,12 @@
     "poolCount": "{count} candidates of {eligible} eligible roofs",
     "inRange": "Within the target range of {min} to {max} candidates.",
     "outRange": "Outside the target range of {min} to {max} candidates: adjust the spacing.",
-    "ruleSpacing": "Site-rule spacing: {m} m"
+    "ruleSpacing": "Site-rule spacing: {m} m",
+    "approxTag": "not ray-traced",
+    "los": "Line of sight",
+    "addedShort": "New stations",
+    "noneToAdd": "No grid point found a free eligible roof: nothing to add.",
+    "spacingRange": "Between 1 and 2,000 m"
   },
   "profile": {
     "title": "Line-of-sight profile",
@@ -265,6 +306,34 @@
     "failed": "The profile failed: {message}",
     "assumptions": "Assumptions",
     "ownRoof": "own roof",
-    "ownRoofShadow": "The station's own roof blocks this path: the own-roof shadow near a site with a short mast."
-  }
+    "ownRoofShadow": "The station's own roof blocks this path: the own-roof shadow near a site with a short mast.",
+    "pointHow": "Click the map, or press I to use the map centre.",
+    "failedTitle": "The profile could not be computed",
+    "loading": "Computing the profile…",
+    "keyboard": "Choose a site in the list or the steps; click the map or press I for the point at the map centre."
+  },
+  "plansN": "{n} recorded",
+  "sitesN": "sites: {n}",
+  "recorded": "Recorded plans of this project",
+  "bandResult": "Chosen band",
+  "sitesSelected": "Sites selected",
+  "notMinimum": "greedy, not a minimum",
+  "targetOf": "target {target} %",
+  "bandsCaption": "Sites, final coverage, coverage target and site density of every band of the plan; choose a row to show its band",
+  "candidatesShort": "Candidates",
+  "gridLoading": "Loading the planning grid…",
+  "state": {
+    "loading": "Loading the recorded plans…",
+    "failed": "The recorded plans could not be loaded",
+    "noPlans": "No recorded site plan for this project"
+  },
+  "cell": {
+    "title": "Inspected cell",
+    "outside": "outside the receiver grid",
+    "noLayer": "choose a planning grid to read the cell",
+    "indoor": "indoor or excluded (no value)",
+    "noPath": "no propagation path",
+    "notServed": "not served by any site"
+  },
+  "densityLabel": "Site density"
 }

@@ -1,37 +1,43 @@
 <script setup lang="ts">
 /**
- * Comparison › two runs A/B. First what differs (the core's comparability check, the recorded configuration and the
- * grid metadata), then the two recorded grids side by side on one colour scale, and the difference layer B − A
- * computed by the core (bns.app.results.difference_map: outdoor cells with a value in both, symmetric colour limit at
- * the 99th percentile of |B − A|). The backend refuses the difference when the receiver grids differ (P4, A10).
+ * Comparison › two runs A/B, in Atlas: on the limestone ground, a sheet of comparison facts at the reading start —
+ * what is compared (runs, carriers, layer), whether the grids describe the same cells, the recorded configuration and
+ * the core's comparability check, the recorded network summaries, the difference statistic and the inspected cell —
+ * beside a plate of three synchronised maps: the two recorded grids on one colour scale and the difference layer
+ * B − A computed by the core (bns.app.results.difference_map: outdoor cells with a value in both, symmetric colour
+ * limit at the 99th percentile of |B − A|). The backend refuses the difference when the receiver grids differ (P4,
+ * A10); the side-by-side maps stay. A click on any map inspects the same cell on all three.
  */
+import { Columns2 } from '@lucide/vue'
 import type { Map as MlMap } from 'maplibre-gl'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { useCompareRuns } from '@/api/generated/analysis/analysis'
 import { useGetPresentation } from '@/api/generated/catalog/catalog'
-import type { GridMeta, NetworkSummary, RunCarrier, RunDetail } from '@/api/generated/model'
+import type { GridMeta, NetworkSummary, RunCarrier, RunDetail, RunListItem } from '@/api/generated/model'
 import { useGetRun } from '@/api/generated/runs/runs'
 import { useListBuildings, useListStudyAreas } from '@/api/generated/study-areas/study-areas'
 import { ApiError } from '@/api/http'
 import ClassificationBadge from '@/components/ClassificationBadge.vue'
-import Qty from '@/components/Qty.vue'
+import Sheet from '@/components/Sheet.vue'
+import { useSheetState } from '@/components/sheets'
+import StateBlock from '@/components/StateBlock.vue'
 import ToolbarSelect from '@/components/ToolbarSelect.vue'
-import WorkspaceLayout from '@/components/WorkspaceLayout.vue'
 import AbMapPane from '@/features/analysis/AbMapPane.vue'
 import AnalysisLegend from '@/features/analysis/AnalysisLegend.vue'
+import AnSection from '@/features/analysis/AnSection.vue'
+import { readCell, type CellReading } from '@/features/analysis/cell'
 import { gridIssues, sharedRange, type GridField } from '@/features/analysis/compare'
 import { useDifference } from '@/features/analysis/data'
 import { configRows } from '@/features/analysis/runs'
 import { useAnalysisStore } from '@/features/analysis/store'
 import type { FeatureCollection } from '@/features/map/StudioMap.vue'
 import { scaleFor, useRasterImage, type Scale } from '@/features/map/raster'
-import { useGrid } from '@/features/studio/data'
-import { ghz, mhz, stamp } from '@/lib/format'
-import '@/features/analysis/sheet.css'
+import { cellAt, useGrid } from '@/features/studio/data'
+import { errorMessage, ghz, mhz, stamp } from '@/lib/format'
 
-const props = defineProps<{ runA: string; runB: string }>()
+const props = withDefaults(defineProps<{ runA: string; runB: string; runs?: RunListItem[] }>(), { runs: () => [] })
 const { t } = useI18n()
 const store = useAnalysisStore()
 const FOREVER = { staleTime: Infinity, gcTime: 30 * 60_000 }
@@ -41,7 +47,8 @@ const b = useGetRun(computed(() => props.runB), { query: { enabled: computed(() 
 const presentation = useGetPresentation({ query: FOREVER })
 const areas = useListStudyAreas({ query: { staleTime: 5 * 60_000 } })
 
-// ------------------------------------------------------------------ carriers and layer
+// ------------------------------------------------------------------ runs, carriers and layer
+const runOptions = computed(() => props.runs.map((r) => ({ value: r.run_id, title: `${stamp(r.created_utc)} · ${r.profile ?? '—'}`, subtitle: [r.variant ?? '—', t('analysis.carriersN', { n: r.carriers.length }), t('analysis.stationsN', { n: r.stations })].join(' · '), ltr: true })))
 const carriersA = computed(() => (a.data.value?.carriers ?? []).filter((c) => c.network))
 const carriersB = computed(() => (b.data.value?.carriers ?? []).filter((c) => c.network))
 const carrierA = computed(() => carriersA.value.find((c) => c.id === store.carrierA) ?? null)
@@ -137,6 +144,29 @@ const rasterA = computed(() => image(imgA.url.value, metaA.value))
 const rasterB = computed(() => image(imgB.url.value, metaB.value))
 const rasterD = computed(() => image(imgD.url.value, difference.data.value?.meta ?? null))
 
+// ------------------------------------------------------------------ per-cell inspection (the same point on every map)
+const point = ref<{ lon: number; lat: number } | null>(null)
+watch([() => props.runA, () => props.runB, layerName], () => (point.value = null))
+function readAt(grid: { meta: GridMeta; values: Float32Array } | undefined | null, scale: Scale | null): { reading: CellReading; outline: [number, number][] } | null {
+  const p = point.value
+  if (!p || !grid || !scale) return null
+  const c = cellAt(grid.meta, p.lon, p.lat)
+  return c ? { reading: readCell(grid.values[c.index], scale), outline: c.outline } : { reading: { kind: 'outside' }, outline: [] }
+}
+const cellA = computed(() => readAt(gridA.data.value, shared.value))
+const cellB = computed(() => readAt(gridB.data.value, shared.value))
+const cellD = computed(() => readAt(difference.data.value, diffScale.value))
+const outlineA = computed(() => (cellA.value?.outline.length ? cellA.value.outline : null))
+const outlineB = computed(() => (cellB.value?.outline.length ? cellB.value.outline : null))
+const outlineD = computed(() => (cellD.value?.outline.length ? cellD.value.outline : null))
+function cellText(r: CellReading | undefined, signed = false): string {
+  if (!r) return '—'
+  if (r.kind === 'value') return `${signed && !r.text.startsWith('−') && r.text !== '0.0' ? '+' : ''}${r.text} ${r.unit}`.trim()
+  if (r.kind === 'category') return r.label
+  if (r.kind === 'binary') return r.on ? t('common.yes') : t('common.no')
+  return t(`analysis.ab.cell.${r.kind}`)
+}
+
 // ------------------------------------------------------------------ map context (footprints, study area)
 function useFootprints(run: () => RunDetail | undefined) {
   const area = computed(() => run()?.area.name ?? '')
@@ -201,13 +231,14 @@ const METRICS: Metric[] = [
   { key: 'rateP5', unit: 'Mbit/s', deltaUnit: 'Mbit/s', scale: 1e-6, digits: 1, get: (n) => n.rate_p5_bps },
   { key: 'rate3gppP5', unit: 'Mbit/s', deltaUnit: 'Mbit/s', scale: 1e-6, digits: 1, get: (n) => n.rate_3gpp_p5_bps },
 ]
+const fmt = (v: number | null | undefined, m: Metric) => (v == null ? '—' : (v * m.scale).toFixed(m.digits).replace('-', '−'))
 const summary = computed(() =>
   METRICS.map((m) => {
     const va = carrierA.value?.network ? m.get(carrierA.value.network) : null
     const vb = carrierB.value?.network ? m.get(carrierB.value.network) : null
-    const fmt = (v: number | null | undefined) => (v == null ? null : (v * m.scale).toFixed(m.digits))
     const delta = va != null && vb != null ? (vb - va) * m.scale : null
-    return { ...m, a: fmt(va), b: fmt(vb), delta }
+    const deltaText = delta == null ? '—' : `${delta > 0 ? '+' : delta < 0 ? '−' : ''}${Math.abs(delta).toFixed(m.digits)}`
+    return { ...m, a: fmt(va, m), b: fmt(vb, m), delta, deltaText }
   }),
 )
 const criterionDiffers = computed(() => {
@@ -221,240 +252,458 @@ const carrierText = (c: RunCarrier | null) => (c ? `${ghz(c.frequency_hz)} GHz �
 const sameGrid = computed(() => props.runA === props.runB && carrierA.value?.id === carrierB.value?.id)
 const loadError = computed(() => {
   const e = a.error.value ?? b.error.value
-  return e ? (e instanceof Error ? e.message : String(e)) : null
+  return e ? errorMessage(e, t('common.offline')) : null
 })
+
+// the facts sheet: resizable, folds into a pill so the maps take the whole plate
+const facts = useSheetState('analysis.ab', { size: 352, collapsed: false })
+const factsMeta = computed(() => (compatible.value ? t('analysis.ab.meta.same') : refusal.value ? t('analysis.ab.meta.refused') : layerTitle.value))
 </script>
 
 <template>
-  <div class="tw:h-full">
-    <p v-if="!runA || !runB" class="tw:p-6 tw:text-xs tw:text-ink-3">{{ t('analysis.ab.pickTwo') }}</p>
-    <div v-else-if="loadError" class="tw:flex tw:items-center tw:gap-3 tw:p-6 tw:text-xs" role="alert">
-      <span class="tw:text-bad">{{ t('analysis.loadFailed', { message: loadError }) }}</span>
-      <v-btn size="small" variant="outlined" @click="(a.refetch(), b.refetch())">{{ t('common.retry') }}</v-btn>
-    </div>
-    <WorkspaceLayout v-else screen="analysis-ab" :end="false" :bottom="false">
-      <!-- comparison sheet: what is compared, and whether it can be -->
-      <template #start>
-        <div class="tw:h-full tw:overflow-auto tw:text-xs">
-          <section class="tw:grid tw:gap-2 tw:border-b tw:border-line tw:p-3" :aria-label="t('analysis.ab.selection')">
-            <div class="tw:flex tw:items-center tw:gap-2">
-              <span class="letter" aria-hidden="true">A</span>
-              <ToolbarSelect :model-value="store.carrierA ?? ''" :options="carrierOptions(carriersA)" :label="t('analysis.ab.carrierA')" compact max-width="100%" @update:model-value="pickA" />
+  <div class="ab" data-testid="analysis-ab">
+    <div class="ab__facts" :class="{ 'ab__facts--folded': facts.collapsed }" :style="facts.collapsed ? undefined : { inlineSize: `${facts.size}px` }">
+      <Sheet
+        :title="t('analysis.ab.title')"
+        :icon="Columns2"
+        :meta="factsMeta"
+        :size="facts.size"
+        :collapsed="facts.collapsed"
+        resize="inline-end"
+        :min="300"
+        :max="520"
+        :class="{ ab__fill: !facts.collapsed }"
+        testid="ab-facts"
+        @update:size="(v) => (facts.size = v)"
+        @update:collapsed="(v) => (facts.collapsed = v)"
+      >
+        <template #meta><span /></template>
+        <!-- what is compared -->
+        <AnSection id="ab-selection" :title="t('analysis.ab.selection')" dense>
+          <div class="ab__pick">
+            <span class="ab__letter" aria-hidden="true">A</span>
+            <div class="ab__pick-fields">
+              <ToolbarSelect :model-value="store.runA ?? ''" :options="runOptions" :label="t('analysis.ab.runA')" max-width="100%" mono @update:model-value="(v) => (store.runA = v || null)" />
+              <ToolbarSelect :model-value="store.carrierA ?? ''" :options="carrierOptions(carriersA)" :label="t('analysis.ab.carrierA')" max-width="100%" @update:model-value="pickA" />
             </div>
-            <div class="tw:flex tw:items-center tw:gap-2">
-              <span class="letter" aria-hidden="true">B</span>
-              <ToolbarSelect v-model="store.carrierB" :options="carrierOptions(carriersB)" :label="t('analysis.ab.carrierB')" compact max-width="100%" />
+          </div>
+          <div class="ab__pick">
+            <span class="ab__letter" aria-hidden="true">B</span>
+            <div class="ab__pick-fields">
+              <ToolbarSelect :model-value="store.runB ?? ''" :options="runOptions" :label="t('analysis.ab.runB')" max-width="100%" mono @update:model-value="(v) => (store.runB = v || null)" />
+              <ToolbarSelect v-model="store.carrierB" :options="carrierOptions(carriersB)" :label="t('analysis.ab.carrierB')" max-width="100%" />
             </div>
-            <div class="tw:flex tw:items-center tw:gap-2">
-              <ToolbarSelect v-model="store.layer" :options="layers.map((l) => ({ value: l, title: t(`analysis.layers.${l}`) }))" :label="t('analysis.ab.layer')" :placeholder="t('analysis.ab.noLayer')" max-width="100%" />
-            </div>
-            <p v-if="sameGrid" class="tw:text-2xs tw:text-warn">{{ t('analysis.ab.sameRun') }}</p>
-          </section>
+          </div>
+          <ToolbarSelect v-model="store.layer" :options="layers.map((l) => ({ value: l, title: t(`analysis.layers.${l}`) }))" :label="t('analysis.ab.layer')" :placeholder="t('analysis.ab.noLayer')" max-width="100%" />
+          <p v-if="sameGrid" class="at-note at-note--warn">{{ t('analysis.ab.sameRun') }}</p>
+        </AnSection>
 
+        <StateBlock v-if="!runA || !runB" kind="empty" :title="t('analysis.ab.pickTwo')" compact class="ab__state" />
+        <StateBlock v-else-if="loadError" kind="error" :title="t('analysis.state.runFailed')" :text="loadError" compact class="ab__state">
+          <button type="button" class="at-btn at-btn--secondary at-btn--sm" @click="(a.refetch(), b.refetch())">{{ t('common.retry') }}</button>
+        </StateBlock>
+        <template v-else>
           <!-- grid compatibility -->
-          <section class="tw:border-b tw:border-line tw:pb-3" aria-labelledby="ab-grid">
-            <h2 id="ab-grid" class="an-sect">{{ t('analysis.ab.grid.title') }}</h2>
-            <p v-if="gridError" class="tw:px-3 tw:text-bad" role="alert">{{ t('analysis.loadFailed', { message: gridError }) }}</p>
-            <p v-else-if="!issues" class="tw:px-3 tw:text-ink-3" role="status">{{ layerName ? t('analysis.ab.grid.waiting') : t('analysis.ab.noLayer') }}</p>
+          <AnSection id="ab-grid" :title="t('analysis.ab.grid.title')" dense>
+            <p v-if="gridError" class="at-callout at-callout--bad" role="alert">{{ t('analysis.loadFailed', { message: gridError }) }}</p>
+            <p v-else-if="!issues" class="at-note" role="status">{{ layerName ? t('analysis.ab.grid.waiting') : t('analysis.ab.noLayer') }}</p>
             <template v-else>
-              <p class="tw:mx-3 tw:mb-2 tw:flex tw:items-start tw:gap-1.5" :class="compatible ? 'tw:text-ok' : 'tw:text-warn'" role="status" data-testid="ab-grid-state" :data-compatible="compatible">
+              <p class="ab__verdict" :class="compatible ? 'ab__verdict--ok' : 'ab__verdict--warn'" role="status" data-testid="ab-grid-state" :data-compatible="compatible">
                 <span aria-hidden="true">{{ compatible ? '✓' : '✕' }}</span>
                 <span>{{ compatible ? t('analysis.ab.grid.ok') : refusal ? t('analysis.ab.grid.refusedBy', { message: refusal.message }) : t('analysis.ab.grid.waiting') }}</span>
               </p>
-              <ul class="tw:list-none tw:grid tw:gap-1 tw:px-3">
-                <li v-for="f in FIELDS" :key="f" class="tw:grid tw:grid-cols-[6.5rem_minmax(0,1fr)] tw:gap-2">
-                  <span class="tw:text-ink-3">{{ t(`analysis.ab.grid.${f}`) }}</span>
-                  <span v-if="!issueOf(f)" class="tw:text-ink-2">{{ t('analysis.ab.same') }}</span>
-                  <span v-else class="tw:grid tw:min-w-0 tw:text-warn">
-                    <bdi dir="ltr" class="mono tw:truncate" :title="issueOf(f)!.a">A {{ issueOf(f)!.a }}</bdi>
-                    <bdi dir="ltr" class="mono tw:truncate" :title="issueOf(f)!.b">B {{ issueOf(f)!.b }}</bdi>
-                  </span>
-                </li>
-              </ul>
+              <dl class="ab__rows">
+                <div v-for="f in FIELDS" :key="f">
+                  <dt>{{ t(`analysis.ab.grid.${f}`) }}</dt>
+                  <dd v-if="!issueOf(f)" class="ab__same">{{ t('analysis.ab.same') }}</dd>
+                  <dd v-else class="ab__diff">
+                    <bdi dir="ltr" :title="issueOf(f)!.a">A {{ issueOf(f)!.a }}</bdi>
+                    <bdi dir="ltr" :title="issueOf(f)!.b">B {{ issueOf(f)!.b }}</bdi>
+                  </dd>
+                </div>
+              </dl>
             </template>
-          </section>
+          </AnSection>
 
           <!-- recorded configuration -->
-          <section class="tw:border-b tw:border-line tw:pb-3" aria-labelledby="ab-config">
-            <h2 id="ab-config" class="an-sect">{{ t('analysis.ab.config.title') }}</h2>
-            <ul class="tw:list-none tw:grid tw:gap-1 tw:px-3">
-              <li v-for="r in config" :key="r.key" class="tw:grid tw:grid-cols-[6.5rem_minmax(0,1fr)] tw:gap-2">
-                <span class="tw:text-ink-3">{{ t(`analysis.ab.config.${r.key}`) }}</span>
-                <bdi v-if="r.same" dir="ltr" class="mono tw:truncate tw:text-ink-2" :title="r.a">{{ r.a }}</bdi>
-                <span v-else class="tw:grid tw:min-w-0 tw:text-warn">
-                  <bdi dir="ltr" class="mono tw:truncate" :title="r.a">A {{ r.a }}</bdi>
-                  <bdi dir="ltr" class="mono tw:truncate" :title="r.b">B {{ r.b }}</bdi>
-                </span>
-              </li>
-            </ul>
-            <p class="tw:px-3 tw:pt-2 tw:text-2xs" :class="coreDifferences?.length ? 'tw:text-warn' : 'tw:text-ink-3'" data-testid="ab-core-differences">
+          <AnSection id="ab-config" :title="t('analysis.ab.config.title')" dense>
+            <dl class="ab__rows">
+              <div v-for="r in config" :key="r.key">
+                <dt>{{ t(`analysis.ab.config.${r.key}`) }}</dt>
+                <dd v-if="r.same"><bdi dir="ltr" class="ab__value" :title="r.a">{{ r.a }}</bdi></dd>
+                <dd v-else class="ab__diff">
+                  <bdi dir="ltr" :title="r.a">A {{ r.a }}</bdi>
+                  <bdi dir="ltr" :title="r.b">B {{ r.b }}</bdi>
+                </dd>
+              </div>
+            </dl>
+            <p class="ab__core" :class="coreDifferences?.length ? 'ab__core--warn' : ''" data-testid="ab-core-differences">
               <template v-if="coreDifferences">{{ coreDifferences.length ? t('analysis.ab.config.coreDiffer', { items: coreDifferences.join(', ') }) : t('analysis.ab.config.coreSame') }}</template>
               <template v-else>{{ configDiffers.length ? t('analysis.ab.config.differ', { n: configDiffers.length }) : t('analysis.ab.config.allSame') }}</template>
             </p>
-          </section>
+          </AnSection>
 
           <!-- recorded network summaries -->
-          <section class="tw:border-b tw:border-line tw:pb-3" aria-labelledby="ab-summary">
-            <h2 id="ab-summary" class="an-sect">{{ t('analysis.ab.summary.title') }}</h2>
-            <table class="an-table tw:text-2xs">
+          <AnSection id="ab-summary" :title="t('analysis.ab.summary.title')" dense>
+            <table class="at-table at-table--compact">
+              <caption class="tw:sr-only">{{ t('analysis.ab.summary.title') }}</caption>
               <thead>
                 <tr>
-                  <th class="tw:ps-3 tw:pe-1">{{ t('analysis.ab.summary.metric') }}</th>
-                  <th class="an-num tw:px-1">A</th>
-                  <th class="an-num tw:px-1">B</th>
-                  <th class="an-num tw:ps-1 tw:pe-3" :title="t('analysis.ab.summary.delta')"><abbr :title="t('analysis.ab.summary.delta')" class="tw:no-underline">Δ</abbr></th>
+                  <th scope="col">{{ t('analysis.ab.summary.metric') }}</th>
+                  <th scope="col" class="num">A</th>
+                  <th scope="col" class="num">B</th>
+                  <th scope="col" class="num"><abbr :title="t('analysis.ab.summary.delta')" class="ab__abbr">Δ</abbr></th>
                 </tr>
               </thead>
               <tbody>
                 <tr v-for="m in summary" :key="m.key">
-                  <td class="tw:whitespace-normal tw:ps-3 tw:pe-1 tw:text-ink-2">
-                    {{ t(`analysis.ab.summary.${m.key}`) }} <bdi dir="ltr" class="tw:text-ink-3">{{ m.unit }}</bdi>
-                  </td>
-                  <td class="an-num tw:px-1"><Qty :value="m.a" /></td>
-                  <td class="an-num tw:px-1"><Qty :value="m.b" /></td>
-                  <td class="an-num tw:ps-1 tw:pe-3 tw:font-medium"><Qty :value="m.delta" :digits="m.digits" :unit="m.deltaUnit === m.unit ? '' : m.deltaUnit" signed /></td>
+                  <th scope="row" class="ab__metric">{{ t(`analysis.ab.summary.${m.key}`) }} <bdi dir="ltr" class="ab__unit">{{ m.unit }}</bdi></th>
+                  <td class="num"><bdi dir="ltr">{{ m.a }}</bdi></td>
+                  <td class="num"><bdi dir="ltr">{{ m.b }}</bdi></td>
+                  <td class="num ab__strong"><bdi dir="ltr">{{ m.deltaText }}{{ m.delta != null && m.deltaUnit !== m.unit ? ` ${m.deltaUnit}` : "" }}</bdi></td>
                 </tr>
               </tbody>
             </table>
-            <p v-if="criterionDiffers" class="tw:px-3 tw:pt-2 tw:text-2xs tw:text-warn">{{ t('analysis.ab.summary.criterionDiffers') }}</p>
-            <p class="tw:px-3 tw:pt-2 tw:text-2xs tw:text-ink-3">{{ t('analysis.ab.summary.note') }}</p>
-          </section>
+            <p v-if="criterionDiffers" class="at-callout at-callout--warn">{{ t('analysis.ab.summary.criterionDiffers') }}</p>
+            <template #notes><p>{{ t('analysis.ab.summary.note') }}</p></template>
+          </AnSection>
 
           <!-- difference statistic -->
-          <section class="tw:pb-4" aria-labelledby="ab-diff">
-            <h2 id="ab-diff" class="an-sect">{{ t('analysis.ab.diff.statistic') }}</h2>
-            <p v-if="!info" class="tw:px-3 tw:text-ink-3">{{ refusal ? t('analysis.ab.diff.notDrawn') : layerName && !DIFF_LAYERS.includes(layerName) ? t('analysis.ab.diff.notDb') : t('analysis.ab.grid.waiting') }}</p>
-            <dl v-else class="an-kv tw:px-3" data-testid="ab-diff-info">
-              <dt>{{ t('analysis.ab.diff.cells') }}</dt>
-              <dd class="num">{{ info.finite }}</dd>
-              <dt>{{ t('analysis.ab.diff.noPath') }}</dt>
-              <dd class="num">{{ info.no_path }}</dd>
-              <dt>{{ t('analysis.ab.diff.onlyOne') }}</dt>
-              <dd class="num">{{ info.only_one }}</dd>
-              <dt>{{ t('analysis.ab.diff.limit') }}</dt>
-              <dd><Qty :value="info.limit.toFixed(2)" unit="dB" /></dd>
-              <dt>{{ t('analysis.ab.diff.sites') }}</dt>
-              <dd>{{ info.same_sites ? t('analysis.ab.diff.sitesSame') : t('analysis.ab.diff.sitesDiffer') }}</dd>
+          <AnSection id="ab-diff" :title="t('analysis.ab.diff.statistic')" dense>
+            <p v-if="!info" class="at-note">{{ refusal ? t('analysis.ab.diff.notDrawn') : layerName && !DIFF_LAYERS.includes(layerName) ? t('analysis.ab.diff.notDb') : t('analysis.ab.grid.waiting') }}</p>
+            <dl v-else class="ab__rows" data-testid="ab-diff-info">
+              <div><dt>{{ t('analysis.ab.diff.cells') }}</dt><dd class="num">{{ info.finite }}</dd></div>
+              <div><dt>{{ t('analysis.ab.diff.noPath') }}</dt><dd class="num">{{ info.no_path }}</dd></div>
+              <div><dt>{{ t('analysis.ab.diff.onlyOne') }}</dt><dd class="num">{{ info.only_one }}</dd></div>
+              <div><dt>{{ t('analysis.ab.diff.limit') }}</dt><dd><bdi dir="ltr" class="num">± {{ info.limit.toFixed(2) }} dB</bdi></dd></div>
+              <div><dt>{{ t('analysis.ab.diff.sites') }}</dt><dd class="ab__regular">{{ info.same_sites ? t('analysis.ab.diff.sitesSame') : t('analysis.ab.diff.sitesDiffer') }}</dd></div>
             </dl>
-            <p v-if="info" class="tw:px-3 tw:pt-2 tw:text-2xs tw:text-ink-3">{{ t('analysis.ab.diff.note') }}</p>
-          </section>
-        </div>
-      </template>
+            <template v-if="info" #notes><p>{{ t('analysis.ab.diff.note') }}</p></template>
+          </AnSection>
 
-      <!-- maps: A | B | B − A -->
-      <div class="maps tw:grid tw:h-full tw:min-h-0" :style="{ gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' }">
-        <AbMapPane
-          view-key="analysis-a"
-          :label="t('analysis.ab.map.a')"
-          :buildings="footprints(fpA)"
-          :area="areaOf(a.data.value)"
-          :raster="rasterA"
-          :attribution="attribution(a.data.value)"
-          @ready="onReady"
-        >
-          <template #header>
-            <span class="letter" aria-hidden="true">A</span>
-            <bdi dir="ltr" class="num tw:shrink-0">{{ carrierText(carrierA) }}</bdi>
-            <bdi dir="ltr" class="num tw:truncate tw:text-ink-3">{{ stamp(a.data.value?.created_utc) }}</bdi>
-            <ClassificationBadge v-if="a.data.value" :result="a.data.value.classification.result" :label="a.data.value.classification.label" />
-          </template>
-          <template #legend>
-            <AnalysisLegend
-              v-if="shared && layerName"
-              flat
-              :title="layerTitle"
-              :unit="shared.unit"
-              :lut="shared.lut"
-              :vmin="shared.vmin"
-              :vmax="shared.vmax"
-              :scale="shared.scale"
-              :no-path="noPath"
-              :note="t('analysis.ab.map.shared')"
-              :clamped="imgA.clamped.value.low + imgA.clamped.value.high > 0"
-            />
-          </template>
-        </AbMapPane>
+          <!-- the inspected cell -->
+          <AnSection id="ab-cell" :title="t('analysis.ab.cell.title')" dense testid="ab-cell">
+            <p v-if="!point" class="at-note">{{ t('analysis.ab.cell.how') }}</p>
+            <dl v-else class="ab__rows">
+              <div><dt>A</dt><dd><bdi dir="ltr" class="num">{{ cellText(cellA?.reading) }}</bdi></dd></div>
+              <div><dt>B</dt><dd><bdi dir="ltr" class="num">{{ cellText(cellB?.reading) }}</bdi></dd></div>
+              <div v-if="compatible"><dt>{{ t('analysis.ab.diff.legend') }}</dt><dd><bdi dir="ltr" class="num">{{ cellText(cellD?.reading, true) }}</bdi></dd></div>
+            </dl>
+          </AnSection>
+        </template>
+      </Sheet>
+    </div>
 
-        <AbMapPane
-          class="tw:border-s tw:border-line"
-          view-key="analysis-b"
-          :label="t('analysis.ab.map.b')"
-          :buildings="footprints(fpB)"
-          :area="areaOf(b.data.value)"
-          :raster="rasterB"
-          :attribution="attribution(b.data.value)"
-          @ready="onReady"
-        >
-          <template #header>
-            <span class="letter" aria-hidden="true">B</span>
-            <bdi dir="ltr" class="num tw:shrink-0">{{ carrierText(carrierB) }}</bdi>
-            <bdi dir="ltr" class="num tw:truncate tw:text-ink-3">{{ stamp(b.data.value?.created_utc) }}</bdi>
-            <ClassificationBadge v-if="b.data.value" :result="b.data.value.classification.result" :label="b.data.value.classification.label" />
-          </template>
-          <template #legend>
-            <p class="tw:px-3 tw:py-2 tw:text-2xs tw:text-ink-3">{{ t('analysis.ab.map.sameScale') }}</p>
-          </template>
-        </AbMapPane>
+    <!-- maps: A | B | B − A -->
+    <div class="ab__plate">
+      <AbMapPane
+        view-key="analysis-a"
+        :label="t('analysis.ab.map.a')"
+        :buildings="footprints(fpA)"
+        :area="areaOf(a.data.value)"
+        :raster="rasterA"
+        :cell-outline="outlineA"
+        :attribution="attribution(a.data.value)"
+        testid="ab-map-a"
+        @ready="onReady"
+        @inspect="(lon, lat) => (point = { lon, lat })"
+      >
+        <template #header>
+          <span class="ab__letter ab__letter--sm" aria-hidden="true">A</span>
+          <bdi dir="ltr" class="num ab__strong ab__nowrap">{{ carrierText(carrierA) }}</bdi>
+          <bdi dir="ltr" class="num ab__quiet ab__trunc">{{ stamp(a.data.value?.created_utc) }}</bdi>
+          <ClassificationBadge v-if="a.data.value" :result="a.data.value.classification.result" :label="a.data.value.classification.label" compact />
+        </template>
+        <template #legend>
+          <AnalysisLegend
+            v-if="shared && layerName"
+            flat
+            :title="layerTitle"
+            :unit="shared.unit"
+            :lut="shared.lut"
+            :vmin="shared.vmin"
+            :vmax="shared.vmax"
+            :scale="shared.scale"
+            :no-path="noPath"
+            :note="t('analysis.ab.map.shared')"
+            :clamped="imgA.clamped.value.low + imgA.clamped.value.high > 0"
+          />
+          <StateBlock v-else-if="gridA.isFetching.value" kind="loading" :title="t('analysis.ab.grid.waiting')" compact plain class="ab__legend-state" />
+        </template>
+      </AbMapPane>
 
-        <AbMapPane
-          v-if="compatible"
-          class="tw:border-s tw:border-line"
-          view-key="analysis-diff"
-          :label="t('analysis.ab.diff.title')"
-          :buildings="footprints(fpA)"
-          :area="areaOf(a.data.value)"
-          :raster="rasterD"
-          :attribution="attribution(a.data.value)"
-          @ready="onReady"
-        >
-          <template #header>
-            <span class="tw:font-semibold">{{ t('analysis.ab.diff.title') }}</span>
-            <bdi dir="ltr" class="tw:truncate tw:text-ink-3">{{ layerTitle }}</bdi>
-          </template>
-          <template #legend>
-            <AnalysisLegend
-              v-if="diffScale"
-              flat
-              signed
-              :title="t('analysis.ab.diff.legend')"
-              :unit="diffScale.unit"
-              :lut="diffScale.lut"
-              :vmin="diffScale.vmin"
-              :vmax="diffScale.vmax"
-              :scale="diffScale.scale"
-              :no-path="diffNoPath"
-              :no-path-label="t('analysis.ab.diff.noPathLegend')"
-              :note="t('analysis.ab.diff.range')"
-            />
-          </template>
-        </AbMapPane>
-        <section v-else class="tw:flex tw:min-w-0 tw:flex-col tw:justify-center tw:gap-2 tw:border-s tw:border-line tw:bg-surface-sunken tw:p-5 tw:text-xs" :aria-label="t('analysis.ab.diff.title')">
-          <h2 class="tw:font-semibold tw:text-ink-2">{{ t('analysis.ab.diff.title') }}</h2>
-          <p v-if="layerName && !DIFF_LAYERS.includes(layerName)" class="tw:text-ink-3">{{ t('analysis.ab.diff.notDb') }}</p>
-          <p v-else-if="!refusal" class="tw:text-ink-3" role="status">{{ layerName ? t('analysis.ab.grid.waiting') : t('analysis.ab.noLayer') }}</p>
-          <template v-else>
-            <p class="tw:text-warn" data-testid="ab-diff-refused">{{ refusal.message }}</p>
-            <ul v-if="issues?.length" class="tw:m-0 tw:grid tw:list-none tw:gap-0.5 tw:p-0 tw:text-ink-2">
+      <AbMapPane
+        view-key="analysis-b"
+        :label="t('analysis.ab.map.b')"
+        :buildings="footprints(fpB)"
+        :area="areaOf(b.data.value)"
+        :raster="rasterB"
+        :cell-outline="outlineB"
+        :attribution="attribution(b.data.value)"
+        testid="ab-map-b"
+        @ready="onReady"
+        @inspect="(lon, lat) => (point = { lon, lat })"
+      >
+        <template #header>
+          <span class="ab__letter ab__letter--sm" aria-hidden="true">B</span>
+          <bdi dir="ltr" class="num ab__strong ab__nowrap">{{ carrierText(carrierB) }}</bdi>
+          <bdi dir="ltr" class="num ab__quiet ab__trunc">{{ stamp(b.data.value?.created_utc) }}</bdi>
+          <ClassificationBadge v-if="b.data.value" :result="b.data.value.classification.result" :label="b.data.value.classification.label" compact />
+        </template>
+        <template #legend>
+          <p class="ab__legend-note">{{ t('analysis.ab.map.sameScale') }}</p>
+        </template>
+      </AbMapPane>
+
+      <AbMapPane
+        v-if="compatible"
+        view-key="analysis-diff"
+        :label="t('analysis.ab.diff.title')"
+        :buildings="footprints(fpA)"
+        :area="areaOf(a.data.value)"
+        :raster="rasterD"
+        :cell-outline="outlineD"
+        :attribution="attribution(a.data.value)"
+        testid="ab-map-diff"
+        @ready="onReady"
+        @inspect="(lon, lat) => (point = { lon, lat })"
+      >
+        <template #header>
+          <span class="ab__strong ab__nowrap ab__pad">{{ t('analysis.ab.diff.title') }}</span>
+          <span class="ab__quiet ab__trunc">{{ layerTitle }}</span>
+        </template>
+        <template #legend>
+          <AnalysisLegend
+            v-if="diffScale"
+            flat
+            signed
+            :title="t('analysis.ab.diff.legend')"
+            :unit="diffScale.unit"
+            :lut="diffScale.lut"
+            :vmin="diffScale.vmin"
+            :vmax="diffScale.vmax"
+            :scale="diffScale.scale"
+            :no-path="diffNoPath"
+            :no-path-label="t('analysis.ab.diff.noPathLegend')"
+            :note="t('analysis.ab.diff.range')"
+          />
+        </template>
+      </AbMapPane>
+      <section v-else class="ab__nodiff" :aria-label="t('analysis.ab.diff.title')">
+        <StateBlock v-if="layerName && !DIFF_LAYERS.includes(layerName)" kind="blocked" :title="t('analysis.ab.diff.title')" :text="t('analysis.ab.diff.notDb')" />
+        <StateBlock v-else-if="!refusal" kind="loading" :title="layerName ? t('analysis.ab.grid.waiting') : t('analysis.ab.noLayer')" />
+        <StateBlock v-else kind="blocked" :title="t('analysis.ab.diff.refusedTitle')">
+          <div class="ab__refused">
+            <p class="ab__refused-msg" data-testid="ab-diff-refused">{{ refusal.message }}</p>
+            <ul v-if="issues?.length" class="ab__issues">
               <li v-for="i in issues" :key="i.field">{{ t(`analysis.ab.grid.${i.field}`) }}</li>
             </ul>
-            <p class="tw:text-2xs tw:text-ink-3">{{ t('analysis.ab.diff.refusedHint') }}</p>
-          </template>
-        </section>
-      </div>
-    </WorkspaceLayout>
+            <p class="at-note">{{ t('analysis.ab.diff.refusedHint') }}</p>
+          </div>
+        </StateBlock>
+      </section>
+    </div>
   </div>
 </template>
 
 <style scoped>
-.letter {
+.ab {
+  display: flex;
+  gap: 12px;
+  block-size: 100%;
+  min-block-size: 0;
+  padding: 12px;
+  background: rgb(var(--v-theme-background));
+}
+.ab__facts {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  min-block-size: 0;
+  max-inline-size: 42%;
+}
+.ab__facts--folded {
+  align-items: flex-start;
+}
+.ab__fill {
+  block-size: 100%;
+}
+.ab__plate {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  min-inline-size: 0;
+  min-block-size: 0;
+  overflow: hidden;
+  border-radius: 12px;
+  background: rgb(var(--v-theme-surface));
+  box-shadow: var(--bns-elev-1);
+}
+.ab__plate > * + * {
+  border-inline-start: 1px solid rgb(var(--v-theme-border));
+}
+.ab__state {
+  margin: 12px 16px;
+}
+.ab__pick {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.ab__pick-fields {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-inline-size: 0;
+}
+.ab__letter {
   display: inline-grid;
   place-items: center;
-  inline-size: 18px;
-  block-size: 18px;
   flex: none;
-  border-radius: 3px;
-  font: 600 11px/1 var(--font-mono);
+  inline-size: 22px;
+  block-size: 22px;
+  margin-block-start: 3px;
+  border-radius: 6px;
+  font-size: 0.75rem;
+  font-weight: 700;
   color: rgb(var(--v-theme-surface));
-  background: rgb(var(--v-theme-ink-2));
+  background: rgb(var(--v-theme-ink));
+}
+.ab__letter--sm {
+  margin: 0;
+  border-radius: 999px;
+}
+.ab__verdict {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  font-weight: 500;
+  line-height: 1.45;
+}
+.ab__verdict--ok {
+  color: rgb(var(--v-theme-success));
+  background: rgba(var(--v-theme-success), 0.07);
+  box-shadow: inset 0 0 0 1px rgba(var(--v-theme-success), 0.35);
+}
+.ab__verdict--warn {
+  color: rgb(var(--v-theme-ink));
+  background: rgba(var(--v-theme-warning), 0.08);
+  box-shadow: inset 0 0 0 1px rgb(var(--v-theme-warning));
+}
+.ab__rows {
+  display: grid;
+  gap: 6px;
+}
+.ab__rows > div {
+  display: grid;
+  grid-template-columns: minmax(96px, 38%) minmax(0, 1fr);
+  gap: 10px;
+  font-size: 0.8125rem;
+  line-height: 1.45;
+}
+.ab__rows dt {
+  color: rgb(var(--v-theme-ink-3));
+}
+.ab__rows dd {
+  min-inline-size: 0;
+  font-weight: 500;
+  color: rgb(var(--v-theme-ink));
+}
+.ab__rows dd.ab__same {
+  color: rgb(var(--v-theme-ink-2));
+  font-weight: 400;
+}
+.ab__value {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.ab__rows dd.ab__diff {
+  display: grid;
+  color: rgb(var(--v-theme-warning));
+}
+.ab__diff > bdi {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.ab__core {
+  font-size: 0.75rem;
+  line-height: 1.45;
+  color: rgb(var(--v-theme-ink-3));
+}
+.ab__core--warn {
+  color: rgb(var(--v-theme-warning));
+}
+.ab__abbr {
+  text-decoration: none;
+}
+.ab__metric {
+  position: static;
+  font-size: 0.8125rem;
+  font-weight: 400;
+  white-space: normal;
+  color: rgb(var(--v-theme-ink-2));
+  background: transparent;
+  border-block-end: 1px solid rgb(var(--v-theme-border));
+}
+.ab__unit {
+  color: rgb(var(--v-theme-ink-3));
+}
+.ab__strong {
+  font-weight: 600;
+}
+.ab__regular {
+  font-weight: 400;
+}
+.ab__quiet {
+  color: rgb(var(--v-theme-ink-3));
+}
+.ab__nowrap {
+  flex: none;
+  white-space: nowrap;
+}
+.ab__trunc {
+  min-inline-size: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.ab__pad {
+  padding-inline-start: 6px;
+}
+.ab__legend-note {
+  padding: 12px 14px;
+  font-size: 0.75rem;
+  color: rgb(var(--v-theme-ink-3));
+}
+.ab__legend-state {
+  padding: 8px 14px;
+}
+.ab__nodiff {
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgb(var(--v-theme-surface-sunken));
+}
+.ab__refused {
+  display: grid;
+  gap: 6px;
+}
+.ab__refused-msg {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: rgb(var(--v-theme-warning));
+}
+.ab__issues {
+  display: grid;
+  gap: 2px;
+  padding-inline-start: 18px;
+  list-style: disc;
+  font-size: 0.75rem;
+  color: rgb(var(--v-theme-ink-2));
 }
 </style>

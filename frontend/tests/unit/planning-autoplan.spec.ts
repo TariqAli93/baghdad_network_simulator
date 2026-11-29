@@ -25,6 +25,11 @@ vi.mock('vuetify/components/VBtn', async () => {
     }),
   }
 })
+// AutoPlan explains an unavailable action with ExplainedAction (a Vuetify tooltip only while there is a reason)
+vi.mock('vuetify/components/VTooltip', async () => {
+  const { defineComponent, h } = await import('vue')
+  return { VTooltip: defineComponent({ props: { text: { type: String, default: '' } }, setup: (p) => () => h('span', { 'data-tooltip': p.text }) }) }
+})
 vi.mock('vuetify/components/VTextField', async () => {
   const { defineComponent, h } = await import('vue')
   return {

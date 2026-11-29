@@ -1,27 +1,32 @@
 <script setup lang="ts">
 /**
- * Analysis (screen 5): Comparison (carriers of one run; across runs with the comparability check; two runs A/B with a
- * difference layer; recorded analyses) and Scientific validation. Reads saved runs and validation records only; it
- * never edits stations or starts a simulation. `?runs=id1,id2` (the Projects screen) opens the across-runs view.
+ * Analysis (screen 5) in Atlas: Comparison — the carriers of one run, the comparability check across runs, two runs
+ * A/B with the core's difference layer, the recorded analyses — and Scientific validation. Content pages lay their
+ * sheets on the limestone ground (Folio: the runs to choose from in the index, the page beside it); A/B is a sheet of
+ * comparison facts beside a plate of three synchronised maps. Reads saved runs and validation records only; it never
+ * edits stations or starts a simulation. `?runs=id1,id2` (the Projects screen) opens the across-runs view;
+ * `?mode=ab&a=…&b=…` and `?run=…` are deep links.
  */
-import { BookOpen, Columns2, GitCompareArrows, Layers, ShieldCheck } from '@lucide/vue'
+import { BookOpen, Columns2, FileImage, GitCompareArrows, Layers, ShieldCheck } from '@lucide/vue'
 import { computed, onActivated, onDeactivated, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 
+import type { RunListItem } from '@/api/generated/model'
 import { useListRuns } from '@/api/generated/runs/runs'
-import ToolbarSelect from '@/components/ToolbarSelect.vue'
+import Folio from '@/components/Folio.vue'
+import Segmented from '@/components/Segmented.vue'
+import StateBlock from '@/components/StateBlock.vue'
 import { provideCommands } from '@/composables/commands'
 import ComparisonAB from '@/features/analysis/ComparisonAB.vue'
 import ComparisonGenerations from '@/features/analysis/ComparisonGenerations.vue'
 import ComparisonRuns from '@/features/analysis/ComparisonRuns.vue'
-import RecordedAnalyses from '@/features/analysis/RecordedAnalyses.vue'
 import { runsFromQuery } from '@/features/analysis/compare'
-import ScreenTabs from '@/features/analysis/ScreenTabs.vue'
-import ValidationTab from '@/features/analysis/ValidationTab.vue'
-import { classKind, defaultBandRun, networkRuns, reportableRuns } from '@/features/analysis/runs'
+import RecordedAnalyses from '@/features/analysis/RecordedAnalyses.vue'
+import RunIndex from '@/features/analysis/RunIndex.vue'
+import { defaultBandRun, networkRuns, reportableRuns } from '@/features/analysis/runs'
 import { useAnalysisStore, type AnalysisTab, type ComparisonMode } from '@/features/analysis/store'
-import type { RunListItem } from '@/api/generated/model'
+import ValidationTab from '@/features/analysis/ValidationTab.vue'
 import { errorMessage, stamp } from '@/lib/format'
 
 const { t } = useI18n()
@@ -88,18 +93,13 @@ watch(
   { immediate: true },
 )
 
-const options = computed(() =>
-  list.value.map((r) => ({
-    value: r.run_id,
-    title: `${stamp(r.created_utc)} · ${r.profile ?? '—'}`,
-    subtitle: [t(`classification.${classKind(r.classification.result)}`), r.variant ?? '—', t('analysis.carriersN', { n: r.carriers.length }), t('analysis.stationsN', { n: r.stations })].join(' · '),
-    ltr: true,
-  })),
-)
-
 function setRunIds(ids: string[]): void {
   store.runIds = ids
   if (store.tab === 'comparison' && store.mode === 'runs') go('comparison', 'runs')
+}
+function toggleRun(id: string, on: boolean): void {
+  const rest = store.runIds.filter((x) => x !== id)
+  setRunIds(on ? [...rest, id] : rest)
 }
 function openAb(a: string, b: string): void {
   store.runA = a
@@ -107,15 +107,22 @@ function openAb(a: string, b: string): void {
   go('comparison', 'ab')
 }
 
-const tabs = computed(() => [
-  { value: 'comparison' as const, label: t('analysis.tabs.comparison') },
-  { value: 'validation' as const, label: t('analysis.tabs.validation') },
+const tabOptions = computed(() => [
+  { value: 'comparison' as AnalysisTab, label: t('analysis.tabs.comparison') },
+  { value: 'validation' as AnalysisTab, label: t('analysis.tabs.validation') },
 ])
-const listError = computed(() => {
-  const e = runs.error.value
-  if (!e) return null
-  return errorMessage(e, t('common.offline'))
-})
+const modeOptions = computed(() => [
+  { value: 'single' as ComparisonMode, label: t('analysis.mode.singleShort'), title: t('analysis.mode.single') },
+  { value: 'runs' as ComparisonMode, label: t('analysis.mode.runsShort'), title: t('analysis.mode.runs') },
+  { value: 'ab' as ComparisonMode, label: t('analysis.mode.abShort'), title: t('analysis.mode.ab'), ltr: true },
+  { value: 'recorded' as ComparisonMode, label: t('analysis.mode.recordedShort'), title: t('analysis.mode.recorded') },
+])
+const listError = computed(() => (runs.error.value ? errorMessage(runs.error.value, t('common.offline')) : null))
+const single = computed(() => list.value.find((r) => r.run_id === store.runId) ?? null)
+const chosenRuns = computed(() => store.runIds.filter((id) => allRuns.value.some((r) => r.run_id === id)))
+/** the comparison needs saved runs; the recorded analyses do not */
+const needsRuns = computed(() => store.mode !== 'recorded')
+const hasRuns = computed(() => (store.mode === 'runs' ? allRuns.value.length > 0 : list.value.length > 0))
 
 provideCommands(() =>
   active.value
@@ -131,49 +138,121 @@ provideCommands(() =>
 </script>
 
 <template>
-  <div class="tw:h-full">
+  <div class="an">
     <!-- v-if: a deactivated (kept-alive) screen must not leave its tools in the shared top bar -->
     <Teleport v-if="active" to="#screen-toolbar" defer>
-      <div class="tw:flex tw:min-w-0 tw:flex-1 tw:items-center tw:gap-2">
-        <ScreenTabs :model-value="store.tab" :tabs="tabs" :label="t('analysis.tabs.label')" @update:model-value="(v) => go(v, store.mode)" />
+      <div class="an-tb">
+        <Segmented :model-value="store.tab" :options="tabOptions" :label="t('analysis.tabs.label')" testid="analysis-tab" @update:model-value="(v) => go(v, store.mode)" />
         <template v-if="store.tab === 'comparison'">
-          <v-divider vertical class="tw:my-2" />
-          <v-btn-toggle :model-value="store.mode" mandatory class="tw:shrink-0" :aria-label="t('analysis.mode.label')" @update:model-value="(v: ComparisonMode) => go('comparison', v)">
-            <v-btn value="single" height="28" class="tw:text-xs" :title="t('analysis.mode.single')"><Layers :size="14" class="tw:me-1.5" />{{ t('analysis.mode.singleShort') }}</v-btn>
-            <v-btn value="runs" height="28" class="tw:text-xs" :title="t('analysis.mode.runs')" data-testid="mode-runs"><GitCompareArrows :size="14" class="tw:me-1.5" />{{ t('analysis.mode.runsShort') }}</v-btn>
-            <v-btn value="ab" height="28" class="tw:text-xs" :title="t('analysis.mode.ab')" data-testid="mode-ab"><Columns2 :size="14" class="tw:me-1.5" />{{ t('analysis.mode.abShort') }}</v-btn>
-            <v-btn value="recorded" height="28" class="tw:text-xs" :title="t('analysis.mode.recorded')" data-testid="mode-recorded"><BookOpen :size="14" class="tw:me-1.5" />{{ t('analysis.mode.recordedShort') }}</v-btn>
-          </v-btn-toggle>
-          <template v-if="list.length">
-            <ToolbarSelect
-              v-if="store.mode === 'single'"
-              v-model="store.runId"
-              :options="options"
-              :label="t('analysis.run')"
-              max-width="19rem"
-              mono
-            />
-            <template v-else-if="store.mode === 'ab'">
-              <ToolbarSelect v-model="store.runA" :options="options" :label="t('analysis.runA')" max-width="15rem" mono />
-              <ToolbarSelect v-model="store.runB" :options="options" :label="t('analysis.runB')" max-width="15rem" mono />
-            </template>
-          </template>
+          <span class="an-tb__sep" aria-hidden="true" />
+          <Segmented :model-value="store.mode" :options="modeOptions" :label="t('analysis.mode.label')" size="sm" testid="analysis-mode" @update:model-value="(v) => go('comparison', v)" />
         </template>
       </div>
     </Teleport>
 
-    <div v-if="store.tab === 'validation'" class="tw:h-full"><ValidationTab /></div>
-    <template v-else>
-      <div v-if="listError" class="tw:flex tw:items-center tw:gap-3 tw:p-6 tw:text-xs" role="alert">
-        <span class="tw:text-bad">{{ t('analysis.loadFailed', { message: listError }) }}</span>
-        <v-btn size="small" variant="outlined" @click="runs.refetch()">{{ t('common.retry') }}</v-btn>
+    <ValidationTab v-if="store.tab === 'validation'" />
+    <RecordedAnalyses v-else-if="store.mode === 'recorded'" />
+
+    <div v-else-if="needsRuns && (listError || runs.isPending.value || !hasRuns)" class="an__ground">
+      <div class="an__state">
+        <StateBlock v-if="listError" kind="error" :title="t('analysis.state.failed')" :text="listError">
+          <button type="button" class="at-btn at-btn--secondary at-btn--sm" @click="runs.refetch()">{{ t('common.retry') }}</button>
+        </StateBlock>
+        <StateBlock v-else-if="runs.isPending.value" kind="loading" :title="t('analysis.state.loading')" />
+        <StateBlock v-else kind="empty" :title="t('analysis.state.noRuns')" :text="t('analysis.noRuns')" data-testid="analysis-empty">
+          <button type="button" class="at-btn at-btn--secondary at-btn--sm" @click="router.push('/studio')">{{ t('analysis.state.toStudio') }}</button>
+          <button type="button" class="at-btn at-btn--quiet at-btn--sm" @click="go('comparison', 'recorded')">{{ t('analysis.mode.recorded') }}</button>
+        </StateBlock>
       </div>
-      <p v-else-if="runs.isPending.value" class="tw:p-6 tw:text-xs tw:text-ink-3" role="status">{{ t('common.loading') }}</p>
-      <p v-else-if="!list.length" class="tw:p-6 tw:text-xs tw:text-ink-3">{{ t('analysis.noRuns') }}</p>
-      <ComparisonGenerations v-else-if="store.mode === 'single'" :run-id="store.runId ?? ''" />
-      <ComparisonRuns v-else-if="store.mode === 'runs'" :runs="allRuns" @update:run-ids="setRunIds" @ab="openAb" />
-      <RecordedAnalyses v-else-if="store.mode === 'recorded'" />
-      <ComparisonAB v-else :run-a="store.runA ?? ''" :run-b="store.runB ?? ''" />
-    </template>
+    </div>
+
+    <ComparisonAB v-else-if="store.mode === 'ab'" :run-a="store.runA ?? ''" :run-b="store.runB ?? ''" :runs="list" />
+
+    <Folio
+      v-else-if="store.mode === 'single'"
+      :kicker="t('analysis.single.kicker')"
+      :title="single ? `${stamp(single.created_utc)} · ${single.profile ?? '—'}` : t('analysis.single.none')"
+      :description="single ? t('analysis.single.description', { n: single.carriers.length }) : null"
+      :index="272"
+      :measure="1440"
+      testid="analysis-single"
+    >
+      <template #index>
+        <RunIndex :runs="list" mode="one" :selected="store.runId ? [store.runId] : []" :title="t('analysis.index.network')" testid="run-index" @choose="(id) => (store.runId = id)" />
+      </template>
+      <template v-if="single" #meta>
+        <bdi dir="ltr" class="an__id" :title="single.run_id">{{ single.run_id }}</bdi>
+      </template>
+      <template v-if="single" #actions>
+        <button type="button" class="at-btn at-btn--quiet at-btn--sm" :title="t('analysis.single.figuresHint')" aria-describedby="an-figures-hint" data-testid="analysis-figures" @click="router.push({ name: 'reports', query: { run: single.run_id } })">
+          <FileImage :size="15" aria-hidden="true" />{{ t('analysis.single.figures') }}
+        </button>
+        <span id="an-figures-hint" class="tw:sr-only">{{ t('analysis.single.figuresHint') }}</span>
+      </template>
+      <ComparisonGenerations :run-id="store.runId ?? ''" />
+    </Folio>
+
+    <Folio
+      v-else
+      :kicker="t('analysis.runs.kicker')"
+      :title="t('analysis.mode.runs')"
+      :description="t('analysis.runs.description')"
+      :index="300"
+      :measure="1440"
+      testid="analysis-runs"
+    >
+      <template #index>
+        <RunIndex :runs="allRuns" mode="many" :selected="chosenRuns" :title="t('analysis.index.saved')" testid="runs-index" @toggle="toggleRun" />
+      </template>
+      <template #meta>
+        <span>{{ t('analysis.runs.chosen', { n: chosenRuns.length }) }}</span>
+        <button v-if="chosenRuns.length" type="button" class="at-link an__clear" @click="setRunIds([])">{{ t('analysis.runs.clear') }}</button>
+      </template>
+      <ComparisonRuns :runs="allRuns" @update:run-ids="setRunIds" @ab="openAb" />
+    </Folio>
   </div>
 </template>
+
+<style scoped>
+.an {
+  block-size: 100%;
+  min-block-size: 0;
+  background: rgb(var(--v-theme-background));
+}
+.an-tb {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-inline-size: 0;
+  overflow-x: auto;
+}
+.an-tb__sep {
+  flex: none;
+  inline-size: 1px;
+  block-size: 20px;
+  background: rgb(var(--v-theme-border-strong));
+}
+.an__ground {
+  display: grid;
+  place-items: start center;
+  block-size: 100%;
+  padding: 48px 24px;
+}
+.an__state {
+  inline-size: min(560px, 100%);
+  padding: 8px;
+  border-radius: 12px;
+  background: rgb(var(--v-theme-surface));
+  box-shadow: var(--bns-elev-1);
+}
+.an__id {
+  overflow: hidden;
+  max-inline-size: 48ch;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.an__clear {
+  font-size: 0.75rem;
+}
+</style>

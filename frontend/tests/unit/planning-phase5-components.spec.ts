@@ -86,8 +86,8 @@ describe('DistributePanel.vue', () => {
     mocked.distributeStations.mockResolvedValue(DIST as never)
     const config = { name: 'd', stations: [] }
     const w = mount(DistributePanel, { props: { config, carrier: 'nr_28000' }, global: { plugins: plugins() } })
-    await w.get('[data-testid="distribute-model-UMi"]').trigger('click')
-    await w.get('[data-testid="distribute-model-UMa"]').trigger('click')
+    await w.get('[data-testid="distribute-model"] [data-value="UMi"]').trigger('click')
+    await w.get('[data-testid="distribute-model"] [data-value="UMa"]').trigger('click')
     await w.get('[data-testid="distribute-run"]').trigger('click')
     await flushPromises()
     expect(mocked.distributeStations).toHaveBeenCalledWith({ config, carrier: 'nr_28000', model: 'UMa', los: false })
@@ -218,6 +218,7 @@ describe('GeneticPanel.vue', () => {
   it('does not run with a setting outside its range', async () => {
     const w = mount(GeneticPanel, { global: { plugins: plugins(), stubs: { ClassificationBadge: true } } })
     await w.get('[data-testid="ga-population"]').setValue('1')
+    await w.get('[data-testid="ga-population"]').trigger('blur')        // EngField commits on leaving the field (or Enter)
     expect(w.get('[data-testid="ga-run"]').attributes('disabled')).toBeDefined()
     await w.get('[data-testid="ga-run"]').trigger('click')
     expect(mocked.geneticPlan).not.toHaveBeenCalled()

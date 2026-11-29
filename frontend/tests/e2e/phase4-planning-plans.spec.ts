@@ -25,14 +25,14 @@ test('a saved plan shows its rule, history, sites vs frequency and the uncovered
   await expect(page.getByTestId('plan-rule')).toBeVisible({ timeout: 20_000 })
   await expect(page.getByTestId('plan-rule')).toContainText('Minimum roof height')
 
-  await page.getByTestId('plan-tab-history').click()
+  await page.getByTestId('plan-tabs').locator('[data-value="history"]').click()
   await expect(page.getByTestId('plan-history')).toContainText('Every candidate evaluated at every step')
   await expect(page.getByTestId('plan-history-download')).toBeVisible()
   const download = page.waitForEvent('download')
   await page.getByTestId('plan-history-download').click()
   expect((await download).suggestedFilename()).toBe('selection_history.csv')
 
-  await page.getByTestId('plan-tab-frequency').click()
+  await page.getByTestId('plan-tabs').locator('[data-value="frequency"]').click()
   await expect(page.getByTestId('sites-vs-frequency-method')).toHaveText('greedy, not a minimum')
   await expect(page.getByTestId('sites-vs-frequency').locator('svg').first()).toBeVisible()
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/planning-frequency.png` })
@@ -47,7 +47,7 @@ test('re-evaluation from the cache reproduces the recorded plan; a changed load 
   const plans = await firstPlan(request)
   test.skip(!plans.length, 'no saved site plan on this computer')
   await page.goto('/planning')
-  await page.getByTestId('plan-tab-reevaluate').click()
+  await page.getByTestId('plan-tabs').locator('[data-value="reevaluate"]').click()
   await expect(page.getByTestId('reeval-reproduction')).toContainText('reproduces all', { timeout: 30_000 })
 
   const evaluated = page.waitForResponse((r) => r.url().endsWith('/api/v1/planning/reevaluate') && r.request().method() === 'POST')
@@ -60,7 +60,8 @@ test('re-evaluation from the cache reproduces the recorded plan; a changed load 
   await expect(page.getByTestId('reeval-sensitivity')).toHaveCount(0)
 
   // a different load: labelled a sensitivity case by the backend
-  await page.getByTestId('reeval-load').locator('input').fill('0.5')
+  await page.getByTestId('reeval-load').fill('0.5')
+  await page.getByTestId('reeval-load').press('Enter')                     // the field commits on Enter or on leaving it
   await expect(page.getByTestId('reeval-sensitivity-note')).toBeVisible()
   await page.getByTestId('reeval-run').click()
   await expect(page.getByTestId('reeval-sensitivity')).toContainText('interference_activity')
@@ -69,7 +70,8 @@ test('re-evaluation from the cache reproduces the recorded plan; a changed load 
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/planning-reevaluate.png` })
 
   // a value outside the core's range is never sent
-  await page.getByTestId('reeval-load').locator('input').fill('1.5')
+  await page.getByTestId('reeval-load').fill('1.5')
+  await page.getByTestId('reeval-load').press('Enter')
   await expect(page.getByTestId('reeval-run')).toBeDisabled()
 })
 
@@ -79,7 +81,7 @@ test('a script multi-site run of the project can be re-evaluated from the Planni
   const network = runs.find((r) => r.kind === 'multi_site' && r.source === 'script' && !r.invalid && r.area === plans[0]?.area)
   test.skip(!plans.length || !network, 'no script multi-site run in the project of a saved plan')
   await page.goto('/planning')
-  await page.getByTestId('plan-tab-reevaluate').click()
+  await page.getByTestId('plan-tabs').locator('[data-value="reevaluate"]').click()
   await page.getByTestId('reeval-source').click()
   const defaults = page.waitForResponse((r) => r.url().includes('/api/v1/planning/runs/multi_site') && r.url().includes('/reevaluation/'))
   await page.locator('.v-overlay__content').getByRole('option').nth(1).click()

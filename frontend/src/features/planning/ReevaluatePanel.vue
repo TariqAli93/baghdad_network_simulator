@@ -14,7 +14,13 @@ import { useI18n } from 'vue-i18n'
 import { reevaluatePlan, useGetReevaluationDefaults } from '@/api/generated/analysis/analysis'
 import type { Reevaluation } from '@/api/generated/model'
 import ClassificationBadge from '@/components/ClassificationBadge.vue'
+import EngField from '@/components/EngField.vue'
+import ExplainedAction from '@/components/ExplainedAction.vue'
+import KeyFigure from '@/components/KeyFigure.vue'
 import Qty from '@/components/Qty.vue'
+import StateBlock from '@/components/StateBlock.vue'
+import Toggle from '@/components/Toggle.vue'
+import FormSelect from '@/features/analysis/FormSelect.vue'
 import { usePlanningData } from '@/features/planning/data'
 import { changedValues, formFromDefaults, inRange, type ReevaluationForm } from '@/features/planning/reevaluate'
 import { usePlanningStore } from '@/features/planning/store'
@@ -43,7 +49,7 @@ const sourceOptions = computed(() => [
   { value: '', title: t('planning.reeval.sourcePlan') },
   ...networkRuns.value.map((r) => ({ value: r.run_id, title: `${r.created_utc?.slice(0, 16).replace('T', ' ') ?? '—'} · ${r.profile ?? '—'} · ${t('planning.reeval.sitesN', { n: r.sites })}` })),
 ])
-const sourceValue = computed({ get: () => store.reevalRunId ?? '', set: (v: string) => (store.reevalRunId = v || null) })
+const sourceValue = computed({ get: () => store.reevalRunId ?? '', set: (v: string | null) => (store.reevalRunId = v || null) })
 const carrierOptions = computed(() => (source.value?.carriers ?? []).map((c) => ({ value: c.id, title: `${ghz(c.frequency_hz)} GHz · ${c.id}` })))
 const todays = computed(() => Object.entries((defaults.data.value?.todays_values ?? {}) as Record<string, { recorded: unknown; today: unknown }>))
 const defaults = useGetReevaluationDefaults(runId, band, { query: { enabled: computed(() => !!runId.value && !!band.value), staleTime: Infinity, retry: false } })
@@ -64,10 +70,23 @@ const busy = ref(false)
 const failure = ref<string | null>(null)
 
 const ranges = computed(() => defaults.data.value?.ranges ?? {})
+const rangeText = (r: number[] | undefined) => (r && r.length >= 2 ? t('planning.reeval.rangeOf', { min: String(r[0]).replace('-', '−'), max: String(r[1]).replace('-', '−') }) : null)
+const fieldError = (k: 'interference_activity' | 'coverage_threshold' | 'target') => {
+  const f = form.value
+  if (!f) return null
+  const r = k === 'target' ? ranges.value.coverage_target : ranges.value[k]
+  return inRange(f[k], r) ? null : rangeText(r)
+}
 const valid = computed(() => {
   const f = form.value
   if (!f || !f.sites.length) return false
-  return inRange(f.interference_activity, ranges.value.interference_activity) && inRange(f.coverage_threshold, ranges.value.coverage_threshold) && inRange(f.target, ranges.value.coverage_target)
+  return !fieldError('interference_activity') && !fieldError('coverage_threshold') && !fieldError('target')
+})
+/** why Re-evaluate is unavailable now (the user can act on it) */
+const blocked = computed(() => {
+  if (busy.value || !form.value) return null
+  if (!form.value.sites.length) return t('planning.reeval.needSite')
+  return valid.value ? null : t('planning.reeval.outOfRange')
 })
 const changed = computed(() => (defaults.data.value && form.value ? changedValues(defaults.data.value, form.value) : []))
 
@@ -100,6 +119,9 @@ const toggleSite = (id: string, on: boolean) => {
   const rest = form.value.sites.filter((s) => s !== id)
   form.value.sites = on ? [...rest, id] : rest
 }
+const setValue = (k: 'interference_activity' | 'coverage_threshold' | 'target', v: number | string) => {
+  if (form.value && typeof v === 'number') form.value[k] = v
+}
 const num = (v: unknown, digits = 1) => (typeof v === 'number' ? v.toFixed(digits) : null)
 const mbps = (v: unknown) => (typeof v === 'number' ? (v / 1e6).toFixed(1) : null)
 const cat = (c: string | null | undefined) => categoryLabel(c, t, te)
@@ -111,85 +133,241 @@ const reason = (r: Reevaluation) => (ui.lang === 'ar' ? (r.greedy.stopped_becaus
 </script>
 
 <template>
-  <div class="tw:grid tw:h-full tw:min-h-0 tw:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] tw:text-xs" data-testid="reevaluate">
-    <section class="tw:min-h-0 tw:overflow-auto tw:border-e tw:border-line tw:p-3" :aria-label="t('planning.reeval.title')">
-      <div v-if="networkRuns.length" class="tw:mb-2 tw:grid tw:grid-cols-[minmax(0,1fr)_auto] tw:gap-2">
-        <v-select v-model="sourceValue" :items="sourceOptions" item-title="title" item-value="value" density="compact" hide-details :label="t('planning.reeval.source')" data-testid="reeval-source" />
-        <v-select v-if="source" v-model="store.reevalCarrier" :items="carrierOptions" item-title="title" item-value="value" density="compact" hide-details :label="t('planning.band')" class="tw:min-w-[10rem]" data-testid="reeval-carrier" />
+  <div class="rv" data-testid="reevaluate">
+    <section class="rv__form" :aria-label="t('planning.reeval.title')">
+      <div v-if="networkRuns.length" class="rv__source">
+        <FormSelect v-model="sourceValue" :items="sourceOptions" :label="t('planning.reeval.source')" testid="reeval-source" />
+        <FormSelect v-if="source" v-model="store.reevalCarrier" :items="carrierOptions" :label="t('planning.band')" testid="reeval-carrier" />
       </div>
-      <p v-if="!runId" class="tw:text-ink-3">{{ t('planning.noPlanSelected') }}</p>
-      <p v-else-if="defaults.isPending.value" class="tw:text-ink-3" role="status">{{ t('common.loading') }}</p>
-      <p v-else-if="loadError" class="tw:text-bad" role="alert" data-testid="reeval-refused">{{ t('planning.reeval.refused', { message: loadError }) }}</p>
+      <StateBlock v-if="!runId" kind="empty" :title="t('planning.noPlanSelected')" compact plain />
+      <StateBlock v-else-if="defaults.isPending.value" kind="loading" :title="t('planning.reeval.loading')" compact plain />
+      <StateBlock v-else-if="loadError" kind="blocked" :title="t('planning.reeval.refusedTitle')" :text="t('planning.reeval.refused', { message: loadError })" compact data-testid="reeval-refused" />
       <template v-else-if="defaults.data.value && form">
-        <p class="tw:mb-2 tw:flex tw:flex-wrap tw:items-center tw:gap-2" data-testid="reeval-reproduction">
-          <span :class="defaults.data.value.reproduction.exact ? 'tw:text-ok' : 'tw:text-warn'">
-            {{ defaults.data.value.reproduction.exact ? t('planning.reeval.reproduced', { n: defaults.data.value.reproduction.compared.length }) : t('planning.reeval.notReproduced', { items: defaults.data.value.reproduction.differing.join(', ') || defaults.data.value.reproduction.error || '—' }) }}
-          </span>
+        <p class="rv__repro" :class="defaults.data.value.reproduction.exact ? 'rv__ok' : 'rv__warn'" data-testid="reeval-reproduction">
+          {{
+            defaults.data.value.reproduction.exact
+              ? t('planning.reeval.reproduced', { n: defaults.data.value.reproduction.compared.length })
+              : t('planning.reeval.notReproduced', { items: defaults.data.value.reproduction.differing.join(', ') || defaults.data.value.reproduction.error || '—' })
+          }}
         </p>
-        <p v-if="todays.length" class="tw:mb-2 tw:text-warn" data-testid="reeval-todays-values">
+        <div v-if="todays.length" class="at-callout at-callout--warn" data-testid="reeval-todays-values">
           {{ t('planning.reeval.todaysValues') }}
-          <span v-for="[k, v] in todays" :key="k" class="tw:me-2 tw:inline-flex tw:gap-1"><bdi dir="ltr" class="mono">{{ k }}</bdi> <bdi dir="ltr" class="num">{{ v.recorded }} → {{ v.today }}</bdi></span>
-        </p>
-        <p v-else-if="defaults.data.value.parameter_changes.states?.length" class="tw:mb-2 tw:text-2xs tw:text-ink-3">{{ t('planning.reeval.statesChanged', { n: defaults.data.value.parameter_changes.states.length }) }}</p>
+          <span v-for="[k, v] in todays" :key="k" class="rv__today"><bdi dir="ltr" class="rv__id">{{ k }}</bdi> <bdi dir="ltr" class="num">{{ v.recorded }} → {{ v.today }}</bdi></span>
+        </div>
+        <p v-else-if="defaults.data.value.parameter_changes.states?.length" class="at-note">{{ t('planning.reeval.statesChanged', { n: defaults.data.value.parameter_changes.states.length }) }}</p>
 
-        <fieldset class="tw:mb-2">
-          <legend class="tw:mb-1 tw:font-semibold tw:text-ink-2">{{ t('planning.reeval.sites') }}</legend>
-          <div class="tw:grid tw:max-h-40 tw:gap-0.5 tw:overflow-auto">
-            <label v-for="c in defaults.data.value.candidates" :key="c.candidate_id" class="tw:flex tw:items-center tw:gap-2">
+        <fieldset class="rv__sites">
+          <legend class="rv__legend">{{ t('planning.reeval.sites') }} <span class="rv__count num">{{ form.sites.length }} / {{ defaults.data.value.candidates.length }}</span></legend>
+          <div class="rv__checks">
+            <label v-for="c in defaults.data.value.candidates" :key="c.candidate_id" class="rv__check">
               <input type="checkbox" :checked="form.sites.includes(c.candidate_id)" :data-testid="`reeval-site-${c.candidate_id}`" @change="toggleSite(c.candidate_id, ($event.target as HTMLInputElement).checked)" />
-              <bdi dir="ltr" class="mono">{{ c.candidate_id }}</bdi>
-              <span class="tw:truncate tw:text-2xs tw:text-ink-3"><bdi dir="ltr" class="mono">{{ c.building_id ?? '—' }}</bdi> · <Qty :value="c.roof_height_m" unit="m" /> · {{ cat(c.height_category) }}</span>
+              <bdi dir="ltr" class="rv__id">{{ c.candidate_id }}</bdi>
+              <span class="rv__quiet"><bdi dir="ltr">{{ c.building_id ?? '—' }}</bdi> · <Qty :value="c.roof_height_m" unit="m" /> · {{ cat(c.height_category) }}</span>
             </label>
           </div>
         </fieldset>
-        <div class="tw:grid tw:grid-cols-3 tw:gap-2">
-          <v-text-field v-model.number="form.interference_activity" type="number" :step="0.05" density="compact" hide-details :label="t('planning.reeval.load')" dir="ltr" data-testid="reeval-load" />
-          <v-text-field v-model.number="form.coverage_threshold" type="number" :step="0.5" density="compact" hide-details :label="t('planning.reeval.threshold')" suffix="dB" dir="ltr" data-testid="reeval-threshold" />
-          <v-text-field v-model.number="form.target" type="number" :step="0.01" density="compact" hide-details :label="t('planning.reeval.target')" dir="ltr" data-testid="reeval-target" />
+        <div class="rv__fields">
+          <EngField :model-value="form.interference_activity" :label="t('planning.reeval.load')" :step="0.05" :error="fieldError('interference_activity')" testid="reeval-load" @update:model-value="(v) => setValue('interference_activity', v)" />
+          <EngField :model-value="form.coverage_threshold" :label="t('planning.reeval.threshold')" unit="dB" :step="0.5" :error="fieldError('coverage_threshold')" testid="reeval-threshold" @update:model-value="(v) => setValue('coverage_threshold', v)" />
+          <EngField :model-value="form.target" :label="t('planning.reeval.target')" :step="0.01" :error="fieldError('target')" testid="reeval-target" @update:model-value="(v) => setValue('target', v)" />
         </div>
-        <p class="tw:mt-1 tw:text-2xs tw:text-ink-3">
-          {{ t('planning.reeval.ranges', { load: (ranges.interference_activity ?? []).join('–'), threshold: (ranges.coverage_threshold ?? []).join('–'), target: (ranges.coverage_target ?? []).join('–') }) }}
+        <p class="at-note">
+          {{ t('planning.reeval.ranges', { load: (ranges.interference_activity ?? []).join('–'), threshold: (ranges.coverage_threshold ?? []).join('–').replace(/-(?=\d)/g, '−'), target: (ranges.coverage_target ?? []).join('–') }) }}
         </p>
-        <p v-if="changed.some((c) => c !== 'sites')" class="tw:mt-1 tw:text-2xs tw:text-class-sensitivity" data-testid="reeval-sensitivity-note">{{ t('planning.reeval.sensitivityNote') }}</p>
-        <div class="tw:mt-2 tw:flex tw:gap-2">
-          <v-btn size="small" color="primary" variant="flat" :loading="busy" :disabled="!valid" data-testid="reeval-run" @click="evaluate">{{ t('planning.reeval.run') }}</v-btn>
-          <v-btn size="small" variant="text" :disabled="!changed.length && !result" @click="reset">{{ t('planning.reeval.reset') }}</v-btn>
+        <p v-if="changed.some((c) => c !== 'sites')" class="at-callout rv__sens" data-testid="reeval-sensitivity-note">{{ t('planning.reeval.sensitivityNote') }}</p>
+        <div class="rv__actions">
+          <ExplainedAction v-slot="{ disabled }" :reason="blocked">
+            <button type="button" class="at-btn at-btn--primary at-btn--sm" :disabled="disabled || busy" :aria-busy="busy" data-testid="reeval-run" @click="evaluate">
+              <span v-if="busy" class="rv__spin at-spin" aria-hidden="true" />{{ t('planning.reeval.run') }}
+            </button>
+          </ExplainedAction>
+          <button type="button" class="at-btn at-btn--quiet at-btn--sm" :disabled="!changed.length && !result" @click="reset">{{ t('planning.reeval.reset') }}</button>
         </div>
-        <p v-if="!valid" class="tw:mt-1 tw:text-2xs tw:text-bad">{{ t('planning.reeval.invalid') }}</p>
-        <p v-if="failure" class="tw:mt-1 tw:text-bad" role="alert">{{ failure }}</p>
+        <p v-if="failure" class="at-callout at-callout--bad" role="alert">{{ failure }}</p>
       </template>
     </section>
 
-    <section class="tw:min-h-0 tw:overflow-auto tw:p-3" :aria-label="t('planning.reeval.result')">
-      <p v-if="!result" class="tw:text-ink-3">{{ t('planning.reeval.none') }}</p>
-      <div v-else class="tw:grid tw:gap-2" data-testid="reeval-result">
-        <div class="tw:flex tw:flex-wrap tw:items-center tw:gap-2">
+    <section class="rv__result" :aria-label="t('planning.reeval.result')" aria-live="polite">
+      <StateBlock v-if="!result" kind="empty" :title="t('planning.reeval.noneTitle')" :text="t('planning.reeval.none')" compact plain />
+      <div v-else class="rv__out" data-testid="reeval-result">
+        <div class="rv__badges">
           <ClassificationBadge :result="result.classification.result" :label="result.classification.label" />
-          <span class="tw:text-2xs tw:text-ink-3">{{ t('planning.reeval.cacheLabel') }}</span>
-          <span v-if="result.sensitivity" class="tw:text-2xs tw:text-class-sensitivity" data-testid="reeval-sensitivity">{{ t('planning.reeval.isSensitivity', { items: Object.keys(result.overrides).join(', ') }) }}</span>
+          <span class="at-tag">{{ t('planning.reeval.cacheLabel') }}</span>
+          <span v-if="result.sensitivity" class="at-tag rv__sens-tag" data-testid="reeval-sensitivity">{{ t('planning.reeval.isSensitivity', { items: Object.keys(result.overrides).join(', ') }) }}</span>
         </div>
-        <dl class="tw:grid tw:grid-cols-4 tw:gap-2" data-testid="reeval-metrics">
-          <div><dt class="tw:text-ink-3">{{ t('planning.reeval.coverage') }}</dt><dd class="tw:font-semibold"><Qty :value="pct(result.network.coverage_fraction)" unit="%" /></dd></div>
-          <div><dt class="tw:text-ink-3">{{ t('planning.reeval.sinr') }}</dt><dd><Qty :value="num(result.network.sinr_db_median)" unit="dB" /></dd></div>
-          <div><dt class="tw:text-ink-3">{{ t('planning.reeval.rateP5') }}</dt><dd><Qty :value="mbps(result.network.rate_p5_bps)" unit="Mbit/s" /></dd></div>
-          <div><dt class="tw:text-ink-3">{{ t('planning.reeval.interference') }}</dt><dd><Qty :value="pct(result.network.interference_limited_share, 0)" unit="%" /></dd></div>
-        </dl>
-        <label class="tw:flex tw:items-center tw:gap-2 tw:text-2xs">
-          <input v-model="store.showReevaluation" type="checkbox" data-testid="reeval-on-map" />
-          {{ t('planning.reeval.onMap') }}
-        </label>
-        <div class="tw:border-t tw:border-line tw:pt-2">
-          <h4 class="tw:font-semibold tw:text-ink-2">{{ t('planning.reeval.greedy') }}</h4>
+        <div class="rv__figures" data-testid="reeval-metrics">
+          <KeyFigure :label="t('planning.reeval.coverage')" :value="pct(result.network.coverage_fraction)" unit="%" />
+          <KeyFigure :label="t('planning.reeval.sinr')" :value="num(result.network.sinr_db_median)" unit="dB" size="md" />
+          <KeyFigure :label="t('planning.reeval.rateP5')" :value="mbps(result.network.rate_p5_bps)" unit="Mbit/s" size="md" />
+          <KeyFigure :label="t('planning.reeval.interference')" :value="pct(result.network.interference_limited_share, 0)" unit="%" size="md" />
+        </div>
+        <Toggle v-model="store.showReevaluation" :label="t('planning.reeval.onMap')" show-label testid="reeval-on-map" />
+        <div class="rv__greedy">
+          <h4 class="rv__h">{{ t('planning.reeval.greedy') }}</h4>
           <p>
-            <bdi dir="ltr" class="mono" data-testid="reeval-greedy-selected">{{ result.greedy.selected.join(', ') || '—' }}</bdi>
+            <bdi dir="ltr" class="rv__id" data-testid="reeval-greedy-selected">{{ result.greedy.selected.join(', ') || '—' }}</bdi>
             → <Qty :value="pct(result.greedy.coverage_after.at(-1))" unit="%" />
-            <span :class="result.greedy.target_reached ? 'tw:text-ok' : 'tw:text-warn'"> · {{ result.greedy.target_reached ? t('planning.auto.reached') : t('planning.auto.notReached') }}</span>
-            <template v-if="result.greedy.stopped_because !== 'target reached'"> · <bdi :dir="ui.lang === 'ar' && result.greedy.stopped_because_ar !== result.greedy.stopped_because ? 'rtl' : 'ltr'">{{ reason(result) }}</bdi></template>
+            <span :class="result.greedy.target_reached ? 'rv__ok' : 'rv__warn'"> · {{ result.greedy.target_reached ? t('planning.auto.reached') : t('planning.auto.notReached') }}</span>
+            <template v-if="result.greedy.stopped_because !== 'target reached'"> · <bdi :dir="ui.lang === 'ar' && result.greedy.stopped_because_ar !== result.greedy.stopped_because ? 'auto' : 'ltr'">{{ reason(result) }}</bdi></template>
           </p>
-          <p v-if="result.greedy.degrading_additions.length" class="tw:text-2xs tw:text-warn">{{ t('planning.auto.degrading', { n: result.greedy.degrading_additions.length }) }}</p>
-          <p class="tw:text-2xs tw:text-ink-3">{{ t('planning.greedyNote') }}</p>
+          <p v-if="result.greedy.degrading_additions.length" class="at-note at-note--warn">{{ t('planning.auto.degrading', { n: result.greedy.degrading_additions.length }) }}</p>
+          <p class="at-note">{{ t('planning.greedyNote') }}</p>
         </div>
       </div>
     </section>
   </div>
 </template>
+
+<style scoped>
+.rv {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  min-block-size: 0;
+  font-size: 0.8125rem;
+}
+.rv__form,
+.rv__result {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  min-block-size: 0;
+  min-inline-size: 0;
+  padding: 12px 14px 16px;
+  overflow: auto;
+}
+.rv__form {
+  border-inline-end: 1px solid rgb(var(--v-theme-border));
+}
+.rv__source {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 10px;
+}
+.rv__repro {
+  font-weight: 500;
+  line-height: 1.45;
+}
+.rv__ok {
+  color: rgb(var(--v-theme-success));
+}
+.rv__warn {
+  color: rgb(var(--v-theme-warning));
+}
+.rv__today {
+  display: inline-flex;
+  gap: 4px;
+  margin-inline-end: 10px;
+}
+.rv__id {
+  font-weight: 500;
+}
+.rv__quiet {
+  overflow: hidden;
+  font-size: 0.75rem;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: rgb(var(--v-theme-ink-3));
+}
+.rv__sites {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.rv__legend {
+  display: flex;
+  gap: 8px;
+  padding: 0;
+  margin-block-end: 6px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: rgb(var(--v-theme-ink-2));
+}
+.rv__count {
+  color: rgb(var(--v-theme-ink-3));
+}
+.rv__checks {
+  display: grid;
+  gap: 2px;
+  max-block-size: 9.5rem;
+  overflow: auto;
+  padding: 4px;
+  border-radius: 8px;
+  background: rgb(var(--v-theme-surface-sunken));
+  box-shadow: inset 0 0 0 1px rgb(var(--v-theme-border));
+}
+.rv__check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-inline-size: 0;
+  min-block-size: 28px;
+  padding-inline: 6px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.rv__check:hover {
+  background: rgba(var(--v-theme-ink), 0.06);
+}
+.rv__check input {
+  flex: none;
+  inline-size: 15px;
+  block-size: 15px;
+  accent-color: rgb(var(--v-theme-ink));
+}
+.rv__fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.rv__sens {
+  color: rgb(var(--v-theme-class-sensitivity));
+  background: rgba(var(--v-theme-class-sensitivity), 0.07);
+  box-shadow: inset 0 0 0 1px rgba(var(--v-theme-class-sensitivity), 0.3);
+}
+.rv__sens-tag {
+  color: rgb(var(--v-theme-class-sensitivity));
+  background: rgba(var(--v-theme-class-sensitivity), 0.08);
+  box-shadow: inset 0 0 0 1px rgba(var(--v-theme-class-sensitivity), 0.45);
+}
+.rv__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.rv__spin {
+  inline-size: 12px;
+  block-size: 12px;
+  border-radius: 50%;
+  border: 2px solid rgba(var(--v-theme-on-primary), 0.35);
+  border-block-start-color: rgb(var(--v-theme-on-primary));
+}
+.rv__out {
+  display: grid;
+  gap: 12px;
+}
+.rv__badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.rv__figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 12px 16px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: rgb(var(--v-theme-surface-variant));
+}
+.rv__greedy {
+  display: grid;
+  gap: 6px;
+  padding-block-start: 10px;
+  border-block-start: 1px solid rgb(var(--v-theme-border));
+}
+.rv__h {
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+</style>
