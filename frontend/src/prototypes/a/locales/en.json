@@ -1,3 +1,367 @@
 {
-  "title": "Direction A"
+  "title": "Direction A — Instrument",
+  "strip": {
+    "experiment": "Experiment",
+    "tools": "Tools",
+    "carriers": "Carriers",
+    "view": "View",
+    "run": "Run",
+    "more": "More view commands",
+    "experimentsOf": "Experiments of {area}",
+    "stationsShort": "stations",
+    "runsShort": "runs",
+    "changedElsewhere": "Saved elsewhere",
+    "deletedElsewhere": "Deleted elsewhere"
+  },
+  "run": {
+    "noExperiment": "Open an experiment first"
+  },
+  "palette": {
+    "title": "Command palette",
+    "short": "Commands",
+    "system": "Design system of Direction A",
+    "tool": "Tool",
+    "selectAll": "Select every station",
+    "paneLeft": "Show or fold the network pane",
+    "paneRight": "Show or fold the inspector",
+    "paneBottom": "Show or fold the results bay"
+  },
+  "pane": {
+    "fold": "Fold this pane"
+  },
+  "status": {
+    "local": "Local server",
+    "dataset": "Dataset",
+    "selected": "{n} selected",
+    "prototype": "Direction A · prototype",
+    "prototypeNote": "Phase 7 visual approval prototype (Direction A, “Instrument”). Data, maps and results are real; edits use the studio's real working copy and its undo."
+  },
+  "field": {
+    "mixed": "mixed",
+    "mixedNote": "The selected stations differ; a value typed here applies to all of them.",
+    "notNumber": "Not a number: nothing changed",
+    "integer": "A whole number is needed: nothing changed"
+  },
+  "net": {
+    "filter": "Filter by station id",
+    "show": "Show",
+    "filters": {
+      "all": "All",
+      "on": "On",
+      "off": "Off",
+      "own": "Own",
+      "issues": "Issues"
+    },
+    "groupBy": "Group rows (none · mount · carriers)",
+    "groupedBy": "Grouped by {by}",
+    "groups": {
+      "none": "nothing",
+      "mount": "mount",
+      "mode": "carriers"
+    },
+    "selectAll": "Select every shown station",
+    "station": "Station",
+    "carriersCol": "Carriers",
+    "cell": {
+      "on": "transmits",
+      "listed": "listed, not transmitting",
+      "none": "not on this carrier"
+    },
+    "mode": {
+      "all": "Every selected carrier",
+      "explicit": "Own carriers",
+      "empty": "Own carriers: none"
+    },
+    "modeShort": {
+      "all": "all",
+      "explicit": "own",
+      "empty": "own · none"
+    },
+    "emptyStations": "No station in this experiment yet.",
+    "emptyHow": "Add tool (A) and click a roof, Shift+A at the map centre, or enter coordinates below.",
+    "noExperiment": "No experiment is open.",
+    "noMatch": "No station matches the filter.",
+    "inspectCarrier": "Show this carrier's properties in the inspector",
+    "showCarrier": "Show this carrier on the map",
+    "assumed": "assumed",
+    "layers": "Layers",
+    "noLayers": "No result layer: no current result or saved run.",
+    "rangeFixed": "Fixed",
+    "rangeRun": "This run",
+    "fill": {
+      "plain": "Plain",
+      "height": "Height",
+      "category": "Source"
+    },
+    "ruleRoofs": "Rule roofs",
+    "sources": "Station sources",
+    "transmitting": "{n} transmitting"
+  },
+  "sheet": {
+    "identity": "Identity",
+    "mount": "Mount",
+    "roof": "Roof height",
+    "on": "on",
+    "off": "off",
+    "zoomTo": "Zoom to",
+    "antenna": "Antenna",
+    "aboveGround": "above ground",
+    "radio": "Radio values",
+    "isoReason": "An isotropic antenna has one sector: no bearing or tilt",
+    "modeAll": "Every selected carrier",
+    "modeOwn": "Own carriers",
+    "modeEmpty": "Own carriers, none listed: this station transmits on no carrier.",
+    "patternShort": "Pattern",
+    "sectorsShort": "Sect.",
+    "bearingShort": "Brg",
+    "tiltShort": "Tilt",
+    "matrixShared": "One set of values for every selected carrier (shown dimmed). Switching a carrier off gives the station its own carriers.",
+    "matrixOwn": "Values per carrier. Each change is computed by the core and is one undo step.",
+    "carrierMode": "Carriers",
+    "tracing": "Tracing",
+    "tracedOn": "Traced",
+    "tracedNote": "Sector jobs of this station on the shown carrier found in the path-gain cache.",
+    "noIssues": "No issue for this selection.",
+    "experimentHint": "Nothing is selected: this sheet shows the experiment. Select a station, a carrier, a building or a grid cell.",
+    "placement": "Placement",
+    "instantNote": "Re-evaluated from the path-gain cache: nothing is traced",
+    "traceTag": "needs tracing",
+    "status": "Status",
+    "outdoorCells": "Outdoor cells",
+    "perTrace": "Time per trace",
+    "recorded": "{n} recorded",
+    "ruleRoofs": "Rule roofs",
+    "allowHypothetical": "Hypothetical stations",
+    "carrierSet": "Carrier set",
+    "depth": "Interactions per path",
+    "reflection": "Specular reflection",
+    "diffraction": "Diffraction",
+    "refraction": "Refraction",
+    "minRoof": "Minimum roof",
+    "spacing": "Minimum spacing",
+    "noExperimentTitle": "No experiment open",
+    "noExperiment": "Choose an experiment in the command strip."
+  },
+  "carrier": {
+    "id": "Carrier id",
+    "generation": "Generation",
+    "kind": "Kind",
+    "added": "added",
+    "selected": "selected: simulated with the experiment",
+    "notSelected": "not selected",
+    "spectrum": "Spectrum",
+    "propagation": "Propagation",
+    "gas": "Gas attenuation",
+    "transmitting": "Transmitting stations",
+    "standing": "Scientific standing",
+    "noFlags": "A preset carrier: no note.",
+    "stations": "Stations on this carrier",
+    "source": "Values",
+    "notOn": "not on this carrier",
+    "results": "Result on this carrier",
+    "fromRun": "From the saved run shown",
+    "gone": "This carrier is no longer in the experiment."
+  },
+  "inspector": {
+    "kind": {
+      "station": "Station",
+      "stations": "Stations",
+      "carrier": "Carrier",
+      "building": "Building",
+      "cell": "Grid cell",
+      "experiment": "Experiment"
+    },
+    "provenance": "Height provenance",
+    "values": "Values at this cell"
+  },
+  "caption": {
+    "stale": "Stale",
+    "notSimulated": "Not simulated"
+  },
+  "legend": {
+    "title": "Legend",
+    "none": "No result layer on the map"
+  },
+  "map": {
+    "loadingGrid": "Loading the result grid…",
+    "loadingExperiment": "Loading the experiment…",
+    "buildingsFailed": "The buildings could not be loaded",
+    "offlineTitle": "No connection to the local studio"
+  },
+  "menu": {
+    "switchOn": "Switch on",
+    "switchOff": "Switch off",
+    "own": "Give it its own carriers",
+    "oneSet": "Back to one set of values"
+  },
+  "job": {
+    "recent": "Recent simulations"
+  },
+  "results": {
+    "title": "Results",
+    "tabs": {
+      "summary": "Summary",
+      "cdf": "CDF",
+      "generations": "By generation",
+      "profile": "Profile",
+      "autoplan": "Planning",
+      "log": "Run log"
+    },
+    "noExperiment": "No experiment is open.",
+    "sinrMed": "SINR med.",
+    "sinrP5": "SINR p5",
+    "rxMed": "Rx med.",
+    "rateMed": "Rate med.",
+    "rateP5": "Rate p5",
+    "rate3gpp": "3GPP p5",
+    "interf": "Interf.-lim.",
+    "stations": "Transmitting",
+    "notes": "Classification and limitations",
+    "classification": "Classification",
+    "noClassification": "No result to classify yet.",
+    "runLimitations": "A saved run keeps the limitations it recorded; see its report.",
+    "logAxis": "logarithmic axis",
+    "cdfFailed": "The distributions could not be loaded.",
+    "state": "State",
+    "traces": "Traces",
+    "retries": "Worker retries",
+    "checkpoint": "Checkpoint",
+    "job": "Job",
+    "dims": {
+      "configuration": "Configuration",
+      "dataset": "Dataset",
+      "validation": "Validation",
+      "placement": "Placement"
+    }
+  },
+  "system": {
+    "kicker": "Phase 7 · gate A · Direction A",
+    "title": "Instrument — design system",
+    "lead": "A docked, tool-centric engineering workspace: the map in the centre, every parameter in a property sheet, every quantity in a monospaced readout. Flat graphite surfaces with hairlines, one signal accent, colour kept for data and scientific state.",
+    "back": "Back to the studio",
+    "dark": "Dark (designed first)",
+    "light": "Light (paper variant)",
+    "principles": "Principles",
+    "p": {
+      "docked": {
+        "t": "Docked, never floating",
+        "d": "Network, inspector and results dock to the map’s edges; the map’s caption and its colour scale are rails on its own edges. A folded pane leaves a labelled strip with a live summary."
+      },
+      "tools": {
+        "t": "One command strip",
+        "d": "Experiment · Tools · Carriers · View · Run, each an engraved group. When the strip narrows, view commands move to its overflow menu by priority."
+      },
+      "sheet": {
+        "t": "Property sheets",
+        "d": "Label before value, every parameter visible, grouped by section. Several selected stations share the sheet; differing values read as mixed."
+      },
+      "quantities": {
+        "t": "Quantities are readouts",
+        "d": "Numbers in IBM Plex Mono with tabular figures, the unit in a quieter tone, one left-to-right run in both languages."
+      },
+      "surfaces": {
+        "t": "Flat, hairline, quiet",
+        "d": "Radii 2–4 px, no shadows: depth is a one-step change of surface and a 1 px line. Dark is designed first; light is its paper variant."
+      },
+      "colour": {
+        "t": "Colour means something",
+        "d": "Trace cyan marks selection, focus, the active tool and the one primary action. Scenario colours and result ramps are the backend’s, unchanged."
+      }
+    },
+    "colour": "Colour tokens",
+    "colourNote": "Every production token name is defined in both themes, plus three of this direction (field, field-line, map-halo). The lowest text-on-surface ratio measured here is {min}:1 (WCAG AA needs 4.5:1).",
+    "groups": {
+      "surfaces": "Surfaces",
+      "text": "Text",
+      "lines": "Lines",
+      "interaction": "Interaction",
+      "semantic": "Semantic and freshness",
+      "classification": "Classification",
+      "map": "Map"
+    },
+    "contrast": "Contrast ratios (WCAG 2), computed from the tokens",
+    "data": "Data colours (from the backend, unchanged)",
+    "scenario": "Scenario colours",
+    "ramp": "Sequential ramp",
+    "dataNote": "Beside the ramp: the contrast of its two ends against each map ground. The dark end disappears on the dark map and the light end on the light map. This direction mitigates with the receiver-area frame and building outlines; the ramp itself is a case for the owner (see the direction’s record).",
+    "type": "Type",
+    "typeNote": "IBM Plex Sans and IBM Plex Sans Arabic (one family across both scripts), IBM Plex Mono for every quantity. Arabic runs one step up (smaller x-height) with taller lines (1.6), never tracked or upper-cased.",
+    "role": "Role",
+    "mixedRuns": "Mixed Arabic and Latin runs",
+    "space": "Space, radius, elevation",
+    "spacing": "Spacing (4 px grid)",
+    "radius": "Radii",
+    "elevation": "Elevation",
+    "panes": "panes",
+    "menus": "menus, dialogs",
+    "elevationNote": "No shadows: each level is one step of surface with a 1 px line. Menus and dialogs sit one step above the panes.",
+    "rows": "Fixed rows",
+    "components": "Components and states",
+    "buttons": "Buttons",
+    "states": {
+      "default": "Default",
+      "hover": "Hover",
+      "active": "Active",
+      "focus": "Focus",
+      "disabled": "Disabled",
+      "selected": "Selected",
+      "stale": "Stale"
+    },
+    "disabledNote": "A disabled control always says why (its tooltip, or a note under it in a sheet). Component specimens on this page show states with placeholder values; they are not results.",
+    "fields": "Compact engineering fields",
+    "f": {
+      "default": "Default",
+      "hover": "Hover",
+      "focus": "Focus",
+      "invalid": "Refused",
+      "invalidMessage": "The backend refused the value: its message appears under the row.",
+      "mixed": "Mixed (several stations)",
+      "disabled": "Disabled (with its reason)",
+      "readonly": "Read-only value",
+      "toggle": "Toggles: on, off, mixed, disabled",
+      "segmented": "Segmented control"
+    },
+    "sheet": "Property sheet",
+    "issuesNote": "Validation messages are the backend’s, worded from their codes; errors block Save and Simulate, warnings never do.",
+    "tabsTables": "Tabs and tables",
+    "rowState": "Row state",
+    "tableNote": "Numbers align to the end of their column; the shown carrier’s row carries the accent rule.",
+    "marks": "Station marks",
+    "offCarrier": "Off / not on the carrier",
+    "labels": "Labels: normal, selected, primary",
+    "marksNote": "Marks are survey marks on a halo; labels are placed around each mark where they cover no wedge, mark or other label, and hidden where nothing fits (shown on hover and focus).",
+    "bands": "Carrier buttons (scenario colours)",
+    "classification": "Classification badges (exact result codes)",
+    "classificationNote": "Matched by the exact code recorded by bns.analysis.classification; each class has its own glyph as well as its colour. An unknown code is shown as recorded, in the neutral tone.",
+    "resultStates": "Result states (the map’s caption rail)",
+    "rs": {
+      "ok": "Current / saved run",
+      "stale": "Stale",
+      "run": "Simulating",
+      "bad": "Invalid",
+      "idle": "No result"
+    },
+    "legends": "Legends (scale rail under the map)",
+    "legendNote": "The legend is docked under the map as a rail, so it never covers the result; on a narrow map the key texts give way to swatches.",
+    "chart": "Chart theme",
+    "chartNote": "A saved run’s SINR CDF from the API (run {run}, {carrier}): hairline axes, Plex Mono ticks, solid recessive grid, flat tooltip.",
+    "statesEmpty": "Loading, empty, error",
+    "strip": "Command strip groups",
+    "stripNote": "Engraved legends name each group; hairlines divide the groups.",
+    "keyboard": "Keyboard",
+    "keys": {
+      "palette": "Command palette",
+      "tools": "Select, add, move, measure",
+      "carriers": "Show carrier 1 to 6",
+      "panes": "Fold network, inspector, results",
+      "save": "Save",
+      "undo": "Undo / redo",
+      "run": "Simulate",
+      "select": "Select every station · remove selected",
+      "centre": "Add or inspect at the map centre",
+      "view": "Fit area · 2D/3D · rule roofs",
+      "fields": "Step a field (Shift: ×10) · commit",
+      "context": "Context menu of a focused station"
+    }
+  }
 }
