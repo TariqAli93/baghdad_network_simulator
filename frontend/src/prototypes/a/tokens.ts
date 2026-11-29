@@ -9,6 +9,8 @@
  * Every production colour name is given (Palette, src/styles/tokens.ts) so this direction can replace the production
  * tokens one for one; the names after `stale` are this direction's own. Every text token reaches 4.5:1 on every surface
  * of its theme, and `field-line` 3:1 against the field and panel surfaces (measured; the system page recomputes them).
+ * Classification colours are also text on their own badge tint (8 % of the colour over the surface beneath): they
+ * reach 5.2:1 there on every surface of both themes (BADGE_TINT, badgeContrast below).
  */
 import type { Palette, ThemeName } from '@/styles/tokens'
 
@@ -84,11 +86,11 @@ export const palettes: Record<ThemeName, InstrumentPalette> = {
     'map-building': '#ccc8bf',
     'map-building-line': '#9f9a90',
     'map-area': '#15171a',
-    'class-preliminary': '#62686f',
-    'class-custom': '#6f45b8',
-    'class-sensitivity': '#2c5aa8',
-    'class-baseline': '#0f6b63',
-    'class-validated': '#1d6b45',
+    'class-preliminary': '#50565d',
+    'class-custom': '#653aab',
+    'class-sensitivity': '#28529c',
+    'class-baseline': '#0b605a',
+    'class-validated': '#18603d',
     stale: '#8a5a0b',
     field: '#f1f0eb',
     'field-line': '#88847a',
@@ -113,6 +115,22 @@ export const TEXT_TOKENS: (keyof InstrumentPalette)[] = [
   'class-preliminary', 'class-custom', 'class-sensitivity', 'class-baseline', 'class-validated',
 ]
 export const SURFACE_TOKENS: (keyof InstrumentPalette)[] = ['background', 'surface', 'surface-bright', 'surface-variant', 'surface-sunken']
+
+/** the classification badge's tint: this share of the class colour over the surface beneath (ui/ClassBadge.vue) */
+export const BADGE_TINT = 0.08
+
+/** a colour mixed into another in sRGB (what CSS color-mix(in srgb, a t%, b) renders) */
+export function mixHex(a: string, b: string, t: number): string {
+  const x = parseInt(a.replace('#', '').slice(0, 6), 16)
+  const y = parseInt(b.replace('#', '').slice(0, 6), 16)
+  const c = (s: number) => Math.round(((x >> s) & 255) * t + ((y >> s) & 255) * (1 - t)).toString(16).padStart(2, '0')
+  return '#' + c(16) + c(8) + c(0)
+}
+
+/** a class colour as badge text on its own tint over a surface */
+export function badgeContrast(cls: string, surface: string): number {
+  return contrast(cls, mixHex(cls, surface, BADGE_TINT))
+}
 
 function channel(c: number): number {
   const s = c / 255

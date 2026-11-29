@@ -21,6 +21,7 @@ import { issueText } from '@/features/studio/issues'
 import { clone, useStudioStore, type CarrierRecord, type RadioValues, type StationRecord } from '@/features/studio/store'
 
 import ClassBadge from '../ui/ClassBadge.vue'
+import Isolated from '../ui/Isolated.vue'
 import IssueRows from '../ui/IssueRows.vue'
 import NumField from '../ui/NumField.vue'
 import SheetRow from '../ui/SheetRow.vue'
@@ -142,7 +143,7 @@ async function carriers(op: CarrierEditInOp, extra: Record<string, unknown>): Pr
 
     <SheetSection v-if="v?.deviation_texts?.length" id="es-deviations" :title="t('studio.check.deviations')" :count="v.deviation_texts.length" closed>
       <ul class="es__list es__pad">
-        <li v-for="(dev, i) in v.deviation_texts" :key="i">{{ $i18n.locale === 'ar' ? dev.ar : dev.en }}</li>
+        <li v-for="(dev, i) in v.deviation_texts" :key="i"><Isolated :text="$i18n.locale === 'ar' ? dev.ar : dev.en" /></li>
       </ul>
     </SheetSection>
 
@@ -176,7 +177,7 @@ async function carriers(op: CarrierEditInOp, extra: Record<string, unknown>): Pr
         <Val v-if="design.traces.value?.expected_trace_seconds" :value="design.traces.value.expected_trace_seconds.toFixed(0)" unit="s" />
         <span v-else class="es__muted">{{ design.traces.value ? t('studio.settings.noTiming') : '—' }}</span>
       </SheetRow>
-      <p v-if="design.traces.value?.expected_trace_seconds" class="caption es__note">{{ t('studio.settings.perTrace', { s: design.traces.value.expected_trace_seconds.toFixed(0), basis: design.traces.value.basis ?? '' }) }}</p>
+      <p v-if="design.traces.value?.expected_trace_seconds" class="caption es__note"><Isolated :text="t('studio.settings.perTrace', { s: design.traces.value.expected_trace_seconds.toFixed(0), basis: design.traces.value.basis ?? '' })" /></p>
       <SheetRow :label="t('studio.settings.backend')">
         <div class="seg" role="radiogroup" :aria-label="t('studio.settings.backend')">
           <button v-for="b in ['cpu', 'gpu']" :key="b" type="button" role="radio" :aria-checked="c.backend === b" @click="studio.edit((x) => (x.backend = b))">{{ t(`studio.settings.backends.${b}`) }}</button>
@@ -197,11 +198,11 @@ async function carriers(op: CarrierEditInOp, extra: Record<string, unknown>): Pr
       <SheetRow :label="t('studio.dataset.variant')" for="pa-es-variant">
         <span class="fld es__select"><select id="pa-es-variant" :value="c.variant" :disabled="actions.busy.value" data-testid="dataset-variant" @change="(e) => actions.setVariant((e.target as HTMLSelectElement).value)"><option v-for="x in variants" :key="x" :value="x">{{ x }}</option></select></span>
       </SheetRow>
-      <p v-if="dataset?.synthetic_percent != null" class="es__flag" data-testid="synthetic-note">{{ t('studio.dataset.synthetic', { pct: dataset.synthetic_percent.toFixed(0) }) }}</p>
+      <p v-if="dataset?.synthetic_percent != null" class="es__flag" data-testid="synthetic-note"><Isolated :text="t('studio.dataset.synthetic', { pct: dataset.synthetic_percent.toFixed(0) })" /></p>
       <SheetRow v-if="dataset" :label="t('protoA.sheet.ruleRoofs')"><Val :value="dataset.rule_roofs" /></SheetRow>
       <p class="caption es__note">{{ t('studio.dataset.rebindNote') }}</p>
-      <p v-if="actions.note.value" class="es__flag es__flag--warn" role="status" data-testid="design-note">{{ actions.note.value }}</p>
-      <p v-if="actions.error.value" class="es__flag es__flag--bad" role="alert">{{ actions.error.value }}</p>
+      <p v-if="actions.note.value" class="es__flag es__flag--warn" role="status" data-testid="design-note"><Isolated :text="actions.note.value" /></p>
+      <p v-if="actions.error.value" class="es__flag es__flag--bad" role="alert"><Isolated :text="actions.error.value" /></p>
     </SheetSection>
 
     <SheetSection id="es-template" :title="t('studio.template.title')">
@@ -242,7 +243,7 @@ async function carriers(op: CarrierEditInOp, extra: Record<string, unknown>): Pr
       <div class="es__pad es__actions">
         <button type="button" class="btn btn--sm btn--ghost" :disabled="carrierBusy" @click="carriers('reset', {})"><RotateCcw :size="12" />{{ t('studio.carriers.reset') }}</button>
       </div>
-      <p v-if="carrierError" class="es__flag es__flag--bad" role="alert" data-testid="carrier-error">{{ carrierError }}</p>
+      <p v-if="carrierError" class="es__flag es__flag--bad" role="alert" data-testid="carrier-error"><Isolated :text="carrierError" /></p>
     </SheetSection>
 
     <SheetSection v-if="dataset" id="es-mechanisms" :title="t('studio.mechanisms.title')" closed>

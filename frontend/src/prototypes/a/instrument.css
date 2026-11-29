@@ -563,6 +563,21 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  /* a menu item that is unavailable says why on its own second line */
+  .ia .pop__item:has(.pop__why) {
+    flex-wrap: wrap;
+    row-gap: 0;
+    padding-block: 4px;
+  }
+  .ia .pop__why {
+    flex-basis: 100%;
+    max-inline-size: 360px;
+    color: rgb(var(--v-theme-ink-3));
+    font-size: var(--ia-fs-caption);
+    line-height: 1.35;
+    white-space: normal;
+    text-wrap: pretty;
+  }
   .ia .pop__meta {
     flex: none;
     color: rgb(var(--v-theme-ink-3));

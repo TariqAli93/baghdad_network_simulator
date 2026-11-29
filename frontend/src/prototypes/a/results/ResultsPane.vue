@@ -15,11 +15,13 @@ import { useI18n } from 'vue-i18n'
 import { useListJobEvents, useListJobs } from '@/api/generated/jobs/jobs'
 import type { Distribution, JobEventItem } from '@/api/generated/model'
 import { api } from '@/api/http'
+import ExplainedAction from '@/components/ExplainedAction.vue'
 import AutoPlan from '@/features/planning/AutoPlan.vue'
 import { applyKeptPlan } from '@/features/planning/data'
 import LosProfile from '@/features/planning/LosProfile.vue'
 import type { KeptPlan } from '@/features/planning/reevaluate'
 import { useStudioData } from '@/features/studio/data'
+import { runViewReason } from '@/features/studio/reasons'
 import { useDesign } from '@/features/studio/design'
 import { useStudioStore } from '@/features/studio/store'
 import { db, ghz, mbps, mhz, pct, stamp } from '@/lib/format'
@@ -27,6 +29,7 @@ import { useUiStore } from '@/stores/ui'
 
 import { useInstrument, type ResultsTab } from '../context'
 import ClassBadge from '../ui/ClassBadge.vue'
+import Isolated from '../ui/Isolated.vue'
 import Val from '../ui/Val.vue'
 import ChartA, { type ChartOption } from './ChartA.vue'
 import { useResultRows } from './rows'
@@ -40,6 +43,9 @@ const design = useDesign()
 const ia = useInstrument()
 const r = useResultRows()
 const tab = ia.resultsTab
+
+/** the saved-run view needs a run of this experiment (production reason, features/studio/reasons.ts) */
+const runReason = computed(() => runViewReason(d.viewedRuns.value.length, t))
 
 const tabs: ResultsTab[] = ['summary', 'cdf', 'generations', 'profile', 'autoplan', 'log']
 
@@ -163,8 +169,13 @@ function cdfNotes(results: { data?: Distribution }[]): { id: string; text: strin
 }
 const sinrOption = computed(() => cdfOption(sinr.value, 1, 'dB', false, shareLabel(sinr.value)))
 const rateOption = computed(() => cdfOption(rate.value, 1e-6, 'Mbit/s', true, shareLabel(rate.value)))
-const sinrRule = computed(() => sinr.value.find((x) => x.data)?.data?.rule ?? '')
-const rateRule = computed(() => rate.value.find((x) => x.data)?.data?.rule ?? '')
+/** under the summary's CDFs: the shown carrier's cells, floored and left out, in the interface language (studio.cdf.*) */
+const shownNotes = computed(() =>
+  [
+    { id: 'sinr', label: t('studio.layers.sinr_db'), note: cdfNotes(sinr.value).find((x) => x.id === studio.carrier) },
+    { id: 'rate', label: t('studio.layers.rate_bps'), note: cdfNotes(rate.value).find((x) => x.id === studio.carrier) },
+  ].filter((x) => x.note),
+)
 const cdfLoading = computed(() => [...sinr.value, ...rate.value].some((x) => x.isPending && x.fetchStatus === 'fetching'))
 const cdfError = computed(() => [...sinr.value, ...rate.value].find((x) => x.isError)?.error ?? null)
 
@@ -195,10 +206,12 @@ const notes = computed(() => r.details.value?.others ?? [])
         <button v-for="x in tabs" :key="x" type="button" role="tab" class="tab" :aria-selected="tab === x" :data-testid="`tab-${x}`" @click="tab = x">{{ t(`protoA.results.tabs.${x}`) }}</button>
       </div>
       <span class="rp__fill" />
-      <div class="seg" role="radiogroup" :aria-label="t('studio.results.from')">
-        <button type="button" role="radio" :aria-checked="studio.view === 'design'" data-testid="view-design" @click="studio.view = 'design'">{{ t('studio.result.design') }}</button>
-        <button type="button" role="radio" :aria-checked="studio.view === 'run'" :disabled="!d.viewedRuns.value.length" :title="d.viewedRuns.value.length ? '' : t('studio.results.noRun')" data-testid="view-run" @click="studio.view = 'run'">{{ t('studio.result.run') }}</button>
-      </div>
+      <ExplainedAction :reason="runReason">
+        <div class="seg" role="radiogroup" :aria-label="t('studio.results.from')">
+          <button type="button" role="radio" :aria-checked="studio.view === 'design'" data-testid="view-design" @click="studio.view = 'design'">{{ t('studio.result.design') }}</button>
+          <button type="button" role="radio" :aria-checked="studio.view === 'run'" :disabled="!!runReason" data-testid="view-run" @click="studio.view = 'run'">{{ t('studio.result.run') }}</button>
+        </div>
+      </ExplainedAction>
       <v-menu v-if="studio.view === 'run' && d.viewedRuns.value.length" location="bottom end" max-height="360">
         <template #activator="{ props: menu }">
           <button v-bind="menu" type="button" class="rp__run" :title="d.runId.value" data-testid="run-picker">
@@ -284,7 +297,7 @@ const notes = computed(() => r.details.value?.others ?? [])
             <div v-if="r.details.value.runTraceSeconds !== null"><dt>{{ t('studio.details.runTraceTime') }}</dt><dd><Val :value="r.details.value.runTraceSeconds.toFixed(0)" unit="s" /></dd></div>
             <div v-if="r.details.value.shares.length"><dt>{{ t('studio.details.servingShare') }}</dt><dd><span v-for="x in r.details.value.shares" :key="x.id" class="det__share"><bdi dir="ltr" class="id">{{ x.id }}</bdi> <Val :value="pct(x.v)" unit="%" /></span></dd></div>
           </dl>
-          <p v-for="o in notes" :key="o.carrier" class="flag flag--warn" data-testid="other-carrier-note">{{ t('studio.details.otherCarrier', { carrier: r.carrierName(o.carrier), pct: (o.overlap * 100).toFixed(0), stations: o.stations.join(', ') }) }}</p>
+          <p v-for="o in notes" :key="o.carrier" class="flag flag--warn" data-testid="other-carrier-note"><Isolated :text="t('studio.details.otherCarrier', { carrier: r.carrierName(o.carrier), pct: (o.overlap * 100).toFixed(0), stations: o.stations.join(', ') })" /></p>
           <p v-if="r.stale.value" class="flag flag--stale">{{ t('studio.result.staleNote') }}</p>
         </div>
 
@@ -302,13 +315,13 @@ const notes = computed(() => r.details.value?.others ?? [])
           <template v-if="r.deviations.value.length">
             <div class="legend sum__h" data-testid="deviations">{{ t('studio.details.deviations', { n: r.deviations.value.length }) }}</div>
             <ul class="sum__list">
-              <li v-for="(dev, i) in r.deviations.value" :key="i" :dir="dev.recorded ? 'ltr' : undefined">{{ dev.text }}</li>
+              <li v-for="(dev, i) in r.deviations.value" :key="i" :dir="dev.recorded ? 'ltr' : undefined"><Isolated :text="dev.text" /></li>
             </ul>
           </template>
           <template v-if="r.limitations.value.length">
             <div class="legend sum__h" data-testid="limitations">{{ t('studio.details.limitations') }}</div>
             <ul class="sum__list">
-              <li v-for="(l, i) in r.limitations.value" :key="i">{{ l }}</li>
+              <li v-for="(l, i) in r.limitations.value" :key="i"><Isolated :text="l" /></li>
             </ul>
           </template>
           <p v-if="studio.view === 'run'" class="caption sum__h">{{ t('protoA.results.runLimitations') }}</p>
@@ -326,7 +339,7 @@ const notes = computed(() => r.details.value?.others ?? [])
               <ul class="cdf__legend"><li v-for="c in cdfRows" :key="c.id" :class="{ 'cdf__lg--on': c.id === studio.carrier }"><span class="cdf__line" :class="{ 'cdf__line--dash': c.custom }" :style="{ '--lc': c.color }" /><bdi dir="ltr" class="q">{{ ghz(c.frequency_hz) }} GHz</bdi></li></ul>
               <ChartA :option="rateOption" class="cdf__chart" export-name="cdf-rate" />
             </figure>
-            <p class="caption cdf__foot">{{ sinrRule }} <template v-if="rateRule && rateRule !== sinrRule">· {{ rateRule }}</template></p>
+            <p class="caption cdf__foot" data-testid="cdf-notes"><span v-for="x in shownNotes" :key="x.id" class="cdf__fn"><span class="cdf__fk">{{ x.label }}</span> <Isolated :text="x.note!.text" /></span></p>
           </template>
           <p v-else class="rp__empty" data-testid="cdf-none">{{ t('studio.result.noCdf') }}</p>
         </div>
@@ -337,12 +350,11 @@ const notes = computed(() => r.details.value?.others ?? [])
         <p v-if="!cdfRows.length" class="rp__empty" data-testid="cdf-none">{{ t('studio.result.noCdf') }}</p>
         <p v-else-if="cdfError" class="rp__empty rp__empty--bad" role="alert">{{ t('protoA.results.cdfFailed') }}</p>
         <template v-else>
-          <figure v-for="(f, i) in [{ title: t('studio.results.cdfSinr'), option: sinrOption, rule: sinrRule, notes: cdfNotes(sinr), name: 'cdf-sinr' }, { title: t('studio.results.cdfRate'), option: rateOption, rule: rateRule, notes: cdfNotes(rate), name: 'cdf-rate' }]" :key="i" class="cdf">
+          <figure v-for="(f, i) in [{ title: t('studio.results.cdfSinr'), option: sinrOption, notes: cdfNotes(sinr), name: 'cdf-sinr' }, { title: t('studio.results.cdfRate'), option: rateOption, notes: cdfNotes(rate), name: 'cdf-rate' }]" :key="i" class="cdf">
             <figcaption class="cdf__cap"><span class="legend">{{ f.title }}</span><span v-if="i === 1" class="caption">{{ t('studio.results.logAxisNote') }}</span><span v-if="studio.view === 'design'" class="caption">· {{ t('studio.result.cache') }}</span></figcaption>
             <ul class="cdf__legend"><li v-for="c in cdfRows" :key="c.id" :class="{ 'cdf__lg--on': c.id === studio.carrier }"><span class="cdf__line" :class="{ 'cdf__line--dash': c.custom }" :style="{ '--lc': c.color }" /><bdi dir="ltr" class="q">{{ ghz(c.frequency_hz) }} GHz</bdi></li></ul>
             <ChartA :option="f.option" class="cdf__chart" :export-name="f.name" />
-            <p class="caption">{{ f.rule }}</p>
-            <p v-for="n in f.notes" :key="n.id" class="caption cdf__note"><span class="cdf__line" :style="{ '--lc': n.color }" />{{ n.text }}</p>
+            <p v-for="n in f.notes" :key="n.id" class="caption cdf__note"><span class="cdf__line" :style="{ '--lc': n.color }" /><span><Isolated :text="n.text" /></span></p>
           </figure>
           <p v-if="cdfLoading" class="caption cdf__loading">{{ t('common.loading') }}</p>
         </template>
@@ -627,6 +639,13 @@ const notes = computed(() => r.details.value?.others ?? [])
 }
 .sum__cdf .cdf__foot {
   grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 18px;
+}
+.cdf__fk {
+  color: rgb(var(--v-theme-ink-2));
+  font-weight: 500;
 }
 
 .mt th,

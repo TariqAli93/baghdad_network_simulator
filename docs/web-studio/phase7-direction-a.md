@@ -87,7 +87,7 @@ over a raster of their own hue, and each sector shows its bearing axis as a dash
 | 10 | Charts partly themed | `results/ChartA.vue`: hairline axes, Plex Mono ticks, recessive solid grid, flat tooltip with mono values, dashed axis pointer, no animation; legend in HTML with text tokens (dataviz rule: text never wears the series colour); custom carriers dashed (they share their preset's colour) |
 | 11 | Status / top bar repetition | Each fact has one home (§1 table) |
 | 12 | Study-area drawing needs pointer | Out of the Studio's scope (Study Area screen). Within the Studio every pointer action has a keyboard route: add / move by coordinates, Shift+A / I at the map centre, context menu by keyboard |
-| 13 | Badges matched from text | `ui/ClassBadge.vue` matches the exact result codes of `bns.analysis.classification` (`Preliminary Simulation`, `Custom Experiment`, `Sensitivity Analysis`, `Research Baseline · Validation Pending`, `Validated Research Results`, `Simulation Results`), a glyph per class, an unknown code shown as recorded; ≥ 4.9:1 in both themes |
+| 13 | Badges matched from text | `ui/ClassBadge.vue` matches the exact result codes of `bns.analysis.classification` (`Preliminary Simulation`, `Custom Experiment`, `Sensitivity Analysis`, `Research Baseline · Validation Pending`, `Validated Research Results`, `Simulation Results`), a glyph per class, an unknown code shown as recorded. Badge text measured as rendered on its own 8 % tint: ≥ 6.18:1 (light) and ≥ 6.68:1 (dark) on the pages shot; ≥ 5.27:1 over every surface by computation (addendum) |
 | 14 | Arabic typography not reviewed | Plex Sans Arabic one step up, line height 1.6, never tracked or upper-cased (the English legends are), mixed runs isolated (`<bdi>`, first-strong isolates in palette labels), quantities LTR, labels clamp to two lines instead of truncating. Specimens on the system page |
 | 15 | Plain, inconsistent empty / loading / error states | One pattern: a hairline card with title, cause and the next step (no experiment, loading with a sweep bar, server unreachable with Retry), rail chips for grid / building failures, empty network table with how to add a station, sheet notes for every disabled control |
 | 16 | Holistic colour review | Two complete palettes designed as systems (§4), every text token ≥ 4.5:1 on every surface, field rule and focus ≥ 3:1, colour reserved for data and state |
@@ -130,11 +130,15 @@ border-strong `#343c48`, on-primary `#061318`, secondary `#b9c1cc`, map-backgrou
 | success | `#1d6b45` | 5.18 | 6.10 | 6.48 | 5.68 | 5.68 |
 | warning / stale | `#8a5a0b` | 4.74 | 5.57 | 5.92 | 5.19 | 5.19 |
 | error | `#b8352f` | 4.68 | 5.51 | 5.85 | 5.13 | 5.13 |
-| class-preliminary | `#62686f` | 4.51 | 5.30 | 5.63 | 4.94 | 4.94 |
-| class-custom | `#6f45b8` | 5.22 | 6.14 | 6.52 | 5.72 | 5.72 |
-| class-sensitivity | `#2c5aa8` | 5.36 | 6.31 | 6.70 | 5.87 | 5.87 |
-| class-baseline | `#0f6b63` | 5.09 | 5.99 | 6.36 | 5.57 | 5.57 |
-| class-validated | `#1d6b45` | 5.18 | 6.10 | 6.48 | 5.68 | 5.68 |
+| class-preliminary | `#50565d` | 5.94 | 6.99 | 7.42 | 6.51 | 6.50 |
+| class-custom | `#653aab` | 6.12 | 7.20 | 7.65 | 6.70 | 6.70 |
+| class-sensitivity | `#28529c` | 6.05 | 7.12 | 7.56 | 6.63 | 6.63 |
+| class-baseline | `#0b605a` | 5.93 | 6.97 | 7.41 | 6.50 | 6.49 |
+| class-validated | `#18603d` | 6.05 | 7.11 | 7.56 | 6.63 | 6.62 |
+
+Classification colours as badge text on their own 8 % tint (§11), lowest over any surface: light preliminary 5.30,
+custom 5.44, sensitivity 5.39, baseline 5.27, validated 5.38; dark preliminary 6.11, custom 6.42, sensitivity 6.85,
+baseline 7.23, validated 6.73.
 
 on-primary / primary 6.10 · field-line / field 3.27 · field-line / surface 3.51 · focus / surface 5.74 · focus /
 map-background 4.76 · border / surface 1.34 · border-strong / surface 1.93. Other values: background `#e7e6e1`, surface
@@ -208,6 +212,10 @@ separated by a quiet period. The suite was then run again in full.
   progress card (current station, sector, counts, cancel) lives in the job menu and run log, not as its own panel yet.
 - A per-cell value readout under the cursor (it needs a value lookup in the grid at the pointer; the inspector's cell
   sheet shows clicked cells).
+- Requests from other screens (`studio.request`): the embedded production `StationSources` consumes `'distribute'`,
+  but it unfolds the production Studio's `studio` left panel, not this direction's `proto-a` network pane, so with
+  the network pane folded the distribution opens out of sight. `'autoplan'` (open automatic planning in the results
+  bay) is not consumed by this direction yet. Both belong to gate B.
 - The other six screens (gate B).
 
 ## 8. Findings for the lead (shared logic; not changed by this direction)
@@ -245,3 +253,51 @@ the effect on the production chunks.
 Run in `frontend/` on 2026-11-29 against the working tree: `pnpm typecheck` exit 0, `pnpm lint` exit 0, `pnpm test`
 37 files / 215 tests passed, `vite build --outDir <scratch>/dist` built; the 24 shots passed
 (`playwright test -c tests/prototype/playwright.proto.config.ts direction-a`, BNS_STUDIO_URL = my server).
+
+After the review fixes (§11), same tree and same server:
+- `pnpm typecheck` exit 0 and `pnpm lint` exit 0.
+- `pnpm test` exit 0, 37 files / 224 tests. The count grew with the parallel workstream's tests.
+- An earlier run failed: once while the generated API client was being regenerated, and once on that workstream's
+  uncommitted archive spec. Neither involved Direction A files.
+- The scratch build succeeded.
+- 24 of 24 shots passed, taken again with the map readiness wait. 23 PNGs changed: the darker light badge tokens, the
+  translated CDF notes and the isolated quantities. `ar-dark-inspector` is unchanged.
+
+## 11. Addendum — Phase 7 review (2026-11-29)
+
+The independent review found three minor defects in this direction. All three are fixed, and every shot was taken again.
+
+1. **Badge contrast.** In light, the Preliminary Simulation badge read 4.44:1 against its own tint, and so did the
+   Simulation and unknown-code badges, which share its colour. AA needs 4.5:1, and §3 had claimed ≥ 4.9:1 from the token
+   alone.
+   - Fix: the five light classification tokens are darker: preliminary `#62686f` → `#50565d`, custom `#6f45b8` →
+     `#653aab`, sensitivity `#2c5aa8` → `#28529c`, baseline `#0f6b63` → `#0b605a`, validated `#1d6b45` →
+     `#18603d`. The dark tokens did not change.
+   - The tint itself stays at 8 %. `tokens.ts` now exports `BADGE_TINT`, `mixHex()` and `badgeContrast()`, and the
+     system page lists each class colour against its own tint over the least favourable surface.
+   - Computed: light ≥ 5.27:1 (on `background`, the lowest), dark ≥ 6.11:1.
+   - Rendered: I measured every badge in Chrome, from its computed text colour and the composited background
+     (`tools/measure.mjs` in my scratch folder). On the system page, light ranges from 6.18:1 (preliminary,
+     simulation, unknown) to 6.37:1 (custom); dark from 6.68:1 (preliminary) to 7.93:1 (baseline). In the Studio, the
+     Custom Experiment badge reads 6.37:1 in light and 7.02:1 in dark.
+2. **Untranslated backend text and LTR runs.**
+   - The CDF figures no longer show the backend's English `rule` text. Under the summary's CDFs and in the CDF tab,
+     the notes are the production texts `studio.cdf.*` (cells, floored, left out), which exist in both languages.
+   - Quantities and identifiers inside sentences are now their own LTR runs: `ui/isolate.ts` + `ui/Isolated.vue`
+     (number with unit, ratios such as `4.51:1`, ranges, `identifier = value`, ids such as `BS-02` or
+     `nr_3500.f3550b100`).
+   - Where: validation issues (e.g. "على بعد 41 m … 50 m", "tx_power_dbm = 95"), deviations, limitations, the
+     interference note, CDF notes, dataset and trace-time notes, action errors and notes, and the system page's notes.
+3. **Disabled Simulate.**
+   - Simulate uses the production pattern: `components/ExplainedAction.vue` with `useStudioReasons()`
+     (`features/studio/useReasons.ts`). The wrapper takes keyboard focus, shows the reason as a tooltip on hover and
+     focus, and gives it to screen readers through `aria-describedby`.
+   - The reason is also shown in text beside the button when the command strip is at least 1,440 px wide. I checked
+     this on an experiment without stations: the wrapper takes focus, the tooltip is visible, and the description reads
+     "أضف محطة واحدة على الأقل أو فعّلها".
+   - The same pattern now covers Save, the result-layer select and the results bay's Saved-run toggle (production
+     `runViewReason`). Experiment-menu items that are unavailable give their production reason as a second line.
+
+Gate B notes (no change now): see §7, `studio.request`.
+
+Checks after the fixes: see §10.

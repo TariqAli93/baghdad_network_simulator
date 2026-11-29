@@ -19,9 +19,10 @@ import { ghz } from '@/lib/format'
 import { useUiStore } from '@/stores/ui'
 
 import ChartA, { type ChartOption } from '../results/ChartA.vue'
-import { contrast, groups, palettes, SURFACE_TOKENS, TEXT_TOKENS, type as typeScale, metrics, type InstrumentPalette } from '../tokens'
+import { badgeContrast, contrast, groups, palettes, SURFACE_TOKENS, TEXT_TOKENS, type as typeScale, metrics, type InstrumentPalette } from '../tokens'
 import ClassBadge from '../ui/ClassBadge.vue'
 import IssueRows from '../ui/IssueRows.vue'
+import Isolated from '../ui/Isolated.vue'
 import NumField from '../ui/NumField.vue'
 import SheetRow from '../ui/SheetRow.vue'
 import SheetSection from '../ui/SheetSection.vue'
@@ -34,6 +35,7 @@ const presentation = useGetPresentation({ query: { staleTime: Infinity } })
 const runs = useListRuns({ query: { staleTime: 60_000 } })
 
 const themes = ['dark', 'light'] as const
+const CLASSES = ['class-preliminary', 'class-custom', 'class-sensitivity', 'class-baseline', 'class-validated'] as const
 type Key = keyof InstrumentPalette
 const pairs = computed(() =>
   themes.map((th) => {
@@ -48,6 +50,8 @@ const pairs = computed(() =>
         { label: 'focus / surface', ratio: contrast(p.focus, p.surface), need: 3 },
         { label: 'focus / map-background', ratio: contrast(p.focus, p['map-background']), need: 3 },
         { label: 'map-area / map-background', ratio: contrast(p['map-area'], p['map-background']), need: 3 },
+        // classification badges: the class colour as text on its own 8 % tint, over the least favourable surface
+        ...CLASSES.map((c) => ({ label: `${c} / own badge tint`, ratio: Math.min(...SURFACE_TOKENS.map((sf) => badgeContrast(p[c], p[sf]))), need: 4.5 })),
       ],
     }
   }),
@@ -142,7 +146,7 @@ const swatchText = (th: 'dark' | 'light', name: Key) => {
     <!-- colour -->
     <section class="sys__sec">
       <h2 class="sys__h2"><span class="sys__n">02</span>{{ t('protoA.system.colour') }}</h2>
-      <p class="caption sys__note">{{ t('protoA.system.colourNote', { min: fmt(minRatio) }) }}</p>
+      <p class="caption sys__note"><Isolated :text="t('protoA.system.colourNote', { min: fmt(minRatio) })" /></p>
       <div class="sys__themes">
         <div v-for="th in themes" :key="th" class="tok" :style="{ background: palettes[th].background, color: palettes[th].ink, borderColor: palettes[th]['border-strong'] }" :data-theme-specimen="th">
           <div class="tok__title">{{ th === 'dark' ? t('protoA.system.dark') : t('protoA.system.light') }}</div>
@@ -194,14 +198,14 @@ const swatchText = (th: 'dark' | 'light', name: Key) => {
             <template v-for="r in rampEnds" :key="r.theme">{{ r.theme }}: low {{ fmt(r.low) }} · high {{ fmt(r.high) }}:1 vs map-background &nbsp; </template>
           </span>
         </div>
-        <p class="caption">{{ t('protoA.system.dataNote') }}</p>
+        <p class="caption"><Isolated :text="t('protoA.system.dataNote')" /></p>
       </div>
     </section>
 
     <!-- type -->
     <section class="sys__sec">
       <h2 class="sys__h2"><span class="sys__n">03</span>{{ t('protoA.system.type') }}</h2>
-      <p class="caption sys__note">{{ t('protoA.system.typeNote') }}</p>
+      <p class="caption sys__note"><Isolated :text="t('protoA.system.typeNote')" /></p>
       <table class="tbl ty">
         <thead>
           <tr>
@@ -413,7 +417,7 @@ const swatchText = (th: 'dark' | 'light', name: Key) => {
         <div class="cmp__card cmp__card--wide">
           <div class="legend">{{ t('protoA.system.chart') }}</div>
           <figure class="chartspec" data-testid="system-cdf">
-            <figcaption class="caption">{{ t('protoA.system.chartNote', { run: demoRun?.run_id ?? '—', carrier: demoRun ? `${ghz(demoRun.carriers[0]!.frequency_hz)} GHz` : '—' }) }}</figcaption>
+            <figcaption class="caption"><Isolated :text="t('protoA.system.chartNote', { run: demoRun?.run_id ?? '—', carrier: demoRun ? `${ghz(demoRun.carriers[0]!.frequency_hz)} GHz` : '—' })" /></figcaption>
             <ChartA v-if="dist.data.value" :option="chart" class="chartspec__c" export-name="system-cdf" />
             <p v-else-if="dist.isError.value" class="caption">{{ t('protoA.results.cdfFailed') }}</p>
             <p v-else class="caption">{{ t('common.loading') }}</p>

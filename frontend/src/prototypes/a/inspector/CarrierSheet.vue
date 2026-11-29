@@ -22,6 +22,7 @@ import { db, mbps, pct } from '@/lib/format'
 import { useInstrument } from '../context'
 import { useResultRows } from '../results/rows'
 import IssueRows from '../ui/IssueRows.vue'
+import Isolated from '../ui/Isolated.vue'
 import NumField from '../ui/NumField.vue'
 import SheetRow from '../ui/SheetRow.vue'
 import SheetSection from '../ui/SheetSection.vue'
@@ -133,7 +134,7 @@ const gas = computed<{ kind: 'preset' | 'p676' | 'omitted' | 'other'; value: str
       <SheetRow :label="t('studio.carriers.bandwidth')" for="pa-cs-b">
         <NumField id="pa-cs-b" :model-value="mhzOf(c.bandwidth_hz)" unit="MHz" :step="10" :disabled="busy" :label="t('studio.carriers.bandwidth')" testid="carrier-bandwidth" @commit="(v) => customize(null, v)" />
       </SheetRow>
-      <p v-if="error" class="cs__err" role="alert" data-testid="carrier-error">{{ error }}</p>
+      <p v-if="error" class="cs__err" role="alert" data-testid="carrier-error"><Isolated :text="error" /></p>
       <p v-if="c.custom" class="caption cs__note">{{ t('studio.carriers.customNote') }}</p>
     </SheetSection>
 

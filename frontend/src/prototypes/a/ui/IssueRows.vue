@@ -6,6 +6,8 @@ import { useI18n } from 'vue-i18n'
 import type { IssueOut } from '@/api/generated/model'
 import { issueText } from '@/features/studio/issues'
 
+import Isolated from './Isolated.vue'
+
 defineProps<{ errors?: IssueOut[]; warnings?: IssueOut[] }>()
 const { t, te } = useI18n()
 </script>
@@ -14,11 +16,11 @@ const { t, te } = useI18n()
   <ul v-if="(errors?.length ?? 0) + (warnings?.length ?? 0)" class="iss" :aria-label="t('studio.check.title')">
     <li v-for="(e, i) in errors ?? []" :key="`e${i}`" class="iss__row iss__row--bad" role="alert" data-testid="issue-error">
       <CircleX :size="13" aria-hidden="true" class="iss__i" />
-      <span>{{ issueText(t, te, e) }}</span>
+      <span><Isolated :text="issueText(t, te, e)" /></span>
     </li>
     <li v-for="(w, i) in warnings ?? []" :key="`w${i}`" class="iss__row iss__row--warn" data-testid="issue-warning">
       <TriangleAlert :size="13" aria-hidden="true" class="iss__i" />
-      <span>{{ issueText(t, te, w) }}</span>
+      <span><Isolated :text="issueText(t, te, w)" /></span>
     </li>
   </ul>
 </template>

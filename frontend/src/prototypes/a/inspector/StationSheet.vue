@@ -19,6 +19,7 @@ import { onCarrier, setStationValue, useStudioStore, type StationCarrierRecord, 
 import { ghz, mhz } from '@/lib/format'
 
 import IssueRows from '../ui/IssueRows.vue'
+import Isolated from '../ui/Isolated.vue'
 import NumField from '../ui/NumField.vue'
 import SheetRow from '../ui/SheetRow.vue'
 import SheetSection from '../ui/SheetSection.vue'
@@ -314,8 +315,8 @@ const ids = computed(() => sel.value.map((s) => s.station_id).join(' · '))
           <span class="ss__muted ss__bulkc-state">{{ bulkState(c.id) === 'mixed' ? t('protoA.field.mixed') : bulkState(c.id) === 'on' ? t('protoA.sheet.on') : t('protoA.sheet.off') }}</span>
         </div>
       </template>
-      <p v-if="actions.error.value" class="ss__err" role="alert">{{ actions.error.value }}</p>
-      <p v-if="actions.note.value" class="ss__err ss__err--note" role="status">{{ actions.note.value }}</p>
+      <p v-if="actions.error.value" class="ss__err" role="alert"><Isolated :text="actions.error.value" /></p>
+      <p v-if="actions.note.value" class="ss__err ss__err--note" role="status"><Isolated :text="actions.note.value" /></p>
     </SheetSection>
 
     <SheetSection v-if="one" id="st-tracing" :title="t('protoA.sheet.tracing')">

@@ -11,11 +11,12 @@ import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { useListTemplates } from '@/api/generated/experiments/experiments'
+import ExplainedAction from '@/components/ExplainedAction.vue'
 import type { ExperimentTemplate, Job } from '@/api/generated/model'
 import type { MapTool } from '@/features/map/StudioMap.vue'
 import { useDesignActions } from '@/features/studio/actions'
 import { changedElsewhere, deletedElsewhere, useStudioData } from '@/features/studio/data'
-import { useDesign } from '@/features/studio/design'
+import { useStudioReasons } from '@/features/studio/useReasons'
 import { useLifecycle } from '@/features/studio/lifecycle'
 import NameDialog from '@/features/studio/NameDialog.vue'
 import { useStudioStore } from '@/features/studio/store'
@@ -33,7 +34,6 @@ const ui = useUiStore()
 const studio = useStudioStore()
 const d = useStudioData()
 const life = useLifecycle()
-const design = useDesign()
 const actions = useDesignActions()
 const ia = useInstrument()
 
@@ -44,15 +44,9 @@ const tools: { id: MapTool; key: string; icon: typeof MousePointer2 }[] = [
   { id: 'measure', key: 'M', icon: Ruler },
 ]
 const colors = computed(() => (d.presentation.data.value?.scenario_colors ?? {}) as Record<string, string>)
-const blocked = computed(() => design.errors.value.length > 0)
 const experiment = computed(() => d.areaExperiments.value.find((e) => e.experiment_id === studio.experimentId) ?? null)
-const runDisabledReason = computed(() => {
-  if (!studio.config) return t('protoA.run.noExperiment')
-  if (blocked.value) return t('studio.run.blocked')
-  if (!studio.selectedCarriers.length) return t('studio.result.noCarrier')
-  if (!studio.stations.some((s) => s.enabled)) return t('studio.result.empty')
-  return null
-})
+/** why an action is unavailable: the production reasons (features/studio/reasons.ts), shown by ExplainedAction */
+const reasons = useStudioReasons()
 
 // ------------------------------------------------------------------ experiment actions (ExperimentBar's, unchanged)
 const newestRun = computed(() => d.experimentRuns.value[0]?.run_id ?? null)
@@ -137,18 +131,22 @@ function pick(id: string): void {
         <span class="state" :class="{ 'state--dirty': studio.dirty }" :title="studio.dirty ? t('studio.editedNote') : t('studio.lifecycle.savedState')" data-testid="dirty-state" :data-dirty="studio.dirty">
           <span class="state__dot" aria-hidden="true" />{{ studio.dirty ? t('studio.lifecycle.unsaved') : t('studio.lifecycle.savedState') }}
         </span>
-        <button
-          type="button"
-          class="ibtn"
-          :class="{ 'is-on': studio.dirty }"
-          :disabled="!studio.config || blocked || life.busy.value"
-          :aria-label="t('studio.lifecycle.save')"
-          :title="blocked ? t('studio.lifecycle.blocked') : `${t('studio.lifecycle.save')} (Ctrl+S)`"
-          data-testid="save"
-          @click="life.save()"
-        >
-          <Save :size="15" />
-        </button>
+        <ExplainedAction :reason="reasons.save.value" data-testid="save-explained">
+          <template #default="{ disabled }">
+            <button
+              type="button"
+              class="ibtn"
+              :class="{ 'is-on': studio.dirty }"
+              :disabled="disabled || life.busy.value"
+              :aria-label="t('studio.lifecycle.save')"
+              :title="disabled ? undefined : `${t('studio.lifecycle.save')} (Ctrl+S)`"
+              data-testid="save"
+              @click="life.save()"
+            >
+              <Save :size="15" />
+            </button>
+          </template>
+        </ExplainedAction>
         <button type="button" class="ibtn" :disabled="!studio.past.length" :aria-label="t('studio.undo')" :title="`${t('studio.undo')} (Ctrl+Z)`" @click="studio.undo()"><Undo2 :size="15" /></button>
         <button type="button" class="ibtn" :disabled="!studio.future.length" :aria-label="t('studio.redo')" :title="`${t('studio.redo')} (Ctrl+Y)`" @click="studio.redo()"><Redo2 :size="15" /></button>
         <v-menu location="bottom start">
@@ -161,15 +159,15 @@ function pick(id: string): void {
             <button v-for="tpl in templateList.data.value?.templates ?? []" :key="tpl.id" type="button" role="menuitem" class="pop__item" @click="((chosen = tpl), (ask = 'template'))">
               <span class="pop__main">{{ templateTitle(t, tpl) }}</span><span class="pop__meta" dir="ltr">{{ tpl.classification.label }}</span>
             </button>
-            <button type="button" role="menuitem" class="pop__item" :disabled="!studio.saved" @click="ask = 'duplicate6g'"><span class="pop__main">{{ t('studio.lifecycle.duplicate6g') }}</span></button>
+            <button type="button" role="menuitem" class="pop__item" :disabled="!!reasons.savedOnly.value" @click="ask = 'duplicate6g'"><span class="pop__main">{{ t('studio.lifecycle.duplicate6g') }}</span><span v-if="reasons.savedOnly.value" class="pop__why">{{ reasons.savedOnly.value }}</span></button>
             <hr class="pop__rule" />
-            <button type="button" role="menuitem" class="pop__item" :disabled="!studio.config || blocked" @click="ask = 'saveAs'"><span class="pop__main">{{ t('studio.lifecycle.saveAs') }}</span></button>
-            <button type="button" role="menuitem" class="pop__item" :disabled="!studio.saved" @click="ask = 'rename'"><span class="pop__main">{{ t('studio.lifecycle.rename') }}</span></button>
-            <button type="button" role="menuitem" class="pop__item" :disabled="!studio.saved" @click="ask = 'duplicate'"><span class="pop__main">{{ t('studio.lifecycle.duplicate') }}</span></button>
+            <button type="button" role="menuitem" class="pop__item" :disabled="!!reasons.save.value" @click="ask = 'saveAs'"><span class="pop__main">{{ t('studio.lifecycle.saveAs') }}</span><span v-if="reasons.save.value" class="pop__why">{{ reasons.save.value }}</span></button>
+            <button type="button" role="menuitem" class="pop__item" :disabled="!!reasons.savedOnly.value" @click="ask = 'rename'"><span class="pop__main">{{ t('studio.lifecycle.rename') }}</span><span v-if="reasons.savedOnly.value" class="pop__why">{{ reasons.savedOnly.value }}</span></button>
+            <button type="button" role="menuitem" class="pop__item" :disabled="!!reasons.savedOnly.value" @click="ask = 'duplicate'"><span class="pop__main">{{ t('studio.lifecycle.duplicate') }}</span><span v-if="reasons.savedOnly.value" class="pop__why">{{ reasons.savedOnly.value }}</span></button>
             <button type="button" role="menuitem" class="pop__item" :disabled="!studio.dirty" @click="studio.revert()"><RotateCcw :size="13" /><span class="pop__main">{{ t('studio.revert') }}</span></button>
             <a role="menuitem" class="pop__item" :class="{ 'is-disabled': !reportHref }" :href="reportHref ?? undefined" target="_blank" rel="noopener" :aria-disabled="!reportHref"><FileText :size="13" /><span class="pop__main">{{ newestRun ? t('studio.lifecycle.reportOf', { run: '' }).trim() : t('studio.lifecycle.noRunYet') }}</span></a>
             <hr class="pop__rule" />
-            <button type="button" role="menuitem" class="pop__item pop__item--danger" :disabled="!studio.saved" @click="deleting = true"><span class="pop__main">{{ t('studio.lifecycle.delete') }}</span></button>
+            <button type="button" role="menuitem" class="pop__item pop__item--danger" :disabled="!!reasons.savedOnly.value" @click="deleting = true"><span class="pop__main">{{ t('studio.lifecycle.delete') }}</span><span v-if="reasons.savedOnly.value" class="pop__why">{{ reasons.savedOnly.value }}</span></button>
           </div>
         </v-menu>
         <span v-if="deletedElsewhere" class="tag tag--bad" :title="t('studio.lifecycle.deletedElsewhere')">{{ t('protoA.strip.deletedElsewhere') }}</span>
@@ -217,19 +215,23 @@ function pick(id: string): void {
     <div class="grp grp--view" role="group" :aria-label="t('protoA.strip.view')">
       <span class="legend grp__cap" aria-hidden="true">{{ t('protoA.strip.view') }}</span>
       <div class="grp__body">
-        <v-menu location="bottom start">
-          <template #activator="{ props: menu }">
-            <button v-bind="menu" type="button" class="sel" :disabled="!layers.length" :title="t('studio.layer')" data-testid="layer-select">
-              <span class="sel__v">{{ layers.includes(studio.layer) ? t(`studio.layers.${studio.layer}`) : t('studio.layers.none') }}</span>
-              <ChevronDown :size="13" />
-            </button>
+        <ExplainedAction :reason="layers.length ? null : t('protoA.net.noLayers')">
+          <template #default="{ disabled }">
+            <v-menu location="bottom start" :disabled="disabled">
+              <template #activator="{ props: menu }">
+                <button v-bind="menu" type="button" class="sel" :disabled="disabled" :title="disabled ? undefined : t('studio.layer')" data-testid="layer-select">
+                  <span class="sel__v">{{ layers.includes(studio.layer) ? t(`studio.layers.${studio.layer}`) : t('studio.layers.none') }}</span>
+                  <ChevronDown :size="13" />
+                </button>
+              </template>
+              <div class="ia pop" role="menu" :aria-label="t('studio.layer')">
+                <button v-for="l in layers" :key="l" type="button" role="menuitemradio" :aria-checked="studio.layer === l" class="pop__item" @click="studio.layer = l">
+                  <span class="pop__mark" aria-hidden="true" /><span class="pop__main">{{ t(`studio.layers.${l}`) }}</span>
+                </button>
+              </div>
+            </v-menu>
           </template>
-          <div class="ia pop" role="menu" :aria-label="t('studio.layer')">
-            <button v-for="l in layers" :key="l" type="button" role="menuitemradio" :aria-checked="studio.layer === l" class="pop__item" @click="studio.layer = l">
-              <span class="pop__mark" aria-hidden="true" /><span class="pop__main">{{ t(`studio.layers.${l}`) }}</span>
-            </button>
-          </div>
-        </v-menu>
+        </ExplainedAction>
         <button type="button" class="ibtn opt opt--1" :aria-pressed="previewOn" :aria-label="t('preview.badge')" :title="t('preview.note')" data-testid="preview-toggle" @click="emit('update:previewOn', !previewOn)"><Gauge :size="15" /></button>
         <button type="button" class="ibtn opt opt--1" :aria-pressed="studio.showCandidates" :aria-label="t('studio.tools.candidatesLabel')" :title="`${t('studio.tools.candidates', { n: candidates ?? '…' })} (C)`" data-testid="toggle-candidates" @click="studio.showCandidates = !studio.showCandidates"><CircleDot :size="15" /></button>
         <button type="button" class="ibtn opt opt--2" :aria-pressed="studio.showSectors" :aria-label="t('studio.display.sectors')" :title="t('studio.display.sectors')" @click="studio.showSectors = !studio.showSectors"><Triangle :size="14" /></button>
@@ -266,9 +268,14 @@ function pick(id: string): void {
       <span class="legend grp__cap" aria-hidden="true">{{ t('protoA.strip.run') }}</span>
       <div class="grp__body">
         <JobReadout />
-        <button type="button" class="btn btn--primary" :disabled="!canSimulate" :title="runDisabledReason ?? `${t('studio.run.button')} (Ctrl+Enter)`" data-testid="simulate" @click="emit('simulate')">
-          <Play :size="14" />{{ t('studio.run.button') }}
-        </button>
+        <ExplainedAction :reason="reasons.simulate.value" data-testid="simulate-explained">
+          <template #default="{ disabled }">
+            <button type="button" class="btn btn--primary" :disabled="disabled || !canSimulate" :title="disabled ? undefined : `${t('studio.run.button')} (Ctrl+Enter)`" data-testid="simulate" @click="emit('simulate')">
+              <Play :size="14" />{{ t('studio.run.button') }}
+            </button>
+          </template>
+        </ExplainedAction>
+        <span v-if="reasons.simulate.value" class="why" aria-hidden="true" data-testid="simulate-why">{{ reasons.simulate.value }}</span>
       </div>
     </div>
 
@@ -467,6 +474,15 @@ function pick(id: string): void {
   color: rgb(var(--v-theme-ink-3));
 }
 
+/* a disabled Simulate also says why beside itself (the wrapper gives the same text on hover, focus and to screen readers) */
+.why {
+  max-inline-size: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: rgb(var(--v-theme-ink-3));
+  font-size: var(--ia-fs-caption);
+}
 .palette {
   display: inline-flex;
   align-items: center;
@@ -492,6 +508,7 @@ function pick(id: string): void {
 }
 @container (max-width: 1440px) {
   .opt--1,
+  .why,
   .palette kbd,
   .grp--run :deep(.jr__txt) {
     display: none;
