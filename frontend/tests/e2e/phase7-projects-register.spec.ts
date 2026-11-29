@@ -20,6 +20,7 @@ const input = (page: Page, id: string) => page.getByTestId(id).locator('input').
 
 interface Area {
   name: string
+  creation: { method: string; copied_from: string | null } | null
   center_lat: number
   center_lon: number
   receiver_area_m: number[]
@@ -57,21 +58,28 @@ test.describe('the project register on a temporary root (areas)', () => {
     // with projects in the database the list is the database's, and an area it does not hold yet is marked pending;
     // with none, the list is the configured areas (no mark)
     const dbProjects = (await (await request.get('/api/v1/projects')).json()) as { legacy_area: string | null }[]
-    if (dbProjects.length && !dbProjects.some((p) => p.legacy_area === name)) await expect(row.getByTestId('project-pending')).toBeVisible()
+    if (dbProjects.length && !dbProjects.some((p) => p.legacy_area === name)) await expect(row.getByTestId('project-pending')).toHaveAttribute('data-origin', 'studio')
     else await expect(row.getByTestId('project-pending')).toHaveCount(0)
+    // typed in, so recorded as entered (never "drawn"), and the header says so in the interface's language
+    await row.click()
+    await expect(page.getByTestId('project-creation')).toContainText('from an entered centre and size')
 
     // the copy: the form holds the original's boundary; the created area has exactly its rectangle and margin
     const before = ((await (await request.get('/api/v1/study-areas')).json()) as Area[]).find((a) => a.name === name)!
+    expect(before.creation?.method).toBe('entered')
     await page.addInitScript((a) => localStorage.setItem('bns-studio.ui.v1', JSON.stringify({ lang: 'en', activeProject: a })), name)
     await page.goto('/projects')
     await page.getByTestId('project-same-boundary').click()
     await expect(input(page, 'new-name')).toHaveValue(`${name}_copy`)
+    await expect(page.getByTestId('copy-source')).toContainText(name)
     await expect(page.getByTestId('proposal-rectangle')).toContainText('640.0 × 480.0 m')
     await page.getByTestId('create-area').click()
     await expect(page.getByTestId('snapshot-file')).toBeVisible()
     const copy = ((await (await request.get('/api/v1/study-areas')).json()) as Area[]).find((a) => a.name === `${name}_copy`)!
     expect(copy).toBeTruthy()
     expect([copy.center_lat, copy.center_lon, copy.receiver_area_m, copy.margin_m]).toEqual([before.center_lat, before.center_lon, before.receiver_area_m, before.margin_m])
+    // recorded as a copy of the original (checked by the server), not as a drawn or typed-in area
+    expect(copy.creation).toMatchObject({ method: 'copied', copied_from: name })
     // only the boundary: the copy has no snapshot and no dataset of its own yet
     expect(copy.snapshot_present).toBe(false)
     expect(copy.variants).toEqual([])
@@ -100,9 +108,9 @@ test.describe('the project register on a temporary root (archives)', () => {
     const imp = page.getByTestId('project-import-dialog')
     await imp.getByTestId('archive-file').setInputFiles({ name: 'project.bnsproj', mimeType: 'application/zip', buffer: body })
     await imp.getByTestId('archive-inspect').click()
-    await expect(imp.getByTestId('archive-plan')).toContainText('0 file(s) to write')
+    await expect(imp.getByTestId('archive-plan')).toContainText('To write: 0 files')
     await expect(imp.getByTestId('archive-plan')).toContainText(area.name)
     await imp.getByTestId('archive-import').click()
-    await expect(imp.getByTestId('archive-imported')).toContainText('0 file(s) written')
+    await expect(imp.getByTestId('archive-imported')).toContainText('Written: 0 files')
   })
 })

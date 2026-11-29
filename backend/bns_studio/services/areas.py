@@ -362,12 +362,48 @@ def _yaml_float(v: float) -> str:
     return repr(float(v))
 
 
+# how a study area's boundary was given in the studio (recorded with the area; never inferred from its text)
+CREATION_METHODS = ("entered", "drawn", "copied")
+
+
+def creation_method(shape: dict) -> str:
+    """'entered' for a rectangle given by its centre and size (typed in), 'drawn' for an outline drawn on the map
+    (a polygon, a circle, or a rectangle given by its bounds). A copy is 'copied' only once checked (create_area)."""
+    if shape.get("kind") == "rectangle" and shape.get("bounds") is None and shape.get("center") is not None:
+        return "entered"
+    return "drawn"
+
+
+def _how(method: str, kind: str, copied_from: str | None) -> str:
+    if method == "copied":
+        return f"from the boundary of the study area {copied_from} (same centre, receiver area and building margin)"
+    if method == "entered":
+        return "from an entered centre and size"
+    return f"from a drawn {kind}"
+
+
+def creation_description(created: str, method: str, kind: str, copied_from: str | None, rect: ao.LocalRectangle,
+                         user_text: str) -> str:
+    """The description written into configs/study_area.yaml (English, recorded; the interface shows a translation
+    built from the creation record). It starts with the core's marker of a studio area (STUDIO_DESCRIPTION)."""
+    if method == "drawn":
+        text = (f"Created in the studio on {created[:10]} {_how(method, kind, copied_from)}; the simulated area is its "
+                f"enclosing rectangle {rect.width_m:g} m x {rect.height_m:g} m (the outline is shown only).")
+    else:
+        text = (f"Created in the studio on {created[:10]} {_how(method, kind, copied_from)}; the simulated area is "
+                f"the rectangle {rect.width_m:g} m x {rect.height_m:g} m.")
+    return text + (f" {user_text}" if user_text else "")
+
+
 def entry_text(name: str, rect: ao.LocalRectangle, margin_m: float, description: str, created: str,
-               kind: str, newline: str) -> str:
+               kind: str, newline: str, *, method: str = "drawn", copied_from: str | None = None) -> str:
     """The new area's block (two-space indent, as the file's entries). Strings are JSON-quoted: a JSON string is a
-    YAML double-quoted scalar, so any description (Arabic included) loads back unchanged."""
+    YAML double-quoted scalar, so any description (Arabic included) loads back unchanged. Its comment says how the
+    boundary was given (an outline drawn, a centre and size entered, or another area's boundary copied)."""
+    record = "outline" if method == "drawn" else "record"
+    how = f"from the boundary of {copied_from}" if method == "copied" else _how(method, kind, copied_from)
     lines = [
-        f"  # created in the studio on {created} from a drawn {kind} (outline: outputs/studio/areas/{name}.json)",
+        f"  # created in the studio on {created} {how} ({record}: outputs/studio/areas/{name}.json)",
         f"  {name}:",
         f"    role: {ROLE}",
         "    approved: false",
@@ -479,12 +515,34 @@ def verify_text(before: str, new: str, name: str, expected: dict) -> None:
         raise ValueError("the new area does not load with its role, approval and snapshot")
 
 
+def _check_copy(root: Path, source: str, method: str, rect: dict, margin_m: float) -> None:
+    """A boundary copied from `source` must be that area's rectangle and margin exactly, entered as a centre and size
+    (422 `copy_unknown_area`, `copy_mismatch`): the record then names its source truthfully."""
+    try:
+        src = load_study_areas(config_path(root)).get(source) if NAME.fullmatch(source or "") else None
+    except (OSError, ValueError, KeyError):
+        src = None
+    if src is None:
+        raise ApiError(422, "copy_unknown_area", f"The study area {source!r} to copy is not configured",
+                       {"copied_from": source})
+    same = (method == "entered"
+            and math.isclose(rect["center_lat"], src.center_lat, rel_tol=0, abs_tol=1e-9)
+            and math.isclose(rect["center_lon"], src.center_lon, rel_tol=0, abs_tol=1e-9)
+            and math.isclose(rect["width_m"], src.receiver_size_m[0], rel_tol=0, abs_tol=1e-6)
+            and math.isclose(rect["height_m"], src.receiver_size_m[1], rel_tol=0, abs_tol=1e-6)
+            and math.isclose(float(margin_m), src.margin_m, rel_tol=0, abs_tol=1e-6))
+    if not same:
+        raise ApiError(422, "copy_mismatch", f"The boundary is not the study area {source!r}'s (centre, receiver area "
+                       "and building margin): record it as entered instead", {"copied_from": source})
+
+
 def create_area(root: Path, shape: dict, *, name: str, margin_m: float, description: str = "",
-                outline_check: dict | None = None, db: Database | None = None) -> dict:
-    """Append the area to configs/study_area.yaml and keep the drawn outline in outputs/studio/areas/<name>.json.
-    Order: proposal (refusals: 409/422) -> new text built and verified in memory (500, nothing written) -> backup
-    of the old file -> atomic replace, only if the file still holds the bytes read (409 `config_changed`).
-    Answers the creation record."""
+                outline_check: dict | None = None, db: Database | None = None, copied_from: str | None = None) -> dict:
+    """Append the area to configs/study_area.yaml and keep its creation record (the outline, how the boundary was
+    given: entered, drawn or copied from another area) in outputs/studio/areas/<name>.json.
+    Order: proposal (refusals: 409/422) -> a copy checked against its source (422) -> new text built and verified in
+    memory (500, nothing written) -> backup of the old file -> atomic replace, only if the file still holds the bytes
+    read (409 `config_changed`). Answers the creation record."""
     root = Path(root)
     with config_lock(root):
         p = proposal(root, shape, margin_m=margin_m, name=name, description=description,
@@ -495,18 +553,20 @@ def create_area(root: Path, shape: dict, *, name: str, margin_m: float, descript
             raise ApiError(status, "area_refused", "The study area cannot be created", {"proposal": p})
         user_text = _clean_description(description)
         r = p["rectangle"]
+        method = creation_method(shape)
+        if copied_from is not None:
+            _check_copy(root, copied_from, method, r, margin_m)
+            method = "copied"
         rect = ao.LocalRectangle(r["center_lat"], r["center_lon"], r["width_m"], r["height_m"])
         created = utc_now()
-        text_desc = (f"Created in the studio on {created[:10]} from a drawn {p['kind']}; the simulated area is its "
-                     f"enclosing rectangle {rect.width_m:g} m x {rect.height_m:g} m (the outline is shown only)."
-                     + (f" {user_text}" if user_text else ""))
+        text_desc = creation_description(created, method, p["kind"], copied_from, rect, user_text)
         path = config_path(root)
         before = retrying_io(path.read_bytes)
         text = before.decode("utf-8")
         newline = "\r\n" if "\r\n" in text else "\n"
         try:
-            new_text = insert_entry(text, entry_text(name, rect, margin_m, text_desc, created, p["kind"], newline),
-                                    newline)
+            new_text = insert_entry(text, entry_text(name, rect, margin_m, text_desc, created, p["kind"], newline,
+                                                     method=method, copied_from=copied_from), newline)
             verify_text(text, new_text, name, _expected_entry(name, rect, margin_m, text_desc))
         except Exception as exc:
             raise ApiError(500, "config_write_failed", "The extended configs/study_area.yaml did not verify; "
@@ -525,7 +585,8 @@ def create_area(root: Path, shape: dict, *, name: str, margin_m: float, descript
             raise ApiError(500, "config_write_failed", "configs/study_area.yaml could not be replaced; the "
                            "previous file is unchanged", {"reason": f"{type(exc).__name__}",
                                                           "backup": _rel(root, backup)}) from exc
-        record = {"name": name, "created_utc": created, "kind": p["kind"], "shape": shape,
+        record = {"name": name, "created_utc": created, "kind": p["kind"], "method": method,
+                  "copied_from": copied_from, "user_description": user_text or None, "shape": shape,
                   "outline": p["outline"], "outline_area_m2": p["outline_area_m2"], "rectangle": p["rectangle"],
                   "margin_m": margin_m, "description": text_desc, "warnings": p["warnings"],
                   "config": {"path": "configs/study_area.yaml", "sha256_before": hashlib.sha256(before).hexdigest(),
@@ -534,7 +595,8 @@ def create_area(root: Path, shape: dict, *, name: str, margin_m: float, descript
                         name, ".json")
     if db is not None:
         with db.session() as s:
-            publish(s, "dataset", "dataset.area.created", name, payload={"area": name, "kind": p["kind"]},
+            publish(s, "dataset", "dataset.area.created", name, payload={"area": name, "kind": p["kind"],
+                                                                         "method": method, "copied_from": copied_from},
                     journal="study_area_config", audit={"created": record["rectangle"], "margin_m": margin_m,
                                                          "config": record["config"]}, action="create")
     return record

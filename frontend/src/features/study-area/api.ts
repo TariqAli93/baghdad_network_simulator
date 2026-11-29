@@ -210,7 +210,8 @@ export const keys = {
 // ------------------------------------------------------------------ calls
 export const areaApi = {
   propose: (body: AreaRequest, signal?: AbortSignal) => request<AreaProposal>({ url: `${BASE}/proposal`, method: 'POST', data: body, signal }),
-  create: (body: AreaRequest & { name: string }) => request<AreaCreated>({ url: BASE, method: 'POST', data: body }),
+  /** copied_from: the study area whose boundary is copied unchanged (the server checks it and records it) */
+  create: (body: AreaRequest & { name: string; copied_from?: string | null }) => request<AreaCreated>({ url: BASE, method: 'POST', data: body }),
   snapshot: (area: string, signal?: AbortSignal) => request<SnapshotInfo>({ url: `${BASE}/${enc(area)}/snapshot`, method: 'GET', signal }),
   upload(area: string, file: File, format: OsmFormat): Promise<SnapshotInfo> {
     const data = new FormData()

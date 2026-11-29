@@ -9,6 +9,8 @@ import type { PolygonInput } from './polygonInput';
 import type { RectangleInput } from './rectangleInput';
 
 export interface AreaCreateIn {
+  /** the configured study area whose boundary this one copies (centre, receiver area, building margin): checked against it (422 copy_unknown_area, copy_mismatch) and recorded; the shape must be its centre and size */
+  copied_from?: string | null;
   /** @maxLength 2000 */
   description?: string;
   /** buildings kept beyond the receivers */

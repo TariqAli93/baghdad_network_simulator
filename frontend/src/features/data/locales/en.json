@@ -66,27 +66,58 @@
     "includeCache": "Include the path-gain cache the runs need",
     "includeScenes": "Include the scene builds",
     "make": "Build the archive",
-    "built": "{runs} run(s), {experiments} experiment(s), {files} files, {size}",
+    "built": "{runs}, {experiments}, {files}, {size}",
     "gba": "GlobalBuildingAtlas per-building values are never included (CC BY-NC 4.0).",
     "import": "Import a project",
     "choose": "Archive (.bnsproj)",
     "inspect": "Check the archive",
-    "plan": "Area {area}: {runs} run(s), {experiments} experiment(s); {write} file(s) to write, {skip} already here, {obs} new observation(s).",
+    "plan": "Area {area}: {runs}, {experiments}. To write: {write}. Already here: {skip}. New: {obs}.",
     "conflicts": "Conflicts (nothing will be written):",
     "doImport": "Import",
-    "imported": "Imported: {written} file(s) written, {skipped} already here, {obs} observation(s) added. Provenance recorded.",
+    "imported": "Imported. Written: {written}. Already here: {skipped}. Observations added: {obs}. Provenance recorded.",
+    "detail": "Technical detail (as the server recorded it, in English)",
     "rules": "Every check runs before anything is written: size and zip-bomb limits, safe file names, checksums, the schema and the study area. Existing runs, experiments and snapshots are never overwritten.",
     "areaRule": "The archive's study area must be configured on this computer with the same definition (centre, receiver area, building margin, OSM snapshot); otherwise the import is refused and nothing is written.",
     "chooseArea": "Choose the study area to export.",
     "chooseFile": "Choose a .bnsproj file first.",
     "conflictReason": "The archive conflicts with data already here (listed above): nothing is imported, nothing is overwritten.",
     "codes": {
+      "too_large": "The archive is larger than the studio accepts: nothing was written.",
+      "no_space": "Not enough free disk space to check the archive: nothing was written.",
+      "not_zip": "The file is not a ZIP archive (.bnsproj): nothing was written.",
+      "damaged": "The archive is damaged and cannot be read: nothing was written.",
+      "too_many_entries": "The archive holds more entries than an archive may: nothing was written.",
+      "zip_bomb": "An entry, or the whole archive, unpacks to more than allowed (zip-bomb protection): nothing was written.",
+      "unsafe_name": "An entry has an unsafe file name: nothing was written.",
+      "symlink": "The archive contains a symbolic link: nothing was written.",
+      "encrypted": "The archive contains encrypted entries: nothing was written.",
+      "unsupported": "An entry uses a compression method the studio does not read (only stored and deflated): nothing was written.",
+      "not_allowed": "An entry lies outside the archive's folders or belongs to another study area: nothing was written.",
+      "duplicate": "An entry appears twice, or two names differ only in case: nothing was written.",
+      "gba_content": "The archive contains GlobalBuildingAtlas heights (CC BY-NC 4.0), which are never imported: nothing was written.",
+      "missing_export": "The archive has no EXPORT.json, so it is not a studio project archive: nothing was written.",
+      "schema": "EXPORT.json or database.json does not have the expected structure: nothing was written.",
+      "checksum": "A file's SHA-256 differs from the one EXPORT.json records: nothing was written.",
+      "unlisted": "The archive holds files EXPORT.json does not list: nothing was written.",
+      "missing_file": "Files EXPORT.json lists are missing from the archive: nothing was written.",
       "area_not_configured": "The archive's study area {area} is not configured on this computer. Create it with the same definition first (centre, receiver area, building margin, OSM snapshot); nothing was written.",
       "area_differs": "The study area {area} is defined differently on this computer than in the archive: nothing was written.",
+      "other_area": "A run or an experiment belongs to the study area {area}, not to the archive's: nothing was written.",
+      "invalid_run": "A run is incomplete or unreadable (manifest, summary, result arrays or classification): nothing was written.",
+      "invalid_experiment": "An experiment file is not a valid experiment: nothing was written.",
+      "invalid_scene": "A scene build is not the one EXPORT.json records: nothing was written.",
+      "invalid_cache": "A path-gain cache entry is incomplete, misplaced or named by no run of the archive: nothing was written.",
+      "invalid_photo": "A photograph is not acceptable (its type or size, or no observation names it): nothing was written.",
+      "invalid_observation": "A building observation is not valid: nothing was written.",
       "conflicts": "The archive conflicts with data already here: nothing was written.",
       "busy": "Another archive is being imported: try again when it has finished.",
-      "too_large": "The archive is larger than the studio accepts.",
-      "no_space": "Not enough free disk space to check the archive: nothing was written."
+      "import_failed": "The import did not complete and was rolled back as far as possible (runs already recorded stay). Import the archive again to complete it; the technical detail says what happened."
+    },
+    "conflictCodes": {
+      "folder_differs": "a run or scene build of this id exists here with other files (they are never changed in place)",
+      "cache_differs": "this path-gain cache entry exists here with another content",
+      "file_differs": "this file exists here with another content",
+      "observation_differs": "this building has another observation here"
     }
   },
   "backups": {
@@ -139,5 +170,39 @@
       "duplicate": "a station already stands there"
     },
     "invalid": "The answer could not be checked: {message}"
+  },
+  "counts": {
+    "runs": {
+      "zero": "no runs",
+      "one": "one run",
+      "two": "two runs",
+      "few": "{n} runs",
+      "many": "{n} runs",
+      "other": "{n} runs"
+    },
+    "experiments": {
+      "zero": "no experiments",
+      "one": "one experiment",
+      "two": "two experiments",
+      "few": "{n} experiments",
+      "many": "{n} experiments",
+      "other": "{n} experiments"
+    },
+    "files": {
+      "zero": "no files",
+      "one": "one file",
+      "two": "two files",
+      "few": "{n} files",
+      "many": "{n} files",
+      "other": "{n} files"
+    },
+    "observations": {
+      "zero": "no observations",
+      "one": "one observation",
+      "two": "two observations",
+      "few": "{n} observations",
+      "many": "{n} observations",
+      "other": "{n} observations"
+    }
   }
 }

@@ -4,8 +4,9 @@
  * - New project: the Study Area screen's new-area form (POST /api/v1/study-areas through the core's proposal, then
  *   an OpenStreetMap snapshot and a scene build there).
  * - New project with this boundary: the same form filled with the selected area's centre, receiver size and building
- *   margin. Only the boundary is copied: the OSM snapshot, scenes, observations, experiments and runs belong to their
- *   own study area and are not duplicated (runs are immutable records of the area they were made for).
+ *   margin; created unchanged, the area records that it was copied from that one (checked by the server). Only the
+ *   boundary is copied: the OSM snapshot, scenes, observations, experiments and runs belong to their own study area
+ *   and are not duplicated (runs are immutable records of the area they were made for).
  * - Import and export: the .bnsproj archive (features/data/archive.ts; A3).
  *
  * Nothing here computes or writes: it prepares the existing screens' forms. The pure helpers are unit-tested.
@@ -57,6 +58,7 @@ export function useProjectActions() {
 
   /** the Study Area's new-area form, empty (centre and size typed in, or an outline drawn on the map) */
   function newProject(): void {
+    area.copySource = null
     area.createFrom = 'numeric'
     area.newName = ''
     area.newDescription = ''
@@ -71,6 +73,7 @@ export function useProjectActions() {
     area.margin = b.margin_m
     area.newName = copyName(source.name, taken)
     area.newDescription = ''
+    area.copySource = { name: source.name, ...b }
     openForm()
   }
 

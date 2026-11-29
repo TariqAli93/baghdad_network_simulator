@@ -6,9 +6,10 @@ unimplemented or partial features, disconnected frontend and backend functionali
 what exists, complete what is missing, explain every legitimately disabled control by its actual prerequisite, keep
 deferred optional features documented and never present them as done; regression tests for every defect.
 
-Branch `feature/local-web-studio`, uncommitted work begun on `93a83e5`, HEAD now `41ccb7e` (Team B; the lead commits). Production files only
+Branch `feature/local-web-studio`, uncommitted work begun on `93a83e5`, HEAD now `e59f63d` (Team B; the lead commits). Production files only
 (`phase7-prototypes.md`, file ownership); nothing in `src/bns`, `configs/`, `app/`, `scripts/`, the prototypes, the
-router, the styles or the plugins was changed. The backend was audited and not changed.
+router, the styles or the plugins was changed. The backend was changed only for the review follow-ups F23 and F25
+(`services/archive.py`: refusal and conflict codes; `services/areas.py`, `api/areas.py`: how an area was created).
 
 ## 1. How the audit was done
 
@@ -26,7 +27,8 @@ cannot be used, or a false statement about the application; **minor** = misleadi
 explanation, a cosmetic or console defect without lost function. No critical finding (nothing lost or corrupted data,
 nothing showed a wrong scientific value). **22 findings: 12 major (F1–F7, F9, F10, F17, F20, F21), 10 minor (F8, F11–F16,
 F18, F19, F22); all fixed** (F4 by an honestly named replacement, section 5). F20 and F21 were found by the Direction A
-engineer and relayed by the coordinator during this audit.
+engineer and relayed by the coordinator during this audit. The independent review of Phase 7 then found three more
+minor defects in this work (**F23–F25**, all fixed test-first; section 2a).
 
 | ID | Screen | Control / feature | What was wrong | Evidence | Sev. | Fix |
 |---|---|---|---|---|---|---|
@@ -52,6 +54,14 @@ engineer and relayed by the coordinator during this audit.
 | F20 | every screen with side panels | folding the start panel (`[`, double-click on the splitter) | `WorkspaceLayout` hid folded panes with `display: none` and let the grid place the rest automatically: with the start panel folded, the viewport (map) dropped into the zero-width first column and the inspector took the whole width (found by the Direction A engineer, relayed by the coordinator; confirmed by the new e2e check failing on the old layout's geometry) | `WorkspaceLayout.vue` (before) | major | every pane on its own grid line (start 1, splitter 2, viewport 3, splitter 4, end 5; rows 1–3 in the centre); e2e: folding keeps the viewport beside the inspector, en and ar |
 | F21 | every screen | 46 style rules with an alpha on a theme colour | `rgb(var(--v-theme-x) / a)`: Vuetify 4 stores theme colours as comma triplets, so the browser read `rgb(r, g, b / a)` and dropped the declaration — selected rows (network panel, results drawer, plan and project lists), the splitter hover, the classification-badge and preview-badge tints, the command palette, nav rail and job menu highlights, sheet tables rendered transparent (found by the Direction A engineer, relayed) | 22 files; `grep 'rgb(var(--… /'` | major | `rgba(var(--x), a)` in all 46 rules of Team B's files; measured after: badge `rgba(122, 76, 194, 0.1)`, selected station row `rgba(65, 70, 200, 0.1)`, nav rail `rgba(65, 70, 200, 0.13)`; a unit test scans the production sources. The 47th rule is the lead's (`src/styles/main.css:101`, section 8) |
 | F22 | Simulation Studio | draft recovery (A9) | undoing every edit back to the saved state left the autosaved draft on the server, so the next opening offered to "restore" edits the user had taken back (seen on the audit server: a draft differing from the saved file only by `backend`) | `GET …/demo-research-baseline-network/draft` on 8731; `lifecycle.ts` autosave watcher | minor | when the working copy is clean again, the draft this session wrote is deleted after its own write has finished (never overtaking it); a unit test covers both cases (written draft deleted; nothing written, nothing deleted) |
+
+### 2a. Review follow-ups (independent review of Phase 7, relayed by the coordinator)
+
+| ID | Screen | Control / feature | What was wrong | Evidence | Sev. | Fix |
+|---|---|---|---|---|---|---|
+| F23 | Projects / Data | archive refusals, conflicts and counts (F19 only partly done) | only 6 of the 30 refusal codes had texts: the rest showed the server's English (Arabic: "تعذّر: Not a ZIP archive: File is not a zip file"); conflict reasons rendered in English; the plan, import and export texts had no plural forms ("1 تشغيلات و1 تجارب؛ 0 ملفًا", older than the audit) | `features/data/archive.ts:23-29`, `ArchiveImport.vue` (review) | minor | the service lists its codes (`ARCHIVE_CODES`, 30) and gives every plan conflict a code (`CONFLICT_CODES`: folder, cache entry, file, observation); both languages have a text for each, the item a refusal names is shown as recorded and the server's English as a collapsed technical detail; counts take the CLDR plural form of bns.i18n (`lib/plural.ts`: Arabic six forms, English two). Measured: a non-ZIP file now reads "الملف ليس أرشيف ZIP (‎.bnsproj): لم يُكتب شيء."; the Arabic plan "المنطقة tahrir_bab_al_sharqi_study: تشغيل واحد، تجربة واحدة. للكتابة: لا ملفات. موجود هنا مسبقًا: 56 ملفًا. جديد: لا أرصاد." A backend test fails when a code the service raises is unlisted or has no text in either language |
+| F24 | Projects | pending note | every configured area without a database project was labelled "Created here" — also hand-configured ones (the Phase 0 fixture `tahrir_bab_al_sharqi` on a temporary root) | `util.rowsWithPending`, `projects.pending` (review) | minor | the note follows the area's origin (`created_in_studio` from its creation record): "Created in the studio; it becomes a database project with its first scene build", or "Configured in configs/study_area.yaml and not in the studio database: the data import adds a study area once it has a scene, an experiment or a run" (`pendingNote`) |
+| F25 | Study Area / Projects | provenance of a created area | an area typed in as a centre and size (New project, New project with this boundary) was recorded as "from a drawn rectangle" in the description and the configuration's comment; a boundary copy did not name its source; the description showed in English in the Arabic header | `services/areas.py:370, :500` (review) | minor | the method is recorded: `entered` (centre and size), `drawn` (rectangle by its bounds, polygon, circle) or `copied` with `copied_from` — checked against the source's rectangle and margin (422 `copy_unknown_area`, `copy_mismatch`), sent by the form only while the copied boundary is unchanged; description and comment say so (keeping the core's "Created in the studio on " marker); the creation record keeps `method`, `copied_from` and the user's own text; `GET /study-areas` gives `creation` (for older records the method is read from the recorded shape, the user's text from the old description); the Projects header shows it translated, the stored English stays as recorded |
 
 Not a product defect, recorded for the lead:
 - **E1** `phase4-studio-parity.spec.ts:74` fails on a server whose experiments folder is a copy of `outputs/experiments`:
@@ -175,6 +185,10 @@ Logic lives outside the components (stores, composables, pure modules), so the a
 | Status bar | **Design under review** badge, focusable, truthful tooltip | — |
 | Every screen | panes on explicit grid lines (folding a panel never moves the others); alpha on theme colours written `rgba(var(--x), a)` | `components/WorkspaceLayout.vue` |
 | Simulation Studio | undoing every edit removes the autosaved draft | `features/studio/lifecycle.ts` |
+| Data dialog and Projects dialogs (F23) | a refusal: translated text, the named item, the server's English in a collapsed "Technical detail"; conflict reasons translated; counts in plural forms | `features/data/ArchiveFailureNote.vue`, `archive.ts` (`archiveFailure`, `conflictText`, `planText`, `importedText`, `builtText`), `lib/plural.ts` |
+| Projects list (F24) | the pending note names its reason by origin (created here / configured by hand) | `util.pendingNote` |
+| Study Area new-area form (F25) | a note while the form holds a copied boundary ("The boundary of X … recorded as copied") or after it was changed ("… recorded as an entered centre and size") | `study-area/store.copySource`, `copiedFrom` |
+| Projects header (F25) | for an area created in the studio: how it was made, translated, and the user's own note; for a configured area: its description as written | `study-area/creation.ts` (`creationText`) |
 | Shortcut list | F, C, Shift+A, I, Shift+? rows and the scope note | — |
 
 ## 7. Tests added and checks run
@@ -198,11 +212,11 @@ only); 8735 the same with the committed demonstration experiment; 8732, 8736 and
 
 | Check | Result |
 |---|---|
-| `uv run pytest` (full default selection) | 1,528 passed, 1 skipped, 76 deselected (12 min 29 s); run before the last frontend-only fixes F20–F22 (no backend or core file changed at any point) |
+| `uv run pytest` (full default selection) | 1,528 passed, 1 skipped, 76 deselected (12 min 29 s); run before the frontend-only fixes F20–F22; no backend or core file had changed then (the review follow-ups F23 and F25 changed the backend later: the full run after them is in the next table) |
 | `uv run pytest -m app` (Streamlit, unchanged) | 66 passed |
 | `uv run pytest -m engine` | not run: nothing near the engine, the radio system or a configuration changed |
 | `uv run python backend/tools/phase4_regression_check.py --out <scratch>/phase4-regression-check.json` | 27 workspace runs compared (all), 660 arrays, 0 differing; 1,757 summary values, 0 mismatches; 20 fields recorded only by newer code (as in Phase 4). The committed JSON was not touched |
-| `uv run ruff check backend` | all checks passed (no backend file changed) |
+| `uv run ruff check backend` | all checks passed |
 | `pnpm typecheck` | clean |
 | `pnpm lint` | exit 0: 0 errors, 2 warnings (attribute order) in `src/prototypes/b/studio/StationsSheet.vue` (Direction B). An earlier run failed on a Direction A file since fixed by its owner; `eslint` over the production code and tests was clean throughout |
 | `pnpm test` (vitest) | 37 files, 217 passed (197 before the audit + 20 new) |
@@ -214,6 +228,18 @@ only); 8735 the same with the committed demonstration experiment; 8732, 8736 and
 | Eager start-up payload (`index.html` assets, gzip level 6, as `tests/perf/frontend.perf.ts`) | 370.2 kB at HEAD (built from `git archive HEAD`) → 375.5 kB with the audit (+5.3 kB): the new texts in both languages (all locales are eager by design) and the shared `ExplainedAction` (~1 kB). First paint and blocking time were not re-measured |
 | Computed colours after F21 (8731) | classification badge `rgba(122, 76, 194, 0.1)`, selected station row `rgba(65, 70, 200, 0.1)`, nav rail `rgba(65, 70, 200, 0.13)` |
 | HTTP 5xx | 0 in the access logs of 8731 (29,315 lines) and 8735; the temporary-root servers log no access lines (their logs hold only Windows connection-reset notices when the browser closes the event stream) |
+
+### Checks after the review follow-ups F23–F25 (2026-11-29)
+
+| Check | Result |
+|---|---|
+| New tests | `backend/tests/test_phase7_audit.py` (11): every refusal code raised is registered and every plan conflict carries a registered code; every code has a text in en and ar; entered, drawn and copied boundaries recorded truthfully (description, comment, record, API); a copy that is not its source's boundary, or of an unknown area, is refused and nothing written; an older record's method from its recorded shape. `frontend/tests/unit/functional-completion.spec.ts` (+7, 26 in all): refusals by code with the item and the English detail, the fallback, conflicts by code, CLDR forms against bns.i18n's rule, the Arabic and English plan/import/export texts, the pending note by origin, the copy recorded only while unchanged, the translated creation text. E2E: `phase7-projects-register` checks the recorded `entered` and `copied` methods, the copy note and the header; `phase5-data-archive` asserts the translated refusal |
+| `uv run ruff check backend` | all checks passed |
+| Affected backend tests (`test_phase7_audit`, `test_areas_create`, `test_phase5_archive`, `test_phase5_data_api`, `test_contract`) | 126 passed |
+| `uv run pytest` (full, after every backend change) | 1,539 passed, 1 skipped, 76 deselected (7 min 34 s) |
+| `pnpm typecheck`; `pnpm lint`; `pnpm test` | clean; exit 0 (0 errors); exit 0, 37 files, 224 passed. The API client was regenerated with `pnpm gen:api` (`StudyAreaCreation`, `copied_from`) |
+| E2E on the rebuilt scratch dist | 8731 `phase7-functional-completion` 17 passed; 8734 (fresh temporary root, the list from the configuration) `phase7-projects-register` (areas) and `study-area-write` 2 passed; 8732 (temporary root with a database project, pending path) `phase7-projects-register` (areas) 1 passed; 8733 `phase7-projects-register` (archives), `phase5-data-archive`, `phase5-data-storage` ×2, `phase5-data-photo` 5 passed |
+| UI checks (ad-hoc scripts) | Projects › Import of a non-ZIP file: ar "الملف ليس أرشيف ZIP (‎.bnsproj): لم يُكتب شيء.", en "The file is not a ZIP archive (.bnsproj): nothing was written.", detail "Not a ZIP archive: File is not a zip file"; Arabic export and plan texts as quoted in F23 |
 
 ## 8. For the lead (lead-owned files, open questions)
 
@@ -258,7 +284,11 @@ controls of section 6 are what gate B must carry.
 **Open decisions for the owner** (nothing built for them): (a) may an archive import add its study area's definition
 when this computer lacks it, and with which approval state; (b) a full project copy (no requirement asks for one);
 (c) an audit-log viewer for A8; (d) the Studio toolbar holds more controls than fit below about 1,900 px — the scroll
-fallback keeps every control reachable, the redesign decides what to group or hide.
+fallback keeps every control reachable, the redesign decides what to group or hide; (e) F25: three areas in the owner's
+`configs/study_area.yaml` (`zxczxczx`, `zxczxczxc`, `hdhdhdhd`) were typed in as a centre and size (their creation
+records show it) but their comment and description say "from a drawn rectangle"; the studio never rewrites the
+configuration, and the interface now shows "entered" for them from the record. Correcting the three texts is the
+owner's edit.
 
 **Housekeeping:** while measuring the toolbar, screenshots were written by mistake to `C:\c\Users\dev\AppData\Local\
 Temp\claude\…\scratchpad\p7-functional\shots\after\` (48 PNG files under `C:\c`, a path-conversion slip of the shell);

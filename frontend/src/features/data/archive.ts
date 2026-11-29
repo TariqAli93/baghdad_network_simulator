@@ -15,20 +15,71 @@ import { ApiError } from '@/api/http'
 import { importArchive, inspectArchive } from '@/features/data/api'
 import type { ArchivePlan } from '@/features/data/schemas'
 import { errorMessage } from '@/lib/format'
+import { counted } from '@/lib/plural'
 
 type T = (key: string, values?: Record<string, unknown>) => string
 type Te = (key: string) => boolean
 
-/** codes the server answers with (bns_studio.api.data._archive_error) that have a text of their own */
-export function archiveFailure(e: unknown, t: T, te: Te): string {
-  if (e instanceof ApiError && !e.offline && e.code?.startsWith('archive_')) {
-    const key = `data.archives.codes.${e.code.slice('archive_'.length)}`
-    if (te(key)) return t(key, { area: String((e.details as Record<string, unknown>)?.area ?? '') })
-  }
-  return t('data.common.failed', { message: errorMessage(e, t('common.offline')) })
+/** a refusal as shown: the interface's text for the server's code, the item it names (an identifier, shown as
+ * recorded), and the server's English message as a technical detail (null when the text is the message itself) */
+export interface ArchiveFailure {
+  text: string
+  item: string | null
+  detail: string | null
 }
 
-function runner(busy: Ref<string | null>, failure: Ref<string | null>, t: T, te: Te) {
+/** the identifier a refusal names (bns_studio.services.archive: name, run, variant, key, building, target, names) */
+function itemOf(details: Record<string, unknown>): string | null {
+  for (const k of ['name', 'run', 'variant', 'key', 'building', 'target']) if (typeof details[k] === 'string' && details[k]) return details[k] as string
+  if (Array.isArray(details.names) && details.names.length) return details.names.slice(0, 3).map(String).join(', ') + (details.names.length > 3 ? ', …' : '')
+  return null
+}
+
+/** every code the server answers with (bns_studio.services.archive.ARCHIVE_CODES, as archive_<code>) has a text in
+ * both languages (backend/tests/test_phase7_audit.py); anything else keeps the server's message */
+export function archiveFailure(e: unknown, t: T, te: Te): ArchiveFailure {
+  if (e instanceof ApiError && !e.offline && e.code?.startsWith('archive_')) {
+    const key = `data.archives.codes.${e.code.slice('archive_'.length)}`
+    const details = (e.details ?? {}) as Record<string, unknown>
+    if (te(key)) return { text: t(key, { area: String(details.area ?? '') }), item: itemOf(details), detail: e.message || null }
+  }
+  return { text: t('data.common.failed', { message: errorMessage(e, t('common.offline')) }), item: null, detail: null }
+}
+
+/** a conflict of the import plan in the interface's language (its code), else the recorded English reason */
+export function conflictText(c: { reason: string; code?: string }, t: T, te: Te): { text: string; recorded: boolean } {
+  const key = `data.archives.conflictCodes.${c.code ?? ''}`
+  return c.code && te(key) ? { text: t(key), recorded: false } : { text: c.reason, recorded: true }
+}
+
+/** the plan, the import's result and the built archive with their counts in the right plural forms */
+export function planText(p: ArchivePlan, t: T, lang: string): string {
+  return t('data.archives.plan', {
+    area: p.area,
+    runs: counted(t, lang, 'data.counts.runs', p.runs.length),
+    experiments: counted(t, lang, 'data.counts.experiments', p.experiments.length),
+    write: counted(t, lang, 'data.counts.files', p.write),
+    skip: counted(t, lang, 'data.counts.files', p.skip),
+    obs: counted(t, lang, 'data.counts.observations', p.observations_new),
+  })
+}
+export function importedText(r: Pick<ArchiveImport, 'written' | 'skipped' | 'observations_added'>, t: T, lang: string): string {
+  return t('data.archives.imported', {
+    written: counted(t, lang, 'data.counts.files', r.written),
+    skipped: counted(t, lang, 'data.counts.files', r.skipped),
+    obs: counted(t, lang, 'data.counts.observations', r.observations_added),
+  })
+}
+export function builtText(b: Pick<ArchiveExport, 'runs' | 'experiments' | 'files'>, size: string, t: T, lang: string): string {
+  return t('data.archives.built', {
+    runs: counted(t, lang, 'data.counts.runs', b.runs),
+    experiments: counted(t, lang, 'data.counts.experiments', b.experiments),
+    files: counted(t, lang, 'data.counts.files', b.files),
+    size,
+  })
+}
+
+function runner(busy: Ref<string | null>, failure: Ref<ArchiveFailure | null>, t: T, te: Te) {
   return async function run<V>(key: string, fn: () => Promise<V>): Promise<V | null> {
     busy.value = key
     failure.value = null
@@ -49,7 +100,7 @@ export function useArchiveExport() {
   const includeScenes = ref(true)
   const built = ref<ArchiveExport | null>(null)
   const busy = ref<string | null>(null)
-  const failure = ref<string | null>(null)
+  const failure = ref<ArchiveFailure | null>(null)
   const run = runner(busy, failure, t, te)
   async function make(area: string): Promise<void> {
     built.value = null
@@ -65,7 +116,7 @@ export function useArchiveImport() {
   const plan = ref<ArchivePlan | null>(null)
   const result = ref<ArchiveImport | null>(null)
   const busy = ref<string | null>(null)
-  const failure = ref<string | null>(null)
+  const failure = ref<ArchiveFailure | null>(null)
   const run = runner(busy, failure, t, te)
   function choose(f: File | null): void {
     file.value = f

@@ -39,6 +39,7 @@ import ResearchStatus from '@/features/projects/ResearchStatus.vue'
 import RunTable from '@/features/projects/RunTable.vue'
 import { countsByArea, defaultRow, receiverKm2, roleLabel, rowsFromAreas, rowsWithPending } from '@/features/projects/util'
 import NameDialog from '@/features/studio/NameDialog.vue'
+import { creationText } from '@/features/study-area/creation'
 import { useStudioStore } from '@/features/studio/store'
 import { useUiStore } from '@/stores/ui'
 
@@ -91,6 +92,9 @@ const colors = computed(() => presentation.data.value?.scenario_colors as Record
 const isActive = computed(() => !!area.value && ui.activeProject === area.value.name)
 
 const role = (r: string) => roleLabel(r, t, te)
+// an area created in the studio: how it was made, translated from its creation record (the configured description
+// stays English as recorded); an area configured by hand: its own description as written
+const creation = computed(() => (area.value ? creationText(area.value, t) : null))
 
 function setActive(): void {
   if (area.value) ui.activeProject = area.value.name
@@ -213,7 +217,11 @@ provideCommands(commands)
                   <span class="tag" :class="area.approved ? 'tag--ok' : ''">{{ area.approved ? t('projects.approved') : t('projects.notApproved') }}</span>
                   <span v-if="isActive" class="tag tag--accent">{{ t('projects.isActive') }}</span>
                 </div>
-                <p class="desc tw:mt-1.5 tw:text-xs tw:text-ink-2 tw:text-start" dir="ltr" lang="en">{{ area.description }}</p>
+                <template v-if="creation">
+                  <p class="desc tw:mt-1.5 tw:text-xs tw:text-ink-2 tw:text-start" data-testid="project-creation">{{ creation.how }}</p>
+                  <p v-if="creation.note" class="desc tw:mt-1 tw:text-xs tw:text-ink-2 tw:text-start" dir="auto" data-testid="project-note">{{ creation.note }}</p>
+                </template>
+                <p v-else class="desc tw:mt-1.5 tw:text-xs tw:text-ink-2 tw:text-start" dir="ltr" lang="en">{{ area.description }}</p>
                 <dl class="tw:mt-2 tw:flex tw:flex-wrap tw:gap-x-6 tw:gap-y-1 tw:text-2xs">
                   <div class="tw:flex tw:gap-1.5">
                     <dt class="tw:text-ink-3">{{ t('projects.facts.receiver') }}</dt>

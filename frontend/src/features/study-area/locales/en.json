@@ -151,6 +151,11 @@
     "notSaved": "Drawn outlines stay in this browser"
   },
   "createdInStudio": "Created in the studio on {when}",
+  "creation": {
+    "entered": "Created in the studio on {when} from an entered centre and size; the simulated area is that rectangle.",
+    "drawn": "Created in the studio on {when} from a drawn outline ({shape}); the simulated area is its enclosing rectangle.",
+    "copied": "Created in the studio on {when} from the boundary of {area} (same centre, receiver area and building margin)."
+  },
   "undo": "Undo",
   "redo": "Redo",
   "undoFailed": "The last step could not be undone or redone (changed elsewhere?)",
@@ -202,7 +207,9 @@
     "failed": "The local server could not check this area:",
     "limits": "Sides {min}–{max} m, at most {km2} km² (provisional limits).",
     "submit": "Create study area",
-    "writes": "Adds a provisional study area to configs/study_area.yaml (a backup is kept)."
+    "writes": "Adds a provisional study area to configs/study_area.yaml (a backup is kept).",
+    "copying": "The boundary of {area} (centre, receiver area, building margin): the new area records that it was copied from it.",
+    "copyEdited": "Changed after copying the boundary of {area}: the new area is recorded as an entered centre and size."
   },
   "dataset": {
     "snapshot": "OpenStreetMap snapshot",

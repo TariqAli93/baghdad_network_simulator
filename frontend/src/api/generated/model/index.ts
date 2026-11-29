@@ -495,6 +495,8 @@ export * from './storageUsageDisk';
 export * from './streamEventsParams';
 export * from './studentNote';
 export * from './studentNoteIn';
+export * from './studyAreaCreation';
+export * from './studyAreaCreationMethod';
 export * from './studyAreaOut';
 export * from './tallBuilding';
 export * from './tallBuildingAlternativesItem';

@@ -101,10 +101,11 @@
     "missingManifest": "Manifest missing: listed, never restored",
     "empty": "No incomplete run folder."
   },
-  "databaseNote": "A project is a study area with its data, from the studio database; the data import fills it (at start, after each scene build and with an archive import). A study area created since then is listed as pending.",
+  "databaseNote": "A project is a study area with its data, from the studio database; the data import fills it (at start, after each scene build and with an archive import). A configured study area it does not hold is listed with the reason.",
   "areaNotConfigured": "This project's study area is no longer in configs/study_area.yaml; its experiments and runs stay in the database.",
   "lastActivity": "Last activity (UTC)",
-  "pending": "Created here; added to the studio database by the next data import (its first scene build).",
+  "pendingStudio": "Created in the studio; it becomes a database project with its first scene build (the data import that follows it).",
+  "pendingConfigured": "Configured in configs/study_area.yaml and not in the studio database: the data import adds a study area once it has a scene, an experiment or a run.",
   "migration": {
     "title": "Legacy data import",
     "scope": "Every project: the legacy files of this computer.",

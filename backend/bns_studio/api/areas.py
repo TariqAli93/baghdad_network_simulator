@@ -7,7 +7,8 @@ placeholder and the source a height model ("model:..."), else the recorded categ
 never an observation.
 
 Phase 3 (Study Area screen) adds the writes, all through bns_studio.services.areas and .dataset_builds: a study
-area created from a drawn outline (appended to configs/study_area.yaml as its enclosing local rectangle), its
+area created from a drawn outline, an entered centre and size, or another area's boundary copied exactly
+(appended to configs/study_area.yaml as its local rectangle; how it was given is recorded, Phase 7), its
 OpenStreetMap snapshot (an uploaded file or an explicit Overpass download, stored as a new snapshot), scene builds
 (scripts/build_dataset.py in the background, one at a time, state on the event stream, topic "dataset"), building
 observations (A12) and their export into a new observation file that a build turns into a new variant.
@@ -16,6 +17,7 @@ observations (A12) and their export into a new observation file that a build tur
 from __future__ import annotations
 
 import json
+import re
 from collections import Counter
 from pathlib import Path
 from typing import Annotated, Any, Literal
@@ -56,6 +58,17 @@ router = APIRouter(prefix="/api/v1/study-areas", tags=["study-areas"])
 _BUILDINGS = KeyedCache(size=4)      # parsed footprints: a few MB per variant
 
 
+class StudyAreaCreation(BaseModel):
+    method: Literal["entered", "drawn", "copied"] = Field(description="how the boundary was given: a centre and size "
+                                                         "typed in, an outline drawn on the map, or another study "
+                                                         "area's boundary copied exactly (checked when created)")
+    kind: str = Field(description="rectangle | polygon | circle (the shape the boundary was given as)")
+    copied_from: str | None = Field(description="the study area whose boundary was copied")
+    created_utc: str | None
+    user_description: str | None = Field(description="the text the user wrote when creating it (None: none, or not "
+                                                     "recorded apart from the generated description)")
+
+
 class StudyAreaOut(BaseModel):
     name: str
     role: str
@@ -77,6 +90,8 @@ class StudyAreaOut(BaseModel):
     drawn_outline: GeoJsonPolygon | None = Field(None, description="the outline drawn when the area was created: "
                                                  "shown only, never used to mask results (the whole receiver box "
                                                  "is simulated)")
+    creation: StudyAreaCreation | None = Field(None, description="how an area created in the studio was made, from "
+                                               "its creation record (None: configured by hand)")
 
 
 class BuildingProperties(BaseModel):
@@ -167,7 +182,27 @@ def _studio_fields(base: Path, name: str) -> dict:
         return {}
     outline = record.get("outline") or {}
     return {"created_in_studio": record.get("created_utc"),
-            "drawn_outline": GeoJsonPolygon(coordinates=outline["coordinates"]) if outline.get("coordinates") else None}
+            "drawn_outline": GeoJsonPolygon(coordinates=outline["coordinates"]) if outline.get("coordinates") else None,
+            "creation": _creation(record)}
+
+
+# the description records written before the method was recorded (Phase 7): "drawn" whatever the input, then the
+# user's own text; the user's text is recovered from it, the method from the recorded shape
+_OLD_DESCRIPTION = re.compile(r"Created in the studio on \S+ from a drawn \w+; the simulated area is its enclosing "
+                              r"rectangle [^()]*\(the outline is shown only\)\.(?: (?P<user>.+))?", re.S)
+
+
+def _creation(record: dict) -> StudyAreaCreation:
+    shape = record.get("shape") if isinstance(record.get("shape"), dict) else {}
+    method = record.get("method") if record.get("method") in svc.CREATION_METHODS else svc.creation_method(shape)
+    if "user_description" in record:
+        user = record.get("user_description") or None
+    else:
+        m_old = _OLD_DESCRIPTION.fullmatch(str(record.get("description") or ""))
+        user = (m_old.group("user") or None) if m_old else None
+    return StudyAreaCreation(method=method, kind=str(record.get("kind") or "rectangle"),
+                             copied_from=record.get("copied_from") if method == "copied" else None,
+                             created_utc=record.get("created_utc"), user_description=user)
 
 
 # ------------------------------------------------------------------ creating an area (phase 3)
@@ -226,6 +261,9 @@ class AreaProposalOut(BaseModel):
 
 class AreaCreateIn(AreaProposalIn):
     name: str = Field(description="^[a-z][a-z0-9_]{2,47}$, unique")
+    copied_from: str | None = Field(None, max_length=48, description=(
+        "the configured study area whose boundary this one copies (centre, receiver area, building margin): checked "
+        "against it (422 copy_unknown_area, copy_mismatch) and recorded; the shape must be its centre and size"))
 
 
 class AreaCreatedOut(BaseModel):
@@ -272,7 +310,7 @@ def create_study_area(body: AreaCreateIn, request: Request) -> AreaCreatedOut:
     base = root(request)
     record = svc.create_area(base, body.shape.model_dump(), name=body.name, margin_m=body.margin_m,
                              description=body.description, outline_check=_outline_check(body.shape),
-                             db=request.app.state.db)
+                             db=request.app.state.db, copied_from=body.copied_from)
     return AreaCreatedOut(**{k: record[k] for k in ("name", "created_utc", "kind", "rectangle", "margin_m",
                                                     "description", "warnings", "config")},
                           area=_area_out(base, body.name))

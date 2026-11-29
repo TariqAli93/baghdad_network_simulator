@@ -7,11 +7,12 @@ import { Download, FileArchive } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 
 import ExplainedAction from '@/components/ExplainedAction.vue'
-import { useArchiveExport } from '@/features/data/archive'
+import { builtText, useArchiveExport } from '@/features/data/archive'
+import ArchiveFailureNote from '@/features/data/ArchiveFailureNote.vue'
 import { downloadArtifact, formatBytes } from '@/features/reports/exports'
 
 const props = defineProps<{ area: string | null }>()
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const ex = useArchiveExport()
 </script>
 
@@ -26,10 +27,10 @@ const ex = useArchiveExport()
       </ExplainedAction>
     </div>
     <div v-if="ex.built.value" class="tw:flex tw:flex-wrap tw:items-center tw:gap-2" data-testid="archive-built">
-      <span>{{ t('data.archives.built', { runs: ex.built.value.runs, experiments: ex.built.value.experiments, files: ex.built.value.files, size: formatBytes(ex.built.value.artifact.bytes) }) }}</span>
+      <span>{{ builtText(ex.built.value, formatBytes(ex.built.value.artifact.bytes), t, locale) }}</span>
       <a :href="ex.built.value.artifact.url" class="tw:inline-flex tw:items-center tw:gap-1 tw:text-primary" data-testid="archive-download" @click.prevent="downloadArtifact(ex.built.value.artifact)"><Download :size="12" /><bdi dir="ltr" class="mono">{{ ex.built.value.artifact.filename }}</bdi></a>
     </div>
     <p class="tw:text-2xs tw:text-ink-3">{{ t('data.archives.gba') }}</p>
-    <p v-if="ex.failure.value" class="tw:text-bad" role="alert">{{ ex.failure.value }}</p>
+    <ArchiveFailureNote v-if="ex.failure.value" :failure="ex.failure.value" />
   </div>
 </template>

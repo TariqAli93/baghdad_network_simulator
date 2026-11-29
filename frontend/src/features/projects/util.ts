@@ -111,8 +111,10 @@ export interface ProjectRow {
   variants: number | null
   lastActivity: string | null
   projectId: string | null
-  /** a configured study area the studio database has no project for yet (created since the last data import) */
+  /** a configured study area the studio database has no project for (yet) */
   pending?: boolean
+  /** the area was created in the studio (its creation record), not configured by hand */
+  createdInStudio?: boolean
 }
 
 /** database projects as list rows (the project's study area names the row; counts as the database holds them) */
@@ -149,18 +151,26 @@ export function rowsFromAreas(areas: readonly StudyAreaOut[], counts: Map<string
     variants: a.variants.length,
     lastActivity: null,
     projectId: null,
+    createdInStudio: !!a.created_in_studio,
   }))
 }
 
 /**
- * The database's projects, followed by the configured study areas it does not hold yet (an area created in the Study
- * Area screen becomes a database project with the next data import, which its first scene build runs): a new project
- * is listed at once, marked as pending, with its counts from the experiment and run lists.
+ * The database's projects, followed by the configured study areas it does not hold (the data import adds a study area
+ * once it has a scene, an experiment or a run; an area created in the Study Area screen gets there with its first scene
+ * build): such a project is listed at once, marked as pending with the reason that fits its origin
+ * (pendingNote), with its counts from the experiment and run lists.
  */
 export function rowsWithPending(projects: readonly ProjectSummary[], areas: readonly StudyAreaOut[], counts: Map<string, AreaCounts>): ProjectRow[] {
   const rows = rowsFromProjects(projects)
   const known = new Set(rows.map((r) => r.key))
   return [...rows, ...rowsFromAreas(areas.filter((a) => !known.has(a.name)), counts).map((r) => ({ ...r, pending: true }))]
+}
+
+/** why a pending row is not a database project yet: created here (its first build adds it), or configured by hand */
+export function pendingNote(r: Pick<ProjectRow, 'pending' | 'createdInStudio'>): 'projects.pendingStudio' | 'projects.pendingConfigured' | null {
+  if (!r.pending) return null
+  return r.createdInStudio ? 'projects.pendingStudio' : 'projects.pendingConfigured'
 }
 
 /** the row the screen opens on: the active project, else the study district, else the first */

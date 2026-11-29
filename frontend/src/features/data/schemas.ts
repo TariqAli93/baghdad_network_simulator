@@ -62,7 +62,8 @@ export const archivePlanSchema = z.object({
   experiments: z.array(z.looseObject({ experiment_id: z.string() })),
   write: z.number().int().nonnegative(),
   skip: z.number().int().nonnegative(),
-  conflicts: z.array(z.looseObject({ item: z.string(), reason: z.string() })),
+  // code: what the item conflicts with (bns_studio.services.archive.CONFLICT_CODES), translated; reason: recorded English
+  conflicts: z.array(z.looseObject({ item: z.string(), reason: z.string(), code: z.string().optional() })),
   observations_new: z.number().int().nonnegative(),
   excluded: z.array(z.record(z.string(), z.unknown())),
 })

@@ -251,6 +251,19 @@
       },
       "AreaCreateIn": {
         "properties": {
+          "copied_from": {
+            "anyOf": [
+              {
+                "maxLength": 48,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "the configured study area whose boundary this one copies (centre, receiver area, building margin): checked against it (422 copy_unknown_area, copy_mismatch) and recorded; the shape must be its centre and size",
+            "title": "Copied From"
+          },
           "description": {
             "default": "",
             "maxLength": 2000,
@@ -15760,6 +15773,69 @@
         "title": "StudentNoteIn",
         "type": "object"
       },
+      "StudyAreaCreation": {
+        "properties": {
+          "copied_from": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "the study area whose boundary was copied",
+            "title": "Copied From"
+          },
+          "created_utc": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created Utc"
+          },
+          "kind": {
+            "description": "rectangle | polygon | circle (the shape the boundary was given as)",
+            "title": "Kind",
+            "type": "string"
+          },
+          "method": {
+            "description": "how the boundary was given: a centre and size typed in, an outline drawn on the map, or another study area's boundary copied exactly (checked when created)",
+            "enum": [
+              "entered",
+              "drawn",
+              "copied"
+            ],
+            "title": "Method",
+            "type": "string"
+          },
+          "user_description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "the text the user wrote when creating it (None: none, or not recorded apart from the generated description)",
+            "title": "User Description"
+          }
+        },
+        "required": [
+          "method",
+          "kind",
+          "copied_from",
+          "created_utc",
+          "user_description"
+        ],
+        "title": "StudyAreaCreation",
+        "type": "object"
+      },
       "StudyAreaOut": {
         "properties": {
           "approved": {
@@ -15789,6 +15865,17 @@
             ],
             "description": "UTC time the studio created the area (None: configured by hand)",
             "title": "Created In Studio"
+          },
+          "creation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StudyAreaCreation"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "how an area created in the studio was made, from its creation record (None: configured by hand)"
           },
           "description": {
             "title": "Description",

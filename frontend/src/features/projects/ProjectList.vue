@@ -8,7 +8,7 @@ import { useI18n } from 'vue-i18n'
 
 import Qty from '@/components/Qty.vue'
 import type { ProjectRow } from '@/features/projects/util'
-import { roleLabel } from '@/features/projects/util'
+import { pendingNote, roleLabel } from '@/features/projects/util'
 import { stamp } from '@/lib/format'
 
 const props = defineProps<{ rows: ProjectRow[]; selected: string | null; active: string | null }>()
@@ -62,7 +62,7 @@ function onKey(e: KeyboardEvent, i: number): void {
         <span>{{ t('projects.runsCount', { n: r.runs }) }}</span>
         <span v-if="r.variants !== null">{{ t('projects.variantsCount', { n: r.variants }) }}</span>
       </div>
-      <div v-if="r.pending" class="tw:mt-0.5 tw:text-2xs tw:text-ink-3" data-testid="project-pending">{{ t('projects.pending') }}</div>
+      <div v-if="pendingNote(r)" class="tw:mt-0.5 tw:text-2xs tw:text-ink-3" data-testid="project-pending" :data-origin="r.createdInStudio ? 'studio' : 'config'">{{ t(pendingNote(r)!) }}</div>
       <div v-if="r.lastActivity" class="tw:mt-0.5 tw:text-2xs tw:text-ink-3">
         {{ t('projects.lastActivity') }}: <bdi dir="ltr" class="num">{{ stamp(r.lastActivity) }}</bdi>
       </div>

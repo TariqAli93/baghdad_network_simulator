@@ -14,6 +14,25 @@ import { createUndoStack } from '@/features/study-area/history'
 
 export type DrawTool = 'select' | DrawKind
 
+/** the study area whose boundary the new-area form was filled with (Projects › New project with this boundary) */
+export interface CopySource {
+  name: string
+  lat: number
+  lon: number
+  width_m: number
+  height_m: number
+  margin_m: number
+}
+
+/** the form still holds the copied boundary exactly (centre and size typed in, margin unchanged): then the new area
+ * is recorded as copied from that area; any edit makes it an entered centre and size */
+export function copiedFrom(source: CopySource | null, form: { createFrom: string; numeric: { lat: number; lon: number; width_m: number; height_m: number }; margin: number }): string | null {
+  if (!source || form.createFrom !== 'numeric') return null
+  const n = form.numeric
+  const same = n.lat === source.lat && n.lon === source.lon && n.width_m === source.width_m && n.height_m === source.height_m && Number(form.margin) === source.margin_m
+  return same ? source.name : null
+}
+
 export interface DrawnShape {
   id: string
   /** display number, "Area n" */
@@ -48,6 +67,8 @@ export const useStudyAreaStore = defineStore('studyArea', () => {
   /** set when another screen opens the new-area form (Projects › New project); the form scrolls in, focuses its name
    * field and clears it */
   const createPending = ref(false)
+  /** the boundary "New project with this boundary" put into the form: recorded as a copy only while unchanged */
+  const copySource = ref<CopySource | null>(null)
 
   function upsertShape(id: string, kind: DrawKind, input: ValidationInput | null): DrawnShape {
     let s = shapes.value.find((x) => x.id === id)
@@ -81,6 +102,7 @@ export const useStudyAreaStore = defineStore('studyArea', () => {
     newName,
     newDescription,
     createPending,
+    copySource,
     upsertShape,
     removeShapes,
   }

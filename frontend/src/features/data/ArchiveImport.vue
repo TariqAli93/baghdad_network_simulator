@@ -8,9 +8,10 @@ import { Import, SearchCheck } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 
 import ExplainedAction from '@/components/ExplainedAction.vue'
-import { useArchiveImport } from '@/features/data/archive'
+import { conflictText, importedText, planText, useArchiveImport } from '@/features/data/archive'
+import ArchiveFailureNote from '@/features/data/ArchiveFailureNote.vue'
 
-const { t } = useI18n()
+const { t, te, locale } = useI18n()
 const im = useArchiveImport()
 
 function onFile(e: Event): void {
@@ -29,10 +30,16 @@ function onFile(e: Event): void {
       </ExplainedAction>
     </div>
     <template v-if="im.plan.value">
-      <p data-testid="archive-plan">{{ t('data.archives.plan', { area: im.plan.value.area, runs: im.plan.value.runs.length, experiments: im.plan.value.experiments.length, write: im.plan.value.write, skip: im.plan.value.skip, obs: im.plan.value.observations_new }) }}</p>
+      <p data-testid="archive-plan">{{ planText(im.plan.value, t, locale) }}</p>
       <template v-if="im.plan.value.conflicts.length">
         <p class="tw:text-bad">{{ t('data.archives.conflicts') }}</p>
-        <ul class="tw:m-0 tw:list-none tw:ps-0"><li v-for="c in im.plan.value.conflicts" :key="c.item"><bdi dir="ltr" class="mono">{{ c.item }}</bdi> — <span dir="ltr" lang="en">{{ c.reason }}</span></li></ul>
+        <ul class="tw:m-0 tw:list-none tw:ps-0" data-testid="archive-conflicts">
+          <li v-for="c in im.plan.value.conflicts" :key="c.item" :data-code="c.code">
+            <bdi dir="ltr" class="mono">{{ c.item }}</bdi> —
+            <span v-if="conflictText(c, t, te).recorded" dir="ltr" lang="en">{{ c.reason }}</span>
+            <span v-else>{{ conflictText(c, t, te).text }}</span>
+          </li>
+        </ul>
       </template>
       <div>
         <ExplainedAction :reason="im.plan.value.conflicts.length ? t('data.archives.conflictReason') : null">
@@ -40,7 +47,7 @@ function onFile(e: Event): void {
         </ExplainedAction>
       </div>
     </template>
-    <p v-if="im.result.value" class="tw:text-ok" data-testid="archive-imported">{{ t('data.archives.imported', { written: im.result.value.written, skipped: im.result.value.skipped, obs: im.result.value.observations_added }) }}</p>
-    <p v-if="im.failure.value" class="tw:text-bad" role="alert" data-testid="archive-failure">{{ im.failure.value }}</p>
+    <p v-if="im.result.value" class="tw:text-ok" data-testid="archive-imported">{{ importedText(im.result.value, t, locale) }}</p>
+    <ArchiveFailureNote v-if="im.failure.value" :failure="im.failure.value" />
   </div>
 </template>

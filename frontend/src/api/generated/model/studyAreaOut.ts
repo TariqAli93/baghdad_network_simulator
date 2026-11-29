@@ -5,6 +5,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { GeoJsonPolygon } from './geoJsonPolygon';
+import type { StudyAreaCreation } from './studyAreaCreation';
 
 export interface StudyAreaOut {
   approved: boolean;
@@ -14,6 +15,8 @@ export interface StudyAreaOut {
   clip_box: GeoJsonPolygon;
   /** UTC time the studio created the area (None: configured by hand) */
   created_in_studio?: string | null;
+  /** how an area created in the studio was made, from its creation record (None: configured by hand) */
+  creation?: StudyAreaCreation | null;
   description: string;
   /** the outline drawn when the area was created: shown only, never used to mask results (the whole receiver box is simulated) */
   drawn_outline?: GeoJsonPolygon | null;

@@ -122,11 +122,19 @@ PHOTO_NOTE = "stripped on import (primary image only: no APPn, comments, text or
 SHA = re.compile(r"[0-9a-f]{64}")
 
 
+# every refusal code (the API answers `archive_<code>`); the interface has a text for each in both languages
+# (backend/tests/test_phase7_audit.py checks that every code raised here is listed and has its texts)
+ARCHIVE_CODES = ("too_large", "no_space", "not_zip", "damaged", "too_many_entries", "zip_bomb", "unsafe_name",
+                 "symlink", "encrypted", "unsupported", "not_allowed", "duplicate", "gba_content", "missing_export",
+                 "schema", "checksum", "unlisted", "missing_file", "area_not_configured", "area_differs",
+                 "other_area", "invalid_run", "invalid_experiment", "invalid_scene", "invalid_cache",
+                 "invalid_photo", "invalid_observation", "conflicts", "busy", "import_failed")
+# what an item of an import plan conflicts with (`code` beside the English `reason`), translated the same way
+CONFLICT_CODES = ("folder_differs", "cache_differs", "file_differs", "observation_differs")
+
+
 class ArchiveError(ValueError):
-    """`code`: too_large, no_space, not_zip, damaged, too_many_entries, zip_bomb, unsafe_name, symlink, encrypted,
-    unsupported, not_allowed, duplicate, gba_content, missing_export, schema, checksum, unlisted, missing_file,
-    area_not_configured, area_differs, other_area, invalid_run, invalid_experiment, invalid_scene, invalid_cache,
-    invalid_photo, invalid_observation, conflicts, busy, import_failed."""
+    """`code`: one of ARCHIVE_CODES."""
 
     def __init__(self, code: str, message: str, details: dict | None = None):
         super().__init__(message)
@@ -1002,9 +1010,9 @@ def plan_import(root: Path, db: Database, archive: Archive, contents: Contents) 
         elif folder.is_dir() and _same_folder(folder, names, prefix, listed):
             plan.skip += names
         else:
-            plan.conflicts.append({"item": prefix, "target": _shown(root, folder), "reason":
-                                   "a folder of this id exists with other files (runs and scene builds are "
-                                   "immutable: never changed in place)"})
+            plan.conflicts.append({"item": prefix, "target": _shown(root, folder), "code": "folder_differs",
+                                   "reason": "a folder of this id exists with other files (runs and scene builds "
+                                   "are immutable: never changed in place)"})
     for key, pair in sorted(contents.cache.items()):         # a cache entry: both files or none
         targets = [(n, _target(root, n)) for n in pair]
         if not any(t.exists() for _, t in targets):
@@ -1013,6 +1021,7 @@ def plan_import(root: Path, db: Database, archive: Archive, contents: Contents) 
             plan.skip += pair
         else:
             plan.conflicts.append({"item": f"cache/pathgain/{key[:2]}/{key}", "target": _shown(root, targets[0][1]),
+                                   "code": "cache_differs",
                                    "reason": "this path-gain entry exists with another content"})
     for name in archive.names:                               # single files
         if name in ("EXPORT.json", "database.json") or name.startswith(("photos/", "runs/", "scenes/", "cache/")):
@@ -1023,8 +1032,8 @@ def plan_import(root: Path, db: Database, archive: Archive, contents: Contents) 
         elif _same_file(target, listed[name]["sha256"]):
             plan.skip.append(name)
         else:
-            plan.conflicts.append({"item": name, "target": _shown(root, target), "reason": "exists with another "
-                                   "content"})
+            plan.conflicts.append({"item": name, "target": _shown(root, target), "code": "file_differs",
+                                   "reason": "exists with another content"})
     with db.session() as s:                                  # observations: one per building and area
         from bns_studio.services.areas import area_row_id
 
@@ -1041,6 +1050,7 @@ def plan_import(root: Path, db: Database, archive: Archive, contents: Contents) 
                 plan.observations_skipped += 1
             else:
                 plan.conflicts.append({"item": f"observation {o['building_key']}", "target": "database",
+                                       "code": "observation_differs",
                                        "reason": "this building has another observation here"})
     return plan
 

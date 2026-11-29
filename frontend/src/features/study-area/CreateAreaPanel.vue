@@ -18,7 +18,7 @@ import { areaApi, keys, type AreaIssue, type AreaProposal, type ShapeInput } fro
 import type { ValidationInput } from '@/features/study-area/geometry'
 import IssueList from '@/features/study-area/IssueList.vue'
 import { createAreaReason } from '@/features/study-area/reasons'
-import { useStudyAreaStore } from '@/features/study-area/store'
+import { copiedFrom, useStudyAreaStore } from '@/features/study-area/store'
 import { useUiStore } from '@/stores/ui'
 
 const props = defineProps<{ outline: ValidationInput | null }>()
@@ -80,6 +80,8 @@ onBeforeUnmount(() => {
 })
 
 const canCreate = computed(() => !!proposal.value?.valid && !!store.newName && !saving.value && !checking.value)
+/** the study area this one copies, while the form still holds its boundary unchanged */
+const copyOf = computed(() => copiedFrom(store.copySource, { createFrom: store.createFrom, numeric: store.numeric, margin: store.margin }))
 const createReason = computed(() =>
   createAreaReason({ saving: saving.value, checking: checking.value, name: store.newName, shape: !!shape.value, proposal: proposal.value }, t),
 )
@@ -106,11 +108,12 @@ async function create(): Promise<void> {
   failure.value = null
   refused.value = []
   try {
-    const out = await areaApi.create({ name: store.newName, shape: s, margin_m: Number(store.margin), description: store.newDescription })
+    const out = await areaApi.create({ name: store.newName, shape: s, margin_m: Number(store.margin), description: store.newDescription, copied_from: copyOf.value })
     await qc.invalidateQueries({ queryKey: keys.areas() })
     ui.activeProject = out.name
     store.newName = ''
     store.newDescription = ''
+    store.copySource = null
     emit('created', out.name)
   } catch (e) {
     if (e instanceof ApiError && e.code === 'area_refused') {
@@ -180,6 +183,9 @@ function failureText(e: unknown): string {
       </p>
     </div>
 
+    <p v-if="store.copySource" class="tw:text-2xs" :class="copyOf ? 'tw:text-ink-2' : 'tw:text-warn'" data-testid="copy-source">
+      {{ copyOf ? t('studyArea.create.copying', { area: store.copySource.name }) : t('studyArea.create.copyEdited', { area: store.copySource.name }) }}
+    </p>
     <div class="tw:flex tw:items-center tw:gap-2">
       <ExplainedAction :reason="createReason">
         <v-btn color="primary" size="small" :disabled="!canCreate" :loading="saving" data-testid="create-area" @click="create">

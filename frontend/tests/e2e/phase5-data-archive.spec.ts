@@ -24,13 +24,15 @@ test('export, inspect and import a project archive; a tampered one is refused', 
 
   await panel.getByTestId('archive-file').setInputFiles({ name: 'project.bnsproj', mimeType: 'application/zip', buffer: body })
   await panel.getByTestId('archive-inspect').click()
-  await expect(panel.getByTestId('archive-plan')).toContainText('0 file(s) to write')
+  await expect(panel.getByTestId('archive-plan')).toContainText('To write: 0 files')
   await panel.getByTestId('archive-import').click()
-  await expect(panel.getByTestId('archive-imported')).toContainText('0 file(s) written')
+  await expect(panel.getByTestId('archive-imported')).toContainText('Written: 0 files')
 
   const tampered = Buffer.from(body)
   tampered[tampered.length - 30] ^= 0xff // corrupt the central directory
   await panel.getByTestId('archive-file').setInputFiles({ name: 'bad.bnsproj', mimeType: 'application/zip', buffer: tampered })
   await panel.getByTestId('archive-inspect').click()
-  await expect(panel.getByRole('alert')).toContainText('Failed')
+  // the refusal in the interface's words (by its code), the server's English kept as a technical detail
+  await expect(panel.getByRole('alert')).toContainText('nothing was written')
+  await expect(panel.getByRole('alert')).not.toContainText('Failed:')
 })
