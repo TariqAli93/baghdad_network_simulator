@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import en from '@/features/roadmap/locales/en.json'
+import en from '@/features/roadmap/content/en.json'
 import { itemText, noteText, stageText } from '@/features/roadmap/text'
 
 describe('roadmap item texts', () => {

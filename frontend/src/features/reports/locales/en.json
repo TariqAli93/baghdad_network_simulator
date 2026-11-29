@@ -2,7 +2,6 @@
   "run": "Run",
   "language": "Report language",
   "invalidated": "Invalidated",
-  "loadFailed": "Could not load the runs: {message}",
   "noRuns": "No saved run with a report yet (single-site, multi-site or site-plan runs).",
   "classification": "Classification of this run",
   "invalid": "Invalidated run, kept but not to be interpreted:",
@@ -22,7 +21,7 @@
     "source": "As the rendered report states them, in the report's language; every report includes them."
   },
   "sections": {
-    "title": "Report sections",
+    "title": "Every report holds",
     "configuration": "Configuration",
     "provenance": "Dataset provenance",
     "radio": "Radio parameters with units and sources",
@@ -31,7 +30,6 @@
     "validation": "Validation summary (latest TR 38.901 comparison)",
     "limitations": "Scientific limitations",
     "note": "The report always holds every section the run has data for, and the fixed limitations: simulation, not measurement; candidate 6G; building heights; 3.5 GHz assumed.",
-    "rendered": "In the rendered report",
     "generations": "Results by generation (mixed networks)",
     "notes": "Recorded notes of the run",
     "figures": "Recorded figures",
@@ -57,14 +55,30 @@
     "figuresNote": "Redrawn by the backend (matplotlib, project chart style) from the recorded arrays; texts in English.",
     "recorded": "Recorded files (unchanged)",
     "gbaRestricted": "This run uses GlobalBuildingAtlas heights (CC BY-NC 4.0): files with per-building heights are left out of every export; station heights are emptied.",
-    "note": "Every export carries the run's classification. Data files keep their English field names in both languages; the HTML report prints to PDF from the browser."
+    "note": "Every export carries the run's classification. Data files keep their English field names in both languages; the HTML report prints to PDF from the browser.",
+    "generated": "Built from the run's records",
+    "catalogFailed": "The run's files could not be listed",
+    "file": "File",
+    "size": "Size",
+    "state": "Export",
+    "unchanged": "Downloads as recorded",
+    "leftOut": "Left out: per-building heights (licence)",
+    "desc": {
+      "report": "The printable report as shown here, in the report language chosen above ({lang}). Prints to PDF from the browser.",
+      "zip": "The run folder without the arrays (.npz), with EXPORT.json: the classification, a SHA-256 per file and what was left out.",
+      "csv": "The recorded summary values per carrier and generation; the first line is the classification.",
+      "json": "The same recorded values as JSON, with the classification.",
+      "geojson": "Stations, sites and candidates in WGS 84 (RFC 7946), with the local x/y, the projection and the classification."
+    },
+    "cells": "Cells"
   },
   "preview": {
-    "title": "Preview",
+    "title": "Report",
     "loading": "Rendering the report…",
     "frame": "Printable report preview",
     "unreadable": "The report opened but could not be shown here.",
-    "failed": "The report could not be shown: {message}"
+    "loadingText": "The local server builds it from the run's records.",
+    "failedTitle": "The report could not be shown"
   },
   "params": {
     "title": "Parameters and sources",
@@ -97,7 +111,36 @@
     "noise": "Noise power",
     "eirp": "Peak EIRP",
     "rates": "Rate mappings",
-    "ratesNote": "Shannon is reported for every band; the practical mapping is shown beside it, never instead. Candidate 6G uses an NR-based approximation."
+    "ratesNote": "Shannon is reported for every band; the practical mapping is shown beside it, never instead. Candidate 6G uses an NR-based approximation.",
+    "failed": "The parameters could not be loaded",
+    "radioFailed": "The scenarios could not be loaded",
+    "sourceFailed": "The parameter's sources could not be loaded",
+    "empty": "No parameter is configured.",
+    "openSources": "Choose a row (or press Enter on it) to see its sources.",
+    "mapping": "Practical mapping (beside Shannon)",
+    "mappingLabel": "Labelled as"
   },
-  "view": "View"
+  "view": "View",
+  "loadFailedTitle": "The saved runs could not be loaded",
+  "loadingRuns": "Loading the saved runs…",
+  "noRunsTitle": "No report yet",
+  "page": {
+    "kicker": "Run report"
+  },
+  "summary": {
+    "title": "What this report is"
+  },
+  "contents": {
+    "title": "Contents",
+    "none": "The report's own headings appear here once it is shown."
+  },
+  "reasons": {
+    "busy": "Another export is being built: wait until it is ready.",
+    "noGrid": "This run recorded no result grid.",
+    "pickGrid": "Choose a grid (carrier / layer) first.",
+    "noFigure": "The backend has no figure to redraw for this run.",
+    "pickFigure": "Choose a figure first.",
+    "svgDpi": "SVG keeps the figure as vectors and text: no resolution applies. Choose PNG to set one."
+  },
+  "toStudio": "Open the Simulation studio"
 }

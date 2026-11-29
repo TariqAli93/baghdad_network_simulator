@@ -1,33 +1,38 @@
 <script setup lang="ts">
 /**
- * 6G Roadmap (screen 6): the four stages of configs/roadmap.yaml as a timeline that follows the reading direction,
- * and the selected stage's items — verified evidence (with registry sources), provisional results filled from saved
- * records, open questions — beside the student's own recommendation (edited and saved: StudentNotes) and the 5G
- * site-reuse indicator (SiteReuse, recorded runs only). No date is a confirmed deployment date; nothing here is
+ * 6G Roadmap (screen 6) in Atlas: a Folio. The index holds the four stages of configs/roadmap.yaml as a vertical
+ * timeline (with what qualifies every stage: no date is a deployment date; candidate 6G bands are research
+ * assumptions of the WRC-27 studies); the page is the selected stage to read — verified evidence with its registry
+ * sources, provisional results filled from saved records, open questions (StageDocument); the aside holds the
+ * student's own recommendation (StudentNotes, edited and saved) and the 5G site-reuse indicator (SiteReuse, recorded
+ * runs only). The toolbar chooses the evidence run of the band comparison and the capacity trade-off. Nothing here is
  * generated as a conclusion.
  */
-import { BadgeCheck, CircleHelp, FlaskConical } from '@lucide/vue'
-import { computed, nextTick, onActivated, onDeactivated, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { useGetRoadmap } from '@/api/generated/catalog/catalog'
-import type { RoadmapItemKind } from '@/api/generated/model'
 import { useListRuns } from '@/api/generated/runs/runs'
+import Folio from '@/components/Folio.vue'
+import StateBlock from '@/components/StateBlock.vue'
 import ToolbarSelect from '@/components/ToolbarSelect.vue'
-import { classKind, defaultBandRun, networkRuns } from '@/features/analysis/runs'
-import RoadmapResult from '@/features/roadmap/RoadmapResult.vue'
+import { useScreenActive } from '@/composables/screen'
+import { defaultBandRun, networkRuns } from '@/features/analysis/runs'
+import { scrollParent, useFolioWidths } from '@/features/reports/layout'
+import { evidenceRunOption } from '@/features/reports/runText'
 import SiteReuse from '@/features/roadmap/SiteReuse.vue'
+import StageDocument from '@/features/roadmap/StageDocument.vue'
+import StageIndex from '@/features/roadmap/StageIndex.vue'
 import StudentNotes from '@/features/roadmap/StudentNotes.vue'
-import { itemText, noteText, stageText } from '@/features/roadmap/text'
-import { errorMessage, stamp } from '@/lib/format'
+import { noteText, stageText } from '@/features/roadmap/text'
+import { errorMessage } from '@/lib/format'
 import { useUiStore } from '@/stores/ui'
-import '@/features/analysis/sheet.css'
 
 const { t } = useI18n()
 const ui = useUiStore()
-const active = ref(true)
-onActivated(() => (active.value = true))
-onDeactivated(() => (active.value = false))
+const active = useScreenActive()
+const widths = useFolioWidths()
+
 const roadmap = useGetRoadmap({ query: { staleTime: 5 * 60_000 } })
 const stages = computed(() => roadmap.data.value?.stages ?? [])
 const selected = ref<string | null>(null)
@@ -38,14 +43,12 @@ watch(
   },
   { immediate: true },
 )
-const index = computed(() => stages.value.findIndex((s) => s.id === selected.value))
-const stage = computed(() => stages.value[index.value] ?? null)
+const position = computed(() => stages.value.findIndex((s) => s.id === selected.value))
+const stage = computed(() => stages.value[position.value] ?? null)
+const title = computed(() => (stage.value ? stageText(stage.value.id, 'title', stage.value.title, ui.lang) : null))
+const purpose = computed(() => (stage.value ? stageText(stage.value.id, 'purpose', stage.value.purpose, ui.lang) : null))
 
-const KIND_ICON = { verified: BadgeCheck, result: FlaskConical, question: CircleHelp } as const
-const count = (id: string, kind: RoadmapItemKind) => stages.value.find((s) => s.id === id)?.items.filter((i) => i.kind === kind).length ?? 0
-const KINDS: RoadmapItemKind[] = ['verified', 'result', 'question']
-
-// evidence run for the band comparison and the capacity trade-off (as the legacy page: a saved network run)
+// the evidence run of the band comparison and the capacity trade-off (as the legacy page: a saved network run)
 const runs = useListRuns({ query: { staleTime: 15_000 } })
 const list = computed(() => networkRuns(runs.data.value))
 const evidenceRun = ref<string | null>(null)
@@ -56,239 +59,97 @@ watch(
   },
   { immediate: true },
 )
-const runOptions = computed(() =>
-  list.value.map((r) => ({
-    value: r.run_id,
-    title: `${stamp(r.created_utc)} · ${r.profile ?? '—'}`,
-    subtitle: [t(`classification.${classKind(r.classification.result)}`), r.variant ?? '—', t('analysis.carriersN', { n: r.carriers.length })].join(' · '),
-    ltr: true,
-  })),
-)
+const runOptions = computed(() => list.value.map((r) => evidenceRunOption(r, t)))
 
-const note = computed(() => (stage.value ? roadmap.data.value?.student_notes[stage.value.id] ?? null : null))
+const note = computed(() => (stage.value ? (roadmap.data.value?.student_notes[stage.value.id] ?? null) : null))
 const recorded = computed(() => (roadmap.data.value ? noteText(roadmap.data.value.note, ui.lang) : null))
-const errorText = computed(() => {
-  const e = roadmap.error.value
-  if (!e) return null
-  return errorMessage(e, t('common.offline'))
-})
+const errorText = computed(() => (roadmap.error.value ? errorMessage(roadmap.error.value, t('common.offline')) : null))
+const PANEL = 'rm-stage-panel'
 
-// stepper keyboard: arrows follow the reading direction
-const steps = ref<HTMLButtonElement[]>([])
-function onKey(e: KeyboardEvent, i: number): void {
-  const rtl = document.documentElement.dir === 'rtl'
-  const n = stages.value.length
-  let next = -1
-  if (e.key === (rtl ? 'ArrowLeft' : 'ArrowRight')) next = Math.min(n - 1, i + 1)
-  else if (e.key === (rtl ? 'ArrowRight' : 'ArrowLeft')) next = Math.max(0, i - 1)
-  else if (e.key === 'Home') next = 0
-  else if (e.key === 'End') next = n - 1
-  if (next < 0) return
-  e.preventDefault()
-  selected.value = stages.value[next]!.id
-  void nextTick(() => steps.value[next]?.focus())
+// a new stage starts at the top of the page
+const page = ref<HTMLElement | null>(null)
+watch(selected, () => {
+  void nextTick(() => {
+    const scroller = scrollParent(page.value)
+    if (scroller) scroller.scrollTop = 0
+  })
+})
+/** the pager at the end of a stage: show that stage, and keep the keyboard on its tab in the index */
+function go(id: string): void {
+  selected.value = id
+  void nextTick(() => document.getElementById(`rm-tab-${id}`)?.focus({ preventScroll: true }))
 }
 </script>
 
 <template>
-  <div class="tw:flex tw:h-full tw:min-h-0 tw:flex-col">
+  <div class="rm-root">
     <!-- v-if: a deactivated (kept-alive) screen must not leave its tools in the shared top bar -->
     <Teleport v-if="active" to="#screen-toolbar" defer>
-      <div class="tw:flex tw:min-w-0 tw:flex-1 tw:items-center tw:gap-2">
-        <ToolbarSelect
-          v-if="list.length"
-          v-model="evidenceRun"
-          :options="runOptions"
-          :label="t('roadmap.evidenceRun')"
-          max-width="22rem"
-          mono
-        />
+      <div class="rm-toolbar">
+        <ToolbarSelect v-if="list.length" v-model="evidenceRun" :options="runOptions" :label="t('roadmap.evidenceRun')" max-width="24rem" />
       </div>
     </Teleport>
 
-    <div v-if="errorText" class="tw:flex tw:items-center tw:gap-3 tw:p-6 tw:text-xs" role="alert">
-      <span class="tw:text-bad">{{ t('roadmap.loadFailed', { message: errorText }) }}</span>
-      <v-btn size="small" variant="outlined" @click="roadmap.refetch()">{{ t('common.retry') }}</v-btn>
-    </div>
-    <p v-else-if="roadmap.isPending.value" class="tw:p-6 tw:text-xs tw:text-ink-3" role="status">{{ t('common.loading') }}</p>
-    <p v-else-if="!stages.length" class="tw:p-6 tw:text-xs tw:text-ink-3">{{ t('roadmap.noStages') }}</p>
+    <Folio v-if="errorText" testid="roadmap">
+      <StateBlock kind="error" :title="t('roadmap.loadFailedTitle')" :text="errorText">
+        <v-btn size="small" variant="outlined" @click="roadmap.refetch()">{{ t('common.retry') }}</v-btn>
+      </StateBlock>
+    </Folio>
+    <Folio v-else-if="roadmap.isPending.value" testid="roadmap">
+      <StateBlock kind="loading" :title="t('roadmap.loading')" />
+    </Folio>
+    <Folio v-else-if="!stage" testid="roadmap">
+      <StateBlock kind="empty" :title="t('roadmap.noStagesTitle')" :text="t('roadmap.noStages')" />
+    </Folio>
 
-    <template v-else>
-      <!-- timeline of the four stages (flows with the reading direction) -->
-      <div class="tw:shrink-0 tw:border-b tw:border-line tw:bg-surface">
-        <div class="stepper tw:grid tw:px-4 tw:pt-3" role="tablist" :aria-label="t('roadmap.stepper')" :style="{ gridTemplateColumns: `repeat(${stages.length}, minmax(0, 1fr))` }">
-          <button
-            v-for="(s, i) in stages"
-            :key="s.id"
-            ref="steps"
-            type="button"
-            role="tab"
-            class="step"
-            :class="{ 'step--on': s.id === selected, 'step--done': i < index }"
-            :aria-selected="s.id === selected"
-            :aria-controls="`stage-${s.id}`"
-            :tabindex="s.id === selected ? 0 : -1"
-            @click="selected = s.id"
-            @keydown="onKey($event, i)"
-          >
-            <span class="step__n num" aria-hidden="true">{{ i + 1 }}</span>
-            <span class="tw:grid tw:min-w-0 tw:gap-1 tw:text-start">
-              <span class="tw:text-2xs tw:text-ink-3">{{ t('roadmap.stageN', { n: i + 1 }) }}</span>
-              <span class="step__title" :lang="stageText(s.id, 'title', s.title, ui.lang).lang">{{ stageText(s.id, 'title', s.title, ui.lang).text }}</span>
-              <span class="tw:flex tw:flex-wrap tw:gap-x-2.5 tw:gap-y-0.5 tw:text-2xs tw:text-ink-3">
-                <span v-for="k in KINDS" :key="k" class="tw:inline-flex tw:items-center tw:gap-1" :class="`kind-${k}`" :title="t(`roadmap.kinds.${k}`)">
-                  <component :is="KIND_ICON[k]" :size="12" aria-hidden="true" />{{ t(`roadmap.counts.${k}`, { n: count(s.id, k) }) }}
-                </span>
-              </span>
-            </span>
-          </button>
-        </div>
-        <p class="tw:flex tw:flex-wrap tw:gap-x-4 tw:gap-y-0.5 tw:border-t tw:border-line tw:px-4 tw:py-1.5 tw:text-2xs tw:text-ink-3">
-          <span v-if="recorded" :lang="recorded.lang">{{ recorded.text }}</span>
-          <span>{{ t('roadmap.candidateNote') }}</span>
-        </p>
+    <Folio v-else :index="widths.index" :aside="widths.aside" :kicker="t('roadmap.stageOf', { n: position + 1, total: stages.length })" :measure="1040" testid="roadmap">
+      <template #index>
+        <StageIndex v-model="selected" :stages="stages" :panel="PANEL" :recorded="recorded" />
+      </template>
+      <template #head>
+        <h2 class="rm-title" :lang="title?.lang">{{ title?.text }}</h2>
+        <p class="rm-purpose" :lang="purpose?.lang">{{ purpose?.text }}</p>
+      </template>
+
+      <div ref="page">
+        <StageDocument :stage="stage" :stages="stages" :evidence-run="evidenceRun" :panel="PANEL" :labelled-by="`rm-tab-${stage.id}`" @go="go" />
       </div>
 
-      <!-- the selected stage -->
-      <div v-if="stage" :id="`stage-${stage.id}`" class="tw:min-h-0 tw:flex-1 tw:overflow-auto" role="tabpanel" :aria-label="stageText(stage.id, 'title', stage.title, ui.lang).text">
-        <div class="rm-grid">
-          <section class="tw:min-w-0 tw:px-5 tw:pt-4 tw:pb-6" :aria-label="t('roadmap.itemsOf')">
-            <header class="tw:mb-3 tw:grid tw:gap-0.5">
-              <h2 class="tw:text-sm tw:font-semibold tw:text-ink" :lang="stageText(stage.id, 'title', stage.title, ui.lang).lang">{{ stageText(stage.id, 'title', stage.title, ui.lang).text }}</h2>
-              <p class="tw:text-xs tw:text-ink-2" :lang="stageText(stage.id, 'purpose', stage.purpose, ui.lang).lang">{{ stageText(stage.id, 'purpose', stage.purpose, ui.lang).text }}</p>
-            </header>
-            <ol class="tw:m-0 tw:grid tw:list-none tw:gap-2 tw:p-0">
-              <li v-for="(item, n) in stage.items" :key="n" class="item" :class="`item--${item.kind}`">
-                <div class="tw:mb-1 tw:flex tw:flex-wrap tw:items-center tw:gap-x-3 tw:gap-y-1">
-                  <span class="tw:inline-flex tw:items-center tw:gap-1.5 tw:text-2xs tw:font-semibold" :class="`kind-${item.kind}`" :title="t(`roadmap.kindHints.${item.kind}`)">
-                    <component :is="KIND_ICON[item.kind]" :size="13" aria-hidden="true" />{{ t(`roadmap.kinds.${item.kind}`) }}
-                  </span>
-                  <span v-if="item.metric" class="tw:text-2xs tw:text-ink-3">{{ t('roadmap.metric') }}: {{ t(`roadmap.metrics.${item.metric}`) }}</span>
-                  <span v-if="item.sources?.length" class="tw:ms-auto tw:inline-flex tw:flex-wrap tw:items-center tw:gap-1 tw:text-2xs tw:text-ink-3">
-                    {{ t('roadmap.sources') }}
-                    <bdi v-for="src in item.sources" :key="src" dir="ltr" class="an-tag mono" title="docs/references.md">{{ src }}</bdi>
-                  </span>
-                </div>
-                <p
-                  class="tw:text-xs tw:leading-relaxed tw:text-ink"
-                  :lang="itemText(stage.id, n, item.text, ui.lang).lang"
-                  :dir="itemText(stage.id, n, item.text, ui.lang).lang === 'en' ? 'ltr' : undefined"
-                  :title="ui.lang === 'ar' && itemText(stage.id, n, item.text, ui.lang).lang === 'en' ? t('roadmap.recordedEnglish') : undefined"
-                >
-                  {{ itemText(stage.id, n, item.text, ui.lang).text }}
-                </p>
-                <RoadmapResult v-if="item.kind === 'result' && item.metric" :metric="item.metric" :run-id="evidenceRun ?? ''" />
-              </li>
-            </ol>
-          </section>
-
-          <aside class="rm-aside tw:min-w-0">
-            <StudentNotes :stage="stage.id" :note="note" :problem="roadmap.data.value?.notes_problem ?? null" />
-            <SiteReuse :evidence-run="evidenceRun" />
-          </aside>
-        </div>
-      </div>
-    </template>
+      <template #aside>
+        <StudentNotes :stage="stage.id" :note="note" :problem="roadmap.data.value?.notes_problem ?? null" />
+        <SiteReuse :evidence-run="evidenceRun" />
+      </template>
+    </Folio>
   </div>
 </template>
 
 <style scoped>
-.step {
-  position: relative;
+.rm-root {
+  block-size: 100%;
+}
+.rm-toolbar {
   display: flex;
-  align-items: flex-start;
-  gap: 0.625rem;
-  padding-block: 0.25rem 0.75rem;
-  padding-inline: 0 1rem;
-  color: rgb(var(--v-theme-ink-2));
-  box-shadow: inset 0 -2px 0 transparent;
-  text-align: start;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-inline-size: 0;
 }
-/* the timeline: a line from this stage's number to the next one, in reading order */
-.step:not(:last-child)::after {
-  content: '';
-  position: absolute;
-  inset-block-start: calc(0.25rem + 11px);
-  inset-inline-start: 30px;
-  inset-inline-end: 8px;
-  border-block-start: 1px solid rgb(var(--v-theme-border-strong));
-}
-.step__n {
-  position: relative;
-  z-index: 1;
-  display: grid;
-  place-items: center;
-  inline-size: 22px;
-  block-size: 22px;
-  flex: none;
-  border-radius: 50%;
-  font-size: 0.6875rem;
+.rm-title {
+  font-size: 1.25rem;
+  line-height: 1.3;
   font-weight: 600;
-  color: rgb(var(--v-theme-ink-2));
-  background: rgb(var(--v-theme-surface));
-  border: 1px solid rgb(var(--v-theme-border-strong));
-}
-.step__title {
-  font-size: 0.8125rem;
-  font-weight: 600;
-  line-height: 1.25;
-  color: rgb(var(--v-theme-ink-2));
-}
-.step:hover .step__title {
+  letter-spacing: 0;
   color: rgb(var(--v-theme-ink));
+  text-wrap: balance;
 }
-.step--done .step__n {
-  border-color: rgb(var(--v-theme-ink-3));
+.rm-purpose {
+  max-inline-size: 75ch;
+  font-size: 0.875rem;
+  line-height: 1.55;
+  color: rgb(var(--v-theme-ink-2));
+  text-wrap: pretty;
 }
-.step--on {
-  box-shadow: inset 0 -2px 0 rgb(var(--v-theme-primary));
-}
-.step--on .step__n {
-  color: rgb(var(--v-theme-on-primary));
-  background: rgb(var(--v-theme-primary));
-  border-color: rgb(var(--v-theme-primary));
-}
-.step--on .step__title {
-  color: rgb(var(--v-theme-ink));
-}
-.step:focus-visible {
-  outline-offset: -2px;
-}
-
-.kind-verified {
-  color: rgb(var(--v-theme-success));
-}
-.kind-result {
-  color: rgb(var(--v-theme-warning));
-}
-.kind-question {
-  color: rgb(var(--v-theme-info));
-}
-
-/* the item's kind is carried by its labelled icon (kind-*); items are separated by hairlines, not stripes */
-.item {
-  padding: 0.625rem 0.875rem;
-  border: 1px solid rgb(var(--v-theme-border));
-  border-radius: 4px;
-  background: rgb(var(--v-theme-surface));
-}
-.item--question {
-  border-style: dashed;
-  background: rgb(var(--v-theme-surface-sunken));
-}
-
-.rm-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-}
-@media (min-width: 1200px) {
-  .rm-grid {
-    grid-template-columns: minmax(0, 1fr) 22rem;
-    min-block-size: 100%;
-  }
-  .rm-aside {
-    border-inline-start: 1px solid rgb(var(--v-theme-border));
-    background: rgb(var(--v-theme-surface));
-  }
+.rm-purpose:lang(ar) {
+  line-height: 1.7;
 }
 </style>

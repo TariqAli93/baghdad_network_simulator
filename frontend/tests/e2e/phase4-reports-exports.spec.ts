@@ -19,6 +19,8 @@ test('exports of a run are built by the backend and download', async ({ page }) 
   page.on('pageerror', (e) => errors.push(String(e)))
   await english(page)
   await page.goto('/reports')
+  // gate B (Atlas): the exports are the page's Export view (toolbar), beside the report and the parameters
+  await page.getByTestId('reports-view').locator('[data-value="export"]').click()
   await expect(page.getByTestId('export-panel')).toBeVisible()
   await expect(page.getByTestId('recorded-files')).toContainText('summary.json')
 
@@ -40,7 +42,7 @@ test('exports of a run are built by the backend and download', async ({ page }) 
   expect((await tif.body()).subarray(0, 3).toString('latin1')).toBe('II*')
 
   // parameters with their sources
-  await page.getByTestId('view-parameters').click()
+  await page.getByTestId('reports-view').locator('[data-value="parameters"]').click()
   await expect(page.getByTestId('parameters-section')).toBeVisible()
   await expect(page.getByTestId('radio-scenarios')).toContainText('dBm')
   await page.getByTestId('param-tx_power_dbm').click()
@@ -53,6 +55,7 @@ test('a GlobalBuildingAtlas run offers no file with per-building heights', async
   await page.goto('/reports')
   await page.getByRole('button', { name: /^Run/ }).first().click()
   await page.locator('.v-list-item', { hasText: 'osm+gba' }).first().click()
+  await page.getByTestId('reports-view').locator('[data-value="export"]').click()
   await expect(page.getByTestId('gba-restricted')).toBeVisible()
   const files = page.getByTestId('recorded-files')
   await expect(files.locator('a', { hasText: 'manifest.json' })).toHaveCount(0)

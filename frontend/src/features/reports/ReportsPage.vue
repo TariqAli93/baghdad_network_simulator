@@ -1,34 +1,41 @@
 <script setup lang="ts">
 /**
- * Reports & Export (screen 7): the real printable report of a saved run (bns.reporting.report.build_html, served by
- * /runs/{id}/report and framed from the same origin), its classification and scientific limitations up front, the
- * exports (ExportPanel: report file, ZIP, CSV/JSON, GeoJSON, GeoTIFF, figures, recorded files) and the parameters
- * with their sources (ParametersSection, P17).
+ * Reports & Export (screen 7) in Atlas: a Folio. The toolbar chooses the run and the view; the index holds the
+ * contents of the rendered report and the sections every report holds; the page shows one of three views — the
+ * printable report of the run read as an Atlas document (ReportPreview: the backend's report, content unchanged), the
+ * exports (ExportPanel: report file, ZIP, CSV/JSON, GeoJSON, GeoTIFF, figures, recorded files) or the parameters with
+ * their sources (ParametersSection, P17); the aside says what the report is — classification first, the run's facts,
+ * the scientific limitations as the report states them (RunSummary).
  */
-import { Check, ExternalLink, TriangleAlert } from '@lucide/vue'
-import { computed, onActivated, onDeactivated, onMounted, ref, shallowRef, watch } from 'vue'
+import { ExternalLink } from '@lucide/vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { useGetRun, useListRuns } from '@/api/generated/runs/runs'
-import { request } from '@/api/http'
+import { classKind } from '@/components/classification'
 import ClassificationBadge from '@/components/ClassificationBadge.vue'
+import Folio from '@/components/Folio.vue'
+import Segmented from '@/components/Segmented.vue'
+import StateBlock from '@/components/StateBlock.vue'
 import ToolbarSelect from '@/components/ToolbarSelect.vue'
-import WorkspaceLayout from '@/components/WorkspaceLayout.vue'
 import { provideCommands } from '@/composables/commands'
-import { classKind, reportableRuns } from '@/features/analysis/runs'
+import { useScreenActive } from '@/composables/screen'
+import { reportableRuns } from '@/features/analysis/runs'
 import ExportPanel from '@/features/reports/ExportPanel.vue'
-import { readOutline, reportUrl, scrollToSection, type ReportOutline } from '@/features/reports/outline'
+import { scrollParent, useFolioWidths } from '@/features/reports/layout'
+import { reportUrl, type ReportOutline } from '@/features/reports/outline'
 import ParametersSection from '@/features/reports/ParametersSection.vue'
+import ReportContents from '@/features/reports/ReportContents.vue'
+import ReportPreview from '@/features/reports/ReportPreview.vue'
+import RunSummary from '@/features/reports/RunSummary.vue'
+import { reportRunOption } from '@/features/reports/runText'
 import { errorMessage, stamp } from '@/lib/format'
 import { useUiStore } from '@/stores/ui'
-import '@/features/analysis/sheet.css'
 
 const { t } = useI18n()
 const ui = useUiStore()
-const active = ref(true)
-onMounted(() => (active.value = true))
-onActivated(() => (active.value = true))
-onDeactivated(() => (active.value = false))
+const active = useScreenActive()
+const widths = useFolioWidths()
 
 const runs = useListRuns({ query: { staleTime: 15_000 } })
 const list = computed(() => reportableRuns(runs.data.value))
@@ -42,235 +49,149 @@ watch(
 )
 const item = computed(() => list.value.find((r) => r.run_id === runId.value) ?? null)
 const run = useGetRun(computed(() => runId.value ?? ''), { query: { enabled: computed(() => !!runId.value), staleTime: Infinity, gcTime: 30 * 60_000 } })
-const options = computed(() =>
-  list.value.map((r) => ({
-    value: r.run_id,
-    title: `${stamp(r.created_utc)} · ${r.kind} · ${r.profile ?? '—'}`,
-    subtitle: [r.invalid ? t('reports.invalidated') : t(`classification.${classKind(r.classification.result)}`), r.variant ?? '—'].join(' · '),
-    ltr: true,
-  })),
-)
+const options = computed(() => list.value.map((r) => reportRunOption(r, t)))
+const kind = computed(() => classKind(item.value?.classification.result))
+const gba = computed(() => (item.value?.variant ?? '').toLowerCase().includes('gba'))
+const notFit = computed(() => run.data.value?.area.fit_for_research === false)
+const listError = computed(() => (runs.error.value ? errorMessage(runs.error.value, t('common.offline')) : null))
 
-// ------------------------------------------------------------------ report language and the framed preview
+// ------------------------------------------------------------------ the report's language and the views
 const lang = ref<'ar' | 'en'>(ui.lang)
 const url = computed(() => (runId.value ? reportUrl(runId.value, lang.value) : null))
-const frame = ref<HTMLIFrameElement | null>(null)
-const state = ref<'loading' | 'ready' | 'error'>('loading')
-const failure = ref<string | null>(null)
-const outline = shallowRef<ReportOutline | null>(null)
-const reloads = ref(0)
-function reload(): void {
-  state.value = 'loading'
-  failure.value = null
-  reloads.value++
-}
-watch(url, () => {
-  state.value = 'loading'
-  failure.value = null
-  outline.value = null
+const LANGS = [
+  { value: 'ar' as const, label: 'العربية' },
+  { value: 'en' as const, label: 'English' },
+]
+type View = 'preview' | 'export' | 'parameters'
+const view = ref<View>('preview')
+const views = computed(() => [
+  { value: 'preview' as const, label: t('reports.preview.title') },
+  { value: 'export' as const, label: t('reports.export.title') },
+  { value: 'parameters' as const, label: t('reports.params.title') },
+])
+
+// each view keeps its own place on the page
+const pageEl = ref<HTMLElement | null>(null)
+const scrollTops: Partial<Record<View, number>> = {}
+watch(view, (now, before) => {
+  const scroller = scrollParent(pageEl.value)
+  if (!scroller) return
+  scrollTops[before] = scroller.scrollTop
+  void nextTick(() => (scroller.scrollTop = scrollTops[now] ?? 0))
 })
 
-async function onLoad(): Promise<void> {
-  let doc: Document | null = null
-  try {
-    doc = frame.value?.contentDocument ?? null
-  } catch {
-    doc = null
-  }
-  if (doc && doc.contentType === 'text/html' && doc.querySelector('h1, h2')) {
-    outline.value = readOutline(doc)
-    state.value = 'ready'
-    return
-  }
-  // refused (the backend's error pages may not be framed) or not a report: ask the API why
-  state.value = 'error'
-  try {
-    if (url.value) await request<string>({ url: url.value, method: 'GET', responseType: 'text' })
-    failure.value = t('reports.preview.unreadable')
-  } catch (e) {
-    failure.value = errorMessage(e, t('common.offline'))
-  }
+// ------------------------------------------------------------------ the rendered report: outline, section in view
+const preview = ref<InstanceType<typeof ReportPreview> | null>(null)
+const outline = ref<ReportOutline | null>(null)
+const section = ref(-1)
+const previewState = ref<'loading' | 'ready' | 'error'>('loading')
+watch(url, () => {
+  outline.value = null
+  section.value = -1
+})
+function goTo(index: number): void {
+  if (view.value !== 'preview') view.value = 'preview'
+  void nextTick(() => preview.value?.goTo(index))
 }
 
 function openPrintable(): void {
   if (url.value) window.open(url.value, '_blank', 'noopener')
 }
-function goTo(index: number): void {
-  const doc = frame.value?.contentDocument
-  if (doc) scrollToSection(doc, index)
-}
-
-// ------------------------------------------------------------------ the report's sections (all of them, always)
-const SECTIONS = ['configuration', 'provenance', 'radio', 'statistics', 'generations', 'plans', 'validation', 'notes', 'figures', 'sources', 'limitations'] as const
-const view = ref<'preview' | 'parameters'>('preview')
-const gba = computed(() => (item.value?.variant ?? '').toLowerCase().includes('gba'))
-const listError = computed(() => {
-  const e = runs.error.value
-  if (!e) return null
-  return errorMessage(e, t('common.offline'))
-})
-
-provideCommands(() => (active.value && url.value ? [{ id: 'reports-open', label: t('reports.export.open'), icon: ExternalLink, run: openPrintable }] : []))
+provideCommands(() => (url.value ? [{ id: 'reports-open', label: t('reports.export.open'), icon: ExternalLink, run: openPrintable }] : []))
 </script>
 
 <template>
-  <div class="tw:h-full">
+  <div class="rp-root">
     <!-- v-if: a deactivated (kept-alive) screen must not leave its tools in the shared top bar -->
     <Teleport v-if="active" to="#screen-toolbar" defer>
-      <div class="tw:flex tw:min-w-0 tw:flex-1 tw:items-center tw:gap-2">
-        <ToolbarSelect v-if="list.length" v-model="runId" :options="options" :label="t('reports.run')" max-width="24rem" mono />
-        <v-btn-toggle v-model="lang" mandatory density="compact" class="tw:shrink-0" :aria-label="t('reports.language')">
-          <v-btn value="ar" height="28" lang="ar" class="tw:text-xs" :title="`${t('reports.language')}: العربية`">العربية</v-btn>
-          <v-btn value="en" height="28" lang="en" class="tw:text-xs" :title="`${t('reports.language')}: English`">English</v-btn>
-        </v-btn-toggle>
-        <div class="tw:flex-1" />
-        <v-btn color="primary" :prepend-icon="ExternalLink" :disabled="!url" class="tw:shrink-0" @click="openPrintable">{{ t('reports.export.open') }}</v-btn>
+      <div class="rp-toolbar">
+        <ToolbarSelect v-if="list.length" v-model="runId" :options="options" :label="t('reports.run')" max-width="22rem" />
+        <Segmented v-if="list.length" v-model="view" :options="views" :label="t('reports.view')" size="sm" testid="reports-view" class="rp-views" />
       </div>
     </Teleport>
 
-    <div v-if="listError" class="tw:flex tw:items-center tw:gap-3 tw:p-6 tw:text-xs" role="alert">
-      <span class="tw:text-bad">{{ t('reports.loadFailed', { message: listError }) }}</span>
-      <v-btn size="small" variant="outlined" @click="runs.refetch()">{{ t('common.retry') }}</v-btn>
-    </div>
-    <p v-else-if="runs.isPending.value" class="tw:p-6 tw:text-xs tw:text-ink-3" role="status">{{ t('common.loading') }}</p>
-    <p v-else-if="!list.length" class="tw:p-6 tw:text-xs tw:text-ink-3">{{ t('reports.noRuns') }}</p>
+    <Folio v-if="listError" testid="reports">
+      <StateBlock kind="error" :title="t('reports.loadFailedTitle')" :text="listError">
+        <v-btn size="small" variant="outlined" @click="runs.refetch()">{{ t('common.retry') }}</v-btn>
+      </StateBlock>
+    </Folio>
+    <Folio v-else-if="runs.isPending.value" testid="reports">
+      <StateBlock kind="loading" :title="t('reports.loadingRuns')" />
+    </Folio>
+    <Folio v-else-if="!list.length || !item || !url || !runId" testid="reports">
+      <StateBlock kind="empty" :title="t('reports.noRunsTitle')" :text="t('reports.noRuns')">
+        <v-btn size="small" variant="outlined" to="/studio" data-testid="reports-to-studio">{{ t('reports.toStudio') }}</v-btn>
+      </StateBlock>
+    </Folio>
 
-    <WorkspaceLayout v-else screen="reports" :end="false" :bottom="false">
-      <template #start>
-        <div class="tw:h-full tw:overflow-auto tw:text-xs">
-          <!-- what this report is: classification first -->
-          <section class="tw:grid tw:gap-2 tw:border-b tw:border-line tw:p-4" :aria-label="t('reports.classification')">
-            <div v-if="item" class="tw:flex tw:flex-wrap tw:items-center tw:gap-2">
-              <ClassificationBadge :result="item.classification.result" :label="item.classification.label" />
-            </div>
-            <p v-if="item" class="tw:font-medium tw:text-ink"><bdi dir="ltr" lang="en">{{ item.classification.label }}</bdi></p>
-            <p v-if="item?.classification.details" class="tw:text-2xs tw:text-ink-3"><bdi dir="ltr" lang="en">{{ item.classification.details }}</bdi></p>
-            <p v-if="item?.invalid" class="tw:flex tw:gap-1.5 tw:text-bad" role="alert">
-              <TriangleAlert :size="14" class="tw:mt-px tw:shrink-0" aria-hidden="true" />
-              <span>{{ t('reports.invalid') }} <bdi dir="ltr" lang="en">{{ item.invalid_reason }}</bdi></span>
-            </p>
-            <p v-if="item?.classification.deviations.length" class="tw:text-warn">
-              {{ t('reports.deviations') }} <bdi dir="ltr" lang="en">{{ item.classification.deviations.join('; ') }}</bdi>
-            </p>
-            <p v-if="gba" class="tw:flex tw:gap-1.5 tw:text-warn">
-              <TriangleAlert :size="14" class="tw:mt-px tw:shrink-0" aria-hidden="true" />{{ t('reports.gba') }}
-            </p>
-            <dl v-if="item" class="an-kv tw:mt-1">
-              <dt>{{ t('reports.facts.kind') }}</dt>
-              <dd><bdi dir="ltr" class="mono">{{ item.kind }}</bdi></dd>
-              <dt>{{ t('reports.facts.dataset') }}</dt>
-              <dd><bdi dir="ltr" class="mono">{{ item.area }} / {{ item.variant }}</bdi></dd>
-              <dt>{{ t('reports.facts.profile') }}</dt>
-              <dd><bdi dir="ltr">{{ item.profile ?? '—' }} · {{ item.backend.toUpperCase() }}</bdi></dd>
-              <dt>{{ t('reports.facts.created') }}</dt>
-              <dd><bdi dir="ltr" class="num">{{ stamp(item.created_utc) }} UTC</bdi></dd>
-              <template v-if="run.data.value?.area.fit_for_research === false">
-                <dt>{{ t('reports.facts.research') }}</dt>
-                <dd class="tw:text-ink-2">{{ t('reports.facts.notFit') }}</dd>
-              </template>
-            </dl>
-          </section>
-
-          <!-- scientific limitations, as the rendered report states them -->
-          <section class="tw:border-b tw:border-line tw:pb-3" aria-labelledby="rep-lim">
-            <h2 id="rep-lim" class="an-sect">{{ t('reports.limitations.title') }}</h2>
-            <p v-if="state === 'loading'" class="tw:px-4 tw:text-ink-3" role="status">{{ t('common.loading') }}</p>
-            <p v-else-if="!outline?.limitations.length" class="tw:px-4 tw:text-ink-3">{{ t('reports.limitations.none') }}</p>
-            <ul v-else class="tw:list-none lim tw:grid tw:gap-1.5 tw:px-4" :lang="outline.lang" :dir="outline.lang === 'ar' ? 'rtl' : 'ltr'">
-              <li v-for="(l, i) in outline.limitations" :key="i">{{ l }}</li>
-            </ul>
-            <p class="tw:px-4 tw:pt-2 tw:text-2xs tw:text-ink-3">{{ t('reports.limitations.source') }}</p>
-          </section>
-
-          <!-- sections: every report holds each section the run has data for (a list, not a choice: the report is
-               always complete; disabled checkboxes here suggested a selection that does not exist) -->
-          <section class="tw:border-b tw:border-line tw:pb-3" aria-labelledby="rep-sections">
-            <h2 id="rep-sections" class="an-sect">{{ t('reports.sections.title') }}</h2>
-            <ul class="tw:list-none tw:grid tw:gap-0.5 tw:px-4" data-testid="report-sections">
-              <li v-for="s in SECTIONS" :key="s" class="tw:flex tw:items-center tw:gap-2 tw:text-ink-2">
-                <Check :size="13" class="tw:shrink-0 tw:text-ok" aria-hidden="true" />
-                {{ t(`reports.sections.${s}`) }}
-              </li>
-            </ul>
-            <p class="tw:px-4 tw:pt-2 tw:text-2xs tw:text-ink-3">{{ t('reports.sections.note') }}</p>
-            <template v-if="outline?.sections.length">
-              <h3 class="tw:px-4 tw:pt-3 tw:pb-1 tw:text-2xs tw:font-semibold tw:text-ink-3">{{ t('reports.sections.rendered') }}</h3>
-              <ol class="tw:list-none tw:grid tw:px-3" :lang="outline.lang">
-                <li v-for="s in outline.sections" :key="s.index">
-                  <button type="button" class="outline-btn tw:w-full tw:truncate tw:rounded-control tw:px-1.5 tw:py-0.5 tw:text-start" :dir="s.lang === 'ar' ? 'rtl' : 'ltr'" :lang="s.lang" @click="goTo(s.index)">{{ s.title }}</button>
-                </li>
-              </ol>
-            </template>
-          </section>
-
-          <!-- exports: every file built by the backend from the run's records -->
-          <ExportPanel v-if="runId" :run-id="runId" :lang="lang" />
-        </div>
+    <Folio v-else :index="widths.index" :aside="widths.aside" :kicker="t('reports.page.kicker')" :measure="1120" testid="reports">
+      <template #index>
+        <ReportContents :outline="outline" :active="view === 'preview' ? section : -1" :loading="previewState === 'loading'" @go="goTo" />
       </template>
 
-      <!-- live preview of the real printable report, or the parameters with their sources -->
-      <div class="tw:flex tw:h-full tw:min-h-0 tw:flex-col tw:bg-surface-sunken">
-        <div class="tw:flex tw:h-9 tw:shrink-0 tw:items-center tw:gap-3 tw:border-b tw:border-line tw:bg-surface tw:px-3 tw:text-2xs tw:text-ink-3">
-          <v-btn-toggle v-model="view" mandatory density="compact" :aria-label="t('reports.view')">
-            <v-btn value="preview" height="26" class="tw:text-2xs" data-testid="view-preview">{{ t('reports.preview.title') }}</v-btn>
-            <v-btn value="parameters" height="26" class="tw:text-2xs" data-testid="view-parameters">{{ t('reports.params.title') }}</v-btn>
-          </v-btn-toggle>
-          <span>{{ lang === 'ar' ? 'العربية' : 'English' }}</span>
-          <bdi dir="ltr" class="mono tw:min-w-0 tw:truncate" :title="runId ?? ''">{{ runId }}</bdi>
-          <span class="tw:flex-1" />
-          <span v-if="state === 'loading'" role="status">{{ t('reports.preview.loading') }}</span>
-        </div>
-        <ParametersSection v-if="view === 'parameters'" class="tw:min-h-0 tw:flex-1" />
-        <div v-show="view === 'preview'" class="tw:relative tw:min-h-0 tw:flex-1">
-          <iframe
-            v-if="url"
-            :key="`${url}#${reloads}`"
-            ref="frame"
-            :src="url"
-            class="tw:absolute tw:inset-0 tw:h-full tw:w-full tw:border-0 tw:bg-white"
-            :class="{ 'tw:invisible': state === 'error' }"
-            sandbox="allow-same-origin"
-            referrerpolicy="no-referrer"
-            :title="t('reports.preview.frame')"
-            @load="onLoad"
-          />
-          <div v-if="state === 'error'" class="tw:absolute tw:inset-0 tw:grid tw:place-content-center tw:gap-3 tw:p-8 tw:text-center tw:text-xs" role="alert">
-            <p class="tw:text-bad">{{ t('reports.preview.failed', { message: failure ?? '…' }) }}</p>
-            <div><v-btn size="small" variant="outlined" @click="reload">{{ t('common.retry') }}</v-btn></div>
-          </div>
-        </div>
+      <template #head>
+        <h2 class="rp-title"><bdi dir="ltr">{{ stamp(item.created_utc) }} UTC</bdi></h2>
+        <p class="rp-desc"><bdi dir="ltr">{{ item.kind }} · {{ item.profile ?? '—' }} · {{ item.backend.toUpperCase() }}</bdi> — <bdi dir="ltr">{{ item.area }} / {{ item.variant }}</bdi></p>
+      </template>
+      <template #meta>
+        <ClassificationBadge :result="item.classification.result" :label="item.classification.label" />
+        <span v-if="item.invalid" class="at-tag at-tag--bad">{{ t('reports.invalidated') }}</span>
+        <span v-if="gba" class="at-tag at-tag--warn">GlobalBuildingAtlas · CC BY-NC 4.0</span>
+        <bdi dir="ltr" class="rp-id" :title="item.run_id" data-testid="report-run-id">{{ item.run_id }}</bdi>
+      </template>
+      <template #actions>
+        <Segmented v-if="view !== 'parameters'" v-model="lang" :options="LANGS" :label="t('reports.language')" size="sm" testid="report-language" />
+        <v-btn color="primary" :prepend-icon="ExternalLink" data-testid="report-open" @click="openPrintable">{{ t('reports.export.open') }}</v-btn>
+      </template>
+
+      <div ref="pageEl">
+        <ReportPreview v-show="view === 'preview'" ref="preview" :url="url" :kind="kind" @outline="outline = $event" @active="section = $event" @state="previewState = $event" />
+        <ExportPanel v-show="view === 'export'" :run-id="runId" :lang="lang" />
+        <ParametersSection v-if="view === 'parameters'" />
       </div>
-    </WorkspaceLayout>
+
+      <template #aside>
+        <RunSummary :item="item" :gba="gba" :not-fit="notFit" :outline="outline" :loading="previewState === 'loading'" />
+      </template>
+    </Folio>
   </div>
 </template>
 
 <style scoped>
-.lim li {
-  position: relative;
-  padding-inline-start: 0.75rem;
+.rp-root {
+  block-size: 100%;
+}
+.rp-toolbar {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-inline-size: 0;
+}
+.rp-views {
+  flex: none;
+}
+.rp-title {
+  font-size: 1.25rem;
+  line-height: 1.3;
+  font-weight: 600;
   color: rgb(var(--v-theme-ink));
-  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
 }
-.lim li::before {
-  content: '';
-  position: absolute;
-  inset-inline-start: 0;
-  inset-block-start: 0.5em;
-  inline-size: 4px;
-  block-size: 4px;
-  border-radius: 1px;
-  background: rgb(var(--v-theme-warning));
+.rp-id {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.75rem;
+  color: rgb(var(--v-theme-ink-3));
+  user-select: all;
 }
-.outline-btn {
+.rp-desc {
+  font-size: 0.8125rem;
   color: rgb(var(--v-theme-ink-2));
-}
-.outline-btn:hover {
-  color: rgb(var(--v-theme-ink));
-  background: rgb(var(--v-theme-surface-variant));
-}
-.exp {
-  justify-content: flex-start;
-  text-transform: none;
-  letter-spacing: normal;
+  overflow-wrap: anywhere;
 }
 </style>

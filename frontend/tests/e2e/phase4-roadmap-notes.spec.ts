@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { expect, test, type Page } from '@playwright/test'
@@ -44,4 +44,41 @@ test('the 5G site reuse indicator shows the recorded run with its classification
   await expect(panel.getByTestId('reuse-c6g_8000')).toContainText('%', { timeout: 30_000 })
   await expect(panel).toContainText('Simulation')
   await expect(panel).toContainText('docs/assumptions.md')
+})
+
+test('a note saved elsewhere meanwhile is never overwritten: the conflict shows the saved text', async ({ page, request }) => {
+  await lang(page, 'en')
+  await page.goto('/roadmap')
+  await page.getByTestId('roadmap-stages').getByRole('tab').nth(1).click() // spectrum
+  await page.getByTestId('notes-edit').click()
+  // another tab saves the same stage after this editor opened
+  const current = (await (await request.get('/api/v1/roadmap')).json()) as { student_notes: Record<string, { token?: string | null }> }
+  const theirs = `Saved elsewhere ${Date.now()}`
+  const csrf = ((await (await request.get('/api/v1/session')).json()) as { csrf_token: string }).csrf_token
+  const put = await request.put('/api/v1/roadmap/notes/spectrum', { headers: { 'X-CSRF-Token': csrf }, data: { text: theirs, base_token: current.student_notes.spectrum?.token ?? null } })
+  expect(put.ok()).toBe(true)
+  await page.getByTestId('notes-text').fill('Mine, written over an older version')
+  await page.getByTestId('notes-save').click()
+  const conflict = page.getByTestId('notes-conflict')
+  await expect(conflict).toBeVisible()
+  await expect(conflict).toContainText(theirs)
+  const saved = JSON.parse(readFileSync(join(root!, 'outputs', 'roadmap', 'student_recommendations.json'), 'utf-8'))
+  expect(saved.spectrum.text).toBe(theirs)
+})
+
+test('an unreadable notes file is never overwritten: editing says why it is unavailable', async ({ page }) => {
+  const file = join(root!, 'outputs', 'roadmap', 'student_recommendations.json')
+  const before = readFileSync(file, 'utf-8')
+  writeFileSync(file, '{ not json', 'utf-8')
+  try {
+    await lang(page, 'en')
+    await page.goto('/roadmap')
+    await expect(page.getByTestId('notes-problem')).toBeVisible()
+    await expect(page.getByTestId('notes-edit')).toBeDisabled()
+    const why = page.locator('[data-reason]', { has: page.getByTestId('notes-edit') })
+    await expect(why).toHaveAttribute('data-reason', /never overwritten/)
+    expect(readFileSync(file, 'utf-8')).toBe('{ not json')
+  } finally {
+    writeFileSync(file, before, 'utf-8')
+  }
 })

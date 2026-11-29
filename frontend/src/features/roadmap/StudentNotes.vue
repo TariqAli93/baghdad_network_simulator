@@ -3,21 +3,25 @@
  * The student's recommendation for one roadmap stage: shown, edited and saved through PUT /roadmap/notes/{stage}
  * (bns.app.roadmap_notes writes outputs/roadmap/student_recommendations.json as the legacy page does). The save
  * names the version (token: a hash of the stored note) the editor started from; any other note on disk, even one
- * saved within the same second, is never overwritten (409, shown here).
+ * saved within the same second, is never overwritten (409, shown here with the saved text). An unreadable notes file
+ * is never overwritten either: editing is unavailable and says why.
  */
 import { PencilLine } from '@lucide/vue'
 import { useQueryClient } from '@tanstack/vue-query'
-import { ref, watch } from 'vue'
+import { nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { getGetRoadmapQueryKey, saveRoadmapNote } from '@/api/generated/catalog/catalog'
 import type { StudentNote } from '@/api/generated/model'
 import { ApiError } from '@/api/http'
+import ExplainedAction from '@/components/ExplainedAction.vue'
+import { useIsolatedText } from '@/features/roadmap/useText'
 import { errorMessage, stamp } from '@/lib/format'
 
 const props = defineProps<{ stage: string; note: StudentNote | null; problem?: string | null }>()
 const { t } = useI18n()
 const qc = useQueryClient()
+const ti = useIsolatedText()
 
 const editing = ref(false)
 const text = ref('')
@@ -26,6 +30,8 @@ const saving = ref(false)
 const failure = ref<string | null>(null)
 const conflict = ref<StudentNote | null>(null)
 const justSaved = ref(false)
+const editor = ref<HTMLTextAreaElement | null>(null)
+const editButton = ref<HTMLElement | null>(null)
 
 watch(
   () => props.stage,
@@ -44,6 +50,12 @@ function edit(): void {
   conflict.value = null
   justSaved.value = false
   editing.value = true
+  void nextTick(() => editor.value?.focus())
+}
+
+function cancel(): void {
+  editing.value = false
+  void nextTick(() => (editButton.value?.querySelector('button') as HTMLButtonElement | null)?.focus())
 }
 
 async function save(): Promise<void> {
@@ -64,50 +76,161 @@ async function save(): Promise<void> {
     await qc.invalidateQueries({ queryKey: getGetRoadmapQueryKey() })
   }
 }
+
+function onKey(e: KeyboardEvent): void {
+  if (e.key === 'Escape' && !saving.value) {
+    e.preventDefault()
+    cancel()
+  } else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !saving.value) {
+    e.preventDefault()
+    void save()
+  }
+}
 </script>
 
 <template>
-  <section class="tw:border-b tw:border-line tw:pb-4" aria-labelledby="rm-notes" data-testid="student-notes">
-    <div class="tw:flex tw:items-center tw:justify-between tw:gap-2 tw:pe-3">
-      <h2 id="rm-notes" class="an-sect">{{ t('roadmap.notes.title') }}</h2>
-      <v-btn v-if="!editing" size="small" variant="text" :prepend-icon="PencilLine" :disabled="!!problem" data-testid="notes-edit" @click="edit">{{ t('roadmap.notes.edit') }}</v-btn>
+  <section class="at-sec sn" aria-labelledby="rm-notes" data-testid="student-notes" :data-state="editing ? 'editing' : note?.text ? 'shown' : 'empty'">
+    <div class="sn__head">
+      <h2 id="rm-notes" class="at-sec__title">{{ t('roadmap.notes.title') }}</h2>
+      <span v-if="!editing" ref="editButton">
+        <ExplainedAction :reason="problem ? t('roadmap.notes.unreadableReason') : null">
+          <template #default="{ disabled }">
+            <v-btn size="small" variant="text" :prepend-icon="PencilLine" :disabled="disabled" data-testid="notes-edit" @click="edit">{{ t('roadmap.notes.edit') }}</v-btn>
+          </template>
+        </ExplainedAction>
+      </span>
     </div>
-    <p v-if="problem" class="tw:mx-4 tw:mb-2 tw:text-2xs tw:text-bad" role="alert">{{ t('roadmap.notes.unreadable', { problem }) }}</p>
-    <div v-if="editing" class="tw:mx-4 tw:grid tw:gap-2">
+
+    <p v-if="problem" class="at-callout at-callout--bad sn__problem" role="alert" data-testid="notes-problem">{{ ti('roadmap.notes.unreadable', { problem }) }}</p>
+
+    <div v-if="editing" class="sn__edit">
+      <label for="rm-notes-text" class="sn__label">{{ t('roadmap.notes.yourText') }}</label>
       <textarea
+        id="rm-notes-text"
+        ref="editor"
         v-model="text"
-        rows="7"
+        rows="8"
         maxlength="20000"
-        class="ed tw:w-full tw:rounded-control tw:border tw:border-line tw:bg-surface tw:p-2 tw:text-xs"
+        class="sn__field"
         :placeholder="t('roadmap.notes.placeholder')"
-        :aria-label="t('roadmap.notes.title')"
+        aria-describedby="rm-notes-keys"
         dir="auto"
         data-testid="notes-text"
+        @keydown="onKey"
       />
-      <div class="tw:flex tw:gap-2">
+      <p id="rm-notes-keys" class="at-note">{{ ti('roadmap.notes.keys') }}</p>
+      <div class="sn__actions">
         <v-btn size="small" color="primary" :loading="saving" data-testid="notes-save" @click="save">{{ t('roadmap.notes.save') }}</v-btn>
-        <v-btn size="small" variant="text" :disabled="saving" @click="editing = false">{{ t('roadmap.notes.cancel') }}</v-btn>
+        <ExplainedAction :reason="saving ? t('roadmap.notes.saving') : null">
+          <template #default="{ disabled }">
+            <v-btn size="small" variant="text" :disabled="disabled" data-testid="notes-cancel" @click="cancel">{{ t('roadmap.notes.cancel') }}</v-btn>
+          </template>
+        </ExplainedAction>
       </div>
-      <p v-if="failure" class="tw:text-2xs tw:text-bad" role="alert">{{ t('roadmap.notes.failed', { message: failure }) }}</p>
+      <p v-if="failure" class="at-note at-note--bad" role="alert" data-testid="notes-failed">{{ t('roadmap.notes.failed', { message: failure }) }}</p>
     </div>
-    <div v-else class="tw:mx-4 tw:rounded-control tw:border tw:border-line tw:bg-surface-sunken tw:p-3 tw:text-xs">
-      <p v-if="note?.text" class="tw:whitespace-pre-wrap tw:text-ink" dir="auto" data-testid="notes-shown">{{ note.text }}</p>
-      <p v-else class="tw:text-ink-3">{{ t('roadmap.notes.empty') }}</p>
+    <blockquote v-else-if="note?.text" class="sn__text" dir="auto" data-testid="notes-shown">{{ note.text }}</blockquote>
+    <p v-else class="sn__empty" data-testid="notes-empty">{{ t('roadmap.notes.empty') }}</p>
+
+    <div v-if="conflict" class="at-callout at-callout--warn sn__conflict" role="alert" data-testid="notes-conflict">
+      <p>{{ t('roadmap.notes.conflict') }}</p>
+      <p class="sn__conflict-text" dir="auto">{{ conflict.text }}</p>
     </div>
-    <div v-if="conflict" class="tw:mx-4 tw:mt-2 tw:grid tw:gap-1 tw:rounded-control tw:border tw:border-warning tw:p-2 tw:text-2xs" role="alert" data-testid="notes-conflict">
-      <p class="tw:text-warn">{{ t('roadmap.notes.conflict') }}</p>
-      <p class="tw:whitespace-pre-wrap tw:text-ink" dir="auto">{{ conflict.text }}</p>
-    </div>
-    <p class="tw:px-4 tw:pt-2 tw:text-2xs tw:text-ink-3">
-      <template v-if="justSaved">{{ t('roadmap.notes.savedNow') }} · </template>
-      <template v-if="note?.saved_utc">{{ t('roadmap.notes.saved', { date: stamp(note.saved_utc) }) }} · </template>{{ t('roadmap.notes.readonly') }}
+
+    <p v-if="justSaved || note?.saved_utc" class="at-note sn__meta" role="status">
+      <span v-if="justSaved" class="sn__saved">{{ t('roadmap.notes.savedNow') }}</span>
+      <span v-if="note?.saved_utc">{{ ti('roadmap.notes.saved', { date: stamp(note.saved_utc) }) }}</span>
     </p>
+    <p class="at-note">{{ ti('roadmap.notes.readonly') }}</p>
   </section>
 </template>
 
 <style scoped>
-.ed {
-  resize: vertical;
+.sn__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-block-size: 28px;
+}
+.sn__problem {
+  font-size: 0.75rem;
+}
+.sn__edit {
+  display: grid;
+  gap: 6px;
+}
+.sn__label {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: rgb(var(--v-theme-ink-2));
+}
+.sn__field {
+  inline-size: 100%;
+  min-block-size: 9rem;
+  padding: 8px 10px;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 0.875rem;
+  line-height: 1.6;
   color: rgb(var(--v-theme-ink));
+  background: rgb(var(--v-theme-surface-sunken));
+  box-shadow: inset 0 0 0 1px rgb(var(--v-theme-field-border));
+  resize: vertical;
+  transition: box-shadow 120ms ease-out;
+}
+.sn__field:hover {
+  box-shadow: inset 0 0 0 1px rgb(var(--v-theme-ink-2));
+}
+.sn__field:focus {
+  outline: none;
+  box-shadow: inset 0 0 0 2px rgb(var(--v-theme-focus));
+}
+.sn__field::placeholder {
+  color: rgb(var(--v-theme-ink-3));
+}
+.sn__actions {
+  display: flex;
+  gap: 8px;
+  margin-block-start: 4px;
+}
+/* the note reads as the student's own text: a quiet well, the student's words in ink */
+.sn__text {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 10px;
+  font-size: 0.875rem;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: rgb(var(--v-theme-ink));
+  background: rgb(var(--v-theme-surface-variant));
+  box-shadow: inset 0 0 0 1px rgb(var(--v-theme-border));
+}
+.sn__empty {
+  padding: 12px 14px;
+  border-radius: 10px;
+  font-size: 0.8125rem;
+  color: rgb(var(--v-theme-ink-3));
+  box-shadow: inset 0 0 0 1px rgb(var(--v-theme-border));
+}
+.sn__conflict {
+  display: grid;
+  gap: 6px;
+  font-size: 0.8125rem;
+}
+.sn__conflict-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: rgb(var(--v-theme-ink));
+}
+.sn__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+}
+.sn__saved {
+  font-weight: 600;
+  color: rgb(var(--v-theme-success));
 }
 </style>
