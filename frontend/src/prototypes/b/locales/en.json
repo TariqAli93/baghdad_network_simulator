@@ -1,3 +1,211 @@
 {
-  "title": "Direction B"
+  "title": "Direction B · Atlas",
+  "top": {
+    "experiments": "Experiments of {area}",
+    "experimentMeta": "{stations} stations on · {runs} runs · {profile}",
+    "editing": "Edit history and save",
+    "changedElsewhere": "Saved elsewhere since opened",
+    "deletedElsewhere": "Deleted elsewhere: save as to keep the edits"
+  },
+  "stage": {
+    "label": "Workflow stages",
+    "area": "Area",
+    "stations": "Stations",
+    "carriers": "Carriers",
+    "simulate": "Simulate",
+    "results": "Results",
+    "current": "current stage",
+    "issues": "{n} errors",
+    "state": {
+      "done": "done",
+      "stale": "stale",
+      "todo": "not started",
+      "running": "running"
+    },
+    "meta": {
+      "stations": "{on} of {n} on",
+      "carriers": "{on} of {n} selected",
+      "results": "{n} saved runs"
+    }
+  },
+  "toolbar": {
+    "label": "Actions of the stage {stage}",
+    "ruleRoofs": "Rule roofs ({n})",
+    "fit": "Fit the area",
+    "addCentre": "Add at centre",
+    "preview": "Approximate preview",
+    "carriersOn": "{n} of {total} carriers in the experiment",
+    "toTrace": "{n} traces to compute",
+    "allCached": "Every trace cached"
+  },
+  "sheet": {
+    "collapse": "Fold {name}",
+    "reopen": "Open {name}",
+    "resize": "Resize {name}"
+  },
+  "field": {
+    "notNumber": "Not a number: nothing was changed",
+    "wholeNumber": "A whole number is needed",
+    "mixed": "different values"
+  },
+  "area": {
+    "study": "Study area",
+    "buildings": "Buildings",
+    "ruleRoofs": "Rule roofs",
+    "synthetic": "Synthetic heights",
+    "depth": "Interactions per path",
+    "reflection": "Specular reflection",
+    "diffraction": "Diffraction",
+    "refraction": "Refraction",
+    "minRoof": "Site rule: roof at least",
+    "minArea": "Site rule: roof area at least",
+    "spacing": "Site rule: station spacing",
+    "position": "Antenna position",
+    "failed": "The study areas could not be loaded",
+    "none": "No study area",
+    "noneText": "Build a study area first (Study area screen)."
+  },
+  "stations": {
+    "filter": "Filter stations",
+    "selected": "{n} selected",
+    "onAir": "On air",
+    "off": "Switched off",
+    "none": "No station yet",
+    "noneText": "Place one on the map (the core snaps it to a roof), or add one by coordinates below.",
+    "noMatch": "No station matches “{q}”",
+    "toggle": "Select {station} as well",
+    "notOn": "not on this carrier",
+    "own": "own",
+    "none0": "no carrier",
+    "explicitEmpty": "Own carriers, none switched on: the station transmits on no carrier",
+    "hypo": "hypothetical",
+    "errors": "{n} errors",
+    "warnings": "{n} warnings",
+    "rule": "Place on the site rule's roofs",
+    "ruleNote": "The first roofs the site rule accepts in the receiver area, tallest first, with its spacing. One undoable edit."
+  },
+  "carriers": {
+    "show": "Show this carrier on the map",
+    "shown": "Shown on the map",
+    "properties": "Properties of {carrier}",
+    "id": "Identifier",
+    "generation": "Generation",
+    "gas": "Gas loss",
+    "gasPreset": "Stored ITU-R P.676 value of the preset (research baseline)",
+    "transmitting": "Transmitting stations",
+    "traces": "Traces",
+    "tracesAll": "All {jobs} cached",
+    "tracesMissing": "{missing} of {jobs} missing",
+    "editNote": "the backend refuses a value the models do not cover",
+    "gasComputed": "computed with ITU-Rpy (ITU-R P.676), recorded with the carrier"
+  },
+  "simulate": {
+    "traces": "What a run traces",
+    "missing": "{missing} of {jobs} to trace",
+    "cached": "all {jobs} cached",
+    "fromProfile": "Set by the profile; choose Custom to change it"
+  },
+  "card": {
+    "label": "Station {station}",
+    "site": "Site",
+    "roof": "roof",
+    "openGround": "Open ground (hypothetical location)",
+    "mast": "mast {m} m above the roof",
+    "transmits": "Transmits on",
+    "oneSet": "one set for every carrier",
+    "perCarrier": "per carrier",
+    "mode": {
+      "all": "Every selected carrier, one set of values",
+      "explicit": "Own carriers, values per carrier",
+      "none": "Own carriers, none switched on: no transmission"
+    },
+    "ok": "No issues",
+    "errors": "{n} errors",
+    "warnings": "{n} warnings",
+    "drag": "Drag on the map",
+    "more": "More",
+    "less": "Fewer",
+    "pin": "Pin to the edge",
+    "unpin": "Unpin: follow the station",
+    "sectorAntenna": "Sector (TR 38.901)",
+    "isotropic": "Isotropic",
+    "isoReason": "An isotropic antenna has one sector and no bearing or tilt",
+    "coordinates": "Coordinates"
+  },
+  "legend": {
+    "title": "Legend",
+    "approximate": "Approximate preview (TR 38.901 + footprint blockage): not ray-traced, never a result",
+    "stale": "Dimmed: the result of the configuration before the last edit",
+    "noLayer": "No result layer for this carrier yet"
+  },
+  "status": {
+    "stale": "Stale",
+    "staleText": "edits since the last result · {n} traces missing",
+    "notSimulated": "Not simulated",
+    "missing": "{n} traces missing",
+    "notRayTraced": "not ray-traced",
+    "draft": "Unsaved edits kept",
+    "bearing": "sector 1 bearing {deg}°"
+  },
+  "results": {
+    "title": "Results",
+    "view": "Details shown",
+    "carriers": "Every carrier",
+    "notes": "Notes",
+    "notesTitle": "Details, deviations and limitations",
+    "details": "Details of the shown carrier",
+    "classification": "Classification",
+    "fromSavedRun": "Saved run",
+    "fromRunArrays": "Recorded arrays of a run of exactly this design",
+    "noRunText": "Simulate this experiment to record a run.",
+    "notSimulatedText": "The path gains of this design are not all in the cache yet: a run traces the missing ones.",
+    "goSimulate": "Go to Simulate",
+    "staleTag": "stale",
+    "nrApprox": "NR-based approximation (candidate 6G)"
+  },
+  "runs": {
+    "label": "Sources of results",
+    "noResult": "no result yet"
+  },
+  "map": {
+    "controls": "Map controls",
+    "loading": "Loading the study area's buildings…",
+    "bearingHandle": "Sector 1 bearing of {station}",
+    "bearingHint": "Drag around the station, or use the arrow keys (Shift: 15°)"
+  },
+  "empty": {
+    "title": "No experiment open",
+    "text": "This study area has no saved experiment yet. Create one in the production Studio.",
+    "failed": "The experiment could not be loaded"
+  },
+  "system": {
+    "open": "Design system"
+  },
+  "sys": {
+    "back": "Studio",
+    "title": "Atlas · design system",
+    "lead": "Direction B of the Simulation Studio: tokens, type, surfaces, components and their states, on the studio's real data.",
+    "colour": "Colour tokens and measured contrast",
+    "colourNote": "Every text token on every surface of its theme, WCAG 2 contrast ratio (4.5:1 needed for text; a failing pair would be outlined). Below: the other tokens and the non-text pairs that carry meaning (3:1 needed).",
+    "science": "Scientific colours (from the backend, unchanged)",
+    "scienceNote": "Scenario colours and result ramps come from /presentation (bns.reporting.plotstyle). Atlas changes only what lies around them: the result plate (buildings in a mid tone while a result is shown) and the veil outside the receiver box.",
+    "type": "Type scale (Arabic and English)",
+    "typeNote": "The Windows UI fonts: {text}. Arabic falls back to Segoe UI's Arabic glyph by glyph; never tracked, line height at least 1.5 (1.6 for running text). Figures in tabular numerals.",
+    "space": "Spacing, radii, elevation",
+    "level1": "Level 1: sheets on the map",
+    "level2": "Level 2: the station card, menus, dialogs",
+    "controls": "Controls in every state",
+    "statesRow": "Default · hover · focus · active · disabled (with its reason)",
+    "disabledReason": "A disabled control says why",
+    "disabledOption": "Not available",
+    "segmented": "Segmented control",
+    "rangeError": "Downtilt 140° is outside its allowed range.",
+    "marks": "Station marks on the map",
+    "marksNote": "A dot with a halo above every wedge; the label is placed by a collision pass and hidden when nothing fits; the selection always keeps its label.",
+    "badges": "Classification by exact code",
+    "badgesNote": "Matched by the exact result codes of bns.analysis.classification; colour and glyph per class; the recorded label is the tooltip. Right: text-on-tint contrast, light / dark.",
+    "statesTitle": "Loading, empty, error, stale, blocked",
+    "results": "Results: key figures, legend, chart theme",
+    "resultsNote": "Real numbers and the real SINR CDF of the demonstration's saved run"
+  }
 }
