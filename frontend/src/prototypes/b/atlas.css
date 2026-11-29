@@ -520,9 +520,11 @@ html.b-atlas .b-table--compact th {
 }
 
 /* ---------------------------------------------------------------- map marks (stations, labels, the bearing handle) */
-/* station marks and the handle are DOM nodes owned by MapLibre (not by Vue): global, namespaced styles */
+/* station marks and the handle are DOM nodes owned by MapLibre (not by Vue): global, namespaced styles. They never set
+   `position`: MapLibre places each marker absolutely (.maplibregl-marker, vendor layer) and an unlayered rule here
+   would win and drop the marks into normal flow, each one 16 px lower than the last (review finding M1). The marker
+   being absolute already makes it the containing block of the dot and the label. */
 html.b-atlas .b-stn {
-  position: relative;
   inline-size: 16px;
   block-size: 16px;
   cursor: pointer;
@@ -605,7 +607,6 @@ html.b-atlas .b-stn:focus-visible .b-stn__dot {
   box-shadow: 0 0 0 2.5px rgb(var(--v-theme-map-halo)), 0 0 0 5px rgb(var(--v-theme-focus)), 0 0 0 7px rgb(var(--v-theme-map-halo));
 }
 html.b-atlas .b-handle {
-  position: relative;
   inline-size: 28px;
   block-size: 28px;
   display: grid;

@@ -265,11 +265,11 @@ const markStates = [
         <p class="bsys__p">{{ t('protoB.sys.marksNote') }}</p>
         <div class="bsys__marks" dir="ltr">
           <div v-for="(m, i) in markStates" :key="m.label" class="bsys__mark" :style="{ background: 'rgb(var(--v-theme-map-background))' }">
-            <span class="b-stn b-stn--e" :class="m.cls" :style="{ '--stn': ['#2a6f97', '#c0504d', '#5b8c3a', '#8064a2', '#d08c2b'][i] }"><span class="b-stn__dot" /><span class="b-stn__label">S{{ i + 1 }}</span></span>
+            <span class="b-stn b-stn--e" :class="m.cls" :style="{ '--stn': ['#2a6f97', '#c0504d', '#5b8c3a', '#8064a2', '#d08c2b'][i], position: 'relative' }"><span class="b-stn__dot" /><span class="b-stn__label">S{{ i + 1 }}</span></span>
             <span class="bsys__label">{{ m.label }}</span>
           </div>
           <div class="bsys__mark" :style="{ background: 'rgb(var(--v-theme-map-background))' }" :data-theme="ui.theme">
-            <span class="b-handle"><span class="b-handle__knob" /><span class="b-handle__angle">132°</span></span>
+            <span class="b-handle" style="position: relative"><span class="b-handle__knob" /><span class="b-handle__angle">132°</span></span>
             <span class="bsys__label">bearing handle</span>
           </div>
         </div>

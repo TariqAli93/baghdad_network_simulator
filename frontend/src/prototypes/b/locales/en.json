@@ -207,5 +207,11 @@
     "statesTitle": "Loading, empty, error, stale, blocked",
     "results": "Results: key figures, legend, chart theme",
     "resultsNote": "Real numbers and the real SINR CDF of the demonstration's saved run"
+  },
+  "conflict": {
+    "text": "“{name}” was saved in another tab or the Streamlit workspace since you opened it; nothing was written here. Saving your version would change {n} values. Their save:",
+    "what": "Part",
+    "item": "Item",
+    "change": "Change"
   }
 }

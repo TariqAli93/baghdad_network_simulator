@@ -40,6 +40,7 @@ import AtlasMap, { type BearingHandle, type MapInsets } from './AtlasMap.vue'
 import BulkCard from './BulkCard.vue'
 import CarriersSheet from './CarriersSheet.vue'
 import CellCard from './CellCard.vue'
+import ConflictDialog from './ConflictDialog.vue'
 import { persistAtlasLayout, STAGES, stageStates, useAtlasLayout, type StageId } from './layout'
 import LegendCard from './LegendCard.vue'
 import ResultsSheet from './ResultsSheet.vue'
@@ -422,6 +423,22 @@ const loadingMap = computed(() => d.buildings.isPending.value && !!d.area.value)
 
 <template>
   <div class="atlas" :class="{ 'atlas--rtl': rtl }" data-testid="b-studio">
+    <!-- first in the focus order (the map and its marks follow), drawn above the map. The command sheet: experiment, stage rail, job status (row 1); the current stage's actions (row 2) -->
+    <header class="atlas__command" :style="{ insetBlockStart: `${G}px`, insetInline: `${G}px` }">
+      <TopBar :stage="layout.stage" :states="states" :issues="issues" @stage="goStage" />
+      <div class="atlas__rule" />
+      <StageToolbar
+        v-model:preview="previewOn"
+        :stage="layout.stage"
+        :candidates="ruleRoofs.data.value?.candidates.length ?? null"
+        :can-simulate="canSimulate"
+        :running="!!runningJob"
+        @fit="mapRef?.fitArea()"
+        @add-centre="() => { const c = centre(); if (c) void onAdd(c.lon, c.lat) }"
+        @simulate="simulate"
+      />
+    </header>
+
     <AtlasMap
       ref="mapRef"
       view-key="proto-b"
@@ -460,21 +477,6 @@ const loadingMap = computed(() => d.buildings.isPending.value && !!d.area.value)
       @view="placeCard"
     />
 
-    <!-- the command sheet: experiment, stage rail, job status (row 1); the current stage's actions (row 2) -->
-    <header class="atlas__command" :style="{ insetBlockStart: `${G}px`, insetInline: `${G}px` }">
-      <TopBar :stage="layout.stage" :states="states" :issues="issues" @stage="goStage" />
-      <div class="atlas__rule" />
-      <StageToolbar
-        v-model:preview="previewOn"
-        :stage="layout.stage"
-        :candidates="ruleRoofs.data.value?.candidates.length ?? null"
-        :can-simulate="canSimulate"
-        :running="!!runningJob"
-        @fit="mapRef?.fitArea()"
-        @add-centre="() => { const c = centre(); if (c) void onAdd(c.lon, c.lat) }"
-        @simulate="simulate"
-      />
-    </header>
 
     <!-- the stage sheet (start edge) -->
     <div class="atlas__anchor" :style="layout.stageOpen ? sheetStyle : { insetBlockStart: `${top}px`, insetInlineStart: `${G}px` }">
@@ -565,6 +567,7 @@ const loadingMap = computed(() => d.buildings.isPending.value && !!d.area.value)
       </div>
     </v-menu>
 
+    <ConflictDialog />
     <div v-if="toast" class="atlas__toast" :class="{ 'atlas__toast--bad': toast.error }" role="status" data-testid="b-toast">{{ toast.text }}</div>
   </div>
 </template>

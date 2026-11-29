@@ -18,6 +18,8 @@ const MIXED = 'exp-20261127T200551-acceptance-mixed-generation-netw-43a0'
 const VARIANT = 'exp-20261127T201127-acceptance-variant-bs-02-on-3-55-6662'
 const CUSTOM_CARRIER = 'nr_3500.f3550b100'
 const EMPTY = 'exp-20261129T061540-new-experiment-7ad7'
+/** the experiment the save-conflict shot writes to (on this temporary server only) */
+const CONFLICT = 'exp-20261127T191941-new-experiment-0ffe'
 
 /** Atlas's own workspace state (sheets, sizes), as its layout store keeps it (src/prototypes/b/studio/layout.ts) */
 interface Layout {
@@ -71,10 +73,33 @@ async function shot(page: Page, direction: 'b', name: string): Promise<string> {
   return save(page, direction, name)
 }
 
+/**
+ * Every map mark (station dots, the bearing handle) is drawn on its own point: MapLibre places a marker with a
+ * translate(x px, y px) relative to the map container and centres it there (anchor centre), so the drawn centre must
+ * equal container origin + translate within 1 px. (Review finding M1: a rule that made the marks position: relative
+ * stacked them in normal flow, 16 px further down per marker.)
+ */
+async function marksOnTheirPoints(page: Page): Promise<void> {
+  const off = await page.locator('.b-map').evaluate((root) => {
+    const box = root.querySelector('.maplibregl-map')!.getBoundingClientRect()
+    return [...root.querySelectorAll<HTMLElement>('.maplibregl-marker')].flatMap((m) => {
+      const t = /translate\(\s*(-?[\d.]+)px,\s*(-?[\d.]+)px\)/.exec(m.style.transform)
+      if (!t) return []
+      const r = m.getBoundingClientRect()
+      const dx = r.left + r.width / 2 - (box.left + Number(t[1]))
+      const dy = r.top + r.height / 2 - (box.top + Number(t[2]))
+      return [{ mark: m.dataset.station ?? m.className.split(' ').find((c) => c.startsWith('b-')) ?? '?', d: Math.hypot(dx, dy) }]
+    })
+  })
+  expect(off.length, 'map marks found').toBeGreaterThan(0)
+  for (const m of off) expect(m.d, `${m.mark} drawn ${m.d.toFixed(1)} px from its point`).toBeLessThanOrEqual(1)
+}
+
 /** the result layer has drawn (the legend names a scale) and every request has finished */
 async function mapReady(page: Page): Promise<void> {
   await expect(page.locator('[data-testid="b-result-state"], [data-testid="b-preview-badge"]').first()).toBeVisible({ timeout: 60_000 })
   await settle(page, 2500)
+  await marksOnTheirPoints(page)
 }
 
 const full: Layout = { stage: 'stations', stageOpen: true, resultsOpen: true, resultsHeight: 300, legendOpen: true, cardPinned: false, resultsView: 'carriers' }
@@ -241,3 +266,56 @@ test('stale result after an edit en-light (draft removed afterwards)', async ({ 
     await fetch(`/api/v1/experiments/${encodeURIComponent(id)}/draft`, { method: 'DELETE', headers: { 'X-CSRF-Token': session.csrf_token } })
   }, DEMO)
 })
+
+test('focus order: the command sheet first en-light', async ({ page }) => {
+  await open(page, 'en', 'light', { experiment: DEMO }, full)
+  await page.locator('body').focus()
+  // the first stops are the experiment switcher and the stage rail, before the map and its marks
+  await page.keyboard.press('Tab')
+  await expect(page.getByTestId('b-experiment')).toBeFocused()
+  const order: string[] = []
+  for (let i = 0; i < 12; i++) {
+    await page.keyboard.press('Tab')
+    order.push(await page.evaluate(() => (document.activeElement as HTMLElement | null)?.dataset.stage ?? document.activeElement?.className ?? ''))
+  }
+  expect(order.indexOf('area')).toBeGreaterThanOrEqual(0)
+  expect(order.indexOf('area')).toBeLessThan(order.findIndex((c) => c.includes('b-stn')) === -1 ? 99 : order.findIndex((c) => c.includes('b-stn')))
+})
+
+test('save conflict: saved elsewhere, then Ctrl+S en-light (this temporary server only)', async ({ page }) => {
+  await open(page, 'en', 'light', { experiment: CONFLICT }, full)
+  await mapReady(page)
+  // the working copy: one edit in this tab
+  await page.locator('.b-stn').first().click()
+  await page.getByTestId('b-card-more').click()
+  const tilt = page.getByTestId('b-station-downtilt_deg')
+  await tilt.fill('7')
+  await tilt.press('Enter')
+  await expect(page.getByTestId('b-dirty')).toHaveAttribute('data-dirty', 'true')
+  // another tab saves the same experiment (a different note), with the version this tab started from
+  const saved = await page.evaluate(async (id) => {
+    const session = (await (await fetch('/api/v1/session')).json()) as { csrf_token: string }
+    const d = (await (await fetch(`/api/v1/experiments/${encodeURIComponent(id)}`)).json()) as { config: Record<string, unknown>; sha256: string }
+    const config = { ...d.config, notes: `saved in another tab ${new Date().toISOString()}` }
+    const r = await fetch(`/api/v1/experiments/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': session.csrf_token },
+      body: JSON.stringify({ config, base_modified_utc: d.config.modified_utc, base_sha256: d.sha256 }),
+    })
+    return r.status
+  }, CONFLICT)
+  expect(saved).toBe(200)
+  // this tab saves: the server answers 409 and the conflict dialog offers both versions
+  await page.keyboard.press('Control+s')
+  const dialog = page.getByTestId('b-conflict-dialog')
+  await expect(dialog).toBeVisible({ timeout: 30_000 })
+  await expect(dialog.getByTestId('b-conflict-reload')).toBeVisible()
+  await expect(dialog.getByTestId('b-conflict-keep')).toBeVisible()
+  await settle(page, 800)
+  await save(page, 'b', 'en-light-conflict')
+  // nothing is overwritten: their version is reloaded, the copy is clean again
+  await dialog.getByTestId('b-conflict-reload').click()
+  await expect(dialog).toBeHidden()
+  await expect(page.getByTestId('b-dirty')).toHaveAttribute('data-dirty', 'false')
+})
+

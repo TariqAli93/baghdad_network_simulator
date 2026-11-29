@@ -7,7 +7,7 @@ approval; nothing here is production code yet.
   `?stage=area|stations|carriers|simulate|results`, `?select=<station,…>`).
 - Design-system overview: `/prototype/b/system`.
 - Code: `frontend/src/prototypes/b/**`. Shots: `frontend/tests/prototype/direction-b.shots.ts` →
-  `docs/web-studio/phase7/b/` (28 images).
+  `docs/web-studio/phase7/b/` (29 images).
 - Data: the studio's own API on a temporary database (the real runs imported read-only), the experiments of
   `outputs/experiments/` copied to a scratch folder. Nothing in the screenshots is mocked, edited or invented; nothing
   was saved or simulated (one shot edits a working copy, then undoes it and deletes its autosaved draft).
@@ -222,7 +222,7 @@ it is a decision, not a direction's choice.
 | Panels expanded / collapsed | `ar-light-expanded` (stage sheet, results, legend, pinned card), `ar-light-collapsed`, `ar-dark-collapsed` (pills only) |
 | Design-system overview | `ar-light-system`, `ar-dark-system`, `en-light-system` (full page height) |
 | Density 1366 × 768 | `ar-light-1366-overview`, `en-dark-1366-inspector` |
-| Extra states | `ar-light-preview` (approximate preview, not ray-traced), `en-light-stale` (one edit: stale rail steps, dimmed map and figures), `ar-light-empty` (experiment without stations) |
+| Extra states | `ar-light-preview` (approximate preview, not ray-traced), `en-light-stale` (one edit: stale rail steps, dimmed map and figures), `ar-light-empty` (experiment without stations), `en-light-conflict` (save answered 409: the conflict dialog) |
 
 ## 6. Reuse, and what shared logic would need (for the lead)
 
@@ -255,7 +255,7 @@ Requests if Atlas is chosen (none is needed for the prototype):
 
 - Kept from production but not redesigned: line-of-sight profile, automatic planning, distribution, station import,
   "open a saved run as an experiment", experiment templates and New / Rename / Duplicate / Delete dialogs (Save as is
-  designed), the conflict dialog, the first-run offer, the building inspector (a click outlines the building; no
+  designed), the first-run offer, the building inspector (a click outlines the building; no
   building card yet), the run log's attempt table beyond its basic style.
 - Street and place labels on the basemap: need a local glyph set (PBF glyphs; Segoe cannot be redistributed, so an
   open font such as Noto Sans/Noto Sans Arabic would be bundled) — a dependency decision for the lead.
@@ -338,3 +338,75 @@ No production module's code changes, and the production screens load no Atlas co
 
 Checked by the lead after both fixes: `pnpm typecheck`, `pnpm lint` (no warning), `pnpm test` 217 passed (exit 0),
 `vite build` into a scratch folder ok.
+
+## 10. Addendum: independent review (2026-11-29, evening)
+
+All fixes are in `frontend/src/prototypes/b/` and `tests/prototype/direction-b.shots.ts`; no production file changed.
+Every studio shot now asserts the mark positions and the toolbar before it is taken; all 29 images were retaken and
+looked at again.
+
+**Stage toolbar in Arabic (lead's finding).** Measured in the browser for every stage, in Arabic and English, at
+1920 × 1080 and 1366 × 768: the row never overflowed (`scrollWidth` = `clientWidth`, no scroll offset). The cut
+Select chip in the earlier `ar-light-overview.png` was a half-painted first capture of a cold browser (the command
+sheet's surface ended mid-chip, every text sat where it does in the other shots). Two changes anyway:
+- the row can no longer hide anything: `overflow-x: auto` (thin scrollbar only when it overflows, items never
+  shrink), so in a narrower window or with longer texts every action stays reachable and keyboard focus scrolls it in;
+- the shots wait for fonts and two frames, discard one capture, and assert that every toolbar item lies inside the
+  row with no scroll offset; a separate test walks all five stages at 1366 × 768 in both languages.
+
+**Colours dropped by the browser (51 declarations).** `rgb(var(--v-theme-x) / a)` is invalid with Vuetify 4's comma
+triplets; all are `rgba(var(--v-theme-x), a)` now. The tints that render since then, with the text drawn on them
+(WCAG 2, tint composited over the sheet):
+
+| pair | light | dark |
+|---|---:|---:|
+| ink-2 on hover (ink 6 %) | 7.15 | 7.34 |
+| warning tag on warning 8 % | 5.77 | 6.97 |
+| custom tag on class-custom 8 % | 6.08 | 6.37 |
+| instant tag on success 8 % | 5.86 | 6.85 |
+| custom / warning callouts on 7 % | 6.18 / 5.87 | 6.47 / 7.07 |
+| ink on the pressed preview tool (warning 14 %) | 13.63 | 11.25 |
+| ink on the approximate-preview note (warning 8 %) | 14.88 | 12.61 |
+| job state: info on info 6 % | 6.06 | 7.04 |
+| danger button hover: error on error 8 % | 5.48 | 5.74 |
+| classification badges on their 10 % tint | 5.28–5.90 | 6.17–7.00 |
+| stale glyph (non-text) on stale 12 % | 5.43 | 6.42 |
+
+The design-system page no longer lists "border-strong / surface" as a 3:1 pair: it bounds disabled fields only, which
+WCAG 1.4.11 exempts.
+
+**M1, station marks and the bearing handle off their points.** Cause: `position: relative` on `.b-stn` and
+`.b-handle` in `atlas.css` (unlayered) beat MapLibre's `position: absolute` for markers (vendor layer), so the marks
+stacked in normal flow, 16 px lower per marker. Fix: the marks never set `position` (an absolute marker is already the
+containing block of its dot and label); the static specimens on the design-system page get their own positioning
+context. Test (written first, failed with "S2 drawn 16.0 px from its point"): `marksOnTheirPoints()` compares each
+marker's drawn centre with the map container's origin plus MapLibre's `translate()`; every studio shot asserts
+≤ 1 px for every station and the handle.
+
+**M2, save conflicts dropped silently.** `studio/ConflictDialog.vue`: the production dialog's choices on the same
+lifecycle state (`life.conflict`, `reloadTheirs()`, `keepMine()` after a confirmation), in Atlas's surfaces, with the
+backend's difference as a table. Mounted in the studio. Test (written first, failed): edit a station, save the same
+experiment from "another tab" (PUT, 200), press Ctrl+S → the dialog opens with both choices (`en-light-conflict.png`),
+"Reload their version" closes it and leaves a clean copy. It writes only to this temporary server's scratch
+experiments. §7 corrected: the dialog is designed.
+
+**Focus order.** The command sheet (experiment, stage rail, stage actions) is now first in the document, the map and
+its marks after it; a test checks that the first Tab reaches the experiment switcher and the stage rail before any
+station mark.
+
+**Bundle and production chunks, measured again** (paired builds against the gate-A placeholder of `93a83e5`; a first
+pair differed by other workstreams' concurrent edits, so the base was built again right after the Atlas build):
+Direction B's own chunks 272 768 B raw / 74 600 B gzip (`AtlasStudio` JS 148 560 / 41 493, CSS 37 042 / 6 014;
+`AtlasSystem` 19 544 / 6 170, CSS 7 648 / 1 676; shared `KeyFigure` 12 120 / 4 933, CSS 8 506 / 1 978; `PrototypeRoot`
+23 476 / 9 255, CSS 15 872 / 3 081). Eager files: `vue`, `vuetify` (JS and CSS), `format`, `rolldown-runtime` and
+`index.css` byte-identical; `index.js` +481 B raw / +222 B gzip (the router's dependency map); `index.html` identical
+apart from that file's name. Vendor chunks (`maplibre`, `echarts`, `vue`, `vuetify`, `terra-draw`) identical;
+`StudioPage` +292 B raw / +136 B gzip of import statements (modules it shares with `AtlasStudio` now come from shared
+chunks).
+
+**Checks after these fixes:** `pnpm typecheck` exit 0; `pnpm lint` exit 0 with no warning; shot suite 32 passed
+(29 shots, the two toolbar walks, the focus-order test). `pnpm test`: 215 passed, 2 failed, exit 1. Both failures are
+in `tests/unit/functional-completion.spec.ts` (archive answers), which the functional-completion workstream is editing
+right now together with `features/data/archive.ts` (uncommitted); a rerun of that file alone gave 1 failed, 25 passed.
+No test of this direction fails.
+
