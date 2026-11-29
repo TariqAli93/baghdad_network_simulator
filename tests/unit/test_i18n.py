@@ -96,7 +96,8 @@ def test_every_scenario_area_and_roadmap_item_has_a_translation():
         cat = i18n.catalog(lang)
         assert all(f"common.band.{s['id']}" in cat for s in scenarios)
         # the project's areas; areas created in the studio are the user's data and show their own name
-        assert all(f"study_area.names.{a}" in cat for a, entry in areas.items() if not created_in_studio(entry))
+        assert all(f"study_area.names.{a}" in cat for a, entry in areas.items()
+                   if not created_in_studio(entry, a, ROOT))
         for stage in roadmap["stages"]:
             assert f"roadmap.stages.{stage['id']}.title" in cat
             assert all(f"roadmap.items.{stage['id']}.i{n}" in cat for n in range(len(stage["items"])))

@@ -87,11 +87,16 @@ class StudyArea:
 STUDIO_DESCRIPTION = "Created in the studio on "      # the description the studio writes for an area it creates
 
 
-def created_in_studio(entry: dict) -> bool:
-    """Whether a configs/study_area.yaml entry was created in the studio (`origin: studio`, or the description the
-    studio generated before that field existed). Such an area is the user's data: it shows its own name, never a
-    translation, so the translation catalogue does not need it."""
-    return entry.get("origin") == "studio" or str(entry.get("description", "")).startswith(STUDIO_DESCRIPTION)
+def created_in_studio(entry: dict, name: str | None = None, root: Path | None = None) -> bool:
+    """Whether a configs/study_area.yaml entry was created in the studio: `origin: studio`, or, for entries written
+    before that field existed, the description the studio generates AND the studio's creation record
+    (outputs/studio/areas/<name>.json). A description alone never counts (a project area could start with the same
+    words). Such an area is the user's data: it shows its own name, never a translation."""
+    if entry.get("origin") == "studio":
+        return True
+    if name is None or root is None or not str(entry.get("description", "")).startswith(STUDIO_DESCRIPTION):
+        return False
+    return (Path(root) / "outputs" / "studio" / "areas" / f"{name}.json").is_file()
 
 
 def load_study_areas(path: Path) -> dict[str, StudyArea]:
