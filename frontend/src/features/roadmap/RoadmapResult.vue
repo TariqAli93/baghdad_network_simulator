@@ -4,7 +4,8 @@
  * capacity trade-off from a saved network run (the evidence run chosen in the toolbar), site density from the saved
  * site plans, agreement with TR 38.901 from the latest comparison. Recorded values only, with their provenance in
  * the caption under the table (run and classification, the plans' rule, the comparison's folder). Shannon rates are
- * labelled as such; nothing here maps, derives or fills in a value.
+ * labelled as such, with the recorded mapped rate beside them (LTE, NR, the NR-based approximation marked ≈ for
+ * candidate 6G); nothing here maps, derives or fills in a value.
  */
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -16,6 +17,7 @@ import { useGetRun } from '@/api/generated/runs/runs'
 import ClassificationBadge from '@/components/ClassificationBadge.vue'
 import Qty from '@/components/Qty.vue'
 import StateBlock from '@/components/StateBlock.vue'
+import '@/features/roadmap/atlasTexts'
 import { useIsolatedText } from '@/features/roadmap/useText'
 import { db, errorMessage, ghz, mbps, mhz, pct, stamp } from '@/lib/format'
 
@@ -102,6 +104,7 @@ const bandText = (id: string) => {
                 <th scope="col" class="num">{{ t('roadmap.result.coverage') }}</th>
                 <th scope="col" class="num">{{ t('roadmap.result.sinrMedian') }}</th>
                 <th scope="col" class="num">{{ t('roadmap.result.rateP5') }}</th>
+                <th scope="col" class="num">{{ t('roadmap.result.mappedP5') }}</th>
               </tr>
             </thead>
             <tbody>
@@ -117,6 +120,10 @@ const bandText = (id: string) => {
                 <td class="num"><Qty :value="pct(c.network?.coverage_fraction)" unit="%" /></td>
                 <td class="num"><Qty :value="db(c.network?.sinr_db_median)" unit="dB" /></td>
                 <td class="num rr__strong"><Qty :value="mbps(c.network?.rate_p5_bps)" unit="Mbit/s" /></td>
+                <td class="num" :title="c.network?.rate_3gpp_model ?? undefined" data-testid="roadmap-mapped">
+                  <span v-if="c.network?.rate_3gpp_caveat" class="at-tag at-tag--warn rr__approx" :title="t('roadmap.result.approx')">≈</span>
+                  <Qty :value="mbps(c.network?.rate_3gpp_p5_bps)" unit="Mbit/s" />
+                </td>
               </tr>
             </tbody>
           </table>
@@ -126,6 +133,8 @@ const bandText = (id: string) => {
           <bdi dir="ltr" class="rr__num">{{ stamp(run.data.value.created_utc) }} · {{ profileName }}</bdi>
           <ClassificationBadge :result="run.data.value.classification.result" :label="run.data.value.classification.label" compact />
           <span class="rr__cap-note">{{ t('roadmap.result.shannonNote') }}</span>
+          <span class="rr__cap-note">{{ ti('roadmap.result.mappedNote') }}</span>
+          <span v-if="carriers.some((c) => c.network?.rate_3gpp_caveat)" class="rr__cap-note"><span class="at-tag at-tag--warn rr__approx">≈</span> {{ ti('roadmap.result.approx') }}</span>
         </figcaption>
       </template>
     </template>
@@ -189,6 +198,7 @@ const bandText = (id: string) => {
                 <th scope="col" class="num">{{ t('roadmap.result.bandwidth') }}</th>
                 <th scope="col" class="num">{{ t('roadmap.result.rateMedian') }}</th>
                 <th scope="col" class="num">{{ t('roadmap.result.rateP5') }}</th>
+                <th scope="col" class="num">{{ t('roadmap.result.mappedP5') }}</th>
                 <th v-for="p in planRuns" :key="p.id" scope="col" class="num" :title="p.variant">{{ ti('roadmap.result.sitesIn', { plan: p.short }) }}</th>
               </tr>
             </thead>
@@ -203,6 +213,10 @@ const bandText = (id: string) => {
                 <td class="num"><Qty :value="mhz(c.bandwidth_hz)" unit="MHz" /></td>
                 <td class="num"><Qty :value="mbps(c.network?.rate_median_bps)" unit="Mbit/s" /></td>
                 <td class="num rr__strong"><Qty :value="mbps(c.network?.rate_p5_bps)" unit="Mbit/s" /></td>
+                <td class="num" :title="c.network?.rate_3gpp_model ?? undefined" data-testid="roadmap-mapped">
+                  <span v-if="c.network?.rate_3gpp_caveat" class="at-tag at-tag--warn rr__approx" :title="t('roadmap.result.approx')">≈</span>
+                  <Qty :value="mbps(c.network?.rate_3gpp_p5_bps)" unit="Mbit/s" />
+                </td>
                 <td v-for="p in planRuns" :key="p.id" class="num"><Qty :value="planFor(c, p.id)?.sites ?? null" /></td>
               </tr>
             </tbody>
@@ -214,6 +228,8 @@ const bandText = (id: string) => {
           <ClassificationBadge :result="run.data.value.classification.result" :label="run.data.value.classification.label" compact />
           <span v-if="!planRows.length">{{ t('roadmap.result.noPlan') }}</span>
           <span class="rr__cap-note">{{ t('roadmap.result.shannonNote') }}</span>
+          <span class="rr__cap-note">{{ ti('roadmap.result.mappedNote') }}</span>
+          <span v-if="carriers.some((c) => c.network?.rate_3gpp_caveat)" class="rr__cap-note"><span class="at-tag at-tag--warn rr__approx">≈</span> {{ ti('roadmap.result.approx') }}</span>
         </figcaption>
       </template>
     </template>
@@ -305,6 +321,9 @@ const bandText = (id: string) => {
 }
 .rr__strong {
   font-weight: 600;
+}
+.rr__approx {
+  margin-inline-end: 4px;
 }
 .rr__sub {
   margin-inline-start: 6px;

@@ -3,6 +3,8 @@
  * recorded index for its translation), the counts of the stage index, its keyboard in both reading directions, and
  * the left-to-right isolation of Latin and numeric runs inside Arabic texts (design-system.md §7).
  */
+import { readFileSync } from 'node:fs'
+
 import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { describe, expect, it } from 'vitest'
@@ -126,5 +128,28 @@ describe('the roadmap content translations (content/{ar,en}.json, loaded with th
     expect(Object.keys(arUi)).not.toContain('stages')
     const all = [...paths(en).map((k) => String(at(en, k))), ...paths(ar).map((k) => String(at(ar, k)))]
     expect(all.filter((s) => /\bprototype\b|coming soon|in phase \d|نموذج أولي|متاح في المرحلة/i.test(s))).toEqual([])
+  })
+})
+
+const here = import.meta.url // a variable: Vite rewrites a literal new URL(…, import.meta.url) into an asset URL
+
+describe('the Atlas Roadmap texts (loaded with the Roadmap chunk)', () => {
+  const paths = (o: unknown, p = ''): string[] =>
+    o !== null && typeof o === 'object' ? Object.entries(o as Record<string, unknown>).flatMap(([k, v]) => paths(v, p ? `${p}.${k}` : k)) : [p]
+  const at = (o: unknown, path: string) => path.split('.').reduce<unknown>((x, k) => (x as Record<string, unknown> | undefined)?.[k], o)
+  it('have the same keys in both languages, none empty, none redefining an eager text, merged under roadmap.*', async () => {
+    const { atlasTexts } = await import('@/features/roadmap/atlasTexts')
+    expect(paths(atlasTexts.ar).sort()).toEqual(paths(atlasTexts.en).sort())
+    for (const lang of ['ar', 'en'] as const) {
+      const texts = atlasTexts[lang]
+      expect(paths(texts).filter((k) => !String(at(texts, k)).trim())).toEqual([])
+      // the eager catalogue as stored (the loaded one has the Atlas texts merged into it by now)
+      const eager = new Set(paths(JSON.parse(readFileSync(new URL(`../../src/features/roadmap/locales/${lang}.json`, here), 'utf8'))))
+      expect(eager.size).toBeGreaterThan(50)
+      expect(paths(texts).filter((k) => eager.has(k))).toEqual([])
+    }
+    i18n.global.locale.value = 'en'
+    expect(i18n.global.t('roadmap.result.mappedP5')).toBe('Mapped rate p5')
+    expect(i18n.global.t('roadmap.result.shannonNote')).toBe('Shannon rates are upper bounds, not throughput.') // eager texts stay
   })
 })

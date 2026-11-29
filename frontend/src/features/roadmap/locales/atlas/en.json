@@ -1,0 +1,7 @@
+{
+  "result": {
+    "mappedP5": "Mapped rate p5",
+    "approx": "NR-based approximation for candidate 6G (labelled, not a 6G specification)",
+    "mappedNote": "Mapped rates beside Shannon, never instead: LTE for 4G, 3GPP NR for 5G, an NR-based approximation (≈) for candidate 6G."
+  }
+}

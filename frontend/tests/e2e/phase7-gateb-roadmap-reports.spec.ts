@@ -50,7 +50,13 @@ for (const lang of ['ar', 'en'] as const) {
     await page.getByTestId('roadmap-next').click()
     await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true')
     await expect(page.locator('#rm-stage-panel')).toHaveAttribute('data-stage', 'spectrum')
-    await expect(page.locator('[data-testid="roadmap-result"][data-metric="band_comparison"]')).toBeVisible()
+    const band = page.locator('[data-testid="roadmap-result"][data-metric="band_comparison"]')
+    await expect(band).toBeVisible()
+    // the recorded mapped rate stands beside every Shannon rate (never instead), when the evidence run is shown
+    await expect(band.locator('table, [data-state="empty"], [data-state="error"]').first()).toBeVisible({ timeout: 20_000 })
+    if (await band.locator('table').count()) {
+      expect(await band.getByTestId('roadmap-mapped').count()).toBe(await band.locator('tbody tr').count())
+    }
     await expect(page.getByTestId('student-notes')).toBeVisible()
     await expect(page.getByTestId('site-reuse')).toBeVisible()
     await page.setViewportSize({ width: 1366, height: 768 })
