@@ -10,7 +10,7 @@ updated at every phase gate; "planned (Pn)" means not started. Evidence is named
 Roadmap revised 2026-11-28: P5 advanced features, P6 optimisation, **P7 UI/UX redesign** (visual approval), P8
 release; the Phase 1 visual design is a prototype only (`deferred-ui-redesign.md`).
 
-Last update: Phase 7 functional completion audit, 2026-11-29 (`phase7-functional-completion-audit.md`: 22 findings fixed); end of Phase 6 (gate: `phase6-performance.md`; Phase 5: `phase5-advanced.md`; Phase 4: `phase4-parity.md`; Phase 3: `phase3-studio.md`; Phase 2: `phase2-backend.md`). "Prototype (P1)" = shown with real data in the Phase 1 prototype; editing there is local and unsaved.
+Last update: Phase 7 functional completion audit, 2026-11-29 (`phase7-functional-completion-audit.md`: 22 findings fixed); end of Phase 6 (gate: `phase6-performance.md`; Phase 5: `phase5-advanced.md`; Phase 4: `phase4-parity.md`; Phase 3: `phase3-studio.md`; Phase 2: `phase2-backend.md`). "Prototype (P1)" in older entries = shown with real data in the Phase 1 prototype, where editing was local and unsaved; editing has been saved through the API since Phase 3. The Phase 7 gate A prototypes (`/prototype/a`, `/prototype/b`) are visual directions, not this status.
 
 ## P — project description
 
@@ -65,11 +65,11 @@ Last update: Phase 7 functional completion audit, 2026-11-29 (`phase7-functional
 |---|---|---|---|---|
 | A1 | Undo/redo: stations, carriers, area drawing, heights | no | P3 (stations, carriers), P3 (area, heights) | done (P3): stations, carriers, bulk edits, area drawing, observation edits |
 | A2 | Offline maps: local PMTiles, offline geographic data | no basemap (canvas map, offline by construction) | P2 (tile serving with Range), P3 | done (P2, P5): Baghdad basemap archive, Range serving, offline e2e; a new area's basemap prepared only on confirmation, never replacing a file |
-| A3 | `.bnsproj` project import/export | no | P5 | done (P5): .bnsproj export and import (checksummed EXPORT.json, staging and rollback, ZIP slip / bomb / forgery refused, GBA excluded, idempotent; round trip between two roots identical); reached from Projects › Import / Export (P7 F2, F4); an archive whose study area is not configured on this computer is refused, and the UI says so (P7 F19) |
+| A3 | `.bnsproj` project import/export | no | P5 | done (P5): .bnsproj export and import (checksummed EXPORT.json, staging and rollback, ZIP slip / bomb / forgery refused, GBA excluded, idempotent; round trip between two roots identical); reached from Projects › Import / Export (P7 F2, F3); an archive whose study area is not configured on this computer is refused, and the UI says so (P7 F19) |
 | A4 | Station import: CSV, GeoJSON, KML | no | P5 | done (P5): CSV, GeoJSON and KML through the core's placement, Zod-checked preview, one undoable edit in the Studio |
 | A5 | GeoTIFF grids, GeoJSON stations | partial (`sites.geojson`, `candidates.geojson`, cell CSV with lon/lat) | P4 | done (P4): GeoTIFF in the grid's own transverse Mercator (bit-identical read-back), GeoJSON stations and sites |
 | A6 | Live validation (placement, duplicates, unsupported settings, geometry, comparability); warnings vs errors | partial (`PlacementError`: outside, monument, rooftop_only, height_needed; carrier range refusals; comparability warnings) | P3 | done (P3, P5): every live check of the specification, including the WRC-27 band warning for candidate 6G carriers (`carrier_outside_wrc27`, ITU-RES256; a warning, never an error) |
-| A7 | Keyboard shortcuts, command palette | partial (map: Delete, Escape) | P1 (prototype), P3 | done (P1, P3): A add, V select, G move, M measure, F fit, C candidate roofs, Delete, Ctrl+Enter, Ctrl+S, Ctrl+Z/Y, digits 1-5 carriers (by key code, so Arabic layouts too), Ctrl+K palette, Alt+1-7 |
+| A7 | Keyboard shortcuts, command palette | partial (map: Delete, Escape) | P1 (prototype), P3 | done (P1, P3; P7 audit F18): A add, V select, G move, M measure, F fit, C candidate roofs, Shift+A, I, Delete, Ctrl+Enter, Ctrl+S, Ctrl+Z/Y, digits 1-5 carriers (by key code, so Arabic layouts too), Ctrl+K palette, Alt+1-7, Shift+? shortcut list |
 | A8 | Audit log with structured differences | no | P2 | partial (P3; P7 audit): audit rows with structured differences are stored for every studio write; no endpoint or screen lists them yet (stored, no viewer) |
 | A9 | Autosave and recovery | no (explicit Save; runs survive reloads) | P2, P3 | done (P3): autosaved drafts with recovery; runs read saved experiments only |
 | A10 | A/B comparison with valid difference layers | partial (pinned reference + difference map; side-by-side heatmaps) | P4 | done (P4): A/B difference layer, refused when grids differ |
@@ -90,7 +90,7 @@ Last update: Phase 7 functional completion audit, 2026-11-29 (`phase7-functional
 | 7 | Pinia (client state), Vue Query (server state), Orval from OpenAPI, Zod | P1–P2 | Pinia, Vue Query and the Orval client in use (P1); Zod for imports (P5) |
 | 8 | Vuetify + Tailwind v4 (no Preflight), one token system, Lucide, local assets | P1 | done in the Phase 1 design system (`design-system.md`); Phase 7 replaces it (two directions at gate A, `phase7-prototypes.md`) |
 | 10 | Exactly seven screens | P1 | done functionally (seven screens, P1-P6); their redesign is Phase 7 |
-| 11 | MapLibre + Terra Draw, PMTiles over HTTP Range (206, Content-Range) | P1–P3 | MapLibre 2D/3D and Terra Draw in the prototype; PMTiles P2 |
+| 11 | MapLibre + Terra Draw, PMTiles over HTTP Range (206, Content-Range) | P1–P3 | done (P1-P3): MapLibre 2D/3D and Terra Draw in the Studio and Study Area; PMTiles served with HTTP Range (P2); the cartographic style is Phase 7 |
 | 12 | SQLite (WAL, FK, busy timeout), Alembic, UUIDv7, R*Tree, immutable runs | P2 | done (P2) |
 | 13 | Mixed-generation semantics (`carriers_mode` all/explicit) | P2–P3 | done (P2–P3): all/explicit/explicit-empty kept in the database, the Studio and the core (`move` defect fixed) |
 | 15 | Durable jobs: queued … interrupted, heartbeats, recovery, no concurrent heavy traces | P2 | done (P2) |
