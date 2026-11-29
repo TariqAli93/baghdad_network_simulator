@@ -5,17 +5,19 @@
  * the reason when its job keys are not reproduced), or clear the stations. Each is one undoable edit, except opening a
  * run, which creates a new saved experiment.
  */
-import { FileUp, FolderOpen, LandPlot, Trash2 } from '@lucide/vue'
+import { FileUp, FolderOpen, Hexagon, LandPlot, Trash2 } from '@lucide/vue'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { checkFromRun } from '@/api/generated/experiments/experiments'
 import type { ReopenAnswer } from '@/api/generated/model'
-import { refusalText, useDesignActions } from '@/features/studio/actions'
+import DistributePanel from '@/features/planning/DistributePanel.vue'
+import type { PreviewPoint } from '@/features/planning/distribute'
+import { applyStations, refusalText, useDesignActions } from '@/features/studio/actions'
 import { useStudioData } from '@/features/studio/data'
 import { useDesign } from '@/features/studio/design'
 import StationImportDialog from '@/features/studio/StationImportDialog.vue'
-import { useStudioStore } from '@/features/studio/store'
+import { signature, useStudioStore, type StationRecord } from '@/features/studio/store'
 
 const { t } = useI18n()
 const studio = useStudioStore()
@@ -58,6 +60,25 @@ const radioNote = computed(() => {
   return parts.join(' ') || null
 })
 
+// distribute stations (U5, the Planning screen's panel): a suggestion drawn as a preview on the map, added as one
+// undoable edit to the design it was computed for (applyStations); closing it clears the preview
+const distributing = ref(false)
+const distributedFor = ref('')
+const distributed = ref<{ ids: string[] } | { refused: string } | null>(null)
+function onPreview(points: PreviewPoint[]): void {
+  studio.planPreview = points
+  distributedFor.value = points.length && studio.config ? signature(studio.config) : ''
+}
+function onDistributeAdd(stations: Record<string, unknown>[]): void {
+  const out = applyStations(studio, distributedFor.value, stations as unknown as StationRecord[])
+  distributed.value = out.ok ? { ids: out.added } : { refused: t(`studio.import.refused.${out.reason}`) }
+  studio.planPreview = []
+  distributedFor.value = ''
+}
+watch(distributing, (open) => {
+  if (!open) studio.planPreview = []
+})
+
 // stations from a file (A4): previewed and placed by the core, added as one undoable edit
 const importing = ref(false)
 const imported = ref<string[] | null>(null)
@@ -97,6 +118,15 @@ async function openRun(): Promise<void> {
       {{ t('studio.reopen.open') }}
     </v-btn>
     <p class="tw:text-2xs tw:text-ink-3">{{ t('studio.reopen.note') }}</p>
+
+    <v-btn variant="outlined" :prepend-icon="Hexagon" :aria-expanded="distributing" data-testid="distribute-open" @click="distributing = !distributing">
+      {{ distributing ? t('studio.distribute.close') : t('studio.distribute.open') }}
+    </v-btn>
+    <div v-if="distributing" class="tw:rounded-control tw:border tw:border-line tw:p-2" data-testid="studio-distribute">
+      <DistributePanel :config="(studio.config as Record<string, unknown> | null) ?? null" :carrier="studio.carrier" :disabled="!studio.config || !studio.carrier" @add="onDistributeAdd" @preview="onPreview" />
+    </div>
+    <p v-if="distributed && 'ids' in distributed" class="tw:text-2xs tw:text-ok" role="status" data-testid="distribute-done">{{ t('studio.distribute.done', { n: distributed.ids.length, stations: distributed.ids.join(', ') }) }}</p>
+    <p v-else-if="distributed && 'refused' in distributed" class="tw:text-2xs tw:text-bad" role="alert" data-testid="distribute-refused">{{ distributed.refused }}</p>
 
     <v-btn variant="outlined" :prepend-icon="FileUp" :disabled="!studio.config || !studio.experimentId" data-testid="station-import-open" @click="importing = true">
       {{ t('studio.import.open') }}

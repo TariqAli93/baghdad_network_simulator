@@ -4,7 +4,7 @@
  * selected carrier or its own carriers (each with its own power and antenna), on/off, and the backend's checks of
  * this station. Every change is an undoable edit; the backend validates it as it is typed.
  */
-import { RadioTower, Trash2 } from '@lucide/vue'
+import { RadioTower, Spline, Trash2 } from '@lucide/vue'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -154,6 +154,17 @@ async function moveTo(): Promise<void> {
     </p>
     <p v-if="actions.error.value" class="tw:mb-2 tw:text-2xs tw:text-bad" role="alert">{{ actions.error.value }}</p>
     <IssueList v-bind="issues" class="tw:mb-3" />
+    <v-btn
+      variant="outlined"
+      size="small"
+      class="tw:mb-3"
+      :prepend-icon="Spline"
+      data-testid="station-profile"
+      @click="studio.profile = { stationId: s.station_id, point: null }"
+    >
+      {{ t('studio.profile.open') }}
+    </v-btn>
+    <p v-if="studio.profile?.stationId === s.station_id && !studio.profile.point" class="tw:mb-2 tw:text-2xs tw:text-accent" role="status" data-testid="station-profile-picking">{{ t('studio.profile.pick') }}</p>
     <form class="tw:mb-3 tw:grid tw:grid-cols-[1fr_1fr_auto] tw:items-end tw:gap-2" @submit.prevent="moveTo">
       <v-text-field v-model="goto.lat" :label="t('studio.station.lat')" inputmode="decimal" dir="ltr" />
       <v-text-field v-model="goto.lon" :label="t('studio.station.lon')" inputmode="decimal" dir="ltr" />

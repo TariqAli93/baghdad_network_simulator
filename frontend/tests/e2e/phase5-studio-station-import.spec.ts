@@ -44,6 +44,7 @@ test('a file of two roofs and one point outside: preview, refused reason, one un
   await openDemo(page)
   await page.getByTestId('tab-network').click()
   const list = page.getByTestId('station-list')
+  await expect(list.locator('[data-station="S1"]')).toBeVisible()        // the demonstration's stations are listed
   const before = await list.locator('[data-station]').count()
   await page.getByTestId('station-import-open').click()
   const dialog = page.getByTestId('station-import-dialog')

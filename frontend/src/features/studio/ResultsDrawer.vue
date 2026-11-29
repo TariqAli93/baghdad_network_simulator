@@ -5,7 +5,7 @@
  * number is the backend's; the drawer only lays them out.
  */
 import { useQueries } from '@tanstack/vue-query'
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { useListJobEvents, useListJobs } from '@/api/generated/jobs/jobs'
@@ -16,6 +16,7 @@ import ClassificationBadge from '@/components/ClassificationBadge.vue'
 import Qty from '@/components/Qty.vue'
 import ToolbarSelect from '@/components/ToolbarSelect.vue'
 import AutoPlan from '@/features/planning/AutoPlan.vue'
+import LosProfile from '@/features/planning/LosProfile.vue'
 import { applyKeptPlan } from '@/features/planning/data'
 import type { KeptPlan } from '@/features/planning/reevaluate'
 import { useStudioData } from '@/features/studio/data'
@@ -28,7 +29,25 @@ const ui = useUiStore()
 const studio = useStudioStore()
 const d = useStudioData()
 const design = useDesign()
-const tab = ref<'metrics' | 'cdf' | 'generations' | 'autoplan' | 'log'>('metrics')
+const tab = ref<'metrics' | 'cdf' | 'generations' | 'autoplan' | 'profile' | 'log'>('metrics')
+
+// the line-of-sight profile (A11): opened from the station inspector, the point picked on the map; the shown carrier's
+// frequency and the design's receiver height (the profile is geometry only: flat ground, current building heights)
+watch(
+  () => studio.profile?.stationId ?? null,
+  (id) => {
+    if (!id) return
+    tab.value = 'profile'
+    const p = ui.panel('studio', 'bottom')
+    p.collapsed = false
+  },
+)
+const profileStation = computed(() => {
+  const s = studio.stations.find((x) => x.station_id === studio.profile?.stationId)
+  return s ? { station_id: s.station_id, x: s.x, y: s.y, antenna_height_m: s.antenna_height_m } : null
+})
+const profileFrequency = computed(() => d.carriers.value.find((c) => c.id === studio.carrier)?.frequency_hz ?? null)
+const profileSynthetic = computed(() => (design.validation.value?.dataset?.synthetic_percent ?? 0) > 0)
 /** automatic planning from the cache (bns.app.planning): the kept plan's patch (the planned carrier's on/off only) is
  * applied by the core to the design AS IT IS NOW, then stored as one undoable edit; if the design changed while the
  * request was out, it is applied again to the newer design, so no edit made meanwhile is lost */
@@ -271,6 +290,7 @@ const logText = computed(() => (jobEvents.data.value?.items ?? []).map(logLine).
         <v-tab value="cdf" data-testid="tab-cdf">{{ t('studio.results.cdf') }}</v-tab>
         <v-tab value="generations">{{ t('studio.results.generations') }}</v-tab>
         <v-tab value="autoplan" data-testid="tab-autoplan">{{ t('studio.results.autoplan') }}</v-tab>
+        <v-tab value="profile" data-testid="tab-profile">{{ t('studio.profile.tab') }}</v-tab>
         <v-tab value="log">{{ t('studio.results.log') }}</v-tab>
       </v-tabs>
       <div class="tw:flex-1" />
@@ -428,6 +448,26 @@ const logText = computed(() => (jobEvents.data.value?.items ?? []).map(logLine).
       </table>
     </div>
 
+    <div v-else-if="tab === 'profile'" class="tw:flex tw:min-h-0 tw:flex-1 tw:flex-col tw:overflow-auto" data-testid="studio-profile">
+      <div class="tw:flex tw:flex-wrap tw:items-center tw:gap-2 tw:border-b tw:border-line tw:px-3 tw:py-1 tw:text-2xs tw:text-ink-3">
+        <span>{{ t('studio.profile.note') }}</span>
+        <span v-if="profileSynthetic" class="tw:text-warn">{{ t('studio.profile.synthetic') }}</span>
+        <div class="tw:flex-1" />
+        <v-btn v-if="studio.profile" size="x-small" variant="text" data-testid="profile-repick" @click="studio.profile = { stationId: studio.profile.stationId, point: null }">{{ t('studio.profile.repick') }}</v-btn>
+        <v-btn v-if="studio.profile" size="x-small" variant="text" data-testid="profile-close" @click="studio.profile = null">{{ t('studio.profile.close') }}</v-btn>
+      </div>
+      <p v-if="!studio.profile" class="tw:p-4 tw:text-xs tw:text-ink-3">{{ t('studio.profile.empty') }}</p>
+      <LosProfile
+        v-else
+        class="tw:min-h-[220px] tw:flex-1"
+        :area="studio.config?.area ?? null"
+        :variant="studio.config?.variant ?? null"
+        :station="profileStation"
+        :point="studio.profile.point"
+        :frequency-hz="profileFrequency"
+        :rx-height-m="studio.config?.rx_height_m ?? null"
+      />
+    </div>
     <div v-else-if="tab === 'autoplan'" class="tw:min-h-0 tw:flex-1 tw:overflow-auto tw:p-2" data-testid="studio-autoplan">
       <AutoPlan :config="(studio.config as Record<string, unknown> | null) ?? null" :carrier="studio.carrier" @keep="keepPlan" />
       <p v-if="planNote" class="tw:mt-1 tw:text-2xs tw:text-bad" role="alert" data-testid="studio-plan-note">{{ planNote }}</p>

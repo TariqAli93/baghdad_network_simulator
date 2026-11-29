@@ -73,3 +73,28 @@ panels follows the lead's integration notes (a later section).
     outside the area; the preview shows "2 placed, 1 refused" with reason `outside`; Add makes no change until
     clicked; one Ctrl+Z removes both stations. Run on an own server (port 8659, temporary folders, auto import off),
     with the other Studio specs: 8 passed.
+
+## Integration, second part: distribution (U5) and the line-of-sight profile (A11) in the Studio
+
+- **Distribute stations.** The Planning screen's `DistributePanel.vue` is mounted in the Network tab ("Distribute
+  stations…"), with the working design and the shown carrier.
+  - Its preview points are drawn as a separate map layer (`overlay.ts`), not as stations, on the map instance the
+    map component exposes; `features/map` is unchanged. Proposed stations are filled, lattice points without a free
+    roof hollow, candidate roofs small rings.
+  - A legend chip labels the layer "Distribution preview (not stations)" with its counts.
+  - "Add" goes through `applyStations`: one `studio.edit`, refused unless the design is still the one the suggestion
+    was computed for (m7). Add or close clears the preview.
+- **Line-of-sight profile.** `LosProfile.vue` opens from the station inspector ("Line-of-sight profile…"). The next
+  map click picks the point; the station stays selected, and Esc cancels.
+  - The profile shows in a "Profile" tab of the results drawer, with the shown carrier's frequency and the design's
+    receiver height.
+  - The tab states that the ground is flat and the heights are the current ones; on a synthetic dataset it adds that
+    synthetic heights are model draws.
+- **Tests:**
+  - unit, `studio-planning-tools.spec.ts`: one edit and one undo; a stale design is refused and nothing changes;
+  - Playwright, `phase5-studio-planning-tools.spec.ts`: distribute for the 28 GHz carrier on the demonstration
+    design; a labelled preview with no station added; Add; one undo; the profile from S1 to a clicked point with the
+    chart and the clearance verdict.
+  - On an own server (port 8661, temporary folders, auto import off), 14 Studio and Projects specs passed together.
+  - The station-import spec now waits for the demonstration's stations before counting them (it failed when run
+    after the Projects spec).

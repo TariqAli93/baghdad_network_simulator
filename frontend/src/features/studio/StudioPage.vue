@@ -10,6 +10,7 @@ import { useQuery, useQueryClient } from '@tanstack/vue-query'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
+import { useTheme } from 'vuetify'
 
 import { onStreamEvent } from '@/api/events'
 import { listRuleRoofs } from '@/api/generated/experiments/experiments'
@@ -34,6 +35,7 @@ import FirstRunOffer from '@/features/studio/FirstRunOffer.vue'
 import InspectorPanel from '@/features/studio/InspectorPanel.vue'
 import { provideLifecycle } from '@/features/studio/lifecycle'
 import MapLegend from '@/features/studio/MapLegend.vue'
+import { usePointOverlay, type OverlayPoint } from '@/features/studio/overlay'
 import NetworkPanel from '@/features/studio/NetworkPanel.vue'
 import { usePlacement } from '@/features/studio/placement'
 import ResultsDrawer from '@/features/studio/ResultsDrawer.vue'
@@ -52,6 +54,7 @@ const d = useStudioData()
 const queryClient = useQueryClient()
 const active = useScreenActive()
 const route = useRoute()
+const theme = useTheme()
 const router = useRouter()
 
 // /studio?run=<id>: show that saved run (from the Projects screen), also one that is not of the open experiment. It is
@@ -213,9 +216,33 @@ function fit(): void {
 // ------------------------------------------------------------------ inspection, placement
 const cell = computed(() => (grid.data.value && studio.inspectAt ? cellAt(grid.data.value.meta, studio.inspectAt.lon, studio.inspectAt.lat) : null))
 function onInspect(lon: number, lat: number): void {
+  // the line-of-sight profile (A11) waits for its point: this click picks it (the station stays selected)
+  if (studio.profile && !studio.profile.point) {
+    studio.profile = { ...studio.profile, point: { lon, lat } }
+    return
+  }
   studio.select(null)
   studio.inspectAt = { lon, lat }
 }
+
+// the preview layer: the distribution suggestion (U5) and the profile's picked point (A11), never stations
+const overlayPoints = computed<OverlayPoint[]>(() => [
+  ...studio.planPreview,
+  ...(studio.profile?.point ? [{ ...studio.profile.point, kind: 'profile' as const, id: studio.profile.stationId }] : []),
+])
+const previewCounts = computed(() => ({
+  station: studio.planPreview.filter((p) => p.kind === 'station').length,
+  unplaced: studio.planPreview.filter((p) => p.kind === 'unplaced').length,
+  candidate: studio.planPreview.filter((p) => p.kind === 'candidate').length,
+}))
+usePointOverlay(
+  () => mapRef.value?.map ?? null,
+  overlayPoints,
+  () => {
+    const c = (theme.current.value.colors ?? {}) as Record<string, string>
+    return { accent: c.secondary ?? '#c47a00', muted: c['ink-3'] ?? '#888', ink: c.ink ?? '#222' }
+  },
+)
 const placement = usePlacement()
 watch(raster.error, (e) => e && (snack.value = { text: `${t('studio.results.rasterFailed')} (${e})`, error: true }))
 watch(placement.message, (m) => {
@@ -258,7 +285,7 @@ useShortcuts([
   { keys: 'c', run: () => (studio.showCandidates = !studio.showCandidates) },
   { keys: 'shift+a', run: () => { const c = centre(); if (c) void onAdd(c.lon, c.lat) } },
   { keys: 'i', run: () => { const c = centre(); if (c) onInspect(c.lon, c.lat) } },
-  { keys: 'escape', run: () => ((studio.tool = 'select'), (studio.inspectAt = null), studio.select(null)) },
+  { keys: 'escape', run: () => ((studio.tool = 'select'), (studio.inspectAt = null), (studio.profile = studio.profile?.point ? studio.profile : null), studio.select(null)) },
   { keys: 'delete, backspace', when: () => studio.selected.length > 0, run: () => studio.removeSelected() },
   { keys: 'ctrl+z', run: () => studio.undo() },
   { keys: 'ctrl+y, ctrl+shift+z', run: () => studio.redo() },
@@ -448,6 +475,13 @@ const attribution = computed(() => (d.variant.value.includes('3d_globfp') ? '© 
           <span v-if="life.draftOutdated.value" class="tw:text-stale">{{ t('studio.draft.outdated') }}</span>
           <v-btn size="x-small" variant="outlined" data-testid="draft-restore" @click="life.restoreDraft()">{{ t('studio.draft.restore') }}</v-btn>
           <v-btn size="x-small" variant="text" data-testid="draft-discard" @click="life.dropDraft()">{{ t('studio.draft.discard') }}</v-btn>
+        </div>
+        <div v-if="studio.planPreview.length" class="tw:pointer-events-auto tw:flex tw:items-center tw:gap-2 tw:rounded-panel tw:border tw:border-secondary/60 tw:bg-surface/95 tw:px-2 tw:py-1 tw:text-2xs" role="status" data-testid="plan-preview-legend" :data-points="studio.planPreview.length">
+          <span class="tw:font-semibold">{{ t('studio.distribute.previewLabel') }}</span>
+          <span>{{ t('studio.distribute.previewCounts', previewCounts) }}</span>
+        </div>
+        <div v-if="studio.profile && !studio.profile.point" class="tw:pointer-events-auto tw:rounded-panel tw:bg-ink tw:px-2.5 tw:py-1 tw:text-2xs tw:text-surface" role="status" data-testid="profile-pick-hint">
+          {{ t('studio.profile.pickOn', { station: studio.profile.stationId }) }}
         </div>
         <div v-if="hint" class="tw:pointer-events-auto tw:ms-auto tw:me-12 tw:rounded-panel tw:bg-ink tw:px-2.5 tw:py-1 tw:text-2xs tw:text-surface">{{ hint }}</div>
       </div>

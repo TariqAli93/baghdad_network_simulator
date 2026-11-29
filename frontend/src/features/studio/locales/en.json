@@ -551,5 +551,23 @@
       "empty": "No row was accepted: nothing to add.",
       "ids_taken": "A station id is already taken: nothing was added. Import again."
     }
+  },
+  "distribute": {
+    "open": "Distribute stations…",
+    "close": "Close the distribution",
+    "previewLabel": "Distribution preview (not stations)",
+    "previewCounts": "{station} proposed · {unplaced} without a free roof · {candidate} candidate roofs",
+    "done": "{n} distributed station(s) added: {stations} (one undoable edit)"
+  },
+  "profile": {
+    "open": "Line-of-sight profile…",
+    "pick": "Click a point on the map: the profile runs from this station's antenna to it.",
+    "pickOn": "Line-of-sight profile from {station}: click a point on the map (Esc cancels)",
+    "tab": "Profile",
+    "note": "Geometry only: flat ground, the buildings' current heights; the received power comes from the ray tracer.",
+    "synthetic": "Synthetic heights are model draws, not measurements.",
+    "repick": "Pick another point",
+    "close": "Close the profile",
+    "empty": "Open a profile from a station (its inspector) and click a point on the map."
   }
 }

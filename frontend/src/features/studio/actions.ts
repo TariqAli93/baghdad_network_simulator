@@ -55,6 +55,16 @@ export function importedStations(now: ExperimentConfig | null, sent: string, sta
   return { ok: true, stations: [...now.stations, ...stations], added: stations.map((s) => s.station_id) }
 }
 
+/**
+ * Stations placed by the core for a design (an import, a distribution) added to the working copy as ONE undoable edit,
+ * when the working copy is still the design they were computed for (importedStations); otherwise nothing changes.
+ */
+export function applyStations(studio: { config: ExperimentConfig | null; edit: (change: (d: ExperimentConfig) => void) => void }, sent: string, stations: StationRecord[]): ImportResult {
+  const out = importedStations(studio.config, sent, stations)
+  if (out.ok) studio.edit((d) => (d.stations = clone(out.stations)))
+  return out
+}
+
 /** the job a Simulate or a Run again queues: the selected carriers (or the shown one) and the run's coverage target */
 export function jobRequest(experimentId: string, carriers: string[], coverageTarget: number | null | undefined, notBefore?: string | null): JobRequest {
   const body: JobRequest = { kind: 'workspace_run', experiment_id: experimentId, carriers: [...carriers] }

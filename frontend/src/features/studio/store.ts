@@ -229,6 +229,10 @@ export const useStudioStore = defineStore('studio', () => {
   /** results of the working design (evaluated) or of a saved run chosen in the results drawer */
   const view = ref<'design' | 'run'>('design')
   const runId = ref<string | null>(null)
+  /** the line-of-sight profile (A11): the station it starts at, the picked point (null: being picked on the map) */
+  const profile = ref<{ stationId: string; point: { lon: number; lat: number } | null } | null>(null)
+  /** points of the distribution suggestion (U5) drawn on the map as a preview, never as stations */
+  const planPreview = ref<{ lon: number; lat: number; kind: 'station' | 'unplaced' | 'candidate'; id: string | null }[]>([])
   /** WGS84 positions of scene points, from the server (detail, validation, placement) */
   const positions = ref<Record<string, [number, number]>>({})
 
@@ -271,6 +275,8 @@ export const useStudioStore = defineStore('studio', () => {
     inspectAt.value = null
     view.value = 'design'
     runId.value = null
+    profile.value = null
+    planPreview.value = []
   }
 
   /** after a save: the saved version moves on; the working copy keeps edits made while the request ran */
@@ -386,6 +392,8 @@ export const useStudioStore = defineStore('studio', () => {
     showCandidates,
     view,
     runId,
+    profile,
+    planPreview,
     positions,
     dirty,
     stations,
