@@ -2,6 +2,13 @@ import { createRouter, createWebHistory } from 'vue-router'
 
 import { useUiStore } from '@/stores/ui'
 
+declare module 'vue-router' {
+  interface RouteMeta {
+    /** rendered without the studio shell, with its own Vuetify theme (the Phase 7 prototypes) */
+    bare?: boolean
+  }
+}
+
 // Each screen is its own chunk: a screen's code (and MapLibre / ECharts) loads when it is first opened.
 export const router = createRouter({
   history: createWebHistory(),
@@ -18,6 +25,13 @@ export const router = createRouter({
     },
     { path: '/roadmap', name: 'roadmap', component: () => import('@/features/roadmap/RoadmapPage.vue') },
     { path: '/reports', name: 'reports', component: () => import('@/features/reports/ReportsPage.vue') },
+    // Phase 7 gate A: the two Simulation Studio directions, outside the production shell (src/prototypes/kit.ts)
+    {
+      path: '/prototype/:direction(a|b)/:page(studio|system)?',
+      name: 'prototype',
+      meta: { bare: true },
+      component: () => import('@/prototypes/PrototypeHost.vue'),
+    },
     { path: '/:rest(.*)*', redirect: '/' },
   ],
 })
