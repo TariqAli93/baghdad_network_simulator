@@ -1408,3 +1408,20 @@ Gate record: `docs/web-studio/phase4-parity.md`; parts: `phase4-studio-projects.
 - Deferred: 8×8 beam steering (proposal awaiting the owner's approval), three Analysis minors; A18 stays a
   boundary (no server sync, by the specification).
 - Next: Phase 6, performance and technical optimisation.
+
+## Local Web Studio — Phase 6: performance and technical optimisation (2026-11-29)
+
+- Record and gate: `docs/web-studio/phase6-performance.md`; parts `phase6-backend.md` / `phase6-backend-perf.json`
+  (tool `backend/tools/phase6_backend_perf.py`) and `phase6-frontend.md` / `phase6-frontend-perf.json` (suite
+  `frontend/tests/perf/`).
+- Measured all fourteen items of brief §18 on this PC; optimised only the measured bottlenecks: launcher start-up
+  7.1 → 2.6 s, storage 695 → 143 ms, incomplete runs 312 → 8 ms, experiments 91–96 → 10 ms, evaluate repeat
+  118 → 40 ms, preview first 372 → 244 ms; eager frontend code 578 → 370 kB gzip, Studio first paint 236 → 196 ms,
+  blocking time 147 → 75 ms. Map, drag, grids, database, cancellation and memory measured and left (fast).
+- Largest measured cost left alone: engine workers crashing at exit on Windows (≈ 40 % of a standard job's wall time
+  in retries; results unaffected): an owner decision.
+- Cleanup: dead code and 50 unused interface texts removed, duplicates replaced by the `bns` functions; no unused
+  dependency. Review: 1 major (launcher beside a wildcard listener) and 8 minors, resolved.
+- Checks at `d979b0b`: pytest 1,528 passed (1 skipped), Streamlit 66, vitest 193, Playwright 64 + 9 on temporary
+  roots; regression 27 runs, 660 arrays, 0 differing.
+- Next: Phase 7, the UI/UX redesign (needs the Phase 1.1 brief text and explicit visual approval).

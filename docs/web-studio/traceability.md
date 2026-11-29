@@ -10,7 +10,7 @@ updated at every phase gate; "planned (Pn)" means not started. Evidence is named
 Roadmap revised 2026-11-28: P5 advanced features, P6 optimisation, **P7 UI/UX redesign** (visual approval), P8
 release; the Phase 1 visual design is a prototype only (`deferred-ui-redesign.md`).
 
-Last update: end of Phase 5, 2026-11-29 (gate: `phase5-advanced.md`; Phase 4: `phase4-parity.md`; Phase 3: `phase3-studio.md`; Phase 2: `phase2-backend.md`). "Prototype (P1)" = shown with real data in the Phase 1 prototype; editing there is local and unsaved.
+Last update: end of Phase 6, 2026-11-29 (gate: `phase6-performance.md`; Phase 5: `phase5-advanced.md`; Phase 4: `phase4-parity.md`; Phase 3: `phase3-studio.md`; Phase 2: `phase2-backend.md`). "Prototype (P1)" = shown with real data in the Phase 1 prototype; editing there is local and unsaved.
 
 ## P — project description
 
@@ -95,6 +95,6 @@ Last update: end of Phase 5, 2026-11-29 (gate: `phase5-advanced.md`; Phase 4: `p
 | 13 | Mixed-generation semantics (`carriers_mode` all/explicit) | P2–P3 | done (P2–P3): all/explicit/explicit-empty kept in the database, the Studio and the core (`move` defect fixed) |
 | 15 | Durable jobs: queued … interrupted, heartbeats, recovery, no concurrent heavy traces | P2 | done (P2) |
 | 16 | `/api/v1`, SSE `/api/v1/events` with Last-Event-ID, binary grids with metadata | P2 | done (P2); contract test against the generated client |
-| 18 | Evidence-driven performance | all | Phase 0 baseline (`phase0-perf.json`) |
+| 18 | Evidence-driven performance | all | done (P6): all fourteen §18 measurements recorded on this PC (`phase6-performance.md`, `phase6-backend-perf.json`, `phase6-frontend-perf.json`); measured bottlenecks optimised with before/after (start-up 7.1 → 2.6 s, storage 695 → 143 ms, eager JS 578 → 370 kB gzip, Studio blocking 147 → 75 ms); Phase 0 baseline `phase0-perf.json` |
 | 20 | Host/Origin validation, CSRF, no CORS, path traversal, ZIP slip, atomic publication, backups | P0, P2 | Host, Origin, Sec-Fetch-Site, CSRF, headers, exact-name static serving (no request path reaches the filesystem), body limit, atomic artifact publication, SQLite backup API (P0–P2); ZIP slip with imports (P5) |
 | 21 | Non-destructive, idempotent legacy migration with a report | P2 | done (P2); importer versioning open for P3 |
