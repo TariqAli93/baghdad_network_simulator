@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
 import type { Job } from '@/api/generated/model'
-import { jobRequest, progressView, refusalText, retryAllowance, scheduleIso, stillCurrent } from '@/features/studio/actions'
-import { signature, type ExperimentConfig } from '@/features/studio/store'
+import { importedStations, jobRequest, progressView, refusalText, retryAllowance, scheduleIso, stillCurrent } from '@/features/studio/actions'
+import { signature, type ExperimentConfig, type StationRecord } from '@/features/studio/store'
 
 const job = (over: Partial<Job>): Job =>
   ({
@@ -80,5 +80,24 @@ describe('design actions', () => {
     expect(stillCurrent(signature(a), touched)).toBe(true)
     expect(stillCurrent(signature(a), edited)).toBe(false)
     expect(stillCurrent(signature(a), null)).toBe(false)
+  })
+})
+
+describe('station import (A4)', () => {
+  const station = (id: string) => ({ station_id: id, x: 1, y: 2, antenna_height_m: 30, mount: 'rooftop', carriers: null }) as unknown as StationRecord
+  const config = (ids: string[]) => ({ experiment_id: 'e', name: 'A', stations: ids.map(station), carriers: [], radio: {}, modified_utc: 't' }) as unknown as ExperimentConfig
+
+  it('appends the placed stations to the design the preview was computed for', () => {
+    const sent = config(['S1'])
+    const out = importedStations(sent, signature(sent), [station('S2'), station('S3')])
+    expect(out).toEqual({ ok: true, stations: [station('S1'), station('S2'), station('S3')], added: ['S2', 'S3'] })
+  })
+
+  it('ignores an answer for an older design, an empty answer and a station id already taken', () => {
+    const sent = config(['S1'])
+    expect(importedStations(config(['S1', 'S9']), signature(sent), [station('S2')])).toEqual({ ok: false, reason: 'outdated' })
+    expect(importedStations(null, signature(sent), [station('S2')])).toEqual({ ok: false, reason: 'outdated' })
+    expect(importedStations(sent, signature(sent), [])).toEqual({ ok: false, reason: 'empty' })
+    expect(importedStations(sent, signature(sent), [station('S1')])).toEqual({ ok: false, reason: 'ids_taken' })
   })
 })

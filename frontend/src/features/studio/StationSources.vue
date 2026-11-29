@@ -5,7 +5,7 @@
  * the reason when its job keys are not reproduced), or clear the stations. Each is one undoable edit, except opening a
  * run, which creates a new saved experiment.
  */
-import { FolderOpen, LandPlot, Trash2 } from '@lucide/vue'
+import { FileUp, FolderOpen, LandPlot, Trash2 } from '@lucide/vue'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -14,6 +14,7 @@ import type { ReopenAnswer } from '@/api/generated/model'
 import { refusalText, useDesignActions } from '@/features/studio/actions'
 import { useStudioData } from '@/features/studio/data'
 import { useDesign } from '@/features/studio/design'
+import StationImportDialog from '@/features/studio/StationImportDialog.vue'
 import { useStudioStore } from '@/features/studio/store'
 
 const { t } = useI18n()
@@ -57,6 +58,10 @@ const radioNote = computed(() => {
   return parts.join(' ') || null
 })
 
+// stations from a file (A4): previewed and placed by the core, added as one undoable edit
+const importing = ref(false)
+const imported = ref<string[] | null>(null)
+
 async function openRun(): Promise<void> {
   if (!pick.value) return
   if (await actions.openRun(pick.value, t('studio.reopen.name', { run: pick.value.slice(-16) }))) pick.value = null
@@ -92,6 +97,12 @@ async function openRun(): Promise<void> {
       {{ t('studio.reopen.open') }}
     </v-btn>
     <p class="tw:text-2xs tw:text-ink-3">{{ t('studio.reopen.note') }}</p>
+
+    <v-btn variant="outlined" :prepend-icon="FileUp" :disabled="!studio.config || !studio.experimentId" data-testid="station-import-open" @click="importing = true">
+      {{ t('studio.import.open') }}
+    </v-btn>
+    <p v-if="imported" class="tw:text-2xs tw:text-ok" role="status" data-testid="station-import-done">{{ t('studio.import.done', { n: imported.length, stations: imported.join(', ') }) }}</p>
+    <StationImportDialog v-model:open="importing" @imported="(ids) => (imported = ids)" />
 
     <v-btn variant="text" color="error" :prepend-icon="Trash2" :disabled="!studio.stations.length" data-testid="stations-clear" @click="studio.edit((x) => (x.stations = [])); studio.select(null)">
       {{ t('studio.stations.clear') }}

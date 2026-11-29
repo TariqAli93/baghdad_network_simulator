@@ -540,5 +540,16 @@
     "approved": "approved as a sensitivity case",
     "notApproved": "not approved",
     "sensitivityNote": "The research baseline with exactly this one recorded value changed ({recorded}; source: {source}); no station yet. bns classifies it: {label}. A sensitivity case is never the baseline."
+  },
+  "import": {
+    "open": "Import stations from a file…",
+    "title": "Import stations",
+    "note": "Every point is placed by the simulator's own rules after the stations of this design; nothing changes until you add them, as one edit you can undo.",
+    "done": "{n} station(s) imported: {stations} (one undoable edit)",
+    "refused": {
+      "outdated": "The design changed since the preview: nothing was added. Close and import again.",
+      "empty": "No row was accepted: nothing to add.",
+      "ids_taken": "A station id is already taken: nothing was added. Import again."
+    }
   }
 }

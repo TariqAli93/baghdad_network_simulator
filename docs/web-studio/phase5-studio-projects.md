@@ -54,3 +54,22 @@ panels follows the lead's integration notes (a later section).
 - Playwright on an own server (port 8657, temporary `BNS_STUDIO_DATA` and `BNS_EXPERIMENTS_DIR` under a `p5-e2e`
   scratch folder, `BNS_STUDIO_AUTO_IMPORT=0`): `phase5-studio-templates.spec.ts` (2) and the Phase 4 Studio and Projects
   specs (9) passed. `phase4-studio-parity` now opens New ▸ From template for the candidate-6G duplicate.
+
+## Integration, first part: station import in the Studio (A4)
+
+- The Data engineer's `features/data/StationImportPanel.vue` is mounted in `StationImportDialog.vue`. It opens from
+  "Import stations from a file…" in the Network tab (Stations section).
+- The dialog snapshots the working design when it opens and passes it as `config`. The panel's preview places every
+  row with the core (`ws.place`) after that design's stations, and lists refused rows with the core's codes.
+- "Add" goes through `importedStations` (`actions.ts`), which appends the accepted stations as ONE undoable edit. It
+  refuses, and says so, when:
+  - the design changed since the preview (the m7 rule: the core's ids and placements belong to the snapshot);
+  - nothing was accepted;
+  - a station id is already taken.
+- The result is stated after the import: the number of stations and their ids, as one undoable edit.
+- Tests:
+  - unit, `studio-actions.spec.ts`: append, and each of the three refusals;
+  - Playwright, `phase5-studio-station-import.spec.ts`: two rule roofs of the demonstration dataset and one point
+    outside the area; the preview shows "2 placed, 1 refused" with reason `outside`; Add makes no change until
+    clicked; one Ctrl+Z removes both stations. Run on an own server (port 8659, temporary folders, auto import off),
+    with the other Studio specs: 8 passed.

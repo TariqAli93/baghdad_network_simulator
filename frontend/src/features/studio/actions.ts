@@ -40,6 +40,21 @@ export function stillCurrent(sent: string, now: ExperimentConfig | null): boolea
   return !!now && signature(now) === sent
 }
 
+export type ImportResult = { ok: true; stations: StationRecord[]; added: string[] } | { ok: false; reason: 'outdated' | 'empty' | 'ids_taken' }
+
+/**
+ * The stations an import adds (A4: placed by the core, ws.place, after the stations of the design the preview was
+ * computed for): appended to that design, or refused when the design changed since (the core's ids and placement
+ * belong to the older design), when nothing was accepted, or when an id is already taken. Nothing is computed here.
+ */
+export function importedStations(now: ExperimentConfig | null, sent: string, stations: StationRecord[]): ImportResult {
+  if (!stillCurrent(sent, now) || !now) return { ok: false, reason: 'outdated' }
+  if (!stations.length) return { ok: false, reason: 'empty' }
+  const taken = new Set(now.stations.map((s) => s.station_id))
+  if (stations.some((s) => taken.has(s.station_id))) return { ok: false, reason: 'ids_taken' }
+  return { ok: true, stations: [...now.stations, ...stations], added: stations.map((s) => s.station_id) }
+}
+
 /** the job a Simulate or a Run again queues: the selected carriers (or the shown one) and the run's coverage target */
 export function jobRequest(experimentId: string, carriers: string[], coverageTarget: number | null | undefined, notBefore?: string | null): JobRequest {
   const body: JobRequest = { kind: 'workspace_run', experiment_id: experimentId, carriers: [...carriers] }
