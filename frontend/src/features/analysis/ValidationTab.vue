@@ -348,6 +348,6 @@ const errorText = computed(() => {
   border-inline-start: 1px solid rgb(var(--v-theme-border));
 }
 .row--on {
-  background: rgb(var(--v-theme-primary) / 0.05);
+  background: rgba(var(--v-theme-primary), 0.05);
 }
 </style>

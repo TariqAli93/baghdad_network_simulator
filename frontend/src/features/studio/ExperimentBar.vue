@@ -10,6 +10,7 @@ import { useI18n } from 'vue-i18n'
 
 import { useListTemplates } from '@/api/generated/experiments/experiments'
 import type { ExperimentTemplate } from '@/api/generated/model'
+import ExplainedAction from '@/components/ExplainedAction.vue'
 import ToolbarSelect from '@/components/ToolbarSelect.vue'
 import { useDesignActions } from '@/features/studio/actions'
 import { changedElsewhere, deletedElsewhere, useStudioData } from '@/features/studio/data'
@@ -17,7 +18,9 @@ import { useDesign } from '@/features/studio/design'
 import { useLifecycle } from '@/features/studio/lifecycle'
 import NameDialog from '@/features/studio/NameDialog.vue'
 import { useStudioStore } from '@/features/studio/store'
+import { reportReason } from '@/features/studio/reasons'
 import { templateName, templateTitle } from '@/features/studio/templates'
+import { useStudioReasons } from '@/features/studio/useReasons'
 import { useUiStore } from '@/stores/ui'
 
 const props = defineProps<{ experiments: { experiment_id: string; name: string; profile: string; enabled_stations: number; runs: number }[] }>()
@@ -28,6 +31,7 @@ const design = useDesign()
 const actions = useDesignActions()
 const d = useStudioData()
 const ui = useUiStore()
+const reasons = useStudioReasons()
 /** the printable report of this experiment's newest run (GET /runs/{id}/report, in the interface language) */
 const newestRun = computed(() => d.experimentRuns.value[0]?.run_id ?? null)
 const reportHref = computed(() => (newestRun.value ? `/api/v1/runs/${encodeURIComponent(newestRun.value)}/report?lang=${ui.lang === 'en' ? 'en' : 'ar'}` : null))
@@ -98,8 +102,12 @@ const options = computed(() => props.experiments.map((e) => ({ value: e.experime
 </script>
 
 <template>
-  <div class="tw:flex tw:min-w-0 tw:items-center tw:gap-1.5">
-    <ToolbarSelect v-model="studio.experimentId" :options="options" :label="t('studio.experiment')" :placeholder="t('studio.noExperiment')" max-width="15rem" compact />
+  <!-- never narrower than its controls (min-width: auto): only the experiment name truncates; a narrower box let the
+       map tools paint over the menu and undo/redo (Phase 7 audit) -->
+  <div class="tw:flex tw:items-center tw:gap-1.5">
+    <div class="exp-select tw:flex">
+      <ToolbarSelect v-model="studio.experimentId" :options="options" :label="t('studio.experiment')" :placeholder="t('studio.noExperiment')" max-width="15rem" compact />
+    </div>
     <v-tooltip :text="studio.dirty ? t('studio.editedNote') : t('studio.lifecycle.savedState')" max-width="360">
       <template #activator="{ props: tip }">
         <v-chip v-bind="tip" :color="studio.dirty ? 'warning' : undefined" size="small" class="tw:shrink-0" data-testid="dirty-state" :data-dirty="studio.dirty">
@@ -117,19 +125,21 @@ const options = computed(() => props.experiments.map((e) => ({ value: e.experime
         <v-chip v-bind="tip" color="error" size="small" class="tw:shrink-0">!</v-chip>
       </template>
     </v-tooltip>
-    <v-btn
-      size="small"
-      :variant="studio.dirty ? 'flat' : 'text'"
-      :color="studio.dirty ? 'primary' : undefined"
-      :prepend-icon="Save"
-      :disabled="!studio.config || blocked || life.busy.value"
-      :title="blocked ? t('studio.lifecycle.blocked') : `${t('studio.lifecycle.save')} (Ctrl+S)`"
-      :loading="life.busy.value"
-      data-testid="save"
-      @click="life.save()"
-    >
-      {{ t('studio.lifecycle.save') }}
-    </v-btn>
+    <ExplainedAction :reason="reasons.save.value">
+      <v-btn
+        size="small"
+        :variant="studio.dirty ? 'flat' : 'text'"
+        :color="studio.dirty ? 'primary' : undefined"
+        :prepend-icon="Save"
+        :disabled="!studio.config || blocked || life.busy.value"
+        :title="`${t('studio.lifecycle.save')} (Ctrl+S)`"
+        :loading="life.busy.value"
+        data-testid="save"
+        @click="life.save()"
+      >
+        {{ t('studio.lifecycle.save') }}
+      </v-btn>
+    </ExplainedAction>
     <v-menu location="bottom start">
       <template #activator="{ props: menu }">
         <v-btn v-bind="menu" icon size="small" variant="text" :aria-label="t('studio.lifecycle.menu')" :title="t('studio.lifecycle.menu')" data-testid="experiment-menu"><ChevronDown :size="16" /></v-btn>
@@ -153,30 +163,32 @@ const options = computed(() => props.experiments.map((e) => ({ value: e.experime
               @click="fromTemplate(tpl)"
             />
             <v-divider class="tw:my-1" />
-            <v-list-item min-height="30" :title="t('studio.lifecycle.duplicate6g')" :disabled="!studio.saved" data-testid="menu-duplicate-6g" @click="ask = 'duplicate6g'" />
+            <v-list-item min-height="30" :title="t('studio.lifecycle.duplicate6g')" :subtitle="reasons.savedOnly.value ?? undefined" :disabled="!studio.saved" data-testid="menu-duplicate-6g" @click="ask = 'duplicate6g'" />
           </v-list>
         </v-menu>
-        <v-list-item min-height="30" :title="t('studio.lifecycle.saveAs')" :disabled="!studio.config || blocked" data-testid="menu-save-as" @click="ask = 'saveAs'" />
-        <v-list-item min-height="30" :title="t('studio.lifecycle.rename')" :disabled="!studio.saved" data-testid="menu-rename" @click="ask = 'rename'" />
-        <v-list-item min-height="30" :title="t('studio.lifecycle.duplicate')" :disabled="!studio.saved" data-testid="menu-duplicate" @click="ask = 'duplicate'" />
+        <v-list-item min-height="30" :title="t('studio.lifecycle.saveAs')" :subtitle="reasons.save.value ?? undefined" :disabled="!studio.config || blocked" data-testid="menu-save-as" @click="ask = 'saveAs'" />
+        <v-list-item min-height="30" :title="t('studio.lifecycle.rename')" :subtitle="reasons.savedOnly.value ?? undefined" :disabled="!studio.saved" data-testid="menu-rename" @click="ask = 'rename'" />
+        <v-list-item min-height="30" :title="t('studio.lifecycle.duplicate')" :subtitle="reasons.savedOnly.value ?? undefined" :disabled="!studio.saved" data-testid="menu-duplicate" @click="ask = 'duplicate'" />
         <v-divider class="tw:my-1" />
-        <v-list-item min-height="30" :title="t('studio.lifecycle.delete')" :disabled="!studio.saved" base-color="error" data-testid="menu-delete" @click="deleting = true" />
+        <v-list-item min-height="30" :title="t('studio.lifecycle.delete')" :subtitle="reasons.savedOnly.value ?? undefined" :disabled="!studio.saved" base-color="error" data-testid="menu-delete" @click="deleting = true" />
       </v-list>
     </v-menu>
-    <v-btn
-      icon
-      size="small"
-      variant="text"
-      :disabled="!reportHref"
-      :href="reportHref ?? undefined"
-      target="_blank"
-      rel="noopener"
-      :aria-label="t('studio.lifecycle.report')"
-      :title="newestRun ? t('studio.lifecycle.reportOf', { run: newestRun }) : t('studio.lifecycle.noRunYet')"
-      data-testid="experiment-report"
-    >
-      <FileText :size="15" />
-    </v-btn>
+    <ExplainedAction :reason="reportReason(newestRun, t)">
+      <v-btn
+        icon
+        size="small"
+        variant="text"
+        :disabled="!reportHref"
+        :href="reportHref ?? undefined"
+        target="_blank"
+        rel="noopener"
+        :aria-label="t('studio.lifecycle.report')"
+        :title="newestRun ? t('studio.lifecycle.reportOf', { run: newestRun }) : t('studio.lifecycle.noRunYet')"
+        data-testid="experiment-report"
+      >
+        <FileText :size="15" />
+      </v-btn>
+    </ExplainedAction>
     <div class="tw:flex tw:shrink-0 tw:items-center">
       <v-btn icon size="small" variant="text" :disabled="!studio.past.length" :aria-label="t('studio.undo')" :title="`${t('studio.undo')} (Ctrl+Z)`" @click="studio.undo()"><Undo2 :size="16" /></v-btn>
       <v-btn icon size="small" variant="text" :disabled="!studio.future.length" :aria-label="t('studio.redo')" :title="`${t('studio.redo')} (Ctrl+Y)`" @click="studio.redo()"><Redo2 :size="16" /></v-btn>
@@ -197,3 +209,10 @@ const options = computed(() => props.experiments.map((e) => ({ value: e.experime
     </v-dialog>
   </div>
 </template>
+
+<style scoped>
+/* the experiment name truncates to the window: wide enough to read, narrow enough to leave the map tools room */
+.exp-select {
+  inline-size: clamp(7rem, 11vw, 15rem);
+}
+</style>

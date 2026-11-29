@@ -82,6 +82,9 @@ beforeEach(() => {
   mocked.evaluateDesign.mockImplementation(async (body) => ({ carrier: (body as { carrier: string }).carrier, evaluation_id: 'e1', generations: [], layers: [] }) as never)
   mocked.getExperimentDraft.mockResolvedValue(null as never)
   mocked.putExperimentDraft.mockResolvedValue({} as never)
+  // the generated client returns a promise; a bare vi.fn() returned undefined, so the lifecycle's .catch threw an
+  // unhandled rejection after the draft-deletion test (pnpm test exited 1 with every test passing)
+  mocked.deleteExperimentDraft.mockResolvedValue(undefined as never)
 })
 afterEach(() => vi.useRealTimers())
 
@@ -163,6 +166,28 @@ describe('drafts', () => {
     await settle(DRAFT_MS + 10)
     const draftCall = mocked.putExperimentDraft.mock.calls.at(-1)![1] as { base_modified_utc: string }
     expect(draftCall.base_modified_utc).toBe('T0')
+  })
+
+  // Phase 7 audit: undoing every edit left the draft on the server, and the next opening offered to restore edits the
+  // user had taken back
+  it('a draft written for edits that were all undone is deleted; a clean copy that wrote none deletes nothing', async () => {
+    const studio = useStudioStore()
+    studio.load(saved)
+    host<Lifecycle>(() => provideLifecycle())
+    studio.edit((c) => (c.notes = 'edit'))
+    await settle(DRAFT_MS + 10)
+    expect(mocked.putExperimentDraft).toHaveBeenCalledTimes(1)
+    studio.undo()
+    await settle(DRAFT_MS + 10)
+    expect(studio.dirty).toBe(false)
+    expect(mocked.deleteExperimentDraft).toHaveBeenCalledTimes(1)
+    expect(mocked.deleteExperimentDraft.mock.calls[0]![0]).toBe('exp-1')
+    // edits undone before the autosave fired: no draft was written, none is deleted
+    studio.edit((c) => (c.notes = 'quick'))
+    studio.undo()
+    await settle(DRAFT_MS + 10)
+    expect(mocked.putExperimentDraft).toHaveBeenCalledTimes(1)
+    expect(mocked.deleteExperimentDraft).toHaveBeenCalledTimes(1)
   })
 
   it('a save aborts a draft request still in flight', async () => {

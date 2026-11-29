@@ -2,8 +2,9 @@
 /**
  * Network Planning (spec v2.1 §2, screen 4): recorded SINR-greedy site plans (scripts/plan_sites.py). The map
  * shows the plan's candidate roofs, the sites selected for the chosen band in selection order, and the run's own
- * planning grid (coverage, SINR, serving site). Running a plan from the studio arrives in phase 3, approximate
- * placement in phase 4. The site count reached is a sufficient set found by a heuristic, never a minimum.
+ * planning grid (coverage, SINR, serving site). The toolbar opens the planning tools that edit an experiment's design
+ * in the Simulation Studio (automatic planning, approximate placement: studioLink.ts). The site count reached is a
+ * sufficient set found by a heuristic, never a minimum.
  */
 import { Box, CircleDot, Play, Sparkles, Square } from '@lucide/vue'
 import type { Map as MlMap } from 'maplibre-gl'
@@ -20,11 +21,11 @@ import { useScreenActive } from '@/composables/screen'
 import { useShortcuts, type Shortcut } from '@/composables/shortcuts'
 import { scaleFor, useRasterImage } from '@/features/map/raster'
 import StudioMap, { type StationMarker } from '@/features/map/StudioMap.vue'
-import PhaseButton from '@/features/projects/PhaseButton.vue'
 import PlanDrawer from '@/features/planning/PlanDrawer.vue'
 import PlanPanel from '@/features/planning/PlanPanel.vue'
 import { usePlanGrid, usePlanningData, type PlanGridSource } from '@/features/planning/data'
 import { usePlanningStore, type PlanLayer } from '@/features/planning/store'
+import { usePlanInStudio } from '@/features/planning/studioLink'
 import MapLegend from '@/features/studio/MapLegend.vue'
 import { attributionFor, toFeatureCollection } from '@/features/study-area/data'
 import { ghz } from '@/lib/format'
@@ -34,6 +35,7 @@ const { t } = useI18n()
 const ui = useUiStore()
 const store = usePlanningStore()
 const d = usePlanningData()
+const planInStudio = usePlanInStudio()
 
 const cursor = ref<{ lon: number; lat: number } | null>(null)
 const map = shallowRef<MlMap | null>(null)
@@ -128,6 +130,8 @@ const commands = () => [
   ...(d.plan.value?.bands ?? []).map((b, i) => ({ id: `plan-band-${b.scenario_id}`, label: `${t('planning.band')}: ${ghz(b.frequency_hz)} GHz`, hint: String(i + 1), icon: CircleDot, run: () => (store.band = b.scenario_id) })),
   { id: 'plan-candidates', label: t('planning.showCandidates'), hint: 'C', icon: CircleDot, run: () => (store.showCandidates = !store.showCandidates) },
   { id: 'plan-3d', label: t('planning.view.toggle'), icon: Box, run: () => (store.view3d = !store.view3d) },
+  { id: 'plan-auto-studio', label: t('planning.run'), icon: Play, run: () => planInStudio('autoplan') },
+  { id: 'plan-distribute-studio', label: t('planning.approximate'), icon: Sparkles, run: () => planInStudio('distribute') },
 ]
 useShortcuts(shortcuts)
 provideCommands(commands)
@@ -178,8 +182,8 @@ const layerOptions = computed(() => [
           <v-btn :value="true" min-width="34" height="28" :title="t('planning.view.3d')" :aria-label="t('planning.view.3d')"><Box :size="14" /></v-btn>
         </v-btn-toggle>
         <div class="tw:flex-1" />
-        <PhaseButton :label="t('planning.approximate')" :phase="4" :icon="Sparkles" variant="text" />
-        <PhaseButton :label="t('planning.run')" :phase="3" :icon="Play" />
+        <v-btn variant="text" :prepend-icon="Sparkles" class="tw:shrink-0" :title="t('planning.approximateHint')" data-testid="plan-approximate" @click="planInStudio('distribute')">{{ t('planning.approximate') }}</v-btn>
+        <v-btn variant="outlined" :prepend-icon="Play" class="tw:shrink-0" :title="t('planning.runHint')" data-testid="plan-run" @click="planInStudio('autoplan')">{{ t('planning.run') }}</v-btn>
       </div>
     </Teleport>
 

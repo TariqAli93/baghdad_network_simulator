@@ -7,15 +7,17 @@
  */
 import { useQueryClient } from '@tanstack/vue-query'
 import { LoaderCircle, MapPinPlus } from '@lucide/vue'
-import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { ApiError } from '@/api/http'
+import ExplainedAction from '@/components/ExplainedAction.vue'
 import Qty from '@/components/Qty.vue'
 import { errorInfo } from '@/features/projects/util'
 import { areaApi, keys, type AreaIssue, type AreaProposal, type ShapeInput } from '@/features/study-area/api'
 import type { ValidationInput } from '@/features/study-area/geometry'
 import IssueList from '@/features/study-area/IssueList.vue'
+import { createAreaReason } from '@/features/study-area/reasons'
 import { useStudyAreaStore } from '@/features/study-area/store'
 import { useUiStore } from '@/stores/ui'
 
@@ -78,6 +80,24 @@ onBeforeUnmount(() => {
 })
 
 const canCreate = computed(() => !!proposal.value?.valid && !!store.newName && !saving.value && !checking.value)
+const createReason = computed(() =>
+  createAreaReason({ saving: saving.value, checking: checking.value, name: store.newName, shape: !!shape.value, proposal: proposal.value }, t),
+)
+
+// opened from another screen (Projects › New project, New project with this boundary): bring the form into view
+const section = ref<HTMLElement | null>(null)
+async function reveal(): Promise<void> {
+  await nextTick()
+  section.value?.scrollIntoView({ block: 'nearest' })
+  section.value?.querySelector<HTMLInputElement>('[data-testid="new-name"] input')?.focus()
+}
+function onRequest(): void {
+  if (!store.createPending) return
+  store.createPending = false
+  void reveal()
+}
+onMounted(onRequest)
+watch(() => store.createPending, onRequest)
 
 async function create(): Promise<void> {
   const s = shape.value
@@ -114,7 +134,7 @@ function failureText(e: unknown): string {
 </script>
 
 <template>
-  <section class="tw:grid tw:gap-2 tw:border-t tw:border-line tw:px-3 tw:py-2.5" :aria-label="t('studyArea.create.title')">
+  <section ref="section" class="tw:grid tw:gap-2 tw:border-t tw:border-line tw:px-3 tw:py-2.5" :aria-label="t('studyArea.create.title')" data-testid="create-area-panel">
     <h3 class="tw:text-xs tw:font-semibold tw:text-ink-2">{{ t('studyArea.create.title') }}</h3>
 
     <v-btn-toggle v-model="store.createFrom" mandatory density="compact" class="tw:self-start" :aria-label="t('studyArea.create.from')">
@@ -161,9 +181,11 @@ function failureText(e: unknown): string {
     </div>
 
     <div class="tw:flex tw:items-center tw:gap-2">
-      <v-btn color="primary" size="small" :disabled="!canCreate" :loading="saving" data-testid="create-area" @click="create">
-        <MapPinPlus :size="14" class="tw:me-1" />{{ t('studyArea.create.submit') }}
-      </v-btn>
+      <ExplainedAction :reason="createReason">
+        <v-btn color="primary" size="small" :disabled="!canCreate" :loading="saving" data-testid="create-area" @click="create">
+          <MapPinPlus :size="14" class="tw:me-1" />{{ t('studyArea.create.submit') }}
+        </v-btn>
+      </ExplainedAction>
       <span class="tw:text-2xs tw:text-ink-3">{{ t('studyArea.create.writes') }}</span>
     </div>
   </section>

@@ -17,6 +17,7 @@ import { listRuleRoofs } from '@/api/generated/experiments/experiments'
 import { getListJobsQueryKey, useListJobs } from '@/api/generated/jobs/jobs'
 import type { Job } from '@/api/generated/model'
 import ClassificationBadge from '@/components/ClassificationBadge.vue'
+import ExplainedAction from '@/components/ExplainedAction.vue'
 import Qty from '@/components/Qty.vue'
 import ToolbarSelect from '@/components/ToolbarSelect.vue'
 import WorkspaceLayout from '@/components/WorkspaceLayout.vue'
@@ -43,6 +44,7 @@ import ResultState from '@/features/studio/ResultState.vue'
 import RunProgress from '@/features/studio/RunProgress.vue'
 import SimulateDialog from '@/features/studio/SimulateDialog.vue'
 import { onCarrier, useStudioStore } from '@/features/studio/store'
+import { useStudioReasons } from '@/features/studio/useReasons'
 import { ghz } from '@/lib/format'
 import { useUiStore } from '@/stores/ui'
 
@@ -50,6 +52,7 @@ const { t } = useI18n()
 const ui = useUiStore()
 const studio = useStudioStore()
 const design = provideDesign()
+const reasons = useStudioReasons(design)
 const life = provideLifecycle()
 const d = useStudioData()
 const queryClient = useQueryClient()
@@ -315,79 +318,85 @@ const attribution = computed(() => (d.variant.value.includes('3d_globfp') ? '© 
 <template>
   <div class="tw:h-full">
     <Teleport v-if="active" to="#screen-toolbar" defer>
-      <div class="tw:flex tw:min-w-0 tw:flex-1 tw:items-center tw:gap-2">
-        <ExperimentBar :experiments="d.areaExperiments.value" />
-        <v-divider vertical class="tw:my-2" />
-        <v-btn-toggle v-model="studio.tool" mandatory :aria-label="t('studio.tools.label')" class="tw:shrink-0">
-          <v-btn v-for="tool in tools" :key="tool.id" :value="tool.id" :title="`${t(`studio.tools.${tool.id}`)} (${tool.key})`" :aria-label="t(`studio.tools.${tool.id}`)" min-width="32" height="28" :data-testid="`tool-${tool.id}`">
-            <component :is="tool.icon" :size="15" />
-          </v-btn>
-        </v-btn-toggle>
-        <v-divider vertical class="tw:my-2" />
-        <div class="tw:flex tw:min-w-0 tw:items-center tw:gap-1 tw:overflow-x-auto" role="radiogroup" :aria-label="t('studio.carrier')">
-          <button
-            v-for="(c, i) in studio.selectedCarriers"
-            :key="c.id"
-            type="button"
-            role="radio"
-            :aria-checked="studio.carrier === c.id"
-            class="band tw:flex tw:h-7 tw:shrink-0 tw:items-center tw:gap-1 tw:rounded-control tw:px-1.5 tw:text-xs"
-            :class="{ 'band--on': studio.carrier === c.id }"
-            :style="{ '--band': (d.presentation.data.value?.scenario_colors as Record<string, string> | undefined)?.[c.preset ?? c.id] ?? '#888' }"
-            :title="`${c.label ?? c.id} · ${i + 1}`"
-            :data-carrier="c.id"
-            @click="studio.carrier = c.id"
+      <div class="tw:flex tw:min-w-0 tw:flex-1 tw:items-center tw:gap-2" data-testid="studio-toolbar">
+        <!-- the experiment name truncates first; below that the tools scroll sideways (never painted over each other) and
+             Simulate stays in view -->
+        <div class="studio-toolbar__scroll tw:flex tw:min-w-0 tw:flex-1 tw:items-center tw:gap-2" data-testid="studio-toolbar-scroll">
+          <ExperimentBar :experiments="d.areaExperiments.value" />
+          <v-divider vertical class="tw:my-2" />
+          <v-btn-toggle v-model="studio.tool" mandatory :aria-label="t('studio.tools.label')" class="tw:shrink-0">
+            <v-btn v-for="tool in tools" :key="tool.id" :value="tool.id" :title="`${t(`studio.tools.${tool.id}`)} (${tool.key})`" :aria-label="t(`studio.tools.${tool.id}`)" min-width="32" height="28" :data-testid="`tool-${tool.id}`">
+              <component :is="tool.icon" :size="15" />
+            </v-btn>
+          </v-btn-toggle>
+          <v-divider vertical class="tw:my-2" />
+          <div class="tw:flex tw:shrink-0 tw:items-center tw:gap-1" role="radiogroup" :aria-label="t('studio.carrier')">
+            <button
+              v-for="(c, i) in studio.selectedCarriers"
+              :key="c.id"
+              type="button"
+              role="radio"
+              :aria-checked="studio.carrier === c.id"
+              class="band tw:flex tw:h-7 tw:shrink-0 tw:items-center tw:gap-1 tw:rounded-control tw:px-1.5 tw:text-xs"
+              :class="{ 'band--on': studio.carrier === c.id }"
+              :style="{ '--band': (d.presentation.data.value?.scenario_colors as Record<string, string> | undefined)?.[c.preset ?? c.id] ?? '#888' }"
+              :title="`${c.label ?? c.id} · ${i + 1}`"
+              :data-carrier="c.id"
+              @click="studio.carrier = c.id"
+            >
+              <span class="band__swatch" aria-hidden="true" />
+              <bdi dir="ltr" class="num">{{ ghz(c.frequency_hz) }}</bdi>
+            </button>
+            <span class="tw:shrink-0 tw:text-2xs tw:text-ink-3">GHz</span>
+          </div>
+          <div class="tw:flex tw:shrink-0">
+            <ToolbarSelect
+              v-model="studio.layer"
+              :options="layers.map((l) => ({ title: t(`studio.layers.${l}`), value: l }))"
+              :label="t('studio.layer')"
+              max-width="12rem"
+              compact
+            />
+          </div>
+          <v-btn
+            :variant="previewOn ? 'flat' : 'text'"
+            :color="previewOn ? 'secondary' : undefined"
+            :prepend-icon="Gauge"
+            height="28"
+            class="tw:shrink-0"
+            :aria-pressed="previewOn"
+            :title="t('preview.note')"
+            data-testid="preview-toggle"
+            @click="previewOn = !previewOn"
           >
-            <span class="band__swatch" aria-hidden="true" />
-            <bdi dir="ltr" class="num">{{ ghz(c.frequency_hz) }}</bdi>
-          </button>
-          <span class="tw:shrink-0 tw:text-2xs tw:text-ink-3">GHz</span>
+            {{ t('preview.badge') }}
+          </v-btn>
+          <v-btn icon size="small" variant="text" height="28" :title="`${t('studio.tools.fit')} (F)`" :aria-label="t('studio.tools.fit')" data-testid="tool-fit" @click="fit"><Maximize2 :size="15" /></v-btn>
+          <v-btn
+            icon
+            size="small"
+            :variant="studio.showCandidates ? 'flat' : 'text'"
+            :color="studio.showCandidates ? 'secondary' : undefined"
+            height="28"
+            :aria-pressed="studio.showCandidates"
+            :title="`${t('studio.tools.candidates', { n: ruleRoofs.data.value?.candidates.length ?? '…' })} (C)`"
+            :aria-label="t('studio.tools.candidatesLabel')"
+            data-testid="toggle-candidates"
+            :data-count="candidates.length"
+            @click="studio.showCandidates = !studio.showCandidates"
+          >
+            <CircleDot :size="15" />
+          </v-btn>
+          <v-btn-toggle v-model="studio.view3d" mandatory class="tw:shrink-0" :aria-label="t('studio.view.toggle')">
+            <v-btn :value="false" min-width="34" height="28" :title="`${t('studio.view.2d')} (P)`"><Square :size="14" /></v-btn>
+            <v-btn :value="true" min-width="34" height="28" :title="`${t('studio.view.3d')} (P)`"><Box :size="14" /></v-btn>
+          </v-btn-toggle>
         </div>
-        <ToolbarSelect
-          v-model="studio.layer"
-          :options="layers.map((l) => ({ title: t(`studio.layers.${l}`), value: l }))"
-          :label="t('studio.layer')"
-          max-width="12rem"
-          class="tw:min-w-24 tw:shrink-0"
-          compact
-        />
-        <v-btn
-          :variant="previewOn ? 'flat' : 'text'"
-          :color="previewOn ? 'secondary' : undefined"
-          :prepend-icon="Gauge"
-          height="28"
-          class="tw:shrink-0"
-          :aria-pressed="previewOn"
-          :title="t('preview.note')"
-          data-testid="preview-toggle"
-          @click="previewOn = !previewOn"
-        >
-          {{ t('preview.badge') }}
-        </v-btn>
-        <v-btn icon size="small" variant="text" height="28" :title="`${t('studio.tools.fit')} (F)`" :aria-label="t('studio.tools.fit')" data-testid="tool-fit" @click="fit"><Maximize2 :size="15" /></v-btn>
-        <v-btn
-          icon
-          size="small"
-          :variant="studio.showCandidates ? 'flat' : 'text'"
-          :color="studio.showCandidates ? 'secondary' : undefined"
-          height="28"
-          :aria-pressed="studio.showCandidates"
-          :title="`${t('studio.tools.candidates', { n: ruleRoofs.data.value?.candidates.length ?? '…' })} (C)`"
-          :aria-label="t('studio.tools.candidatesLabel')"
-          data-testid="toggle-candidates"
-          :data-count="candidates.length"
-          @click="studio.showCandidates = !studio.showCandidates"
-        >
-          <CircleDot :size="15" />
-        </v-btn>
-        <v-btn-toggle v-model="studio.view3d" mandatory class="tw:shrink-0" :aria-label="t('studio.view.toggle')">
-          <v-btn :value="false" min-width="34" height="28" :title="`${t('studio.view.2d')} (P)`"><Square :size="14" /></v-btn>
-          <v-btn :value="true" min-width="34" height="28" :title="`${t('studio.view.3d')} (P)`"><Box :size="14" /></v-btn>
-        </v-btn-toggle>
-        <div class="tw:flex-1" />
-        <v-btn color="primary" :prepend-icon="Play" :disabled="!canSimulate" class="tw:shrink-0" :title="design.errors.value.length ? t('studio.run.blocked') : `${t('studio.run.button')} (Ctrl+Enter)`" data-testid="simulate" @click="runDialog = true">
-          {{ t('studio.run.button') }}
-        </v-btn>
+        <ExplainedAction :reason="reasons.simulate.value">
+          <v-btn color="primary" :prepend-icon="Play" :disabled="!canSimulate" class="tw:shrink-0" :title="`${t('studio.run.button')} (Ctrl+Enter)`" data-testid="simulate" @click="runDialog = true">
+            {{ t('studio.run.button') }}
+          </v-btn>
+        </ExplainedAction>
       </div>
     </Teleport>
 
@@ -498,6 +507,11 @@ const attribution = computed(() => (d.variant.value.includes('3d_globfp') ? '© 
 </template>
 
 <style scoped>
+.studio-toolbar__scroll {
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+}
 .band {
   color: rgb(var(--v-theme-ink-2));
   border: 1px solid rgb(var(--v-theme-border));

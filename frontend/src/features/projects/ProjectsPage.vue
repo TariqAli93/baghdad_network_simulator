@@ -3,7 +3,9 @@
  * Projects (spec v2.1 §2, screen 1). The list comes from the studio database (GET /api/v1/projects: one project
  * per study area with data, created by the legacy import); while the database holds none, from the configured
  * study areas. Experiments and runs are still read from their own files through the API; the legacy import panel
- * shows the last import's report and runs it again. Nothing here is computed or restored.
+ * shows the last import's report and runs it again. The project register: New project and "New project with this
+ * boundary" open the Study Area's new-area form (projectActions.ts); Import and Export are the .bnsproj archive (A3).
+ * Nothing here is computed or restored.
  */
 import { CircleCheck, Download, ExternalLink, FolderInput, FolderPlus, GitCompare, MapPinned, Plus, RadioTower } from '@lucide/vue'
 import { computed, ref, watch } from 'vue'
@@ -17,6 +19,7 @@ import type { ExperimentSummary, RunListItem } from '@/api/generated/model'
 import { useListProjects } from '@/api/generated/projects/projects'
 import { useListIncompleteRuns, useListRuns } from '@/api/generated/runs/runs'
 import { useListStudyAreas } from '@/api/generated/study-areas/study-areas'
+import ExplainedAction from '@/components/ExplainedAction.vue'
 import Qty from '@/components/Qty.vue'
 import WorkspaceLayout from '@/components/WorkspaceLayout.vue'
 import { provideCommands } from '@/composables/commands'
@@ -26,13 +29,15 @@ import ExperimentTable from '@/features/projects/ExperimentTable.vue'
 import { useHistoryActions } from '@/features/projects/history'
 import IncompleteRuns from '@/features/projects/IncompleteRuns.vue'
 import MigrationPanel from '@/features/projects/MigrationPanel.vue'
-import PhaseButton from '@/features/projects/PhaseButton.vue'
 import ProcessList from '@/features/projects/ProcessList.vue'
+import ProjectArchiveDialog from '@/features/projects/ProjectArchiveDialog.vue'
+import { useProjectActions } from '@/features/projects/projectActions'
 import ProjectList from '@/features/projects/ProjectList.vue'
 import QueryState from '@/features/projects/QueryState.vue'
+import { compareReason } from '@/features/projects/reasons'
 import ResearchStatus from '@/features/projects/ResearchStatus.vue'
 import RunTable from '@/features/projects/RunTable.vue'
-import { countsByArea, defaultRow, receiverKm2, roleLabel, rowsFromAreas, rowsFromProjects } from '@/features/projects/util'
+import { countsByArea, defaultRow, receiverKm2, roleLabel, rowsFromAreas, rowsWithPending } from '@/features/projects/util'
 import NameDialog from '@/features/studio/NameDialog.vue'
 import { useStudioStore } from '@/features/studio/store'
 import { useUiStore } from '@/stores/ui'
@@ -56,14 +61,24 @@ const areaList = computed(() => areas.data.value ?? [])
 const counts = computed(() => countsByArea(areaList.value, experiments.data.value ?? [], runs.data.value ?? []))
 // the database's projects once a legacy import created them; the configured study areas before
 const fromDatabase = computed(() => (projects.data.value?.length ?? 0) > 0)
-const rows = computed(() => (fromDatabase.value ? rowsFromProjects(projects.data.value ?? []) : rowsFromAreas(areaList.value, counts.value)))
+// a study area created since the last data import is listed at once (pending), not only after its first scene build
+const rows = computed(() => (fromDatabase.value ? rowsWithPending(projects.data.value ?? [], areaList.value, counts.value) : rowsFromAreas(areaList.value, counts.value)))
 const listLoading = computed(() => projects.isLoading.value || (!fromDatabase.value && areas.isLoading.value))
 const listError = computed(() => (fromDatabase.value ? null : (areas.error.value ?? null)))
 const selectedName = ref<string | null>(null)
+// a selection the screen made itself follows the active project when its row arrives later (the database's projects
+// load before the configured areas a pending row comes from); a project the user picked stays picked
+const pickedByUser = ref(false)
+function pick(name: string): void {
+  selectedName.value = name
+  pickedByUser.value = true
+}
 watch(
   rows,
   (list) => {
-    if (!selectedName.value || !list.some((r) => r.key === selectedName.value)) selectedName.value = defaultRow(list, ui.activeProject)?.key ?? null
+    const gone = !selectedName.value || !list.some((r) => r.key === selectedName.value)
+    if (gone) pickedByUser.value = false
+    if (gone || !pickedByUser.value) selectedName.value = defaultRow(list, ui.activeProject)?.key ?? null
   },
   { immediate: true },
 )
@@ -121,13 +136,28 @@ function openStudyArea(): void {
   void router.push('/study-area')
 }
 
+// ------------------------------------------------------------------ the project register
+const register = useProjectActions()
+const archive = ref<'export' | 'import' | null>(null)
+function sameBoundary(): void {
+  if (area.value) register.sameBoundary(area.value, areaList.value.map((a) => a.name))
+}
+
 // keyboard and palette (registered while this screen is shown); teleports render only then
 const shown = useScreenActive()
 const shortcuts: Shortcut[] = [{ keys: '[', run: () => ui.togglePanel('projects', 'left') }]
 const commands = () => [
+  { id: 'projects-new', label: t('projects.new'), icon: Plus, run: register.newProject },
+  { id: 'projects-import', label: t('projects.importTitle'), icon: FolderInput, run: () => (archive.value = 'import') },
   { id: 'projects-set-active', label: t('projects.setActive'), icon: CircleCheck, run: setActive },
   { id: 'projects-open-studio', label: t('projects.openStudio'), icon: RadioTower, run: () => openStudio() },
   { id: 'projects-open-area', label: t('projects.openStudyArea'), icon: MapPinned, run: openStudyArea },
+  ...(area.value
+    ? [
+        { id: 'projects-same-boundary', label: t('projects.duplicate'), icon: FolderPlus, run: sameBoundary },
+        { id: 'projects-export', label: t('projects.exportTitle'), icon: Download, run: () => (archive.value = 'export') },
+      ]
+    : []),
 ]
 useShortcuts(shortcuts)
 provideCommands(commands)
@@ -137,8 +167,8 @@ provideCommands(commands)
   <div class="tw:h-full">
     <Teleport v-if="shown" to="#screen-toolbar" defer>
       <div class="tw:flex tw:min-w-0 tw:flex-1 tw:items-center tw:gap-2">
-        <PhaseButton :label="t('projects.new')" :phase="2" :icon="Plus" />
-        <PhaseButton :label="t('projects.import')" :phase="5" :icon="FolderInput" variant="text" />
+        <v-btn variant="outlined" :prepend-icon="Plus" class="tw:shrink-0" :title="t('projects.newHint')" data-testid="project-new" @click="register.newProject()">{{ t('projects.new') }}</v-btn>
+        <v-btn variant="text" :prepend-icon="FolderInput" class="tw:shrink-0" :title="t('projects.importHint')" data-testid="project-import" @click="archive = 'import'">{{ t('projects.import') }}</v-btn>
       </div>
     </Teleport>
 
@@ -158,11 +188,11 @@ provideCommands(commands)
           </div>
           <div class="tw:min-h-0 tw:flex-1 tw:overflow-auto">
             <QueryState :loading="listLoading" :error="listError" :empty="!rows.length" :empty-text="t('projects.noProjects')" compact @retry="areas.refetch()">
-              <ProjectList :rows="rows" :selected="selectedName" :active="ui.activeProject" @select="(n) => (selectedName = n)" />
+              <ProjectList :rows="rows" :selected="selectedName" :active="ui.activeProject" @select="pick" />
             </QueryState>
           </div>
           <p class="tw:shrink-0 tw:border-t tw:border-line tw:px-3 tw:py-2 tw:text-2xs tw:text-ink-3">
-            {{ fromDatabase ? t('projects.databaseNote') : t('projects.prototypeNote') }}
+            {{ fromDatabase ? t('projects.databaseNote') : t('projects.configNote') }}
           </p>
         </div>
       </template>
@@ -215,8 +245,8 @@ provideCommands(commands)
                 <v-btn v-if="!isActive" variant="outlined" :prepend-icon="CircleCheck" @click="setActive">{{ t('projects.setActive') }}</v-btn>
                 <v-btn variant="text" :prepend-icon="MapPinned" @click="openStudyArea">{{ t('projects.openStudyArea') }}</v-btn>
                 <v-btn color="primary" :prepend-icon="ExternalLink" @click="openStudio()">{{ t('projects.openStudio') }}</v-btn>
-                <PhaseButton :label="t('projects.duplicate')" :phase="2" :icon="FolderPlus" variant="text" />
-                <PhaseButton :label="t('projects.export')" :phase="5" :icon="Download" variant="text" />
+                <v-btn variant="text" :prepend-icon="FolderPlus" :title="t('projects.duplicateHint')" data-testid="project-same-boundary" @click="sameBoundary">{{ t('projects.duplicate') }}</v-btn>
+                <v-btn variant="text" :prepend-icon="Download" :title="t('projects.exportHint')" data-testid="project-export" @click="archive = 'export'">{{ t('projects.export') }}</v-btn>
               </div>
             </div>
           </header>
@@ -248,9 +278,11 @@ provideCommands(commands)
               <span v-if="invalidRuns" class="tw:text-2xs tw:text-warn">{{ t('projects.runs.invalidCount', { n: invalidRuns }) }}</span>
               <div class="tw:flex-1" />
               <span v-if="selectedRuns.length" class="num tw:text-2xs tw:text-ink-3">{{ t('projects.runs.selected', { n: selectedRuns.length }) }}</span>
-              <v-btn size="x-small" variant="outlined" :prepend-icon="GitCompare" :disabled="selectedRuns.length < 2" :title="t('projects.runs.compareHint')" data-testid="runs-compare" @click="history.compare(selectedRuns)">
-                {{ t('projects.runs.compare', { n: selectedRuns.length }) }}
-              </v-btn>
+              <ExplainedAction :reason="compareReason(selectedRuns.length, t)">
+                <v-btn size="x-small" variant="outlined" :prepend-icon="GitCompare" :disabled="selectedRuns.length < 2" :title="t('projects.runs.compareHint')" data-testid="runs-compare" @click="history.compare(selectedRuns)">
+                  {{ t('projects.runs.compare', { n: selectedRuns.length }) }}
+                </v-btn>
+              </ExplainedAction>
             </div>
             <QueryState :loading="runs.isLoading.value" :error="runs.error.value" :empty="!areaRuns.length" :empty-text="t('projects.runs.empty')" compact @retry="runs.refetch()">
               <RunTable v-model:selected="selectedRuns" :runs="areaRuns" :colors="colors" :experiments="experiments.data.value ?? []" :lang="ui.lang" :busy="history.busy.value" @view="viewRun" @reopen="reopenRun" />
@@ -315,6 +347,7 @@ provideCommands(commands)
         </v-card-actions>
       </v-card>
     </v-dialog>
+    <ProjectArchiveDialog :mode="archive" :area="area?.name ?? null" @close="archive = null" />
     <v-snackbar :model-value="!!history.message.value" :color="history.message.value?.error ? 'error' : undefined" data-testid="history-snack" @update:model-value="history.message.value = null">{{ history.message.value?.text }}</v-snackbar>
   </div>
 </template>
@@ -336,11 +369,11 @@ dd {
 }
 .tag--ok {
   color: rgb(var(--v-theme-success));
-  border-color: rgb(var(--v-theme-success) / 0.4);
+  border-color: rgba(var(--v-theme-success), 0.4);
 }
 .tag--accent {
   color: rgb(var(--v-theme-primary));
-  border-color: rgb(var(--v-theme-primary) / 0.45);
+  border-color: rgba(var(--v-theme-primary), 0.45);
 }
 .desc {
   max-inline-size: 90ch;

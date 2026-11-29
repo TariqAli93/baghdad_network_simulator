@@ -3,6 +3,9 @@
  * The engineering workspace: start panel, central viewport, end panel (inspector) and bottom drawer, each
  * resizable (pointer drag or arrow keys on the splitter) and collapsible; sizes persist per screen.
  * "start"/"end" follow the reading direction: in Arabic the network panel is on the right.
+ * Every pane sits on its own grid line (start 1, splitter 2, viewport 3, splitter 4, end 5; viewport, splitter and
+ * drawer on rows 1–3): a folded panel is display: none, and auto-placement would otherwise slide the remaining panes
+ * into the wrong columns (Phase 7 audit).
  */
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -74,13 +77,13 @@ const rows = computed(() =>
 
 <template>
   <div class="ws tw:grid tw:h-full tw:min-h-0" :class="{ 'ws--dragging': dragging }" :style="{ gridTemplateColumns: columns }">
-    <aside v-if="start" v-show="!left.collapsed" class="ws__panel tw:min-h-0 tw:min-w-0 tw:overflow-hidden tw:border-e tw:border-line tw:bg-surface">
+    <aside v-if="start" v-show="!left.collapsed" class="ws__panel ws__c1 tw:min-h-0 tw:min-w-0 tw:overflow-hidden tw:border-e tw:border-line tw:bg-surface" data-pane="start">
       <slot name="start" />
     </aside>
     <div
       v-if="start"
       v-show="!left.collapsed"
-      class="ws__split ws__split--col"
+      class="ws__split ws__split--col ws__c2"
       role="separator"
       aria-orientation="vertical"
       :aria-label="t('common.resize')"
@@ -90,12 +93,12 @@ const rows = computed(() =>
       @keydown="keyResize('left', $event)"
       @dblclick="ui.togglePanel(screen, 'left')"
     />
-    <div class="ws__centre tw:grid tw:min-h-0 tw:min-w-0" :style="{ gridTemplateRows: rows }">
-      <div class="tw:relative tw:min-h-0 tw:min-w-0"><slot /></div>
+    <div class="ws__centre ws__c3 tw:grid tw:min-h-0 tw:min-w-0" :style="{ gridTemplateRows: rows }" data-pane="centre">
+      <div class="ws__r1 tw:relative tw:min-h-0 tw:min-w-0"><slot /></div>
       <div
         v-if="bottom"
         v-show="!drawer.collapsed"
-        class="ws__split ws__split--row"
+        class="ws__split ws__split--row ws__r2"
         role="separator"
         aria-orientation="horizontal"
         :aria-label="t('common.resize')"
@@ -105,14 +108,14 @@ const rows = computed(() =>
         @keydown="keyResize('bottom', $event)"
         @dblclick="ui.togglePanel(screen, 'bottom')"
       />
-      <section v-if="bottom" v-show="!drawer.collapsed" class="tw:min-h-0 tw:overflow-hidden tw:border-t tw:border-line tw:bg-surface">
+      <section v-if="bottom" v-show="!drawer.collapsed" class="ws__r3 tw:min-h-0 tw:overflow-hidden tw:border-t tw:border-line tw:bg-surface" data-pane="bottom">
         <slot name="bottom" />
       </section>
     </div>
     <div
       v-if="end"
       v-show="!right.collapsed"
-      class="ws__split ws__split--col"
+      class="ws__split ws__split--col ws__c4"
       role="separator"
       aria-orientation="vertical"
       :aria-label="t('common.resize')"
@@ -122,13 +125,50 @@ const rows = computed(() =>
       @keydown="keyResize('right', $event)"
       @dblclick="ui.togglePanel(screen, 'right')"
     />
-    <aside v-if="end" v-show="!right.collapsed" class="ws__panel tw:min-h-0 tw:min-w-0 tw:overflow-hidden tw:border-s tw:border-line tw:bg-surface">
+    <aside v-if="end" v-show="!right.collapsed" class="ws__panel ws__c5 tw:min-h-0 tw:min-w-0 tw:overflow-hidden tw:border-s tw:border-line tw:bg-surface" data-pane="end">
       <slot name="end" />
     </aside>
   </div>
 </template>
 
 <style scoped>
+/* explicit grid lines: panes keep their columns and rows when a neighbour is folded (display: none) */
+.ws__c1,
+.ws__c2,
+.ws__c3,
+.ws__c4,
+.ws__c5 {
+  grid-row: 1;
+}
+.ws__c1 {
+  grid-column: 1;
+}
+.ws__c2 {
+  grid-column: 2;
+}
+.ws__c3 {
+  grid-column: 3;
+}
+.ws__c4 {
+  grid-column: 4;
+}
+.ws__c5 {
+  grid-column: 5;
+}
+.ws__r1,
+.ws__r2,
+.ws__r3 {
+  grid-column: 1;
+}
+.ws__r1 {
+  grid-row: 1;
+}
+.ws__r2 {
+  grid-row: 2;
+}
+.ws__r3 {
+  grid-row: 3;
+}
 .ws__split {
   position: relative;
   background: transparent;
@@ -146,7 +186,7 @@ const rows = computed(() =>
 .ws__split:hover,
 .ws__split:focus-visible,
 .ws--dragging .ws__split:active {
-  background: rgb(var(--v-theme-primary) / 0.35);
+  background: rgba(var(--v-theme-primary), 0.35);
 }
 .ws--dragging {
   user-select: none;

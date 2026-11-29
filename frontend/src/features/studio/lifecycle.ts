@@ -83,12 +83,15 @@ function createLifecycle() {
   let draftFor: string | null = null
   /** the draft request in flight: aborted by a save (its answer would recreate a stale draft) */
   let draftRequest: AbortController | null = null
+  /** the experiment this session wrote a draft for, and that write: deleted when the copy is clean again */
+  let draftWritten: { id: string; write: Promise<unknown> } | null = null
 
   function stopDraftWrites(): void {
     if (draftTimer) clearTimeout(draftTimer)
     draftTimer = null
     draftRequest?.abort()
     draftRequest = null
+    draftWritten = null // a save or a deletion drops the server's draft itself
   }
 
   function refreshLists(): void {
@@ -297,7 +300,15 @@ function createLifecycle() {
     () => [signature(studio.config), studio.dirty] as const,
     ([, dirty]) => {
       if (draftTimer) clearTimeout(draftTimer)
-      if (!dirty || draft.value) return
+      if (draft.value) return
+      if (!dirty) {
+        // every edit undone or reverted: the draft written for them would offer back edits the user took back (Phase 7
+        // audit). It is deleted once its own write has finished, so the deletion never overtakes it.
+        const written = draftWritten
+        draftWritten = null
+        if (written && written.id === studio.config?.experiment_id) void written.write.finally(() => deleteExperimentDraft(written.id).catch(() => undefined))
+        return
+      }
       draftTimer = setTimeout(() => {
         draftTimer = null
         const config = studio.config
@@ -308,9 +319,10 @@ function createLifecycle() {
         draftRequest?.abort()
         const request = new AbortController()
         draftRequest = request
-        void putExperimentDraft(config.experiment_id, { config: clone(config) as never, base_modified_utc: base.modified_utc, base_sha256: base.sha256 }, request.signal)
+        const write = putExperimentDraft(config.experiment_id, { config: clone(config) as never, base_modified_utc: base.modified_utc, base_sha256: base.sha256 }, request.signal)
           .catch(() => undefined)
           .finally(() => draftRequest === request && (draftRequest = null))
+        draftWritten = { id: config.experiment_id, write }
       }, DRAFT_MS)
     },
   )

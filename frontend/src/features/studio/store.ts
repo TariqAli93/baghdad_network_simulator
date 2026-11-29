@@ -105,6 +105,9 @@ export interface WriteBase {
 }
 
 const LIMIT = 200
+/** tools another screen can open in the Studio: automatic planning (results drawer), station distribution (network) */
+export type StudioRequest = 'autoplan' | 'distribute'
+
 export type StationField = 'tx_power_dbm' | 'sectors' | 'azimuth_deg' | 'downtilt_deg'
 
 /**
@@ -219,6 +222,9 @@ export const useStudioStore = defineStore('studio', () => {
   const profile = ref<{ stationId: string; point: { lon: number; lat: number } | null } | null>(null)
   /** points of the distribution suggestion (U5) drawn on the map as a preview, never as stations */
   const planPreview = ref<{ lon: number; lat: number; kind: 'station' | 'unplaced' | 'candidate'; id: string | null }[]>([])
+  /** a tool another screen asked the Studio to open (Network Planning's toolbar): automatic planning in the results
+   * drawer, or the station distribution in the network panel; the component that opens it clears the request */
+  const request = ref<StudioRequest | null>(null)
   /** WGS84 positions of scene points, from the server (detail, validation, placement) */
   const positions = ref<Record<string, [number, number]>>({})
 
@@ -380,6 +386,7 @@ export const useStudioStore = defineStore('studio', () => {
     runId,
     profile,
     planPreview,
+    request,
     positions,
     dirty,
     stations,

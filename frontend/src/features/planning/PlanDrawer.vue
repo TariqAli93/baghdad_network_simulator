@@ -210,10 +210,10 @@ const signed = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v *
   background: rgb(var(--v-theme-surface-variant));
 }
 .tbl__row--on {
-  background: rgb(var(--v-theme-primary) / 0.08);
+  background: rgba(var(--v-theme-primary), 0.08);
 }
 .tbl__row--bad {
-  background: rgb(var(--v-theme-error) / 0.06);
+  background: rgba(var(--v-theme-error), 0.06);
 }
 .dash {
   inline-size: 16px;
@@ -231,11 +231,11 @@ const signed = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v *
 }
 .flag--bad {
   color: rgb(var(--v-theme-error));
-  background: rgb(var(--v-theme-error) / 0.08);
+  background: rgba(var(--v-theme-error), 0.08);
 }
 .flag--warn {
   color: rgb(var(--v-theme-ink));
-  background: rgb(var(--v-theme-warning) / 0.1);
-  border: 1px solid rgb(var(--v-theme-warning) / 0.3);
+  background: rgba(var(--v-theme-warning), 0.1);
+  border: 1px solid rgba(var(--v-theme-warning), 0.3);
 }
 </style>

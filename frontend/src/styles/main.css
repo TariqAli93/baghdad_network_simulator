@@ -98,7 +98,7 @@
   }
 
   ::selection {
-    background: rgb(var(--v-theme-primary) / 0.28);
+    background: rgba(var(--v-theme-primary), 0.28);
   }
 
   * {

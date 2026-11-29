@@ -168,6 +168,6 @@ const templateIssues = computed(() => ({ errors: design.errors.value.filter((e) 
 }
 .tag--trace {
   color: rgb(var(--v-theme-warning));
-  background: rgb(var(--v-theme-warning) / 0.12);
+  background: rgba(var(--v-theme-warning), 0.12);
 }
 </style>

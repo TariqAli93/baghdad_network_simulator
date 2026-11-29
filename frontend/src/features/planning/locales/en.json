@@ -1,6 +1,6 @@
 {
   "plans": "Site-plan runs",
-  "noPlans": "No site-plan run for this project. Plans are recorded by scripts/plan_sites.py (the SINR greedy over rooftop candidates).",
+  "noPlans": "No site-plan run for this project. Site plans are recorded by scripts/plan_sites.py (the SINR greedy over rooftop candidates); in the Simulation Studio, automatic planning applies the same greedy to an experiment's stations from cached traces.",
   "otherAreas": "Plans in other projects: {n}",
   "noPlanSelected": "Choose a plan run.",
   "candidates": "Candidate roofs: {n}",
@@ -27,8 +27,10 @@
   "noGrid": "No grid",
   "gridError": "The planning grid of this run could not be loaded.",
   "showCandidates": "Show candidate roofs",
-  "run": "Run planning",
+  "run": "Automatic planning",
+  "runHint": "Opens the Simulation Studio's automatic planning for the experiment open there: the SINR greedy over its stations from cached traces, up to the coverage target; the plan is kept as one undoable edit. A heuristic, never a minimum.",
   "approximate": "Approximate placement",
+  "approximateHint": "Opens the Simulation Studio's station distribution for the experiment open there: a hexagonal layout from the TR 38.901 link budget, snapped to eligible roofs. An approximate suggestion, not ray-traced and not an optimised set.",
   "mapNote": "Recorded greedy result: sector bearings are not drawn",
   "greedyNote": "Greedy selection adds, at each step, the candidate that raises network coverage most (every selected sector interferes). It is a heuristic over these candidates, not guaranteed optimal; “no candidate raises coverage” is a local stop, not proof that the target is unreachable.",
   "view": {

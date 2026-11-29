@@ -128,7 +128,6 @@
       "stations": "Stations in run",
       "differ": "Recorded fields that differ: {n}. The runs are not one experiment.",
       "allSame": "These recorded fields are identical.",
-      "notCompared": "Propagation mechanisms, antennas and radio parameters are not exposed by the interface yet and are not compared here.",
       "coreDiffer": "The core finds these differences: {items}. The runs are not one experiment.",
       "coreSame": "The core finds no material difference (one experiment)."
     },
@@ -182,7 +181,7 @@
       "matlab": "MATLAB cross-check",
       "field": "Field measurements",
       "analyticalState": "Recorded in the documentation",
-      "analyticalEvidence": "Engine against closed-form results (Phase 0 experiments E1 to E3) and unit tests with analytical cases, in docs/validation.md sections 1 and 2. Not yet served by this interface.",
+      "analyticalEvidence": "Engine against closed-form results: the recorded experiments E1 to E3 are shown below (Engine experiments E1–E5); the unit tests with analytical cases are in docs/validation.md sections 1 and 2.",
       "modelExecuted": "Executed",
       "modelNone": "Not run",
       "modelEvidence": "Comparison folders saved: {n}. Model against model, not against measurements.",

@@ -227,8 +227,8 @@ function onPlanKey(e: KeyboardEvent, i: number): void {
 }
 .plan--on,
 .plan--on:hover {
-  background: rgb(var(--v-theme-primary) / 0.08);
-  border-color: rgb(var(--v-theme-primary) / 0.35);
+  background: rgba(var(--v-theme-primary), 0.08);
+  border-color: rgba(var(--v-theme-primary), 0.35);
 }
 .tbl th {
   border-block-end: 1px solid rgb(var(--v-theme-border));
@@ -242,7 +242,7 @@ function onPlanKey(e: KeyboardEvent, i: number): void {
 }
 .tbl__row--on,
 .tbl__row--on:hover {
-  background: rgb(var(--v-theme-primary) / 0.08);
+  background: rgba(var(--v-theme-primary), 0.08);
 }
 .sw {
   inline-size: 9px;
@@ -260,7 +260,7 @@ function onPlanKey(e: KeyboardEvent, i: number): void {
   background: rgb(var(--v-theme-surface-variant));
 }
 .site--on {
-  background: rgb(var(--v-theme-primary) / 0.08);
+  background: rgba(var(--v-theme-primary), 0.08);
 }
 .order {
   display: grid;

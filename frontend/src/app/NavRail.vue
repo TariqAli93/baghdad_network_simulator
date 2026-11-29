@@ -63,7 +63,7 @@ function active(path: string): boolean {
 }
 .rail__item--active,
 .rail__item--active:hover {
-  background: rgb(var(--v-theme-primary) / 0.13);
+  background: rgba(var(--v-theme-primary), 0.13);
   color: rgb(var(--v-theme-primary));
 }
 </style>

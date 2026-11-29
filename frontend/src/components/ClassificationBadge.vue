@@ -34,8 +34,8 @@ const tone = computed(() => (kind.value === 'notRecorded' || kind.value === 'sim
 <style scoped>
 .cls {
   color: rgb(var(--cls));
-  background: rgb(var(--cls) / 0.1);
-  border: 1px solid rgb(var(--cls) / 0.28);
+  background: rgba(var(--cls), 0.1);
+  border: 1px solid rgba(var(--cls), 0.28);
 }
 .cls__dot {
   inline-size: 6px;

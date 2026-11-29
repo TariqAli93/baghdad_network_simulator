@@ -11,8 +11,10 @@ import { useI18n } from 'vue-i18n'
 
 import type { ExperimentSummary, RunListItem } from '@/api/generated/model'
 import ClassificationBadge from '@/components/ClassificationBadge.vue'
+import ExplainedAction from '@/components/ExplainedAction.vue'
 import CarrierChips from '@/features/projects/CarrierChips.vue'
 import { reopenable, reportUrl } from '@/features/projects/history'
+import { reopenReason, viewReason } from '@/features/projects/reasons'
 import SortButton from '@/features/projects/SortButton.vue'
 import { carrierColor, sortRows, type SortDir } from '@/features/projects/util'
 import { stamp } from '@/lib/format'
@@ -102,32 +104,36 @@ function kind(k: string): string {
             <bdi dir="ltr" class="mono tw:block tw:text-2xs! tw:text-ink-3" :title="`${t('projects.runs.generation')}: ${r.manifest_generation}`">{{ r.manifest_generation }}</bdi>
           </td>
           <td class="tw:pe-3 tw:ps-2 tw:text-end">
-            <v-btn
-              icon
-              size="x-small"
-              variant="text"
-              color="primary"
-              :disabled="r.kind === 'antenna_placement'"
-              :aria-label="`${t('projects.runs.view')}: ${stamp(r.created_utc)}`"
-              :title="t('projects.runs.view')"
-              data-testid="run-view"
-              @click="emit('view', r)"
-            >
-              <Eye :size="14" />
-            </v-btn>
-            <v-btn
-              icon
-              size="x-small"
-              variant="text"
-              :disabled="!reopenable(r)"
-              :loading="busy === `reopen:${r.run_id}`"
-              :aria-label="`${t('projects.runs.reopen')}: ${stamp(r.created_utc)}`"
-              :title="t('projects.runs.reopen')"
-              data-testid="run-reopen"
-              @click="emit('reopen', r)"
-            >
-              <FolderOpen :size="14" />
-            </v-btn>
+            <ExplainedAction :reason="viewReason(r, t)">
+              <v-btn
+                icon
+                size="x-small"
+                variant="text"
+                color="primary"
+                :disabled="r.kind === 'antenna_placement'"
+                :aria-label="`${t('projects.runs.view')}: ${stamp(r.created_utc)}`"
+                :title="t('projects.runs.view')"
+                data-testid="run-view"
+                @click="emit('view', r)"
+              >
+                <Eye :size="14" />
+              </v-btn>
+            </ExplainedAction>
+            <ExplainedAction :reason="reopenReason(r, t)">
+              <v-btn
+                icon
+                size="x-small"
+                variant="text"
+                :disabled="!reopenable(r)"
+                :loading="busy === `reopen:${r.run_id}`"
+                :aria-label="`${t('projects.runs.reopen')}: ${stamp(r.created_utc)}`"
+                :title="t('projects.runs.reopen')"
+                data-testid="run-reopen"
+                @click="emit('reopen', r)"
+              >
+                <FolderOpen :size="14" />
+              </v-btn>
+            </ExplainedAction>
             <v-btn
               icon
               size="x-small"
@@ -159,7 +165,7 @@ function kind(k: string): string {
   background: rgb(var(--v-theme-surface-variant));
 }
 .tbl__row--invalid {
-  background: rgb(var(--v-theme-warning) / 0.05);
+  background: rgba(var(--v-theme-warning), 0.05);
 }
 .exp {
   max-inline-size: 15rem;

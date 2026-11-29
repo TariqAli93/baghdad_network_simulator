@@ -54,8 +54,8 @@ const alert = computed(() => props.state === 'refused' || props.state === 'error
 .pv {
   --pv: var(--v-theme-warning);
   color: rgb(var(--v-theme-on-surface));
-  background: rgb(var(--pv) / 0.12);
-  border: 1px dashed rgb(var(--pv) / 0.85);
+  background: rgba(var(--pv), 0.12);
+  border: 1px dashed rgba(var(--pv), 0.85);
 }
 .pv--alert {
   --pv: var(--v-theme-error);

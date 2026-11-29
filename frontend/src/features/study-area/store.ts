@@ -45,6 +45,9 @@ export const useStudyAreaStore = defineStore('studyArea', () => {
   const margin = ref(150)
   const newName = ref('')
   const newDescription = ref('')
+  /** set when another screen opens the new-area form (Projects › New project); the form scrolls in, focuses its name
+   * field and clears it */
+  const createPending = ref(false)
 
   function upsertShape(id: string, kind: DrawKind, input: ValidationInput | null): DrawnShape {
     let s = shapes.value.find((x) => x.id === id)
@@ -77,6 +80,7 @@ export const useStudyAreaStore = defineStore('studyArea', () => {
     margin,
     newName,
     newDescription,
+    createPending,
     upsertShape,
     removeShapes,
   }

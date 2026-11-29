@@ -543,7 +543,7 @@ defineExpose({ map, fitArea, measureFrom, syncMarkers })
 .stn__label {
   font: 600 10.5px/1 'IBM Plex Mono', ui-monospace, monospace;
   color: rgb(var(--v-theme-ink));
-  background: rgb(var(--v-theme-surface) / 0.88);
+  background: rgba(var(--v-theme-surface), 0.88);
   border: 1px solid rgb(var(--v-theme-border));
   border-radius: 3px;
   padding: 2px 4px;
@@ -604,13 +604,13 @@ defineExpose({ map, fitArea, measureFrom, syncMarkers })
   border-top-color: rgb(var(--v-theme-border));
 }
 .studio-map .maplibregl-ctrl-scale {
-  background: rgb(var(--v-theme-surface) / 0.85);
+  background: rgba(var(--v-theme-surface), 0.85);
   border-color: rgb(var(--v-theme-ink-2));
   color: rgb(var(--v-theme-ink));
   font: 10px var(--font-mono);
 }
 .studio-map .maplibregl-ctrl-attrib {
-  background: rgb(var(--v-theme-surface) / 0.85);
+  background: rgba(var(--v-theme-surface), 0.85);
   color: rgb(var(--v-theme-ink-2));
   font-size: 10px;
 }

@@ -182,16 +182,16 @@ dd {
 }
 .state--completed {
   color: rgb(var(--v-theme-success));
-  border-color: rgb(var(--v-theme-success) / 0.4);
+  border-color: rgba(var(--v-theme-success), 0.4);
 }
 .state--running {
   color: rgb(var(--v-theme-primary));
-  border-color: rgb(var(--v-theme-primary) / 0.45);
+  border-color: rgba(var(--v-theme-primary), 0.45);
 }
 .state--failed,
 .state--interrupted {
   color: rgb(var(--v-theme-error));
-  border-color: rgb(var(--v-theme-error) / 0.45);
+  border-color: rgba(var(--v-theme-error), 0.45);
 }
 .tbl td,
 .tbl th {

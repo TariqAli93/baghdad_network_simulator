@@ -559,5 +559,15 @@
     "repick": "Pick another point",
     "close": "Close the profile",
     "empty": "Open a profile from a station (its inspector) and click a point on the map."
+  },
+  "reasons": {
+    "noExperiment": "Open or create an experiment first.",
+    "noCarrier": "Select at least one carrier (Carriers tab).",
+    "noStation": "Add or enable at least one station.",
+    "notSaved": "This experiment is not saved as a file (deleted elsewhere): save it as a new experiment first.",
+    "noShownCarrier": "Choose the carrier to work on in the toolbar.",
+    "checking": "The design is being checked: the site rule's roofs come with the check.",
+    "noRuleRoof": "No roof of this dataset in the receiver area meets the site rule.",
+    "pickRun": "Choose a saved run of this area above."
   }
 }

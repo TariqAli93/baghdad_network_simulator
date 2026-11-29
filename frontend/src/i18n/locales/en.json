@@ -2,8 +2,8 @@
   "app": {
     "name": "Baghdad Network Simulator",
     "studio": "Studio",
-    "prototype": "Prototype",
-    "prototypeNote": "Interactive prototype for visual approval. Data, maps and results are real; edits stay in this browser and are not saved. Simulations start only from saved experiments."
+    "designReview": "Design under review",
+    "designReviewNote": "The visual design of this interface is awaiting the owner's approval. Every function is complete and in use: edits are saved to the studio database and the experiment files, simulations run on this computer, and results are the real recorded ones."
   },
   "nav": {
     "projects": "Projects",
@@ -23,7 +23,6 @@
     "cancel": "Cancel",
     "retry": "Retry",
     "unknown": "Unknown",
-    "comingInPhase": "Available in phase {phase}",
     "error": "Something went wrong",
     "offline": "The local server does not answer",
     "empty": "Nothing here yet",
@@ -96,20 +95,26 @@
     "title": "Keyboard shortcuts",
     "palette": "Command palette",
     "screens": "Screens 1–7",
+    "help": "This list of shortcuts",
     "select": "Select tool",
     "addStation": "Add station tool",
     "move": "Move tool",
     "measure": "Measure tool",
+    "addCentre": "Add a station at the map centre",
+    "inspectCentre": "Inspect the map centre",
     "delete": "Delete selected station",
     "undo": "Undo",
     "redo": "Redo",
     "save": "Save",
     "run": "Run simulation",
     "bands": "Carriers 1–5",
+    "fit": "Fit the study area",
     "panels": "Toggle side panels",
     "drawer": "Toggle results drawer",
     "view3d": "Toggle 2D / 3D",
-    "escape": "Cancel the current tool"
+    "escape": "Cancel the current tool",
+    "candidates": "Show the candidate roofs",
+    "scope": "Letter and digit keys act on the screen shown: all of them in the Simulation Studio; 1–5, C, [ and B in Network Planning; [, ], Delete, Ctrl+Z/Y and Esc in the Study Area; [ in Projects. They never fire while you type in a field."
   },
   "map": {
     "zoomIn": "Zoom in",

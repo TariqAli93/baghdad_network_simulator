@@ -87,7 +87,7 @@ async function download(): Promise<void> {
 }
 .cand--on {
   border-color: rgb(var(--v-theme-primary));
-  background: rgb(var(--v-theme-primary) / 0.1);
+  background: rgba(var(--v-theme-primary), 0.1);
   font-weight: 600;
 }
 .cand--bad {

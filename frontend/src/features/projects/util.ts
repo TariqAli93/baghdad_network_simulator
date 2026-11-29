@@ -111,6 +111,8 @@ export interface ProjectRow {
   variants: number | null
   lastActivity: string | null
   projectId: string | null
+  /** a configured study area the studio database has no project for yet (created since the last data import) */
+  pending?: boolean
 }
 
 /** database projects as list rows (the project's study area names the row; counts as the database holds them) */
@@ -148,6 +150,17 @@ export function rowsFromAreas(areas: readonly StudyAreaOut[], counts: Map<string
     lastActivity: null,
     projectId: null,
   }))
+}
+
+/**
+ * The database's projects, followed by the configured study areas it does not hold yet (an area created in the Study
+ * Area screen becomes a database project with the next data import, which its first scene build runs): a new project
+ * is listed at once, marked as pending, with its counts from the experiment and run lists.
+ */
+export function rowsWithPending(projects: readonly ProjectSummary[], areas: readonly StudyAreaOut[], counts: Map<string, AreaCounts>): ProjectRow[] {
+  const rows = rowsFromProjects(projects)
+  const known = new Set(rows.map((r) => r.key))
+  return [...rows, ...rowsFromAreas(areas.filter((a) => !known.has(a.name)), counts).map((r) => ({ ...r, pending: true }))]
 }
 
 /** the row the screen opens on: the active project, else the study district, else the first */

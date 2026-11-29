@@ -48,7 +48,7 @@
     "noPlan": "No saved site plan yet.",
     "noValidation": "No TR 38.901 comparison saved yet.",
     "needsBoth": "Needs a saved network run and a saved site plan.",
-    "unknownMetric": "This result block ({metric}) is not shown in the prototype.",
+    "unknownMetric": "configs/roadmap.yaml names a result block ({metric}) that the studio has no view for: the stage's sourced items above are unaffected.",
     "rmse": "RMSE {model} {cls}"
   },
   "notes": {

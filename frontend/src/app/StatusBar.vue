@@ -25,9 +25,10 @@ const online = computed(() => !health.isError.value && health.data.value?.status
     <bdi v-if="engine" dir="ltr" class="num">Sionna RT {{ engine['sionna-rt'] }} · Dr.Jit {{ engine.drjit }} · CPU</bdi>
     <!-- screens teleport cursor coordinates and map facts here -->
     <div id="status-slot" class="tw:flex tw:min-w-0 tw:flex-1 tw:items-center tw:gap-4" />
-    <v-tooltip :text="t('app.prototypeNote')" max-width="420">
+    <!-- the interface's visual design awaits approval (deferred-ui-redesign.md); functions and saved data do not -->
+    <v-tooltip :text="t('app.designReviewNote')" max-width="420">
       <template #activator="{ props }">
-        <span v-bind="props" class="status__proto tw:rounded-sm tw:px-1.5">{{ t('app.prototype') }}</span>
+        <span v-bind="props" class="status__design tw:rounded-sm tw:px-1.5" tabindex="0" data-testid="design-review">{{ t('app.designReview') }}</span>
       </template>
     </v-tooltip>
   </footer>
@@ -51,8 +52,8 @@ const online = computed(() => !health.isError.value && health.data.value?.status
 .status__lost {
   color: rgb(var(--v-theme-warning));
 }
-.status__proto {
-  color: rgb(var(--v-theme-warning));
-  border: 1px solid rgb(var(--v-theme-warning) / 0.45);
+.status__design {
+  color: rgb(var(--v-theme-ink-2));
+  border: 1px solid rgb(var(--v-theme-border));
 }
 </style>

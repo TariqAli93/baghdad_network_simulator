@@ -49,6 +49,9 @@ const todays = computed(() => Object.entries((defaults.data.value?.todays_values
 const defaults = useGetReevaluationDefaults(runId, band, { query: { enabled: computed(() => !!runId.value && !!band.value), staleTime: Infinity, retry: false } })
 
 const form = ref<ReevaluationForm | null>(null)
+// declared before the immediate watcher below writes it (it ran in the temporal dead zone: a ReferenceError logged on
+// every opening of this tab, Phase 7 audit)
+const result = ref<Reevaluation | null>(null)
 watch(
   () => defaults.data.value,
   (v) => {
@@ -57,7 +60,6 @@ watch(
   },
   { immediate: true },
 )
-const result = ref<Reevaluation | null>(null)
 const busy = ref(false)
 const failure = ref<string | null>(null)
 

@@ -15,12 +15,18 @@ import { useI18n } from 'vue-i18n'
 
 import { candidatePool, distributeStations } from '@/api/generated/analysis/analysis'
 import type { CandidatePool, DistributionOut } from '@/api/generated/model'
+import ExplainedAction from '@/components/ExplainedAction.vue'
 import Qty from '@/components/Qty.vue'
 import { distributionSummary, stationsToAdd, type PreviewPoint } from '@/features/planning/distribute'
 import { designSignature } from '@/features/planning/reevaluate'
 import { errorMessage } from '@/lib/format'
 
-const props = withDefaults(defineProps<{ config: Record<string, unknown> | null; carrier: string | null; disabled?: boolean }>(), { disabled: false })
+/** disabledReason: why the design cannot be distributed now (no experiment open, no carrier shown); shown to the user */
+const props = withDefaults(defineProps<{ config: Record<string, unknown> | null; carrier: string | null; disabled?: boolean; disabledReason?: string | null }>(), {
+  disabled: false,
+  disabledReason: null,
+})
+const blocked = computed(() => props.disabled || !!props.disabledReason)
 const emit = defineEmits<{ add: [stations: Record<string, unknown>[]]; preview: [points: PreviewPoint[]] }>()
 const { t } = useI18n()
 
@@ -144,7 +150,9 @@ const f1 = (v: unknown) => (typeof v === 'number' ? v.toFixed(1) : null)
       </div>
       <p class="tw:text-2xs tw:text-ink-3">{{ t('planning.distribute.losNote') }}</p>
       <div>
-        <v-btn size="small" color="primary" variant="flat" :loading="busy" :disabled="disabled" data-testid="distribute-run" @click="run">{{ t('planning.distribute.run') }}</v-btn>
+        <ExplainedAction :reason="disabledReason">
+          <v-btn size="small" color="primary" variant="flat" :loading="busy" :disabled="blocked" data-testid="distribute-run" @click="run">{{ t('planning.distribute.run') }}</v-btn>
+        </ExplainedAction>
       </div>
       <p v-if="error" class="tw:text-bad" role="alert" data-testid="distribute-error">{{ t('planning.distribute.failed', { message: error }) }}</p>
 
@@ -160,7 +168,7 @@ const f1 = (v: unknown) => (typeof v === 'number' ? v.toFixed(1) : null)
         <p v-if="summary.unplacedInside" class="tw:text-2xs tw:text-warn">{{ t('planning.distribute.unplacedInside', { n: summary.unplacedInside }) }}</p>
         <p v-if="summary.unplacedOutside" class="tw:text-2xs tw:text-ink-3">{{ t('planning.distribute.unplacedOutside', { n: summary.unplacedOutside }) }}</p>
         <div class="tw:flex tw:flex-wrap tw:items-center tw:gap-2">
-          <v-btn size="small" variant="outlined" :disabled="disabled || !summary.added" data-testid="distribute-add" @click="add">{{ t('planning.distribute.add', { n: summary.added }) }}</v-btn>
+          <v-btn size="small" variant="outlined" :disabled="blocked || !summary.added" data-testid="distribute-add" @click="add">{{ t('planning.distribute.add', { n: summary.added }) }}</v-btn>
           <span class="tw:text-2xs tw:text-ink-3">{{ t('planning.distribute.addNote') }}</span>
         </div>
       </div>

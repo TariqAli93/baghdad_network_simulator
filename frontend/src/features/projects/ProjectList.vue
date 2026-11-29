@@ -1,7 +1,8 @@
 <script setup lang="ts">
 /**
  * The project list on the screen's start side: the studio database's projects (one per study area with data,
- * created by the legacy import), or the configured study areas while no import has run.
+ * created by the legacy import) and the configured study areas it does not hold yet (marked as pending), or the
+ * configured study areas while no import has run.
  */
 import { useI18n } from 'vue-i18n'
 
@@ -35,6 +36,7 @@ function onKey(e: KeyboardEvent, i: number): void {
       :key="r.key"
       role="option"
       :aria-selected="selected === r.key"
+      :data-project="r.key"
       :tabindex="selected === r.key || (!selected && i === 0) ? 0 : -1"
       class="prj tw:cursor-pointer tw:rounded-control tw:px-2.5 tw:py-2"
       :class="{ 'prj--on': selected === r.key }"
@@ -60,6 +62,7 @@ function onKey(e: KeyboardEvent, i: number): void {
         <span>{{ t('projects.runsCount', { n: r.runs }) }}</span>
         <span v-if="r.variants !== null">{{ t('projects.variantsCount', { n: r.variants }) }}</span>
       </div>
+      <div v-if="r.pending" class="tw:mt-0.5 tw:text-2xs tw:text-ink-3" data-testid="project-pending">{{ t('projects.pending') }}</div>
       <div v-if="r.lastActivity" class="tw:mt-0.5 tw:text-2xs tw:text-ink-3">
         {{ t('projects.lastActivity') }}: <bdi dir="ltr" class="num">{{ stamp(r.lastActivity) }}</bdi>
       </div>
@@ -76,11 +79,11 @@ function onKey(e: KeyboardEvent, i: number): void {
 }
 .prj--on,
 .prj--on:hover {
-  background: rgb(var(--v-theme-primary) / 0.08);
-  border-color: rgb(var(--v-theme-primary) / 0.35);
+  background: rgba(var(--v-theme-primary), 0.08);
+  border-color: rgba(var(--v-theme-primary), 0.35);
 }
 .prj__active {
   color: rgb(var(--v-theme-primary));
-  border: 1px solid rgb(var(--v-theme-primary) / 0.45);
+  border: 1px solid rgba(var(--v-theme-primary), 0.45);
 }
 </style>

@@ -136,10 +136,10 @@ const sourceOf = ref<string | null>(null)
 }
 .tag--instant {
   color: rgb(var(--v-theme-success));
-  background: rgb(var(--v-theme-success) / 0.12);
+  background: rgba(var(--v-theme-success), 0.12);
 }
 .tag--trace {
   color: rgb(var(--v-theme-warning));
-  background: rgb(var(--v-theme-warning) / 0.12);
+  background: rgba(var(--v-theme-warning), 0.12);
 }
 </style>

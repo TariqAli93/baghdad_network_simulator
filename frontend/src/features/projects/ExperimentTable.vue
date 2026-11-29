@@ -8,8 +8,10 @@ import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import type { ExperimentSummary, Job } from '@/api/generated/model'
+import ExplainedAction from '@/components/ExplainedAction.vue'
 import CarrierChips from '@/features/projects/CarrierChips.vue'
 import { experimentState } from '@/features/projects/history'
+import { runAgainReason } from '@/features/projects/reasons'
 import SortButton from '@/features/projects/SortButton.vue'
 import { carrierColor, sortRows, type SortDir } from '@/features/projects/util'
 import { stamp } from '@/lib/format'
@@ -41,7 +43,8 @@ const jobByExperiment = computed(() => {
 const rows = computed(() =>
   sortRows(props.experiments, (e) => (sortKey.value === 'name' ? e.name.toLowerCase() : e.modified_utc), sortDir.value).map((e) => {
     const job = jobByExperiment.value.get(e.experiment_id) ?? null
-    return { e, job, running: !!job && !FINISHED.has(job.execution), state: experimentState(e, props.jobs) }
+    const state = experimentState(e, props.jobs)
+    return { e, job, running: !!job && !FINISHED.has(job.execution), state, runReason: runAgainReason(e, state, t) }
   }),
 )
 function chips(e: ExperimentSummary) {
@@ -73,7 +76,7 @@ function ariaSort(key: string): 'ascending' | 'descending' | 'none' {
         </tr>
       </thead>
       <tbody>
-        <tr v-for="{ e, job, running, state } in rows" :key="e.experiment_id" class="tbl__row" :data-experiment="e.experiment_id">
+        <tr v-for="{ e, job, running, state, runReason } in rows" :key="e.experiment_id" class="tbl__row" :data-experiment="e.experiment_id">
           <td class="tw:ps-3 tw:pe-2 tw:py-1.5">
             <div class="name tw:truncate tw:font-medium tw:text-ink" dir="auto" :title="`${e.name} · ${e.experiment_id}`">{{ e.name }}</div>
             <bdi dir="ltr" class="mono tw:block tw:truncate tw:text-2xs! tw:text-ink-3" :title="e.variant">{{ e.variant }}</bdi>
@@ -99,19 +102,21 @@ function ariaSort(key: string): 'ascending' | 'descending' | 'none' {
             <v-btn size="x-small" variant="text" color="primary" :prepend-icon="ExternalLink" :aria-label="`${t('projects.openStudio')}: ${e.name}`" data-testid="experiment-open" @click="emit('open', e.experiment_id)">
               {{ t('projects.experiments.open') }}
             </v-btn>
-            <v-btn
-              size="x-small"
-              variant="text"
-              :prepend-icon="Play"
-              :disabled="state === 'running' || state === 'queued' || !e.carriers.some((c) => c.selected) || !e.enabled_stations"
-              :loading="busy === `run:${e.experiment_id}`"
-              :title="t('projects.experiments.runAgainHint')"
-              :aria-label="`${t('projects.experiments.runAgain')}: ${e.name}`"
-              data-testid="experiment-run-again"
-              @click="emit('runAgain', e)"
-            >
-              {{ t('projects.experiments.runAgain') }}
-            </v-btn>
+            <ExplainedAction :reason="runReason">
+              <v-btn
+                size="x-small"
+                variant="text"
+                :prepend-icon="Play"
+                :disabled="!!runReason"
+                :loading="busy === `run:${e.experiment_id}`"
+                :title="t('projects.experiments.runAgainHint')"
+                :aria-label="`${t('projects.experiments.runAgain')}: ${e.name}`"
+                data-testid="experiment-run-again"
+                @click="emit('runAgain', e)"
+              >
+                {{ t('projects.experiments.runAgain') }}
+              </v-btn>
+            </ExplainedAction>
             <v-menu location="bottom end">
               <template #activator="{ props: menu }">
                 <v-btn v-bind="menu" icon size="x-small" variant="text" :aria-label="`${t('projects.actions')}: ${e.name}`" data-testid="experiment-menu"><EllipsisVertical :size="14" /></v-btn>

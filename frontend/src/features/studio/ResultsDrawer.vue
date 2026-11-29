@@ -43,6 +43,17 @@ watch(
     p.collapsed = false
   },
 )
+// automatic planning asked for from another screen (Network Planning › Plan in the Studio): its tab, drawer open
+watch(
+  () => studio.request,
+  (r) => {
+    if (r !== 'autoplan') return
+    studio.request = null
+    tab.value = 'autoplan'
+    ui.panel('studio', 'bottom').collapsed = false
+  },
+  { immediate: true },
+)
 const profileStation = computed(() => {
   const s = studio.stations.find((x) => x.station_id === studio.profile?.stationId)
   return s ? { station_id: s.station_id, x: s.x, y: s.y, antenna_height_m: s.antenna_height_m } : null
@@ -522,7 +533,7 @@ const logText = computed(() => (jobEvents.data.value?.items ?? []).map(logLine).
   background: rgb(var(--v-theme-surface-variant));
 }
 .metrics__row--on {
-  background: rgb(var(--v-theme-primary) / 0.08);
+  background: rgba(var(--v-theme-primary), 0.08);
 }
 .log {
   white-space: pre;

@@ -75,7 +75,19 @@
     "conflicts": "Conflicts (nothing will be written):",
     "doImport": "Import",
     "imported": "Imported: {written} file(s) written, {skipped} already here, {obs} observation(s) added. Provenance recorded.",
-    "rules": "Every check runs before anything is written: size and zip-bomb limits, safe file names, checksums, the schema and the study area. Existing runs, experiments and snapshots are never overwritten."
+    "rules": "Every check runs before anything is written: size and zip-bomb limits, safe file names, checksums, the schema and the study area. Existing runs, experiments and snapshots are never overwritten.",
+    "areaRule": "The archive's study area must be configured on this computer with the same definition (centre, receiver area, building margin, OSM snapshot); otherwise the import is refused and nothing is written.",
+    "chooseArea": "Choose the study area to export.",
+    "chooseFile": "Choose a .bnsproj file first.",
+    "conflictReason": "The archive conflicts with data already here (listed above): nothing is imported, nothing is overwritten.",
+    "codes": {
+      "area_not_configured": "The archive's study area {area} is not configured on this computer. Create it with the same definition first (centre, receiver area, building margin, OSM snapshot); nothing was written.",
+      "area_differs": "The study area {area} is defined differently on this computer than in the archive: nothing was written.",
+      "conflicts": "The archive conflicts with data already here: nothing was written.",
+      "busy": "Another archive is being imported: try again when it has finished.",
+      "too_large": "The archive is larger than the studio accepts.",
+      "no_space": "Not enough free disk space to check the archive: nothing was written."
+    }
   },
   "backups": {
     "make": "Back up now",

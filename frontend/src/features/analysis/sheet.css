@@ -72,19 +72,19 @@
   }
   .an-tag--warn {
     color: rgb(var(--v-theme-warning));
-    border-color: rgb(var(--v-theme-warning) / 0.45);
+    border-color: rgba(var(--v-theme-warning), 0.45);
   }
   .an-tag--ok {
     color: rgb(var(--v-theme-success));
-    border-color: rgb(var(--v-theme-success) / 0.45);
+    border-color: rgba(var(--v-theme-success), 0.45);
   }
   .an-tag--bad {
     color: rgb(var(--v-theme-error));
-    border-color: rgb(var(--v-theme-error) / 0.45);
+    border-color: rgba(var(--v-theme-error), 0.45);
   }
   .an-tag--note {
     color: rgb(var(--v-theme-info));
-    border-color: rgb(var(--v-theme-info) / 0.45);
+    border-color: rgba(var(--v-theme-info), 0.45);
   }
 
   /* key/value list: label column and value column */

@@ -374,5 +374,11 @@
       "duplicates": "Duplicates"
     },
     "tallestLicence": "GlobalBuildingAtlas heights (CC BY-NC 4.0): shown on this computer only, never exported."
+  },
+  "reasons": {
+    "noShape": "Type a centre and size, or select an outline drawn on the map.",
+    "noName": "Enter a name for the new study area.",
+    "checking": "The local server is checking the area.",
+    "invalid": "Correct the errors listed above first."
   }
 }

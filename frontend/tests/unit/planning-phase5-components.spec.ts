@@ -25,6 +25,11 @@ vi.mock('vuetify/components/VBtn', async () => {
     }),
   }
 })
+// DistributePanel explains a disabled Suggest button with ExplainedAction (a tooltip only while there is a reason)
+vi.mock('vuetify/components/VTooltip', async () => {
+  const { defineComponent: dc, h: hh } = await import('vue')
+  return { VTooltip: dc({ props: { text: { type: String, default: '' } }, setup: (p) => () => hh('span', { 'data-tooltip': p.text }) }) }
+})
 vi.mock('vuetify/components/VTextField', async () => {
   const { defineComponent: dc, h: hh } = await import('vue')
   return {

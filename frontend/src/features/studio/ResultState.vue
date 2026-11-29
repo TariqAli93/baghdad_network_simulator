@@ -52,7 +52,7 @@ const text = computed(() => {
 
 <style scoped>
 .state {
-  background: rgb(var(--v-theme-surface) / 0.95);
+  background: rgba(var(--v-theme-surface), 0.95);
   border-color: rgb(var(--v-theme-border));
   border-inline-start-width: 3px;
 }

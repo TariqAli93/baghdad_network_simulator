@@ -103,15 +103,15 @@ dd {
 }
 .note {
   color: rgb(var(--v-theme-ink-2));
-  background: rgb(var(--v-theme-warning) / 0.08);
-  border: 1px solid rgb(var(--v-theme-warning) / 0.3);
+  background: rgba(var(--v-theme-warning), 0.08);
+  border: 1px solid rgba(var(--v-theme-warning), 0.3);
 }
 .shape {
   border: 1px solid rgb(var(--v-theme-border));
 }
 .shape--on {
-  border-color: rgb(var(--v-theme-primary) / 0.6);
-  background: rgb(var(--v-theme-primary) / 0.05);
+  border-color: rgba(var(--v-theme-primary), 0.6);
+  background: rgba(var(--v-theme-primary), 0.05);
 }
 .kv {
   display: grid;

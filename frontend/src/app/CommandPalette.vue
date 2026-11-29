@@ -124,7 +124,7 @@ function onKey(e: KeyboardEvent): void {
   outline: none;
 }
 .palette__item--active {
-  background: rgb(var(--v-theme-primary) / 0.1);
+  background: rgba(var(--v-theme-primary), 0.1);
   color: rgb(var(--v-theme-ink));
 }
 </style>

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Eye, EyeOff, RadioTower } from '@lucide/vue'
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import CarriersPanel from '@/features/studio/CarriersPanel.vue'
@@ -17,6 +17,14 @@ const studio = useStudioStore()
 const d = useStudioData()
 const design = useDesign()
 const tab = ref<'network' | 'carriers' | 'settings' | 'display'>('network')
+// the station distribution asked for from another screen lives in the network tab (StationSources opens it)
+watch(
+  () => studio.request,
+  (r) => {
+    if (r === 'distribute') tab.value = 'network'
+  },
+  { immediate: true },
+)
 
 const colors = computed(() => (d.presentation.data.value?.scenario_colors ?? {}) as Record<string, string>)
 const flagged = computed(() => new Set([...design.errors.value, ...design.warnings.value].map((i) => i.station).filter(Boolean)))
@@ -132,6 +140,6 @@ function pick(id: string, e: MouseEvent | KeyboardEvent): void {
 }
 .stn-row--on,
 .stn-row--on:hover {
-  background: rgb(var(--v-theme-primary) / 0.1);
+  background: rgba(var(--v-theme-primary), 0.1);
 }
 </style>

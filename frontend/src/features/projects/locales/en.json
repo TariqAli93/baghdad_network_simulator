@@ -1,12 +1,18 @@
 {
-  "prototypeNote": "Prototype: a project is a study area. The project register (create, duplicate, import, export) arrives in phases 2 and 5.",
+  "configNote": "A project is a study area with its data. The list shows the study areas of configs/study_area.yaml until the legacy import has filled the studio database.",
   "count": "Projects: {n}",
-  "noProjects": "No study area is configured. Study areas come from configs/study_area.yaml.",
+  "noProjects": "No study area is configured. Create one with New project, or import a project archive.",
   "chooseProject": "Choose a project in the list.",
   "new": "New project",
+  "newHint": "Opens the Study Area's new-area form: a centre and size typed in, or an outline drawn on the map; then an OpenStreetMap snapshot and a scene build there.",
   "import": "Import",
-  "duplicate": "Duplicate",
+  "importHint": "Import a project archive (.bnsproj): checked first, refused on any conflict; nothing is overwritten.",
+  "importTitle": "Import a project archive",
+  "duplicate": "New project with this boundary",
+  "duplicateHint": "Opens the new-area form with this project's centre, receiver size and building margin. Only the boundary is copied: fetch or import OpenStreetMap and build the scene for the new project; experiments, runs and observations stay with this one (an experiment is duplicated from the table below).",
   "export": "Export",
+  "exportHint": "Export this project as an archive (.bnsproj): runs, experiments, the OSM snapshot and, as chosen, scenes and the path-gain cache. GlobalBuildingAtlas values are never included.",
+  "exportTitle": "Export this project",
   "setActive": "Set as active project",
   "active": "Active",
   "isActive": "Active project",
@@ -95,9 +101,10 @@
     "missingManifest": "Manifest missing: listed, never restored",
     "empty": "No incomplete run folder."
   },
-  "databaseNote": "Projects come from the studio database: one per study area with data, created by the legacy import. Creating, duplicating, importing and exporting projects arrive in phase 5.",
+  "databaseNote": "A project is a study area with its data, from the studio database; the data import fills it (at start, after each scene build and with an archive import). A study area created since then is listed as pending.",
   "areaNotConfigured": "This project's study area is no longer in configs/study_area.yaml; its experiments and runs stay in the database.",
   "lastActivity": "Last activity (UTC)",
+  "pending": "Created here; added to the studio database by the next data import (its first scene build).",
   "migration": {
     "title": "Legacy data import",
     "scope": "Every project: the legacy files of this computer.",
@@ -171,5 +178,14 @@
     "state": "Status",
     "details": "Technical details (as recorded)",
     "limitations": "General limitations"
+  },
+  "reasons": {
+    "running": "A simulation of this experiment is running: it can be run again when it ends.",
+    "queued": "A simulation of this experiment is already queued.",
+    "noCarrier": "The saved experiment has no selected carrier: select one in the Simulation Studio and save.",
+    "noStation": "The saved experiment has no enabled station: add or enable one in the Simulation Studio and save.",
+    "noMap": "An antenna-placement experiment records tables, not a result map: open its report.",
+    "notNetwork": "Only network runs (multi-site runs and site plans) can be rebuilt as an experiment; this one is a {kind} run.",
+    "areaMissing": "This project's study area is not configured here."
   }
 }

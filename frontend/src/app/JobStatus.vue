@@ -112,13 +112,13 @@ function stateClass(j: Job): string {
 }
 .job--running {
   color: rgb(var(--v-theme-primary));
-  background: rgb(var(--v-theme-primary) / 0.08);
+  background: rgba(var(--v-theme-primary), 0.08);
 }
 .job__bar {
   inline-size: 56px;
   block-size: 3px;
   border-radius: 2px;
-  background: rgb(var(--v-theme-primary) / 0.2);
+  background: rgba(var(--v-theme-primary), 0.2);
   overflow: hidden;
 }
 .job__bar > span {

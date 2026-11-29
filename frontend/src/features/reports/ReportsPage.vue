@@ -5,7 +5,7 @@
  * exports (ExportPanel: report file, ZIP, CSV/JSON, GeoJSON, GeoTIFF, figures, recorded files) and the parameters
  * with their sources (ParametersSection, P17).
  */
-import { ExternalLink, TriangleAlert } from '@lucide/vue'
+import { Check, ExternalLink, TriangleAlert } from '@lucide/vue'
 import { computed, onActivated, onDeactivated, onMounted, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -182,15 +182,14 @@ provideCommands(() => (active.value && url.value ? [{ id: 'reports-open', label:
             <p class="tw:px-4 tw:pt-2 tw:text-2xs tw:text-ink-3">{{ t('reports.limitations.source') }}</p>
           </section>
 
-          <!-- sections: every report holds each section the run has data for -->
+          <!-- sections: every report holds each section the run has data for (a list, not a choice: the report is
+               always complete; disabled checkboxes here suggested a selection that does not exist) -->
           <section class="tw:border-b tw:border-line tw:pb-3" aria-labelledby="rep-sections">
             <h2 id="rep-sections" class="an-sect">{{ t('reports.sections.title') }}</h2>
-            <ul class="tw:list-none tw:grid tw:gap-0.5 tw:px-4">
-              <li v-for="s in SECTIONS" :key="s">
-                <label class="tw:flex tw:items-center tw:gap-2 tw:text-ink-2">
-                  <input type="checkbox" checked disabled class="check" />
-                  {{ t(`reports.sections.${s}`) }}
-                </label>
+            <ul class="tw:list-none tw:grid tw:gap-0.5 tw:px-4" data-testid="report-sections">
+              <li v-for="s in SECTIONS" :key="s" class="tw:flex tw:items-center tw:gap-2 tw:text-ink-2">
+                <Check :size="13" class="tw:shrink-0 tw:text-ok" aria-hidden="true" />
+                {{ t(`reports.sections.${s}`) }}
               </li>
             </ul>
             <p class="tw:px-4 tw:pt-2 tw:text-2xs tw:text-ink-3">{{ t('reports.sections.note') }}</p>
@@ -261,9 +260,6 @@ provideCommands(() => (active.value && url.value ? [{ id: 'reports-open', label:
   block-size: 4px;
   border-radius: 1px;
   background: rgb(var(--v-theme-warning));
-}
-.check {
-  accent-color: rgb(var(--v-theme-primary));
 }
 .outline-btn {
   color: rgb(var(--v-theme-ink-2));

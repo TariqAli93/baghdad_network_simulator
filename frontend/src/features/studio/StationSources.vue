@@ -6,24 +6,30 @@
  * run, which creates a new saved experiment.
  */
 import { FileUp, FolderOpen, Hexagon, LandPlot, Trash2 } from '@lucide/vue'
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { checkFromRun } from '@/api/generated/experiments/experiments'
 import type { ReopenAnswer } from '@/api/generated/model'
+import ExplainedAction from '@/components/ExplainedAction.vue'
 import DistributePanel from '@/features/planning/DistributePanel.vue'
 import type { PreviewPoint } from '@/features/planning/distribute'
 import { applyStations, refusalText, useDesignActions } from '@/features/studio/actions'
 import { useStudioData } from '@/features/studio/data'
 import { useDesign } from '@/features/studio/design'
+import { reopenReason, ruleRoofsReason } from '@/features/studio/reasons'
 import StationImportDialog from '@/features/studio/StationImportDialog.vue'
 import { signature, useStudioStore, type StationRecord } from '@/features/studio/store'
+import { useStudioReasons } from '@/features/studio/useReasons'
+import { useUiStore } from '@/stores/ui'
 
 const { t } = useI18n()
 const studio = useStudioStore()
 const d = useStudioData()
 const design = useDesign()
 const actions = useDesignActions()
+const ui = useUiStore()
+const reasons = useStudioReasons()
 
 const roofs = computed(() => design.validation.value?.dataset?.rule_roofs ?? null)
 const count = ref('4')
@@ -78,6 +84,20 @@ function onDistributeAdd(stations: Record<string, unknown>[]): void {
 watch(distributing, (open) => {
   if (!open) studio.planPreview = []
 })
+// opened from another screen (Network Planning › Approximate placement): the left panel shows the distribution
+const root = ref<HTMLElement | null>(null)
+watch(
+  () => studio.request,
+  async (r) => {
+    if (r !== 'distribute') return
+    studio.request = null
+    distributing.value = true
+    ui.panel('studio', 'left').collapsed = false
+    await nextTick()
+    root.value?.querySelector('[data-testid="studio-distribute"]')?.scrollIntoView({ block: 'nearest' })
+  },
+  { immediate: true },
+)
 
 // stations from a file (A4): previewed and placed by the core, added as one undoable edit
 const importing = ref(false)
@@ -90,13 +110,15 @@ async function openRun(): Promise<void> {
 </script>
 
 <template>
-  <section class="tw:mx-3 tw:mb-3 tw:grid tw:gap-2 tw:border-t tw:border-line tw:pt-3" data-testid="station-sources">
+  <section ref="root" class="tw:mx-3 tw:mb-3 tw:grid tw:gap-2 tw:border-t tw:border-line tw:pt-3" data-testid="station-sources">
     <h3 class="tw:text-xs tw:font-semibold tw:text-ink-2">{{ t('studio.stations.sources') }}</h3>
     <div class="tw:grid tw:grid-cols-[5rem_1fr] tw:items-end tw:gap-1.5">
       <v-text-field v-model="count" type="number" :label="t('studio.stations.count')" :min="1" :max="roofs ?? undefined" dir="ltr" data-testid="rule-count" />
-      <v-btn variant="outlined" height="36" :prepend-icon="LandPlot" :disabled="!roofs || actions.busy.value" :loading="actions.busy.value" data-testid="rule-place" @click="actions.ruleRoofs(n)">
-        {{ t('studio.stations.ruleRoofs', { n: roofs ?? 0 }) }}
-      </v-btn>
+      <ExplainedAction :reason="ruleRoofsReason(roofs, t)" block>
+        <v-btn variant="outlined" height="36" class="tw:flex-1" :prepend-icon="LandPlot" :disabled="!roofs || actions.busy.value" :loading="actions.busy.value" data-testid="rule-place" @click="actions.ruleRoofs(n)">
+          {{ t('studio.stations.ruleRoofs', { n: roofs ?? 0 }) }}
+        </v-btn>
+      </ExplainedAction>
     </div>
     <p class="tw:text-2xs tw:text-ink-3">{{ t('studio.stations.ruleNote', { spacing: design.validation.value?.dataset?.site_rule?.min_spacing_m ?? '—' }) }}</p>
 
@@ -114,23 +136,27 @@ async function openRun(): Promise<void> {
     <p v-if="check?.classification" class="tw:text-2xs tw:text-ink-2" data-testid="reopen-class">{{ t('studio.reopen.classified', { label: check.classification.label }) }}</p>
     <p v-if="refused" class="tw:text-2xs tw:text-bad" role="alert" data-testid="reopen-refused">{{ refused }}</p>
     <p v-if="check?.invalid_reason" class="tw:text-2xs tw:text-warn">{{ t('studio.reopen.invalid', { reason: check.invalid_reason }) }}</p>
-    <v-btn variant="outlined" :prepend-icon="FolderOpen" :disabled="!pick || !!refused || actions.busy.value" :loading="actions.busy.value" data-testid="reopen-open" @click="openRun">
-      {{ t('studio.reopen.open') }}
-    </v-btn>
+    <ExplainedAction :reason="reopenReason(pick, refused, t)" block>
+      <v-btn variant="outlined" class="tw:flex-1" :prepend-icon="FolderOpen" :disabled="!pick || !!refused || actions.busy.value" :loading="actions.busy.value" data-testid="reopen-open" @click="openRun">
+        {{ t('studio.reopen.open') }}
+      </v-btn>
+    </ExplainedAction>
     <p class="tw:text-2xs tw:text-ink-3">{{ t('studio.reopen.note') }}</p>
 
     <v-btn variant="outlined" :prepend-icon="Hexagon" :aria-expanded="distributing" data-testid="distribute-open" @click="distributing = !distributing">
       {{ distributing ? t('studio.distribute.close') : t('studio.distribute.open') }}
     </v-btn>
     <div v-if="distributing" class="tw:rounded-control tw:border tw:border-line tw:p-2" data-testid="studio-distribute">
-      <DistributePanel :config="(studio.config as Record<string, unknown> | null) ?? null" :carrier="studio.carrier" :disabled="!studio.config || !studio.carrier" @add="onDistributeAdd" @preview="onPreview" />
+      <DistributePanel :config="(studio.config as Record<string, unknown> | null) ?? null" :carrier="studio.carrier" :disabled-reason="reasons.carrierTool.value" @add="onDistributeAdd" @preview="onPreview" />
     </div>
     <p v-if="distributed && 'ids' in distributed" class="tw:text-2xs tw:text-ok" role="status" data-testid="distribute-done">{{ t('studio.distribute.done', { n: distributed.ids.length, stations: distributed.ids.join(', ') }) }}</p>
     <p v-else-if="distributed && 'refused' in distributed" class="tw:text-2xs tw:text-bad" role="alert" data-testid="distribute-refused">{{ distributed.refused }}</p>
 
-    <v-btn variant="outlined" :prepend-icon="FileUp" :disabled="!studio.config || !studio.experimentId" data-testid="station-import-open" @click="importing = true">
-      {{ t('studio.import.open') }}
-    </v-btn>
+    <ExplainedAction :reason="reasons.stationImport.value" block>
+      <v-btn variant="outlined" class="tw:flex-1" :prepend-icon="FileUp" :disabled="!studio.config || !studio.experimentId" data-testid="station-import-open" @click="importing = true">
+        {{ t('studio.import.open') }}
+      </v-btn>
+    </ExplainedAction>
     <p v-if="imported" class="tw:text-2xs tw:text-ok" role="status" data-testid="station-import-done">{{ t('studio.import.done', { n: imported.length, stations: imported.join(', ') }) }}</p>
     <StationImportDialog v-model:open="importing" @imported="(ids) => (imported = ids)" />
 

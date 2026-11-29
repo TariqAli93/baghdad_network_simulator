@@ -76,6 +76,10 @@ test('template, apply to all, reset to the baseline and rule roofs are undoable 
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(String(e)))
   await openDemo(page)
+  // the demonstration's stations as this server holds them (the committed file has S1; a working copy may have more)
+  const stations = page.getByTestId('station-list').locator('[data-station]')
+  await expect(stations.first()).toBeVisible({ timeout: 20_000 })
+  const before = await stations.evaluateAll((els) => els.map((e) => e.getAttribute('data-station')))
 
   await page.getByTestId('tab-settings').click()
   await expect(page.getByTestId('synthetic-note')).toContainText('%')                 // the dataset's synthetic share
@@ -93,7 +97,7 @@ test('template, apply to all, reset to the baseline and rule roofs are undoable 
   expect([body.config.profile, body.config.backend]).toEqual(['standard', 'cpu'])
   expect(body.config.template.tx_power_dbm).not.toBe(40)                                // the baseline value again
 
-  // rule roofs: S1..S2 from the site rule replace the station; undo brings the demonstration station back
+  // rule roofs: S1..S2 from the site rule replace the stations; undo brings the demonstration's stations back
   await page.getByTestId('tab-network').click()
   await expect(page.getByTestId('rule-place')).toBeEnabled({ timeout: 20_000 })
   await page.getByTestId('rule-count').locator('input').fill('2')
@@ -103,8 +107,9 @@ test('template, apply to all, reset to the baseline and rule roofs are undoable 
   expect(out.placed).toBe(2)
   expect(out.stations.map((s) => s.origin)).toEqual(['site rule', 'site rule'])
   await expect(page.getByTestId('station-list').locator('[data-station="S2"]')).toBeVisible()
+  await expect(stations).toHaveCount(2)
   await undoAll(page)
-  await expect(page.getByTestId('station-list').locator('[data-station="S2"]')).toHaveCount(0)
+  await expect.poll(() => stations.evaluateAll((els) => els.map((e) => e.getAttribute('data-station')))).toEqual(before)
   expect(errors).toEqual([])
 })
 
