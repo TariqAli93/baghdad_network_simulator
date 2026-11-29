@@ -258,7 +258,7 @@ const STATES: Record<string, (c: Ctx) => Promise<void | false>> = {
   },
   'validation-scopes': async ({ page, v }) => {
     await open(page, v, '/analysis/validation')
-    await expect(page.getByTestId('validation-scopes')).toContainText('runs', { timeout: 30_000 })
+    await expect(page.getByTestId('validation-scopes').locator('tbody tr').first()).toBeVisible({ timeout: 30_000 })
     await settle(page)
     await scrollTo(page, '#val-scopes')
   },

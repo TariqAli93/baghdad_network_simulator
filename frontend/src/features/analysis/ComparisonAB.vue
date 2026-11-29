@@ -108,6 +108,8 @@ const refusal = computed(() => {
   const e = difference.error.value
   return e instanceof ApiError ? { code: e.code, message: e.message } : e ? { code: 'error', message: String(e) } : null
 })
+// the core's refusal in the interface language (its English stays available as the technical detail)
+const refusalText = computed(() => (refusal.value?.code === 'grids_differ' ? t('analysis.ab.diff.gridsDiffer') : (refusal.value?.message ?? '')))
 const compatible = computed(() => !!difference.data.value)
 const pair = useCompareRuns(
   computed(() => ({ runs: `${props.runA},${props.runB}` })),
@@ -310,7 +312,7 @@ const factsMeta = computed(() => (compatible.value ? t('analysis.ab.meta.same') 
             <template v-else>
               <p class="ab__verdict" :class="compatible ? 'ab__verdict--ok' : 'ab__verdict--warn'" role="status" data-testid="ab-grid-state" :data-compatible="compatible">
                 <span aria-hidden="true">{{ compatible ? '✓' : '✕' }}</span>
-                <span>{{ compatible ? t('analysis.ab.grid.ok') : refusal ? t('analysis.ab.grid.refusedBy', { message: refusal.message }) : t('analysis.ab.grid.waiting') }}</span>
+                <span>{{ compatible ? t('analysis.ab.grid.ok') : refusal ? t('analysis.ab.grid.refusedBy', { message: refusalText }) : t('analysis.ab.grid.waiting') }}</span>
               </p>
               <dl class="ab__rows">
                 <div v-for="f in FIELDS" :key="f">
@@ -494,7 +496,11 @@ const factsMeta = computed(() => (compatible.value ? t('analysis.ab.meta.same') 
         <StateBlock v-else-if="!refusal" kind="loading" :title="layerName ? t('analysis.ab.grid.waiting') : t('analysis.ab.noLayer')" />
         <StateBlock v-else kind="blocked" :title="t('analysis.ab.diff.refusedTitle')">
           <div class="ab__refused">
-            <p class="ab__refused-msg" data-testid="ab-diff-refused">{{ refusal.message }}</p>
+            <p class="ab__refused-msg" data-testid="ab-diff-refused">{{ refusalText }}</p>
+            <details v-if="refusalText !== refusal.message" class="ab__detail">
+              <summary>{{ t('analysis.ab.diff.detail') }}</summary>
+              <p lang="en" dir="ltr">{{ refusal.message }}</p>
+            </details>
             <ul v-if="issues?.length" class="ab__issues">
               <li v-for="i in issues" :key="i.field">{{ t(`analysis.ab.grid.${i.field}`) }}</li>
             </ul>
@@ -697,6 +703,13 @@ const factsMeta = computed(() => (compatible.value ? t('analysis.ab.meta.same') 
   font-size: 0.8125rem;
   font-weight: 500;
   color: rgb(var(--v-theme-warning));
+}
+.ab__detail {
+  font-size: 0.75rem;
+  color: rgb(var(--v-theme-ink-2));
+}
+.ab__detail summary {
+  cursor: pointer;
 }
 .ab__issues {
   display: grid;

@@ -173,7 +173,9 @@
       "sites": "Station locations",
       "sitesSame": "identical: differences come from carriers and radio values",
       "sitesDiffer": "different: differences mix placement and carrier effects",
-      "refusedTitle": "Difference refused by the core"
+      "refusedTitle": "Difference refused by the core",
+      "gridsDiffer": "The receiver grids differ (extent, cell size or receiver height): the maps are not compared cell by cell.",
+      "detail": "Technical detail (as the server recorded it, in English)"
     },
     "map": {
       "a": "Run A map",
