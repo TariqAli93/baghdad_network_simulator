@@ -355,3 +355,13 @@ def sensitivity_experiment(experiment: xp.Experiment, template: dict) -> xp.Expe
         raise ValueError(f"{param!r} is not a recorded sensitivity dimension.")
     return replace(experiment, radio={**(experiment.radio or {}), param: float(template["value"])},
                    origin={"template": str(template["id"])})
+
+
+# ---------------------------------------------------------------- the open-ground antenna height
+def hypothetical_height_limit(ctx: ws.Context) -> float | None:
+    """The highest antenna above open ground a design may give (a hypothetical station): the scene's vertical extent,
+    i.e. its tallest building (heights above the flat ground). The radio system defines no range for an antenna above
+    open ground (configs/radio_system.yaml bounds only the mast above a roof), so the scene is the only recorded bound;
+    None for a scene without buildings."""
+    heights = [float(b.height.height_m) for b in ctx.exp.buildings]
+    return max(heights) if heights else None

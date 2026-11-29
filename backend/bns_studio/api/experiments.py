@@ -21,6 +21,7 @@ from fastapi import APIRouter, Query, Request, Response
 from pydantic import BaseModel, Field
 
 from bns.app import carriers as ca
+from bns.app import design_actions as da
 from bns.app import experiments as xp
 from bns.app import workspace as ws
 from bns.simulation import experiment as ex
@@ -353,6 +354,9 @@ def place_station(experiment_id: str, body: PlacementRequest, request: Request) 
         raise ApiError(422, f"placement_{exc.code}", str(exc), {"code": exc.code, **exc.values}) from exc
     except (TypeError, ValueError) as exc:
         raise ApiError(422, "invalid_station", str(exc)) from exc
+    top = da.hypothetical_height_limit(ctx)
+    if placed.mount == ws.HYPOTHETICAL and top is not None and placed.antenna_height_m > top:
+        raise dz.DesignError([dz.height_issue(placed.antenna_height_m, top, "template.hypothetical_height_m")])
     [(lon, lat)] = to_wgs84(area, [placed.x], [placed.y])
     return Placement(station=asdict(placed), lon=lon, lat=lat, template=asdict(template))
 

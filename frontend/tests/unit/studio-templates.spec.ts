@@ -46,3 +46,20 @@ describe('new-experiment templates (A13)', () => {
     expect(templateName(t, base)).toBe('Research baseline')
   })
 })
+
+describe('the open-ground antenna height bound (Phase 5 review)', () => {
+  const station = { code: 'hypothetical_height_range', message: 'core text', station: 'H1', carrier: null, values: { height_m: 1e300, max_m: 60 } }
+  const template = { ...station, code: 'template_hypothetical_height_range', station: null, values: { height_m: 75, max_m: 60 } }
+
+  it('is worded from its code and values in both languages, with the station, the height and the scene extent', () => {
+    for (const lang of ['en', 'ar'] as const) {
+      const { t, te } = translator(lang)
+      const text = issueText(t, te, station)
+      expect(text).not.toBe('core text')
+      for (const part of ['H1', '1e+300', '60']) expect(text).toContain(part)
+      const own = issueText(t, te, template)
+      expect(own).not.toBe('core text')
+      for (const part of ['75', '60']) expect(own).toContain(part)
+    }
+  })
+})

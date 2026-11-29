@@ -396,3 +396,12 @@ def test_a_sensitivity_experiment_varies_exactly_one_value_and_is_a_sensitivity_
     assert [d for d in c.deviations if not d.startswith("profile")] == [f"{template['parameter']} = {template['value']}"]
     with pytest.raises(ValueError):
         da.sensitivity_experiment(base, {**template, "parameter": "tx_power_dbm"})   # not a sensitivity dimension
+
+
+# ---------------------------------------------------------------- Phase 5 review: the open-ground antenna height
+def test_the_highest_open_ground_antenna_is_the_scenes_vertical_extent(ctx, tmp_path):
+    # the radio system defines no range for an antenna above open ground (only the mast above a roof): the bound is the
+    # scene's vertical extent, its tallest building (the toy scene: way/1, 30 m)
+    assert da.hypothetical_height_limit(ctx) == 30.0
+    empty = ws.Context.from_experiment(_experiment(tmp_path / "empty", []))
+    assert da.hypothetical_height_limit(empty) is None                    # no building: no extent to bound by

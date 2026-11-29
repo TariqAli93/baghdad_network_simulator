@@ -120,3 +120,76 @@ def test_a_sensitivity_experiment_is_created_from_the_baseline_with_one_value(cl
                        headers=H).status_code == 404
     assert client.post("/api/v1/experiments", json={"name": "x", "template": t["id"], "duplicate_of": EXPERIMENT},
                        headers=H).status_code == 422
+
+
+# ---------------------------------------------------------------- review: the open-ground antenna height
+def _hypothetical(config: dict, height) -> dict:
+    s = {**config["stations"][0], "station_id": "H1", "mount": "hypothetical", "building_id": None,
+         "roof_height_m": None, "height_category": None, "meets_site_rule": None, "antenna_height_m": height,
+         "x": config["stations"][0]["x"] + 40.0, "y": config["stations"][0]["y"] + 40.0, "carriers": None}
+    return {**config, "stations": [*config["stations"], s]}
+
+
+def test_an_open_ground_antenna_above_the_scene_is_a_structured_error_that_blocks_saving(client, folder):
+    config = _demo()
+    top = da.hypothetical_height_limit(xp.context(PROJECT_ROOT, xp.Experiment.from_dict(config)))
+    meta = json.loads((PROJECT_ROOT / "data" / "scenes" / config["area"] / config["variant"] / "scene_meta.json")
+                      .read_text(encoding="utf-8"))
+    assert top == meta["height_min_max_m"][1]                              # the scene's tallest building
+    v = client.post("/api/v1/experiments/validate", json={"config": _hypothetical(config, 1e300)}, headers=H).json()
+    assert v["valid"] is False
+    [err] = [e for e in v["errors"] if e["code"] == "hypothetical_height_range"]
+    assert err["station"] == "H1" and err["values"] == {"height_m": 1e300, "max_m": top}
+    assert err["field"] == f"stations[{len(config['stations'])}].antenna_height_m"
+    ok = client.post("/api/v1/experiments/validate", json={"config": _hypothetical(config, top)}, headers=H).json()
+    assert not any(e["code"] == "hypothetical_height_range" for e in ok["errors"])          # the extent itself is fine
+    detail = client.get(f"/api/v1/experiments/{EXPERIMENT}").json()
+    r = client.put(f"/api/v1/experiments/{EXPERIMENT}", json={"config": _hypothetical(detail["config"], 1e300),
+                                                                "base_modified_utc": detail["config"]["modified_utc"],
+                                                                "base_sha256": detail["sha256"]}, headers=H)
+    assert r.status_code == 422 and r.json()["error"]["code"] == "invalid_configuration"
+    assert any(e["code"] == "hypothetical_height_range" for e in r.json()["error"]["details"]["errors"])
+    # a non-finite height is refused as not a number, before any bound
+    raw = json.dumps({"config": _hypothetical(config, float("inf"))})
+    inf = client.post("/api/v1/experiments/validate", content=raw, headers={**H, "content-type": "application/json"})
+    assert inf.status_code == 200 and inf.json()["valid"] is False
+    assert {e["code"] for e in inf.json()["errors"]} >= {"value_invalid"}
+
+
+def test_the_new_station_template_is_bounded_too(client, folder):
+    config = _demo()
+    config["template"] = {**config.get("template", {}), "allow_hypothetical": True, "hypothetical_height_m": 1e300}
+    v = client.post("/api/v1/experiments/validate", json={"config": config}, headers=H).json()
+    [err] = [e for e in v["errors"] if e["code"] == "template_hypothetical_height_range"]
+    assert err["field"] == "template.hypothetical_height_m" and err["station"] is None
+
+
+def test_placement_on_open_ground_refuses_a_template_height_above_the_scene(client, folder):
+    from bns.app import workspace as ws
+    from bns_studio.api.common import study_area, to_wgs84
+    config = _demo()
+    e = xp.Experiment.from_dict(config)
+    ctx = xp.context(PROJECT_ROOT, e)
+    template = ws.StationTemplate(**{**ws.StationTemplate.baseline(ctx).__dict__, "allow_hypothetical": True,
+                                     "hypothetical_height_m": 10.0})
+    s0 = xp.stations(e)[0]
+    point = None
+    for dx in range(-200, 201, 20):                                       # the first open-ground point near S1
+        for dy in range(-200, 201, 20):
+            try:
+                if ws.place(ctx, s0.x + dx, s0.y + dy, template, []).mount == ws.HYPOTHETICAL:
+                    point = (s0.x + dx, s0.y + dy)
+                    break
+            except ws.PlacementError:
+                continue
+        if point:
+            break
+    assert point is not None
+    [(lon, lat)] = to_wgs84(study_area(PROJECT_ROOT, e.area), [point[0]], [point[1]])
+    body = {**config, "template": {**(config.get("template") or {}), "allow_hypothetical": True,
+                                   "hypothetical_height_m": 1e300}}
+    r = client.post(f"/api/v1/experiments/{EXPERIMENT}/placement", json={"lon": lon, "lat": lat, "config": body},
+                    headers=H)
+    assert r.status_code == 422
+    [err] = r.json()["error"]["details"]["errors"]
+    assert err["code"] == "template_hypothetical_height_range" and err["values"]["height_m"] == 1e300

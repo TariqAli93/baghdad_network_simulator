@@ -98,3 +98,37 @@ panels follows the lead's integration notes (a later section).
   - On an own server (port 8661, temporary folders, auto import off), 14 Studio and Projects specs passed together.
   - The station-import spec now waits for the demonstration's stations before counting them (it failed when run
     after the Projects spec).
+
+## Review fix: the height of an antenna above open ground
+
+Finding: a hypothetical station's antenna height had no upper bound. Design validation only checked > 0, so 1e300 was
+accepted.
+
+Where a bound could come from:
+- The radio system defines no range for an antenna above open ground. `configs/radio_system.yaml` and the override
+  ranges of `bns.simulation.experiment` bound only the mast above a roof (`antenna_height_above_roof_m`, 0-30 m, the
+  `_range` check of a rooftop station) and the receiver height. No number was invented for it.
+- The remaining recorded source is the scene's vertical extent: its tallest building, as heights above the flat
+  ground. `bns.app.design_actions.hypothetical_height_limit(ctx)` returns it; it is the scene's `height_min_max_m[1]`,
+  60 m for the study district's variants. A scene without buildings has no extent, so nothing is bounded there.
+
+What is refused:
+- A non-finite height is refused as `value_invalid` (as before), and zero or below as `value_range`.
+- A height above the scene's extent is refused with `hypothetical_height_range` for a station, at
+  `stations[i].antenna_height_m`, and with `template_hypothetical_height_range` for the new-station template, at
+  `template.hypothetical_height_m`. Both carry `values: {height_m, max_m}`. The extent itself is accepted.
+- These issues are part of the 422 `invalid_configuration` answer on save, and of the live validation.
+- Placement on open ground with such a template answers the same structured 422 (`template_hypothetical_height_range`),
+  and nothing is placed.
+- The Studio words both codes in Arabic and English (`studio.issues.*`).
+
+Tests:
+- `tests/unit/test_design_actions.py`: the limit is the tallest building, and None without buildings.
+- `backend/tests/test_phase5_studio_templates.py`:
+  - 1e300 is refused, with the field and values;
+  - the extent itself passes;
+  - save answers 422;
+  - infinity is refused as `value_invalid`;
+  - the template is bounded;
+  - open-ground placement is refused. Removing the placement check makes this test fail.
+- `frontend/tests/unit/studio-templates.spec.ts`: both texts, in both languages.

@@ -353,7 +353,9 @@
     "site_rule_flag_differs": "{station}: علامة قاعدة المواقع المسجلة تختلف عن سطح مجموعة البيانات هذه.",
     "spacing": "{station}: على بعد {distance_m} m من أقرب محطة، أقرب من {min_spacing_m} m في قاعدة المواقع.",
     "no_transmitter": "لا توجد محطة مفعّلة ترسل على {carrier}.",
-    "carrier_outside_wrc27": "{carrier}: القناة {channel_low_mhz}–{channel_high_mhz} ميغاهرتز خارج النطاقات قيد الدراسة لـ IMT في الإقليم {region} للاتحاد الدولي للاتصالات في WRC-27 (الأقرب {nearest_low_mhz}–{nearest_high_mhz} ميغاهرتز؛ {source}). تحذير فقط: نطاقات الجيل السادس المرشحة افتراضات بحثية."
+    "carrier_outside_wrc27": "{carrier}: القناة {channel_low_mhz}–{channel_high_mhz} ميغاهرتز خارج النطاقات قيد الدراسة لـ IMT في الإقليم {region} للاتحاد الدولي للاتصالات في WRC-27 (الأقرب {nearest_low_mhz}–{nearest_high_mhz} ميغاهرتز؛ {source}). تحذير فقط: نطاقات الجيل السادس المرشحة افتراضات بحثية.",
+    "hypothetical_height_range": "{station}: هوائي على ارتفاع {height_m} م فوق أرض مكشوفة أعلى من الامتداد الرأسي للمشهد ({max_m} م، أعلى مبانيه). لا يحدد نظام الراديو نطاقاً له.",
+    "template_hypothetical_height_range": "المحطات الجديدة: هوائي على ارتفاع {height_m} م فوق أرض مكشوفة أعلى من الامتداد الرأسي للمشهد ({max_m} م، أعلى مبانيه). لا يحدد نظام الراديو نطاقاً له."
   },
   "settings": {
     "tab": "الإعدادات",

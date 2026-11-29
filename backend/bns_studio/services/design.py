@@ -536,6 +536,10 @@ def parse(root: Path, config: dict) -> tuple[Design | None, list[Issue], list[Is
         return None, [Issue(code, relative(root, str(exc)), "backend" if code == "backend_unavailable" else None)], \
             notes
     template_pattern = (e.template or {}).get("pattern") or ws.StationTemplate.baseline(ctx).pattern
+    top = da.hypothetical_height_limit(ctx)
+    hyp = (e.template or {}).get("hypothetical_height_m")
+    if hyp is not None and top is not None and float(hyp) > top:          # finite: checked by structure_issues
+        errors.append(height_issue(hyp, top, "template.hypothetical_height_m"))
     patterns = patterns_in_use(stations, template_pattern)
     for c in carriers:
         if c.get("preset") not in preset_ids:
@@ -571,11 +575,15 @@ def parse(root: Path, config: dict) -> tuple[Design | None, list[Issue], list[Is
 
 def station_errors(d: Design) -> list[Issue]:
     """What the scene refuses (as bns.app.workspace placement does): outside the scene, a host building missing from
-    this dataset, a monument, memorial or artwork."""
+    this dataset, a monument, memorial or artwork; and an antenna above open ground higher than the scene's vertical
+    extent (design_actions.hypothetical_height_limit: the radio system defines no range for it)."""
     exp, out = d.ctx.exp, []
     hx, hy = exp.area.half_extent_m
-    for s in d.stations:
+    top = da.hypothetical_height_limit(d.ctx)
+    for i, s in enumerate(d.stations):
         who = {"station": s.station_id}
+        if s.mount == ws.HYPOTHETICAL and top is not None and float(s.antenna_height_m) > top:
+            out.append(height_issue(s.antenna_height_m, top, f"stations[{i}].antenna_height_m", station=s.station_id))
         if not (-hx <= s.x <= hx and -hy <= s.y <= hy):
             out.append(Issue("station_outside_scene", f"{s.station_id} at ({s.x:.0f}, {s.y:.0f}) m is outside the "
                              f"scene (±{hx:g} m × ±{hy:g} m).", values={"x": round(s.x), "y": round(s.y)}, **who))
@@ -588,6 +596,15 @@ def station_errors(d: Design) -> list[Issue]:
                 out.append(Issue("station_on_monument", f"{s.station_id}: {b.building_id} is a monument, memorial "
                                  "or artwork, never a transmitter site.", values={"building": b.building_id}, **who))
     return out
+
+
+def height_issue(height_m: float, top_m: float, where: str, station: str | None = None) -> Issue:
+    """An antenna above open ground higher than the scene's vertical extent (its tallest building)."""
+    who = f"{station}: " if station else "New stations: "
+    code = "hypothetical_height_range" if station else "template_hypothetical_height_range"
+    return Issue(code, f"{who}an antenna {float(height_m):g} m above open ground is higher than "
+                 f"the scene's vertical extent ({top_m:g} m, its tallest building); the radio system defines no range "
+                 "for it.", where, station=station, values={"height_m": float(height_m), "max_m": float(top_m)})
 
 
 def design(root: Path, config: dict) -> Design:

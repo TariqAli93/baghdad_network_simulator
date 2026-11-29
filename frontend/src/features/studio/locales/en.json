@@ -353,7 +353,9 @@
     "site_rule_flag_differs": "{station}: the recorded site-rule flag differs from this dataset's roof.",
     "spacing": "{station}: {distance_m} m from the nearest station, closer than the site rule's {min_spacing_m} m.",
     "no_transmitter": "No enabled station transmits on {carrier}.",
-    "carrier_outside_wrc27": "{carrier}: channel {channel_low_mhz}–{channel_high_mhz} MHz is outside the bands under study for IMT in ITU Region {region} at WRC-27 (nearest {nearest_low_mhz}–{nearest_high_mhz} MHz; {source}). A warning only: candidate 6G bands are research assumptions."
+    "carrier_outside_wrc27": "{carrier}: channel {channel_low_mhz}–{channel_high_mhz} MHz is outside the bands under study for IMT in ITU Region {region} at WRC-27 (nearest {nearest_low_mhz}–{nearest_high_mhz} MHz; {source}). A warning only: candidate 6G bands are research assumptions.",
+    "hypothetical_height_range": "{station}: an antenna {height_m} m above open ground is higher than the scene's vertical extent ({max_m} m, its tallest building). The radio system defines no range for it.",
+    "template_hypothetical_height_range": "New stations: an antenna {height_m} m above open ground is higher than the scene's vertical extent ({max_m} m, its tallest building). The radio system defines no range for it."
   },
   "settings": {
     "tab": "Settings",
