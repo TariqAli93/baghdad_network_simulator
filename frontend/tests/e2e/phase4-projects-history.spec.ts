@@ -22,7 +22,8 @@ async function token(request: APIRequestContext): Promise<string> {
 async function projects(page: Page, area = STUDY): Promise<void> {
   await page.addInitScript((a) => localStorage.setItem('bns-studio.ui.v1', JSON.stringify({ lang: 'en', activeProject: a })), area)
   await page.goto('/projects')
-  await expect(page.locator(`[data-experiment="${DEMO}"]`).or(page.getByTestId('research-status'))).toBeVisible({ timeout: 20_000 })
+  // either one shows the page has loaded; both are usually there at once (first(): strict mode refuses two matches)
+  await expect(page.locator(`[data-experiment="${DEMO}"]`).or(page.getByTestId('research-status')).first()).toBeVisible({ timeout: 20_000 })
 }
 
 function job(state: string) {
