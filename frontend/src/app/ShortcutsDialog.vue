@@ -1,5 +1,8 @@
 <script setup lang="ts">
-/** The keyboard shortcuts actually registered (AppShell and the screens' useShortcuts calls); the list follows them. */
+/**
+ * The keyboard shortcuts actually registered (AppShell and the screens' useShortcuts calls); the list follows them
+ * (tests/unit/functional-completion.spec.ts). Keys are left-to-right runs in both languages.
+ */
 import { X } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 
@@ -38,23 +41,51 @@ const groups: { keys: string[]; label: string }[][] = [
 </script>
 
 <template>
-  <v-dialog v-model="ui.shortcutsOpen" max-width="680">
-    <v-card class="tw:border tw:border-line" data-testid="shortcuts-dialog">
-      <div class="tw:flex tw:items-center tw:justify-between tw:border-b tw:border-line tw:px-4 tw:py-2.5">
-        <h2 class="tw:text-sm tw:font-semibold">{{ t('shortcuts.title') }}</h2>
-        <v-btn icon variant="text" size="small" :aria-label="t('common.close')" @click="ui.shortcutsOpen = false"><X :size="16" /></v-btn>
+  <v-dialog v-model="ui.shortcutsOpen" max-width="720" :aria-label="t('shortcuts.title')">
+    <div class="at-dialog keys" data-testid="shortcuts-dialog">
+      <div class="at-dialog__head">
+        <h2 class="at-dialog__title">{{ t('shortcuts.title') }}</h2>
+        <button type="button" class="at-icon" :aria-label="t('common.close')" :title="t('common.close')" @click="ui.shortcutsOpen = false"><X :size="17" /></button>
       </div>
-      <div class="tw:grid tw:gap-x-8 tw:p-4 tw:sm:grid-cols-2">
-        <dl v-for="(group, g) in groups" :key="g" class="tw:grid tw:grid-cols-[auto_1fr] tw:content-start tw:items-center tw:gap-x-4 tw:gap-y-2 tw:text-xs">
+      <div class="keys__groups">
+        <dl v-for="(group, g) in groups" :key="g" class="keys__list">
           <template v-for="s in group" :key="s.label">
-            <dt class="tw:flex tw:gap-1" dir="ltr">
-              <kbd v-for="k in s.keys" :key="k" class="mono tw:rounded tw:border tw:border-line tw:bg-surface-variant tw:px-1.5 tw:py-0.5 tw:text-2xs">{{ k }}</kbd>
+            <dt class="keys__keys" dir="ltr">
+              <kbd v-for="k in s.keys" :key="k" class="at-kbd">{{ k }}</kbd>
             </dt>
-            <dd class="tw:text-ink-2">{{ t(`shortcuts.${s.label}`) }}</dd>
+            <dd class="keys__what">{{ t(`shortcuts.${s.label}`) }}</dd>
           </template>
         </dl>
       </div>
-      <p class="tw:border-t tw:border-line tw:px-4 tw:py-2.5 tw:text-2xs tw:text-ink-3">{{ t('shortcuts.scope') }}</p>
-    </v-card>
+      <p class="at-note keys__scope">{{ t('shortcuts.scope') }}</p>
+    </div>
   </v-dialog>
 </template>
+
+<style scoped>
+.keys__groups {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 32px;
+}
+.keys__list {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-content: start;
+  align-items: center;
+  gap: 8px 14px;
+}
+.keys__keys {
+  display: flex;
+  gap: 4px;
+  justify-content: flex-end;
+}
+.keys__what {
+  font-size: 0.8125rem;
+  color: rgb(var(--v-theme-ink-2));
+}
+.keys__scope {
+  padding-block-start: 12px;
+  border-block-start: 1px solid rgb(var(--v-theme-border));
+}
+</style>

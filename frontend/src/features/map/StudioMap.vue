@@ -1,13 +1,24 @@
 <script setup lang="ts">
 /**
- * The studio's map (MapLibre GL), offline. A muted vector basemap is drawn underneath when the studio has a
- * prepared PMTiles archive (GET /api/v1/tiles; read by HTTP ranges from this origin, see features/map/basemap.ts);
- * without one the map shows only the studio's own data. On top: the study area's real building footprints with
- * their recorded heights (the authoritative buildings; the basemap's own buildings are hidden), the receiver and
- * clip boxes, a run's result grid as an image layer, stations with their sector bearings, and candidate roofs.
+ * The studio's map (MapLibre GL), offline, in Atlas's map styling (Phase 7 gate B; used by the Studio, Study Area,
+ * Planning and Analysis). A muted vector basemap is drawn underneath when the studio has a prepared PMTiles archive
+ * (GET /api/v1/tiles, features/map/basemap.ts); without one the map shows only the studio's own data. On top: the
+ * study area's real building footprints with their recorded heights (the authoritative buildings; the basemap's own
+ * buildings are hidden), the receiver and clip boxes, a run's result grid as an image layer, stations with their
+ * sector bearings, and candidate roofs.
  *
- * The map keeps its position, zoom and pitch when data changes; it fits the area only the first time a view key
- * is seen. Geographic orientation is never mirrored for right-to-left languages.
+ * Atlas's presentation (docs/web-studio/phase7-direction-b.md §3, issues 1, 5, 6):
+ * - the result plate: while a result layer is shown, plain buildings take a mid tone apart from both ends of the
+ *   backend's result ramp (unchanged), with a contrasting outline, and the world outside the receiver box is veiled,
+ *   so "no path" cells never pass for the plain ground
+ * - station marks: a dot with a halo above every wedge, its label placed by a collision pass (east, west, north, south
+ *   of the dot, or hidden when nothing fits; the selection is always labelled); selected, switched-off and
+ *   hypothetical stations are marked apart; wedges are faint on a result, the selection's outlined in ink
+ * - sheet-aware: `insets` (px covered by sheets) keep fitting, the controls and the scale bar on the free map
+ * - an optional bearing handle (`handle`: the selected station's sector-1 bearing, dragged or turned with the keys)
+ *
+ * The map keeps its position, zoom and pitch when data changes; it fits the area only the first time a view key is
+ * seen. Geographic orientation is never mirrored for right-to-left languages; label sides are compass sides.
  */
 import * as maplibregl from 'maplibre-gl'
 // MapLibre names its worker file through a variable that Vite cannot follow; the worker is self-contained, so
@@ -29,7 +40,8 @@ import {
   registerPmtiles,
   sourceUrl,
 } from '@/features/map/basemap'
-import { distance, wedge } from '@/features/map/geo'
+import { distance, metresPerDegree, offset, wedge } from '@/features/map/geo'
+import { placeLabels as placeBoxes, type LabelSide } from '@/features/map/labels'
 import { perfEnabled, perfMark } from '@/lib/perf'
 import { useUiStore } from '@/stores/ui'
 import { palettes } from '@/styles/tokens'
@@ -49,6 +61,22 @@ export interface StationMarker {
 export type MapTool = 'select' | 'add' | 'move' | 'measure' | 'draw'
 export type BuildingFill = 'plain' | 'height' | 'category'
 
+/** the part of the map covered by sheets (px, physical sides): fitting, controls and the scale bar keep out of it */
+export interface MapInsets {
+  top: number
+  bottom: number
+  left: number
+  right: number
+}
+
+/** the selected station's sector-1 bearing, as a handle on the map */
+export interface BearingHandle {
+  stationId: string
+  lon: number
+  lat: number
+  bearingDeg: number
+}
+
 type Ring = [number, number][]
 type Feature = { type: 'Feature'; geometry: { type: string; coordinates: unknown }; properties: Record<string, unknown> }
 export type FeatureCollection = { type: 'FeatureCollection'; features: Feature[] }
@@ -65,6 +93,8 @@ const props = withDefaults(
     heightRange?: [number, number]
     view3d?: boolean
     raster?: { url: string; corners: [number, number][]; opacity: number } | null
+    /** the result plate and veil: on while a result layer is shown (null), or forced on / off */
+    plate?: boolean | null
     stations?: StationMarker[]
     selectedStation?: string | null
     /** every selected station (multi-selection); selectedStation is the primary one */
@@ -76,6 +106,10 @@ const props = withDefaults(
     tool?: MapTool
     attribution?: string
     cellOutline?: Ring | null
+    handle?: BearingHandle | null
+    insets?: MapInsets
+    /** the zoom, north and fit buttons at the free map's end edge */
+    controls?: boolean
   }>(),
   {
     buildings: null,
@@ -87,6 +121,7 @@ const props = withDefaults(
     heightRange: () => [0, 60],
     view3d: false,
     raster: null,
+    plate: null,
     stations: () => [],
     selectedStation: null,
     selectedStations: () => [],
@@ -97,6 +132,9 @@ const props = withDefaults(
     tool: 'select',
     attribution: '© OpenStreetMap contributors (ODbL)',
     cellOutline: null,
+    handle: null,
+    insets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+    controls: true,
   },
 )
 
@@ -113,6 +151,10 @@ const emit = defineEmits<{
   cursor: [pos: { lon: number; lat: number } | null]
   measure: [metres: number | null]
   context: [lon: number, lat: number, x: number, y: number]
+  /** the bearing handle moved (final: released, or a key) */
+  bearing: [stationId: string, deg: number, final: boolean]
+  /** the camera moved (a card placed beside a station follows it) */
+  view: []
 }>()
 
 const el = ref<HTMLDivElement | null>(null)
@@ -124,12 +166,18 @@ let fitted = false
 let scaleControl: maplibregl.ScaleControl | null = null
 let attribControl: maplibregl.AttributionControl | null = null
 const markers = new Map<string, maplibregl.Marker>()
+let handleMarker: maplibregl.Marker | null = null
 const measurePts = ref<[number, number][]>([])
+const dragAngle = ref<number | null>(null)
 let loaded = false
+
+const plated = computed(() => (props.plate === null ? !!props.raster : props.plate))
+const rtl = computed(() => ui.lang === 'ar')
 
 function color(name: string): string {
   return (theme.current.value.colors as Record<string, string>)[name] ?? '#888888'
 }
+const dark = (): boolean => !!theme.current.value.dark
 
 maplibregl.setWorkerUrl(workerUrl)
 registerPmtiles()
@@ -157,7 +205,11 @@ function buildingColor(): unknown {
     }
     return ['interpolate', ['linear'], ['get', 'h'], ...stops]
   }
-  return color('map-building')
+  return color(plated.value ? 'map-building-plate' : 'map-building')
+}
+
+function buildingLine(): string {
+  return color(plated.value && props.fill === 'plain' ? 'map-building-plate-line' : 'map-building-line')
 }
 
 function areaFeatures(): FeatureCollection {
@@ -165,6 +217,18 @@ function areaFeatures(): FeatureCollection {
   if (props.clipBox) f.push({ type: 'Feature', geometry: { type: 'Polygon', coordinates: props.clipBox.coordinates }, properties: { kind: 'clip' } })
   if (props.receiverBox) f.push({ type: 'Feature', geometry: { type: 'Polygon', coordinates: props.receiverBox.coordinates }, properties: { kind: 'receiver' } })
   return { type: 'FeatureCollection', features: f }
+}
+
+/** the world outside the receiver box (a polygon with the box as its hole): veiled while a result is shown */
+function veilFeatures(): FeatureCollection {
+  const box = (props.receiverBox as { coordinates?: number[][][] } | null)?.coordinates?.[0]
+  if (!box) return EMPTY
+  const world = [[-179, -85], [179, -85], [179, 85], [-179, 85], [-179, -85]]
+  return { type: 'FeatureCollection', features: [{ type: 'Feature', geometry: { type: 'Polygon', coordinates: [world, [...box].reverse()] }, properties: {} }] }
+}
+
+function isSelected(id: string): boolean {
+  return id === props.selectedStation || props.selectedStations.includes(id)
 }
 
 function sectorFeatures(): FeatureCollection {
@@ -203,6 +267,12 @@ function cellFeatures(): FeatureCollection {
     : EMPTY
 }
 
+function guideFeatures(at: [number, number] | null): FeatureCollection {
+  const h = props.handle
+  if (!h || !at) return EMPTY
+  return { type: 'FeatureCollection', features: [{ type: 'Feature', geometry: { type: 'LineString', coordinates: [[h.lon, h.lat], at] }, properties: {} }] }
+}
+
 /**
  * The buildings as MapLibre receives them: the raw objects. Vue Query keeps its data in a deep reactive proxy, and
  * MapLibre walks every property to post GeoJSON to its worker; through the proxy that walk took 135 ms of one long task
@@ -232,7 +302,7 @@ function setBasemap(): void {
   }
   if (!basemapUrl) return
   removeBasemapLayers()
-  for (const layer of basemapLayers(palettes[theme.current.value.dark ? 'dark' : 'light'])) {
+  for (const layer of basemapLayers(palettes[dark() ? 'dark' : 'light'])) {
     m.addLayer(layer, 'area-fill')
     basemapIds.push(layer.id)
   }
@@ -247,16 +317,27 @@ function removeBasemapLayers(): void {
 function applyTheme(): void {
   const m = map.value
   if (!m || !loaded) return
+  const plate = plated.value
   m.setPaintProperty('bg', 'background-color', color('map-background'))
   m.setPaintProperty('buildings-fill', 'fill-color', buildingColor() as never)
   m.setPaintProperty('buildings-3d', 'fill-extrusion-color', buildingColor() as never)
-  m.setPaintProperty('buildings-line', 'line-color', color('map-building-line'))
+  m.setPaintProperty('buildings-line', 'line-color', buildingLine())
+  m.setPaintProperty('buildings-line', 'line-width', plate ? 0.8 : 0.5)
   m.setPaintProperty('area-line', 'line-color', color('map-area'))
-  m.setPaintProperty('building-selected', 'line-color', color('primary'))
-  m.setPaintProperty('measure-line', 'line-color', color('primary'))
-  m.setPaintProperty('measure-points', 'circle-color', color('primary'))
+  m.setPaintProperty('building-selected', 'line-color', color('ink'))
+  m.setPaintProperty('measure-line', 'line-color', color('ink'))
+  m.setPaintProperty('measure-points', 'circle-color', color('ink'))
   m.setPaintProperty('cell-line', 'line-color', color('ink'))
   m.setPaintProperty('candidates', 'circle-stroke-color', color('ink'))
+  m.setPaintProperty('candidates', 'circle-color', color('map-halo'))
+  m.setPaintProperty('sectors-line', 'line-color', ['case', ['get', 'selected'], color('ink'), plate ? color('ink-2') : ['get', 'color']] as never)
+  m.setPaintProperty('sectors-line', 'line-opacity', ['case', ['get', 'selected'], 0.95, plate ? 0.8 : 0.6] as never)
+  m.setPaintProperty('sectors-line', 'line-width', ['case', ['get', 'selected'], 1.6, plate ? 1.1 : 1] as never)
+  m.setPaintProperty('sectors', 'fill-opacity', ['case', ['get', 'selected'], plate ? 0.2 : 0.34, plate ? 0.06 : 0.16] as never)
+  m.setPaintProperty('handle-guide', 'line-color', color('ink'))
+  m.setPaintProperty('veil', 'fill-color', dark() ? '#000000' : color('ink'))
+  m.setPaintProperty('veil', 'fill-opacity', dark() ? 0.38 : 0.14)
+  m.setLayoutProperty('veil', 'visibility', plate ? 'visible' : 'none')
 }
 
 function setRaster(): void {
@@ -284,14 +365,11 @@ function setRaster(): void {
   }
 }
 
-function isSelected(id: string): boolean {
-  return id === props.selectedStation || props.selectedStations.includes(id)
-}
-
+// ------------------------------------------------------------------ station marks and their labels
 function markerElement(): HTMLElement {
   const root = document.createElement('div')
   root.className = 'stn'
-  root.innerHTML = `<svg class="stn__glyph" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2 L18 17 L2 17 Z" /></svg><span class="stn__label"></span>`
+  root.innerHTML = '<span class="stn__dot" aria-hidden="true"></span><span class="stn__label" aria-hidden="true"></span>'
   root.setAttribute('role', 'button')
   root.tabIndex = 0
   root.addEventListener('click', (e) => {
@@ -316,12 +394,13 @@ function syncMarkers(): void {
     let marker = markers.get(s.id)
     if (!marker) {
       marker = new maplibregl.Marker({ element: markerElement(), anchor: 'center' }).setLngLat([s.lon, s.lat]).addTo(m)
-      marker.on('drag', () => {
-        const p = marker!.getLngLat()
+      const mk = marker
+      mk.on('drag', () => {
+        const p = mk.getLngLat()
         emit('stationDrag', s.id, p.lng, p.lat)
       })
-      marker.on('dragend', () => {
-        const p = marker!.getLngLat()
+      mk.on('dragend', () => {
+        const p = mk.getLngLat()
         emit('stationMoved', s.id, p.lng, p.lat)
       })
       markers.set(s.id, marker)
@@ -330,18 +409,132 @@ function syncMarkers(): void {
     node.dataset.id = s.id
     node.style.setProperty('--stn', s.enabled ? s.color : color('ink-3'))
     node.classList.toggle('stn--selected', isSelected(s.id))
+    node.classList.toggle('stn--primary', s.id === props.selectedStation)
     node.classList.toggle('stn--off', !s.enabled)
     node.classList.toggle('stn--hypo', !!s.hypothetical)
     node.setAttribute('aria-label', s.label)
+    node.setAttribute('aria-pressed', String(isSelected(s.id)))
+    node.title = s.label
     ;(node.querySelector('.stn__label') as HTMLElement).textContent = s.label
     marker.setLngLat([s.lon, s.lat])
     marker.setDraggable(props.tool === 'move')
+    // the primary selection above every other mark
+    node.style.zIndex = s.id === props.selectedStation ? '3' : isSelected(s.id) ? '2' : s.enabled ? '1' : '0'
   }
   for (const [id, marker] of markers) {
     if (!seen.has(id)) {
       marker.remove()
       markers.delete(id)
     }
+  }
+  placeLabels()
+}
+
+const SIDES: LabelSide[] = ['e', 'w', 'n', 's']
+const widths = new Map<string, number>()
+
+/** labels without collisions (features/map/labels.ts): the side each label takes, or none */
+function placeLabels(): void {
+  const m = map.value
+  if (!m || typeof m.project !== 'function') return
+  const items = props.stations.map((s) => {
+    const node = markers.get(s.id)?.getElement()
+    let w = widths.get(s.label)
+    if (w === undefined && node) {
+      const label = node.querySelector('.stn__label') as HTMLElement
+      w = label.offsetWidth || s.label.length * 7.5 + 14
+      if (label.offsetWidth) widths.set(s.label, w)
+    }
+    const p = m.project([s.lon, s.lat])
+    return { id: s.id, x: p.x, y: p.y, width: w ?? s.label.length * 7.5 + 14, priority: isSelected(s.id) ? 2 : s.enabled ? 1 : 0, always: isSelected(s.id) }
+  })
+  const sides = placeBoxes(items)
+  for (const s of props.stations) {
+    const node = markers.get(s.id)?.getElement()
+    if (!node) continue
+    const side = sides.get(s.id) ?? null
+    for (const sd of SIDES) node.classList.toggle(`stn--${sd}`, sd === side)
+    node.classList.toggle('stn--nolabel', !side)
+  }
+}
+
+let frame = 0
+function onCamera(): void {
+  if (frame) return
+  frame = requestAnimationFrame(() => {
+    frame = 0
+    placeLabels()
+    emit('view')
+  })
+}
+
+// ------------------------------------------------------------------ the bearing handle (sector 1 of the selection)
+function handlePoint(h: BearingHandle): [number, number] {
+  const r = props.sectorLengthM + 18
+  const b = (h.bearingDeg * Math.PI) / 180
+  return offset(h.lon, h.lat, r * Math.sin(b), r * Math.cos(b))
+}
+
+function bearingTo(h: BearingHandle, lon: number, lat: number): number {
+  const k = metresPerDegree(h.lat)
+  const east = (lon - h.lon) * k.lon
+  const north = (lat - h.lat) * k.lat
+  return Math.round(((Math.atan2(east, north) * 180) / Math.PI + 360) % 360) % 360
+}
+
+function syncHandle(): void {
+  const m = map.value
+  const h = props.handle
+  if (!m || !loaded) return
+  if (!h || props.tool !== 'select') {
+    handleMarker?.remove()
+    handleMarker = null
+    setData('handle-guide', EMPTY)
+    return
+  }
+  if (!handleMarker) {
+    const node = document.createElement('div')
+    node.className = 'stn-handle'
+    node.setAttribute('role', 'slider')
+    node.setAttribute('aria-valuemin', '0')
+    node.setAttribute('aria-valuemax', '359')
+    node.tabIndex = 0
+    node.innerHTML = '<span class="stn-handle__knob" aria-hidden="true"></span><span class="stn-handle__angle" aria-hidden="true"></span>'
+    node.addEventListener('keydown', (e) => {
+      const cur = props.handle
+      if (!cur) return
+      const step = e.shiftKey ? 15 : 1
+      const d = e.key === 'ArrowRight' || e.key === 'ArrowUp' ? step : e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? -step : 0
+      if (!d) return
+      e.preventDefault()
+      emit('bearing', cur.stationId, (((cur.bearingDeg + d) % 360) + 360) % 360, true)
+    })
+    handleMarker = new maplibregl.Marker({ element: node, anchor: 'center', draggable: true }).setLngLat(handlePoint(h)).addTo(m)
+    const mk = handleMarker
+    mk.on('drag', () => {
+      const cur = props.handle
+      if (!cur) return
+      const p = mk.getLngLat()
+      dragAngle.value = bearingTo(cur, p.lng, p.lat)
+      ;(node.querySelector('.stn-handle__angle') as HTMLElement).textContent = `${dragAngle.value}°`
+      setData('handle-guide', guideFeatures([p.lng, p.lat]))
+      emit('bearing', cur.stationId, dragAngle.value, false)
+    })
+    mk.on('dragend', () => {
+      const cur = props.handle
+      const p = mk.getLngLat()
+      if (cur) emit('bearing', cur.stationId, bearingTo(cur, p.lng, p.lat), true)
+      dragAngle.value = null
+      setData('handle-guide', EMPTY)
+    })
+  }
+  const node = handleMarker.getElement()
+  node.setAttribute('aria-label', t('shell.map.bearingHandle', { station: h.stationId }))
+  node.setAttribute('aria-valuenow', String(Math.round(h.bearingDeg)))
+  node.title = t('shell.map.bearingHint')
+  if (dragAngle.value === null) {
+    ;(node.querySelector('.stn-handle__angle') as HTMLElement).textContent = `${Math.round(h.bearingDeg)}°`
+    handleMarker.setLngLat(handlePoint(h))
   }
 }
 
@@ -351,7 +544,7 @@ function placeControls(): void {
   if (!m) return
   if (scaleControl) m.removeControl(scaleControl)
   if (attribControl) m.removeControl(attribControl)
-  const end = document.documentElement.dir === 'rtl' ? 'left' : 'right'
+  const end = rtl.value ? 'left' : 'right'
   scaleControl = new maplibregl.ScaleControl({ unit: 'metric', maxWidth: 110 })
   attribControl = new maplibregl.AttributionControl({ compact: true, customAttribution: attributionHtml.value })
   m.addControl(scaleControl, `bottom-${end}`)
@@ -360,15 +553,23 @@ function placeControls(): void {
   m.getContainer().querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show')
 }
 
-function fitArea(): void {
+/** the study area inside the free part of the map (the sheets' insets) */
+function fitArea(animate = true): void {
   const m = map.value
   const geom = (props.receiverBox ?? props.clipBox) as { coordinates: number[][][] } | null
   if (!m || !geom) return
+  const first = !fitted
   fitted = true
   const ring = geom.coordinates[0] ?? []
   const lons = ring.map((p) => p[0]!)
   const lats = ring.map((p) => p[1]!)
-  m.fitBounds([[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]], { padding: 36, duration: fitted ? 300 : 0, pitch: m.getPitch() })
+  const i = props.insets
+  const pad = 32
+  m.fitBounds([[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]], {
+    padding: { top: i.top + pad, bottom: i.bottom + pad, left: i.left + pad, right: i.right + pad },
+    duration: animate && !first ? 300 : 0,
+    pitch: m.getPitch(),
+  })
 }
 
 onMounted(() => {
@@ -403,28 +604,37 @@ onMounted(() => {
     m.addSource('candidates', { type: 'geojson', data: candidateFeatures() as never })
     m.addSource('measure', { type: 'geojson', data: measureFeatures() as never })
     m.addSource('cell', { type: 'geojson', data: cellFeatures() as never })
-    m.addLayer({ id: 'area-fill', type: 'fill', source: 'area', filter: ['==', ['get', 'kind'], 'receiver'], paint: { 'fill-color': color('map-area'), 'fill-opacity': 0.025 } })
-    m.addLayer({ id: 'buildings-fill', type: 'fill', source: 'buildings', layout: { visibility: props.view3d ? 'none' : 'visible' }, paint: { 'fill-color': buildingColor() as never, 'fill-opacity': 0.92 } })
-    m.addLayer({ id: 'buildings-line', type: 'line', source: 'buildings', layout: { visibility: props.view3d ? 'none' : 'visible' }, paint: { 'line-color': color('map-building-line'), 'line-width': 0.5 } })
-    m.addLayer({ id: 'buildings-3d', type: 'fill-extrusion', source: 'buildings', layout: { visibility: props.view3d ? 'visible' : 'none' }, paint: { 'fill-extrusion-color': buildingColor() as never, 'fill-extrusion-height': ['get', 'h'], 'fill-extrusion-base': 0, 'fill-extrusion-opacity': 0.88, 'fill-extrusion-vertical-gradient': true } })
-    m.addLayer({ id: 'building-selected', type: 'line', source: 'buildings', filter: ['==', ['get', 'id'], props.selectedBuilding ?? ''], paint: { 'line-color': color('primary'), 'line-width': 2 } })
-    m.addLayer({ id: 'area-line', type: 'line', source: 'area', paint: { 'line-color': color('map-area'), 'line-width': ['match', ['get', 'kind'], 'receiver', 1.4, 0.8], 'line-dasharray': [3, 2], 'line-opacity': ['match', ['get', 'kind'], 'receiver', 0.85, 0.4] } })
-    m.addLayer({ id: 'sectors', type: 'fill', source: 'sectors', paint: { 'fill-color': ['get', 'color'], 'fill-opacity': ['case', ['get', 'selected'], 0.42, 0.24] } })
-    m.addLayer({ id: 'sectors-line', type: 'line', source: 'sectors', paint: { 'line-color': ['get', 'color'], 'line-width': 1, 'line-opacity': 0.8 } })
-    m.addLayer({ id: 'candidates', type: 'circle', source: 'candidates', paint: { 'circle-radius': 4, 'circle-color': 'rgba(0,0,0,0)', 'circle-stroke-width': 1.4, 'circle-stroke-color': color('ink') } })
-    m.addLayer({ id: 'cell-line', type: 'line', source: 'cell', paint: { 'line-color': color('ink'), 'line-width': 1.6 } })
-    m.addLayer({ id: 'measure-line', type: 'line', source: 'measure', paint: { 'line-color': color('primary'), 'line-width': 2, 'line-dasharray': [2, 1.5] } })
-    m.addLayer({ id: 'measure-points', type: 'circle', source: 'measure', filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-radius': 4, 'circle-color': color('primary') } })
+    m.addSource('handle-guide', { type: 'geojson', data: EMPTY as never })
+    m.addSource('veil', { type: 'geojson', data: veilFeatures() as never })
+    m.addLayer({ id: 'area-fill', type: 'fill', source: 'area', filter: ['==', ['get', 'kind'], 'receiver'], paint: { 'fill-color': color('map-area'), 'fill-opacity': 0.02 } })
+    m.addLayer({ id: 'buildings-fill', type: 'fill', source: 'buildings', layout: { visibility: props.view3d ? 'none' : 'visible' }, paint: { 'fill-color': buildingColor() as never, 'fill-opacity': 1 } })
+    m.addLayer({ id: 'buildings-line', type: 'line', source: 'buildings', layout: { visibility: props.view3d ? 'none' : 'visible' }, paint: { 'line-color': buildingLine(), 'line-width': 0.5 } })
+    m.addLayer({ id: 'buildings-3d', type: 'fill-extrusion', source: 'buildings', layout: { visibility: props.view3d ? 'visible' : 'none' }, paint: { 'fill-extrusion-color': buildingColor() as never, 'fill-extrusion-height': ['get', 'h'], 'fill-extrusion-base': 0, 'fill-extrusion-opacity': 0.9, 'fill-extrusion-vertical-gradient': true } })
+    // the result plate (issue 1): outside the receiver box the map is veiled while a result is shown, so the result
+    // area reads as one plate and its "no path" cells never pass for the plain ground around it
+    m.addLayer({ id: 'veil', type: 'fill', source: 'veil', layout: { visibility: 'none' }, paint: { 'fill-color': color('ink'), 'fill-opacity': 0.14 } })
+    m.addLayer({ id: 'building-selected', type: 'line', source: 'buildings', filter: ['==', ['get', 'id'], props.selectedBuilding ?? ''], paint: { 'line-color': color('ink'), 'line-width': 2.2 } })
+    m.addLayer({ id: 'area-line', type: 'line', source: 'area', paint: { 'line-color': color('map-area'), 'line-width': ['match', ['get', 'kind'], 'receiver', 1.4, 0.8], 'line-dasharray': [4, 3], 'line-opacity': ['match', ['get', 'kind'], 'receiver', 0.7, 0.3] } })
+    m.addLayer({ id: 'sectors', type: 'fill', source: 'sectors', paint: { 'fill-color': ['get', 'color'], 'fill-opacity': 0.16 } })
+    m.addLayer({ id: 'sectors-line', type: 'line', source: 'sectors', paint: { 'line-color': ['get', 'color'], 'line-width': 1, 'line-opacity': 0.6 } })
+    m.addLayer({ id: 'candidates', type: 'circle', source: 'candidates', paint: { 'circle-radius': 4.5, 'circle-color': color('map-halo'), 'circle-stroke-width': 1.6, 'circle-stroke-color': color('ink') } })
+    m.addLayer({ id: 'cell-line', type: 'line', source: 'cell', paint: { 'line-color': color('ink'), 'line-width': 2 } })
+    m.addLayer({ id: 'measure-line', type: 'line', source: 'measure', paint: { 'line-color': color('ink'), 'line-width': 2, 'line-dasharray': [2, 1.5] } })
+    m.addLayer({ id: 'measure-points', type: 'circle', source: 'measure', filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-radius': 4, 'circle-color': color('ink') } })
+    m.addLayer({ id: 'handle-guide', type: 'line', source: 'handle-guide', paint: { 'line-color': color('ink'), 'line-width': 1.4, 'line-dasharray': [2, 2] } })
     loaded = true
+    applyTheme()
     setBasemap()
     setRaster()
     syncMarkers()
-    if (!saved) fitArea()
+    syncHandle()
+    if (!saved) fitArea(false)
     else fitted = true
     if (perfEnabled()) m.once('idle', () => perfMark('map-idle', { view: props.viewKey }))
     emit('ready', m)
   })
 
+  m.on('move', onCamera)
   m.on('moveend', () => {
     const c = m.getCenter()
     ui.mapViews[props.viewKey] = { center: [c.lng, c.lat], zoom: m.getZoom(), pitch: m.getPitch(), bearing: m.getBearing() }
@@ -449,8 +659,11 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  if (frame) cancelAnimationFrame(frame)
   for (const marker of markers.values()) marker.remove()
   markers.clear()
+  handleMarker?.remove()
+  handleMarker = null
   map.value?.remove()
   map.value = null
 })
@@ -459,11 +672,12 @@ watch(() => props.buildings, () => loaded && setData('buildings', buildingData()
 watch(() => [props.receiverBox, props.clipBox], () => {
   if (!loaded) return
   setData('area', areaFeatures())
-  if (!fitted) fitArea()
+  setData('veil', veilFeatures())
+  if (!fitted) fitArea(false)
 })
 watch(() => [ui.lang, attributionHtml.value], placeControls)
 watch(basemap, setBasemap)
-watch(() => [props.fill, props.categoryColors, props.heightRange, props.heightLut], applyTheme, { deep: true })
+watch(() => [props.fill, props.categoryColors, props.heightRange, props.heightLut, plated.value], applyTheme, { deep: true })
 watch(() => theme.current.value.dark, () => {
   applyTheme()
   if (basemapUrl) setBasemap()
@@ -482,6 +696,7 @@ watch(() => [props.stations, props.selectedStation, props.selectedStations, prop
   syncMarkers()
   if (loaded) setData('sectors', sectorFeatures())
 }, { deep: true })
+watch(() => [props.handle, props.tool], syncHandle, { deep: true })
 watch(() => [props.beamwidthDeg, props.sectorLengthM], () => loaded && setData('sectors', sectorFeatures()))
 watch(() => props.candidates, () => loaded && setData('candidates', candidateFeatures()), { deep: true })
 watch(() => props.selectedBuilding, (id) => loaded && map.value?.setFilter('building-selected', ['==', ['get', 'id'], id ?? '']))
@@ -501,70 +716,45 @@ function measureFrom(lon: number, lat: number): void {
   measurePts.value = [[lon, lat]]
 }
 
-defineExpose({ map, fitArea, measureFrom, syncMarkers })
+/** a point's screen position in the map's box (a card is placed beside its station) */
+function project(lon: number, lat: number): { x: number; y: number } | null {
+  const m = map.value
+  if (!m) return null
+  const p = m.project([lon, lat])
+  return { x: p.x, y: p.y }
+}
+
+/** the controls' and the scale bar's place on the free map (physical sides: MapLibre's own controls are physical) */
+const chrome = computed(() => {
+  const i = props.insets
+  return {
+    '--map-top': `${i.top}px`,
+    '--map-bottom': `${i.bottom}px`,
+    '--map-left': `${i.left}px`,
+    '--map-right': `${i.right}px`,
+    '--map-end': `${rtl.value ? i.left : i.right}px`,
+  }
+})
+
+defineExpose({ map, fitArea, measureFrom, syncMarkers, project })
 </script>
 
 <template>
-  <div class="tw:absolute tw:inset-0">
+  <div class="map-frame tw:absolute tw:inset-0" :style="chrome">
     <div ref="el" class="studio-map tw:h-full tw:w-full" />
     <!-- keyboard users act at the centre (arrow keys pan the focused map; I inspects, Shift+A adds a station) -->
     <div class="mapcross" aria-hidden="true" />
-    <div class="mapctl tw:absolute tw:end-3 tw:top-3 tw:flex tw:flex-col tw:overflow-hidden tw:rounded-panel tw:border tw:border-line tw:bg-surface" role="group">
-      <button type="button" class="mapctl__btn" :aria-label="t('map.zoomIn')" :title="t('map.zoomIn')" @click="map?.zoomIn()"><Plus :size="15" /></button>
-      <button type="button" class="mapctl__btn" :aria-label="t('map.zoomOut')" :title="t('map.zoomOut')" @click="map?.zoomOut()"><Minus :size="15" /></button>
-      <button type="button" class="mapctl__btn" :aria-label="t('map.north')" :title="t('map.north')" @click="map?.easeTo({ bearing: 0, pitch: view3d ? 58 : 0 })"><Compass :size="15" /></button>
-      <button type="button" class="mapctl__btn" :aria-label="t('map.fit')" :title="t('map.fit')" @click="fitArea()"><Maximize2 :size="14" /></button>
+    <div v-if="controls" class="mapctl" role="group" :aria-label="t('shell.map.controls')">
+      <button type="button" class="mapctl__btn" :aria-label="t('map.zoomIn')" :title="t('map.zoomIn')" @click="map?.zoomIn()"><Plus :size="17" /></button>
+      <button type="button" class="mapctl__btn" :aria-label="t('map.zoomOut')" :title="t('map.zoomOut')" @click="map?.zoomOut()"><Minus :size="17" /></button>
+      <button type="button" class="mapctl__btn" :aria-label="t('map.north')" :title="t('map.north')" @click="map?.easeTo({ bearing: 0, pitch: view3d ? 58 : 0 })"><Compass :size="17" /></button>
+      <span class="mapctl__sep" aria-hidden="true" />
+      <button type="button" class="mapctl__btn" :aria-label="t('map.fit')" :title="t('map.fit')" @click="fitArea()"><Maximize2 :size="16" /></button>
     </div>
   </div>
 </template>
 
-<style>
-/* station markers are DOM nodes owned by MapLibre (not by Vue), so their styles are global and namespaced */
-.stn {
-  display: flex;
-  align-items: center;
-  gap: 3px;
-  cursor: pointer;
-  pointer-events: auto;
-}
-.stn__glyph {
-  width: 16px;
-  height: 16px;
-  fill: var(--stn);
-  stroke: rgb(var(--v-theme-surface));
-  stroke-width: 1.6;
-  filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / 0.35));
-}
-.stn--hypo .stn__glyph {
-  fill: none;
-  stroke: var(--stn);
-  stroke-dasharray: 2 1.5;
-}
-.stn__label {
-  font: 600 10.5px/1 'IBM Plex Mono', ui-monospace, monospace;
-  color: rgb(var(--v-theme-ink));
-  background: rgba(var(--v-theme-surface), 0.88);
-  border: 1px solid rgb(var(--v-theme-border));
-  border-radius: 3px;
-  padding: 2px 4px;
-  transform: translateY(1px);
-}
-.stn--selected .stn__label {
-  border-color: rgb(var(--v-theme-primary));
-  color: rgb(var(--v-theme-primary));
-}
-.stn--selected .stn__glyph {
-  stroke: rgb(var(--v-theme-primary));
-  stroke-width: 2.4;
-}
-.stn--off {
-  opacity: 0.6;
-}
-.stn:focus-visible {
-  outline: 2px solid rgb(var(--v-theme-focus));
-  outline-offset: 2px;
-  border-radius: 3px;
-}
+<style scoped>
 .mapcross {
   position: absolute;
   inset-block-start: 50%;
@@ -575,49 +765,220 @@ defineExpose({ map, fitArea, measureFrom, syncMarkers })
   pointer-events: none;
   opacity: 0;
   background:
-    linear-gradient(rgb(var(--v-theme-primary)), rgb(var(--v-theme-primary))) center / 2px 100% no-repeat,
-    linear-gradient(rgb(var(--v-theme-primary)), rgb(var(--v-theme-primary))) center / 100% 2px no-repeat;
+    linear-gradient(rgb(var(--v-theme-ink)), rgb(var(--v-theme-ink))) center / 2px 100% no-repeat,
+    linear-gradient(rgb(var(--v-theme-ink)), rgb(var(--v-theme-ink))) center / 100% 2px no-repeat;
 }
 .studio-map:has(canvas:focus-visible) + .mapcross {
   opacity: 0.9;
 }
+/* the map controls: a level-1 sheet at the free map's end edge, below whatever the top inset covers */
+.mapctl {
+  position: absolute;
+  z-index: 2;
+  inset-block-start: calc(var(--map-top) + 12px);
+  inset-inline-end: calc(var(--map-end) + 12px);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 12px;
+  background: rgb(var(--v-theme-surface));
+  box-shadow: var(--bns-elev-1);
+  transition: inset 160ms ease-out;
+}
 .mapctl__btn {
   display: grid;
   place-items: center;
-  inline-size: 30px;
-  block-size: 30px;
+  inline-size: 34px;
+  block-size: 34px;
+  border-radius: 8px;
   color: rgb(var(--v-theme-ink-2));
-}
-.mapctl__btn + .mapctl__btn {
-  border-block-start: 1px solid rgb(var(--v-theme-border));
 }
 .mapctl__btn:hover {
-  background: rgb(var(--v-theme-surface-variant));
   color: rgb(var(--v-theme-ink));
+  background: rgba(var(--v-theme-ink), 0.06);
 }
-.studio-map .maplibregl-ctrl-group {
-  background: rgb(var(--v-theme-surface));
-  border: 1px solid rgb(var(--v-theme-border));
-  box-shadow: none;
+.mapctl__btn:focus-visible {
+  outline-offset: 0;
 }
-.studio-map .maplibregl-ctrl-group button + button {
-  border-top-color: rgb(var(--v-theme-border));
+.mapctl__sep {
+  block-size: 1px;
+  margin: 2px 6px;
+  background: rgb(var(--v-theme-border));
 }
-.studio-map .maplibregl-ctrl-scale {
-  background: rgba(var(--v-theme-surface), 0.85);
-  border-color: rgb(var(--v-theme-ink-2));
-  color: rgb(var(--v-theme-ink));
-  font: 10px var(--font-mono);
+@media (prefers-reduced-motion: reduce) {
+  .mapctl {
+    transition: none;
+  }
 }
-.studio-map .maplibregl-ctrl-attrib {
-  background: rgba(var(--v-theme-surface), 0.85);
-  color: rgb(var(--v-theme-ink-2));
-  font-size: 10px;
+</style>
+
+<style>
+/*
+ * Station marks and the bearing handle are DOM nodes owned by MapLibre (not by Vue): global, namespaced styles in
+ * `studio-base`, below the vendor layer, so MapLibre's own marker positioning (position: absolute, the transform)
+ * always wins. They never set `position` on the marker itself (Phase 7 review M1); the absolute marker is already the
+ * containing block of its dot and label.
+ */
+@layer studio-base {
+  .stn {
+    inline-size: 16px;
+    block-size: 16px;
+    cursor: pointer;
+    pointer-events: auto;
+  }
+  .stn__dot {
+    position: absolute;
+    inset: 2px;
+    border-radius: 50%;
+    background: var(--stn);
+    box-shadow: 0 0 0 2.5px rgb(var(--v-theme-map-halo)), 0 1px 4px 2px rgb(0 0 0 / 0.28);
+    transition: box-shadow 120ms ease-out;
+  }
+  .stn--hypo .stn__dot {
+    background: rgb(var(--v-theme-map-halo));
+    border: 2px dashed var(--stn);
+  }
+  .stn--off .stn__dot {
+    background: rgb(var(--v-theme-map-halo));
+    border: 2px solid var(--stn);
+  }
+  .stn--selected .stn__dot {
+    box-shadow: 0 0 0 2.5px rgb(var(--v-theme-map-halo)), 0 0 0 5px rgb(var(--v-theme-ink)), 0 2px 8px 4px rgb(0 0 0 / 0.25);
+  }
+  .stn__label {
+    position: absolute;
+    padding: 4px 7px;
+    border-radius: 6px;
+    font: 600 12px/1 var(--font-sans);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0;
+    white-space: nowrap;
+    color: rgb(var(--v-theme-ink));
+    background: rgba(var(--v-theme-map-halo), 0.94);
+    box-shadow: 0 0 0 1px rgba(var(--v-theme-border-strong), 0.9), 0 1px 3px rgb(0 0 0 / 0.18);
+    pointer-events: none;
+    visibility: hidden;
+    /* map marks never mirror: the label sides are compass sides */
+    direction: ltr;
+  }
+  .stn--e .stn__label,
+  .stn--w .stn__label,
+  .stn--n .stn__label,
+  .stn--s .stn__label {
+    visibility: visible;
+  }
+  .stn--e .stn__label {
+    top: 50%;
+    left: calc(100% + 6px);
+    transform: translateY(-50%);
+  }
+  .stn--w .stn__label {
+    top: 50%;
+    right: calc(100% + 6px);
+    transform: translateY(-50%);
+  }
+  .stn--n .stn__label {
+    bottom: calc(100% + 6px);
+    left: 50%;
+    transform: translateX(-50%);
+  }
+  .stn--s .stn__label {
+    top: calc(100% + 6px);
+    left: 50%;
+    transform: translateX(-50%);
+  }
+  .stn--off .stn__label {
+    color: rgb(var(--v-theme-ink-2));
+    font-weight: 500;
+  }
+  .stn--selected .stn__label {
+    color: rgb(var(--v-theme-surface));
+    background: rgb(var(--v-theme-ink));
+    box-shadow: 0 1px 4px rgb(0 0 0 / 0.3);
+  }
+  .stn:focus-visible {
+    outline: none;
+  }
+  .stn:focus-visible .stn__dot {
+    box-shadow: 0 0 0 2.5px rgb(var(--v-theme-map-halo)), 0 0 0 5px rgb(var(--v-theme-focus)), 0 0 0 7px rgb(var(--v-theme-map-halo));
+  }
+  .stn-handle {
+    display: grid;
+    place-items: center;
+    inline-size: 28px;
+    block-size: 28px;
+    cursor: grab;
+  }
+  .stn-handle:active {
+    cursor: grabbing;
+  }
+  .stn-handle__knob {
+    inline-size: 14px;
+    block-size: 14px;
+    border-radius: 50%;
+    background: rgb(var(--v-theme-map-halo));
+    border: 2.5px solid rgb(var(--v-theme-ink));
+    box-shadow: 0 1px 4px rgb(0 0 0 / 0.3);
+  }
+  .stn-handle__angle {
+    position: absolute;
+    left: calc(100% + 2px);
+    top: 50%;
+    transform: translateY(-50%);
+    padding: 3px 6px;
+    border-radius: 6px;
+    font: 600 12px/1 var(--font-sans);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    color: rgb(var(--v-theme-ink));
+    background: rgba(var(--v-theme-map-halo), 0.94);
+    direction: ltr;
+    pointer-events: none;
+  }
+  .stn-handle:focus-visible {
+    outline: none;
+  }
+  .stn-handle:focus-visible .stn-handle__knob {
+    box-shadow: 0 0 0 3px rgb(var(--v-theme-map-halo)), 0 0 0 5px rgb(var(--v-theme-focus));
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .stn__dot {
+      transition: none;
+    }
+  }
 }
-.studio-map .maplibregl-ctrl-attrib a {
-  color: inherit;
-}
-[data-theme='dark'] .studio-map .maplibregl-ctrl-group button span {
-  filter: invert(1);
+
+/* MapLibre's own controls in Atlas's surfaces: the studio's adjustments of a vendor stylesheet stay in its layer */
+@layer vendor {
+  .map-frame .maplibregl-ctrl-bottom-left,
+  .map-frame .maplibregl-ctrl-bottom-right {
+    bottom: var(--map-bottom, 0px);
+    transition: bottom 160ms ease-out, left 160ms ease-out, right 160ms ease-out;
+  }
+  .map-frame .maplibregl-ctrl-bottom-left {
+    left: var(--map-left, 0px);
+  }
+  .map-frame .maplibregl-ctrl-bottom-right {
+    right: var(--map-right, 0px);
+  }
+  .map-frame .maplibregl-ctrl-scale {
+    border-color: rgb(var(--v-theme-ink-2));
+    font: 11px var(--font-sans);
+    font-variant-numeric: tabular-nums;
+    color: rgb(var(--v-theme-ink));
+    background: rgba(var(--v-theme-surface), 0.9);
+  }
+  .map-frame .maplibregl-ctrl-attrib {
+    font-size: 11px;
+    color: rgb(var(--v-theme-ink-2));
+    background: rgba(var(--v-theme-surface), 0.9);
+  }
+  .map-frame .maplibregl-ctrl-attrib a {
+    color: inherit;
+  }
+  [data-theme='dark'] .map-frame .maplibregl-ctrl-attrib-button {
+    filter: invert(1);
+  }
 }
 </style>

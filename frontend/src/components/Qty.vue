@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * A technical quantity: number and unit in one left-to-right run (never mirrored in Arabic), tabular digits.
- * Formatting only: the value arrives computed from the backend.
+ * Formatting only: the value arrives computed from the backend. The unit is quieter (ink-3) and one thin step apart.
  */
 import { computed } from 'vue'
 
@@ -22,5 +22,13 @@ const text = computed(() => {
 </script>
 
 <template>
-  <bdi dir="ltr" class="num tw:whitespace-nowrap">{{ text }}<span v-if="unit && text !== '—'" class="tw:ms-0.5 tw:text-ink-3">{{ unit }}</span></bdi>
+  <bdi dir="ltr" class="num tw:whitespace-nowrap">{{ text }}<span v-if="unit && text !== '—'" class="qty__unit">{{ unit }}</span></bdi>
 </template>
+
+<style scoped>
+.qty__unit {
+  margin-inline-start: 0.2em;
+  font-weight: 400;
+  color: rgb(var(--v-theme-ink-3));
+}
+</style>

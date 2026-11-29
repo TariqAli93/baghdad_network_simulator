@@ -1,11 +1,6 @@
-// local fonts only (offline), Latin and Arabic subsets
-import '@fontsource/ibm-plex-sans/latin-400.css'
-import '@fontsource/ibm-plex-sans/latin-500.css'
-import '@fontsource/ibm-plex-sans/latin-600.css'
-import '@fontsource/ibm-plex-sans-arabic/arabic-400.css'
-import '@fontsource/ibm-plex-sans-arabic/arabic-500.css'
-import '@fontsource/ibm-plex-sans-arabic/arabic-600.css'
-import '@fontsource/ibm-plex-mono/latin-400.css'
+// Atlas uses the operating system's UI fonts (Segoe UI Variable and Segoe UI's Arabic on Windows; tokens.ts `fonts`):
+// nothing is downloaded, so the studio stays offline and starts without font files. The @fontsource packages are no
+// longer imported (Phase 7 gate B); whether they leave package.json is decided once the screens are rebuilt.
 import '@/styles/main.css'
 
 import { VueQueryPlugin } from '@tanstack/vue-query'

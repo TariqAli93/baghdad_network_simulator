@@ -1,0 +1,66 @@
+{
+  "nav": {
+    "label": "Screens",
+    "short": {
+      "projects": "Projects",
+      "studyArea": "Area",
+      "studio": "Studio",
+      "planning": "Planning",
+      "analysis": "Analysis",
+      "roadmap": "Roadmap",
+      "reports": "Reports"
+    },
+    "home": "Baghdad Network Simulator: open the projects"
+  },
+  "project": {
+    "label": "Project",
+    "none": "No project chosen",
+    "open": "Active project {name}: open the project register",
+    "choose": "Choose a project in the project register"
+  },
+  "top": {
+    "search": "Commands",
+    "language": "Interface language",
+    "toLight": "Switch to the light theme",
+    "toDark": "Switch to the dark theme",
+    "shortcuts": "Keyboard shortcuts"
+  },
+  "status": {
+    "label": "Studio status",
+    "online": "Local server on this computer",
+    "offline": "The local server does not answer",
+    "engine": "Ray-tracing engine"
+  },
+  "job": {
+    "jobs": "Simulations",
+    "empty": "No simulation has run on this computer yet"
+  },
+  "palette": {
+    "keys": "↑ ↓ choose · Enter run · Esc close",
+    "screens": "Screens",
+    "commands": "Commands"
+  },
+  "sheet": {
+    "collapse": "Fold {name}",
+    "reopen": "Open {name}",
+    "resize": "Resize {name}"
+  },
+  "field": {
+    "notNumber": "Not a number: nothing was changed",
+    "wholeNumber": "A whole number is needed",
+    "mixed": "different values"
+  },
+  "legend": {
+    "title": "Legend",
+    "approximate": "Approximate preview (TR 38.901 + footprint blockage): not ray-traced, never a result",
+    "stale": "Dimmed: the result of the configuration before the last edit",
+    "noLayer": "No result layer shown"
+  },
+  "map": {
+    "controls": "Map controls",
+    "bearingHandle": "Sector 1 bearing of {station}",
+    "bearingHint": "Drag around the station, or use the arrow keys (Shift: 15°)"
+  },
+  "issues": "Checks of this design",
+  "skip": "Skip to the screen"
+}

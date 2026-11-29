@@ -1,19 +1,23 @@
 /*
- * Vuetify + Tailwind CSS integration (docs/web-studio/design-system.md):
+ * Atlas — the studio's design system (docs/web-studio/design-system.md). Vuetify + Tailwind CSS v4 integration:
  *
- * 1. One layer order, declared before any other CSS. Vuetify 4 ships every rule inside its own cascade layers;
- *    Tailwind's theme and utilities come after Vuetify's components and utilities (a Tailwind utility placed
- *    on a Vuetify element wins), Vuetify's final layer (transitions, trumps) stays last. Unlayered rules of the
- *    studio (this file's bottom section) beat all layers and are kept to a minimum.
- * 2. No Tailwind Preflight: Vuetify's reset (vuetify-core.reset) is the only reset.
- * 3. Tailwind utilities carry the prefix `tw:` (tw:flex, tw:gap-2), so no utility class can collide with a
- *    Vuetify class of the same name (border, rounded, text-center, ...). Vuetify's own utility classes are
- *    not used in studio templates.
+ * 1. One layer order, declared before any other CSS (index.html repeats this statement inline, because production
+ *    chunks load Vuetify's CSS first and a later declaration cannot reorder layers Vuetify already created). Tailwind's
+ *    theme and utilities come after Vuetify's components and utilities (a Tailwind utility placed on a Vuetify element
+ *    wins); Vuetify's final layer (transitions, trumps) stays last.
+ * 2. No Tailwind Preflight: Vuetify's reset (vuetify-core) is the only reset.
+ * 3. Tailwind utilities carry the prefix `tw:` (tw:flex, tw:gap-2), so no utility class collides with a Vuetify class
+ *    of the same name. Vuetify's own utility classes are not used in studio templates.
  * 4. Tailwind's semantic colours read Vuetify's theme variables (--v-theme-*), defined from src/styles/tokens.ts.
- * 5. Third-party stylesheets (MapLibre) go into the `vendor` layer, so a Tailwind utility on a map container wins
- *    over the library's own rules (an unlayered library rule would beat every layered utility).
- * 6. `studio-base` normalises native elements the studio draws itself (plain <button>s) below Vuetify's
- *    component layer, so it never touches a Vuetify component.
+ *    Colours with alpha are rgba(var(--v-theme-x), a) or color-mix(); never rgb(var(--x) / a), which the browser drops
+ *    with Vuetify's comma triplets (tests/unit/functional-completion.spec.ts scans for it).
+ * 5. Third-party stylesheets (MapLibre) and the studio's adjustments of them live in the `vendor` layer. Studio rules
+ *    for elements a library positions (map markers) sit below it, in `studio-base`, so the library's positioning always
+ *    wins (Phase 7 review M1: an unlayered `position: relative` dropped every marker out of place).
+ * 6. `studio-base` normalises the native elements the studio draws itself and holds Atlas's shared classes
+ *    (atlas.css), below Vuetify's component layer, so it never touches a Vuetify component.
+ * 7. Exactly one rule is unlayered: the keyboard focus ring (an outline, nothing that moves anything), so it shows on
+ *    Vuetify controls too.
  */
 @layer vuetify-core, studio-base, vendor, vuetify-components, vuetify-overrides, vuetify-utilities, theme, utilities, vuetify-final;
 
@@ -22,39 +26,108 @@
 @import 'tailwindcss/theme.css' layer(theme) prefix(tw);
 @import 'tailwindcss/utilities.css' layer(utilities) prefix(tw);
 
+@import './atlas.css';
+
 @theme inline {
   --color-bg: rgb(var(--v-theme-background));
   --color-surface: rgb(var(--v-theme-surface));
+  --color-surface-bright: rgb(var(--v-theme-surface-bright));
   --color-surface-variant: rgb(var(--v-theme-surface-variant));
   --color-surface-sunken: rgb(var(--v-theme-surface-sunken));
+  --color-selected: rgb(var(--v-theme-selected-bg));
   --color-ink: rgb(var(--v-theme-ink));
   --color-ink-2: rgb(var(--v-theme-ink-2));
   --color-ink-3: rgb(var(--v-theme-ink-3));
   --color-line: rgb(var(--v-theme-border));
   --color-line-strong: rgb(var(--v-theme-border-strong));
+  --color-field: rgb(var(--v-theme-field-border));
   --color-accent: rgb(var(--v-theme-primary));
+  --color-on-accent: rgb(var(--v-theme-on-primary));
   --color-ok: rgb(var(--v-theme-success));
   --color-warn: rgb(var(--v-theme-warning));
   --color-bad: rgb(var(--v-theme-error));
   --color-note: rgb(var(--v-theme-info));
   --color-stale: rgb(var(--v-theme-stale));
+  --color-map: rgb(var(--v-theme-map-background));
+  --color-halo: rgb(var(--v-theme-map-halo));
   --color-class-preliminary: rgb(var(--v-theme-class-preliminary));
   --color-class-custom: rgb(var(--v-theme-class-custom));
   --color-class-sensitivity: rgb(var(--v-theme-class-sensitivity));
   --color-class-baseline: rgb(var(--v-theme-class-baseline));
   --color-class-validated: rgb(var(--v-theme-class-validated));
+  /* the two elevation levels (tokens.ts `elevation`), switched with the theme below */
+  --shadow-elev-1: var(--bns-elev-1);
+  --shadow-elev-2: var(--bns-elev-2);
 }
 
 @theme {
-  --font-sans: 'IBM Plex Sans', 'IBM Plex Sans Arabic', system-ui, sans-serif;
-  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+  --font-sans: 'Segoe UI Variable Text', 'Segoe UI Variable', 'Segoe UI', system-ui, 'Noto Sans Arabic', 'Geeza Pro', Tahoma, sans-serif;
+  --font-display: 'Segoe UI Variable Display', 'Segoe UI Variable', 'Segoe UI', system-ui, 'Noto Sans Arabic', 'Geeza Pro', Tahoma, sans-serif;
+  --font-mono: 'Cascadia Mono', Consolas, ui-monospace, monospace;
+  /* the type roles (tokens.ts `type`; px at the 16 px root): tw:text-caption … tw:text-figure */
   --text-2xs: 0.6875rem;
   --text-2xs--line-height: 1rem;
-  --radius-control: 4px;
-  --radius-panel: 6px;
+  --text-caption: 0.75rem;
+  --text-caption--line-height: 1.45;
+  --text-label: 0.8125rem;
+  --text-label--line-height: 1.4;
+  --text-body: 0.875rem;
+  --text-body--line-height: 1.5;
+  --text-title: 1rem;
+  --text-title--line-height: 1.35;
+  --text-heading: 1.25rem;
+  --text-heading--line-height: 1.25;
+  --text-figure-sm: 1.375rem;
+  --text-figure-sm--line-height: 1.15;
+  --text-figure: 1.875rem;
+  --text-figure--line-height: 1.1;
+  --radius-tag: 6px;
+  --radius-control: 8px;
+  --radius-card: 10px;
+  --radius-panel: 10px;
+  --radius-sheet: 12px;
+  --radius-dialog: 14px;
 }
 
 @layer studio-base {
+  :root {
+    --bns-elev-1: 0 0 0 1px rgb(26 30 35 / 0.06), 0 1px 2px rgb(26 30 35 / 0.06), 0 6px 16px -4px rgb(26 30 35 / 0.10);
+    --bns-elev-2: 0 0 0 1px rgb(26 30 35 / 0.07), 0 2px 4px rgb(26 30 35 / 0.06), 0 16px 32px -8px rgb(26 30 35 / 0.20);
+    --bns-gap: 12px;
+  }
+
+  :root[data-theme='dark'] {
+    --bns-elev-1: 0 0 0 1px rgb(255 255 255 / 0.07), 0 2px 4px rgb(0 0 0 / 0.35), 0 8px 20px -4px rgb(0 0 0 / 0.45);
+    --bns-elev-2: 0 0 0 1px rgb(255 255 255 / 0.10), 0 4px 8px rgb(0 0 0 / 0.40), 0 20px 40px -8px rgb(0 0 0 / 0.60);
+  }
+
+  /* a 16 px root: Tailwind's spacing lands on the 4 px grid and its text sizes on the Atlas roles; the body reads at 14 px */
+  html {
+    font-size: 16px;
+  }
+
+  html,
+  body {
+    height: 100%;
+    overflow: hidden;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    font-size: 0.875rem;
+    line-height: 1.5;
+    letter-spacing: 0;
+    background: rgb(var(--v-theme-background));
+    color: rgb(var(--v-theme-ink));
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  /* Arabic: never tracked, a taller line for the script's dots and ascenders */
+  html[lang='ar'] body {
+    line-height: 1.6;
+  }
+
   button {
     background: transparent;
     border: 0;
@@ -62,14 +135,20 @@
     margin: 0;
     color: inherit;
     font: inherit;
+    letter-spacing: inherit;
     cursor: pointer;
   }
 
   button:disabled {
-    cursor: default;
+    cursor: not-allowed;
   }
 
-  /* without Preflight, browsers indent and space these; the studio sets its own spacing with utilities */
+  /* without Preflight, browsers indent and space these; the studio sets its own spacing */
+  p,
+  h1,
+  h2,
+  h3,
+  h4,
   dl,
   dd,
   ul,
@@ -79,26 +158,45 @@
     margin: 0;
   }
 
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-size: inherit;
+    font-weight: 600;
+    text-wrap: balance;
+  }
+
   ul,
   ol {
     padding: 0;
     list-style: none;
   }
 
-  /* technical quantities: tabular digits, never mirrored (wrapped in <bdi dir="ltr"> by <Qty>) */
+  /* technical quantities: tabular figures, never mirrored (wrapped in <bdi dir="ltr"> by <Qty>) */
   .num {
     font-variant-numeric: tabular-nums;
-    font-feature-settings: 'tnum';
   }
 
-  /* identifiers, coordinates, logs (in this layer so size utilities such as tw:text-2xs still apply) */
+  /* identifiers and coordinates: the UI font (Atlas uses no monospace in the interface), tabular figures */
   .mono {
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0;
+  }
+
+  /* run logs and stack traces only */
+  .code {
     font-family: var(--font-mono);
-    font-size: 0.95em;
+    font-size: 0.92em;
+    font-variant-numeric: tabular-nums;
+  }
+
+  kbd {
+    font: inherit;
   }
 
   ::selection {
-    background: rgba(var(--v-theme-primary), 0.28);
+    background: rgba(var(--v-theme-primary), 0.22);
   }
 
   * {
@@ -107,36 +205,18 @@
   }
 }
 
-/* ---------------------------------------------------------------- unlayered studio base (minimal) */
-html,
-body {
-  height: 100%;
-  overflow: hidden;
+/* MapLibre keeps its own left-to-right layout; the studio's overlays follow the page direction */
+@layer vendor {
+  .maplibregl-map {
+    direction: ltr;
+    font-family: var(--font-sans);
+  }
 }
 
-html {
-  font-size: 13px;
-}
-
-body {
-  font-family: var(--font-sans);
-  background: rgb(var(--v-theme-background));
-  color: rgb(var(--v-theme-ink));
-  -webkit-font-smoothing: antialiased;
-}
-
-html[lang='ar'] body {
-  font-family: 'IBM Plex Sans Arabic', 'IBM Plex Sans', system-ui, sans-serif;
-}
-
-/* visible keyboard focus everywhere, never on mouse clicks */
-:focus-visible {
+/* ---------------------------------------------------------------- the one unlayered rule */
+/* visible keyboard focus everywhere (Vuetify controls included), never on pointer clicks; not on containers that
+   only receive focus from a script (tabindex="-1": a dialog's content, a heading moved to after navigation) */
+:focus-visible:not([tabindex='-1']) {
   outline: 2px solid rgb(var(--v-theme-focus));
-  outline-offset: 1px;
-}
-
-/* MapLibre keeps its own LTR layout; overlays of the studio follow the page direction */
-.maplibregl-map {
-  direction: ltr;
-  font-family: var(--font-sans);
+  outline-offset: 2px;
 }

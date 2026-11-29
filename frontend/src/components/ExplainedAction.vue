@@ -36,7 +36,7 @@ const id = useId()
 .explained {
   display: inline-flex;
   flex-shrink: 0;
-  border-radius: 4px;
+  border-radius: 8px;
 }
 .explained--block {
   display: flex;
@@ -44,8 +44,8 @@ const id = useId()
 .explained--off {
   cursor: not-allowed;
 }
+/* the wrapper takes focus while the control is unavailable: the global focus ring, at the control's radius */
 .explained--off:focus-visible {
-  outline: 2px solid rgb(var(--v-theme-primary));
   outline-offset: 2px;
 }
 </style>

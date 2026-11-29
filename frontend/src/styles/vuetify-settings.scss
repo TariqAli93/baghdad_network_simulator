@@ -1,12 +1,46 @@
-// Vuetify's documented, centralised customisation (compiled by vite-plugin-vuetify): engineering density for
-// every field, one type family. Component looks otherwise come from the theme (tokens.ts) and the component
-// defaults in plugins/vuetify.ts, never from selectors on Vuetify's internal markup.
+// Vuetify's documented, centralised customisation (compiled by vite-plugin-vuetify), in Atlas's measures
+// (src/styles/tokens.ts, docs/web-studio/design-system.md). Component looks otherwise come from the theme (tokens.ts)
+// and the component defaults in plugins/vuetify.ts, never from selectors on Vuetify's internal markup.
+//
+// Buttons: every named size in px, set so the default density (comfortable, −8 px) gives Atlas's heights — x-small
+// 24, small 28, default 34, large 40 px; icon buttons are squares of the same height with the control radius.
+// Fields: 34 px at compact density (50 − 16), 14 px text, the outline the ink at $field-outline-opacity (measured
+// ≥ 3:1 by tests/unit/design-tokens.spec.ts, which also checks this file against tokens.ts). Nothing is tracked:
+// Arabic letters must stay joined.
 @use 'vuetify/settings' with (
-  $body-font-family: ('IBM Plex Sans', 'IBM Plex Sans Arabic', system-ui, sans-serif),
-  $field-font-size: 13px,
-  $input-control-height: 48px,
-  $field-control-height: 48px,
+  $body-font-family: ('Segoe UI Variable Text', 'Segoe UI Variable', 'Segoe UI', system-ui, 'Noto Sans Arabic', 'Geeza Pro', Tahoma, sans-serif),
+  $border-radius-root: 8px,
+  $field-font-size: 14px,
+  $field-letter-spacing: 0,
+  $field-outline-opacity: 0.55,
+  $input-control-height: 50px,
+  $field-control-height: 50px,
   $field-control-padding-start: 10px,
   $field-control-padding-end: 10px,
   $field-control-affixed-padding: 8px,
+  $input-details-font-size: 12px,
+  $input-details-letter-spacing: 0,
+  $button-font-weight: 600,
+  $button-text-letter-spacing: 0,
+  $button-icon-border-radius: 8px,
+  $button-named-sizes: (
+    'x-small': (height: 32px, typography: (size: 12px, weight: 600, line-height: normal, letter-spacing: 0), padding-inline: 8px, icon-size: 14px, border-radius: 6px, border-radius-pressed: 6px),
+    'small': (height: 36px, typography: (size: 13px, weight: 600, line-height: normal, letter-spacing: 0), padding-inline: 10px, icon-size: 16px, border-radius: 8px, border-radius-pressed: 8px),
+    'default': (height: 42px, typography: (size: 14px, weight: 600, line-height: normal, letter-spacing: 0), padding-inline: 14px, icon-size: 18px, border-radius: 8px, border-radius-pressed: 8px),
+    'large': (height: 48px, typography: (size: 15px, weight: 600, line-height: normal, letter-spacing: 0), padding-inline: 18px, icon-size: 18px, border-radius: 10px, border-radius-pressed: 10px),
+    'x-large': (height: 56px, typography: (size: 16px, weight: 600, line-height: normal, letter-spacing: 0), padding-inline: 22px, icon-size: 20px, border-radius: 12px, border-radius-pressed: 12px),
+  ),
+  $menu-content-border-radius: 12px,
+  $card-border-radius: 12px,
+  $dialog-border-radius: 14px,
+  $tooltip-background-color: rgb(var(--v-theme-ink)),
+  $tooltip-text-color: rgb(var(--v-theme-surface)),
+  $tooltip-border-radius: 8px,
+  $tooltip-font-size: 0.8125rem,
+  $tooltip-line-height: 1.45,
+  $tooltip-padding: 6px 10px,
+  $list-item-border-radius: 8px,
+  $list-item-min-height: 36px,
+  $list-item-title-font-size: 0.875rem,
+  $list-item-subtitle-font-size: 0.75rem,
 );

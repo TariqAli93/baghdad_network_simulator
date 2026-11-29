@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
- * The engineering workspace: start panel, central viewport, end panel (inspector) and bottom drawer, each
- * resizable (pointer drag or arrow keys on the splitter) and collapsible; sizes persist per screen.
+ * The docked engineering workspace (kept for the screens not yet rebuilt on Atlas's floating sheets, components/Sheet.vue):
+ * start panel, central viewport, end panel (inspector) and bottom drawer, each resizable (pointer drag or arrow keys on the splitter) and collapsible; sizes persist per screen.
  * "start"/"end" follow the reading direction: in Arabic the network panel is on the right.
  * Every pane sits on its own grid line (start 1, splitter 2, viewport 3, splitter 4, end 5; viewport, splitter and
  * drawer on rows 1–3): a folded panel is display: none, and auto-placement would otherwise slide the remaining panes
@@ -183,10 +183,21 @@ const rows = computed(() =>
   cursor: row-resize;
   margin-block: -2px;
 }
-.ws__split:hover,
-.ws__split:focus-visible,
-.ws--dragging .ws__split:active {
-  background: rgba(var(--v-theme-primary), 0.35);
+/* the splitter shows itself under the pointer and on keyboard focus (ink at a low share, Atlas has no accent hue) */
+.ws__split::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(var(--v-theme-ink), 0);
+  transition: background-color 120ms ease-out;
+}
+.ws__split:hover::after,
+.ws__split:focus-visible::after,
+.ws--dragging .ws__split:active::after {
+  background: rgba(var(--v-theme-ink), 0.3);
+}
+.ws__split:focus-visible {
+  outline-offset: -2px;
 }
 .ws--dragging {
   user-select: none;
