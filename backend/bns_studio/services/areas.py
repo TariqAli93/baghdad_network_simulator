@@ -371,6 +371,7 @@ def entry_text(name: str, rect: ao.LocalRectangle, margin_m: float, description:
         f"  {name}:",
         f"    role: {ROLE}",
         "    approved: false",
+        "    origin: studio",
         f"    description: {json.dumps(description, ensure_ascii=False)}",
         f"    center: {{lat: {_yaml_float(rect.center_lat)}, lon: {_yaml_float(rect.center_lon)}}}",
         f"    receiver_area_m: [{_yaml_float(rect.width_m)}, {_yaml_float(rect.height_m)}]",
@@ -398,7 +399,7 @@ def insert_entry(text: str, block: str, newline: str) -> str:
 
 
 def _expected_entry(name: str, rect: ao.LocalRectangle, margin_m: float, description: str) -> dict:
-    return {"role": ROLE, "approved": False, "description": description,
+    return {"role": ROLE, "approved": False, "origin": "studio", "description": description,
             "center": {"lat": rect.center_lat, "lon": rect.center_lon},
             "receiver_area_m": [rect.width_m, rect.height_m], "margin_m": float(margin_m), "snapshot": name}
 

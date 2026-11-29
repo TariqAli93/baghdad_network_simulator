@@ -84,6 +84,16 @@ class StudyArea:
         return Grid((0.0, 0.0), tuple(self.receiver_size_m), cell_size_m, height_m)
 
 
+STUDIO_DESCRIPTION = "Created in the studio on "      # the description the studio writes for an area it creates
+
+
+def created_in_studio(entry: dict) -> bool:
+    """Whether a configs/study_area.yaml entry was created in the studio (`origin: studio`, or the description the
+    studio generated before that field existed). Such an area is the user's data: it shows its own name, never a
+    translation, so the translation catalogue does not need it."""
+    return entry.get("origin") == "studio" or str(entry.get("description", "")).startswith(STUDIO_DESCRIPTION)
+
+
 def load_study_areas(path: Path) -> dict[str, StudyArea]:
     data = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
     areas = {}
