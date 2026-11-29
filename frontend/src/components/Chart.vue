@@ -22,6 +22,8 @@ import VChart from 'vue-echarts'
 import { useI18n } from 'vue-i18n'
 import { useTheme } from 'vuetify'
 
+import { toPlain } from '@/lib/plain'
+
 use([SVGRenderer, LineChart, BarChart, ScatterChart, GridComponent, TooltipComponent, LegendComponent, MarkLineComponent, DataZoomComponent])
 
 export type ChartOption = ComposeOption<
@@ -46,7 +48,8 @@ const themed = computed<ChartOption>(() => {
     nameTextStyle: { color: c['ink-2'], fontSize: 11 },
     splitLine: { lineStyle: { color: c.border, type: 'dashed' as const } },
   }
-  const o = props.option as Record<string, unknown>
+  // plain data only: a reactive proxy inside the option breaks ECharts' own clone (src/lib/plain.ts)
+  const o = toPlain(props.option) as Record<string, unknown>
   const merge = (v: unknown) => (Array.isArray(v) ? v.map((x) => ({ ...axis, ...(x as object) })) : { ...axis, ...(v as object) })
   return {
     backgroundColor: 'transparent',

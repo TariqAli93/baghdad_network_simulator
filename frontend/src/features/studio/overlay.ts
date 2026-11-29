@@ -55,19 +55,21 @@ export function usePointOverlay(map: () => MlMap | null | undefined, points: Ref
     if (attached) ensure(attached)
   }
 
-  watch(
-    () => [map(), points.value] as const,
-    ([m]) => {
-      if (!m) return
-      if (attached !== m) {
-        attached?.off('styledata', onStyle)
-        attached = m
-        m.on('styledata', onStyle)
-      }
-      ensure(m)
-    },
-    { deep: true, immediate: true },
-  )
+  function attach(): void {
+    const m = map()
+    if (!m) return
+    if (attached !== m) {
+      attached?.off('styledata', onStyle)
+      attached = m
+      m.on('styledata', onStyle)
+    }
+    ensure(m)
+  }
+  // the map instance is watched shallowly: a deep watcher would traverse MapLibre's internals, whose Set-like
+  // objects make Vue's traversal throw ("Set.prototype.forEach called on incompatible receiver"); only the plain
+  // overlay points are watched deeply
+  watch(map, attach, { immediate: true })
+  watch(points, attach, { deep: true })
   onBeforeUnmount(() => {
     attached?.off('styledata', onStyle)
     try {
