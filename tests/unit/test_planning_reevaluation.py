@@ -319,3 +319,56 @@ def test_keep_plan_is_the_patch_applied(ctx):
     stations, _, nr, carriers = mixed_network(ctx)
     assert planning.keep_plan(stations, nr, ["N2"], carriers) == \
         planning.apply_plan(stations, planning.plan_patch(stations, nr, ["N2"]), carriers)
+
+
+# ---------------------------------------------------------------- the genetic algorithm (Phase 5)
+def toy_stacks(ctx, n_sites=5, seed=11):
+    """Stacks of a toy plan: three sectors per site with random cached path gains (bns.app.planning.Stacks)."""
+    rng = np.random.default_rng(seed)
+    sc = ctx.exp.scenarios[1]
+    shape = ctx.exp.grid.shape
+    stack = rng.uniform(1e-13, 1e-8, (3 * n_sites, *shape))
+    sector_site = np.repeat(np.arange(n_sites), 3)
+    loss = np.zeros_like(stack)
+    return planning.Stacks(ctx.exp, sc, stack, sector_site, loss, [])
+
+
+def test_the_ga_on_a_plan_uses_the_greedys_coverage_function_and_never_does_worse(ctx):
+    s = toy_stacks(ctx)
+    g, r = planning.genetic(s, 0.9, seed=3)
+    assert g == planning.greedy(s, 0.9)
+    assert r.greedy_selection == sorted(g.selected) and r.fitness <= r.greedy_fitness
+    expected = planning.evaluate(s, tuple(r.selected)).radio.summary["coverage_fraction"]
+    assert r.coverage == expected                   # the core network function, every sector interfering
+    assert planning.genetic(s, 0.9, seed=3)[1] == r                 # reproducible
+    assert r.params["seed"] == 3
+
+
+def test_the_ga_on_a_design_is_seeded_with_the_workspace_greedy(ctx):
+    stations, cache = stations_and_cache(ctx)
+    carrier = ws.preset_carriers(ctx)[1]
+    radio = ws.RadioSettings.baseline(ctx)
+    plan, r = planning.genetic_design(ctx, stations, carrier, radio, cache, target=0.9, seed=4)
+    g = ws.greedy(ctx, stations, carrier, radio, cache.get, target=0.9)
+    assert plan.selected == [stations[i].station_id for i in g.selected]
+    assert r.greedy_selection == sorted(g.selected) and r.fitness <= r.greedy_fitness
+    coverage_of, n, _ = planning.design_coverage(ctx, stations, carrier, radio, cache, None)
+    assert r.coverage == coverage_of(tuple(r.selected)) and n == 3
+
+
+def test_the_ga_refuses_missing_traces_and_never_traces(ctx):
+    stations, cache = stations_and_cache(ctx)
+    carrier = ws.preset_carriers(ctx)[1]
+    del cache[ws.jobs(ctx, stations, [carrier])[carrier["id"]][0].job.key()]
+    with pytest.raises(planning.TracesMissing) as err:
+        planning.genetic_design(ctx, stations, carrier, ws.RadioSettings.baseline(ctx), cache, target=0.9)
+    assert err.value.missing == 1
+
+
+def test_a_genetic_selection_is_a_custom_experiment_never_the_baseline():
+    rec = cl.Classification(cl.BASELINE, cl.COMPLETE, cl.PENDING, placement=cl.AUTOMATIC_PLACEMENT)
+    c = planning.genetic_classification(rec, {"seed": 42, "population": 40})
+    assert c.configuration == cl.CUSTOM and c.result == cl.CUSTOM
+    assert any("genetic algorithm" in d and "seed 42" in d for d in c.deviations)
+    old = cl.Classification(cl.NOT_RECORDED, cl.INCOMPLETE, cl.PENDING)
+    assert planning.genetic_classification(old, {"seed": 1}).configuration == cl.NOT_RECORDED

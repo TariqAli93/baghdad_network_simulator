@@ -361,3 +361,242 @@ def auto_apply(base: Path, config: dict, patch: dict) -> dict:
     changed = [a.station_id for a, b in zip(d.stations, kept, strict=True) if a != b]
     return {"stations": dz.plain([asdict(s) for s in kept]), "changed": changed}
 
+
+
+# ---------------------------------------------------------------- Phase 5: the genetic algorithm (P11)
+GA_NOTE = "heuristic, no optimality guarantee"
+GA_LIMITS = {"population": (2, 400), "generations": (0, 1000), "patience": (1, 1000), "seed": (0, 2**32 - 1),
+             "penalty_per_point": (0.0, 1e6)}
+
+
+def ga_params(params: dict) -> dict:
+    """The genetic algorithm's settings: the module's provisional defaults (bns.optimization.genetic), each changed
+    value checked against its range (422 value_range)."""
+    from bns.optimization import genetic as gen
+
+    out = {"seed": gen.SEED, "population": gen.POPULATION, "generations": gen.GENERATIONS,
+           "patience": gen.PATIENCE, "penalty_per_point": gen.PENALTY_PER_POINT}
+    for k, v in (params or {}).items():
+        if v is None:
+            continue
+        lo, hi = GA_LIMITS[k]
+        if not lo <= v <= hi:
+            raise ApiError(422, "value_range", f"{k} = {v} is outside {lo:g} to {hi:g}.", {"field": k})
+        out[k] = v
+    return out
+
+
+def _ga_kwargs(p: dict) -> dict:
+    return {"seed": int(p["seed"]), "population": int(p["population"]), "generations": int(p["generations"]),
+            "patience": int(p["patience"]), "weight": float(p["penalty_per_point"])}
+
+
+def _ga_answer(g_selected, g_coverage, r, ids, seconds: dict) -> dict:
+    from bns.optimization.genetic import fitness
+
+    greedy_fit = fitness(len(g_selected), g_coverage, r.params["target"], r.params["penalty_per_point"])
+    return {
+        "greedy": {"selected": [ids[i] for i in g_selected], "sites": len(g_selected), "coverage": g_coverage,
+                   "fitness": greedy_fit, "method": GREEDY_NOTE, "seconds": seconds["greedy"]},
+        "genetic": {"selected": [ids[i] for i in r.selected], "sites": r.sites, "coverage": r.coverage,
+                    "fitness": r.fitness, "target_reached": r.target_reached, "generations": r.generations,
+                    "evaluations": r.evaluations, "history": r.history, "stopped_because": r.stopped_because,
+                    "params": r.params, "method": r.method, "seconds": seconds["genetic"]},
+        "better": r.fitness < greedy_fit - 1e-12, "note": f"Both are heuristics ({GA_NOTE}); the genetic "
+                                                           "algorithm starts from the greedy solution and keeps it "
+                                                           "unless it finds a lower fitness.",
+        "fitness_rule": "sites + penalty_per_point x coverage shortfall in percentage points"}
+
+
+def genetic_plan(base: Path, run_id: str, scenario: str, *, target: float | None, interference_activity: float | None,
+                 coverage_threshold: float | None, params: dict) -> dict:
+    """The greedy and the genetic algorithm seeded with it on a saved plan's cached stacks (nothing traced); values
+    other than the recorded ones are a sensitivity case; the genetic selection is a custom experiment."""
+    import time
+
+    run = run_for_reevaluation(base, run_id)
+    d = _defaults(run, scenario)
+    tgt = d.target if target is None else float(target)
+    load = d.interference_activity if interference_activity is None else float(interference_activity)
+    thr = d.coverage_threshold if coverage_threshold is None else float(coverage_threshold)
+    _check({"interference_activity": load, "coverage_threshold": thr, "coverage_target": tgt})
+    p = ga_params(params)
+    s = stacks(base, run, scenario)
+    t0 = time.perf_counter()
+    g = planning.greedy(s, tgt, interference_activity=load, coverage_threshold=thr)
+    t1 = time.perf_counter()
+    from bns.optimization.genetic import genetic_site_selection
+
+    def coverage_of(sel):
+        return planning.evaluate(s, sel, interference_activity=load,
+                                 coverage_threshold=thr).radio.summary["coverage_fraction"]
+
+    r = genetic_site_selection(coverage_of, int(s.sector_site.max()) + 1, tgt, greedy_selection=g.selected,
+                               **_ga_kwargs(p))
+    t2 = time.perf_counter()
+    overrides = planning.overrides_of(d, interference_activity=load, coverage_threshold=thr, target=tgt)
+    recorded = run.manifest.get("radio_parameters") or {}
+    today = planning.todays_values(recorded, s.experiment.system.status_report(list(recorded)))
+    base_class = planning.reevaluation_classification(run, d, overrides, tuple(r.selected), today)
+    ids = d.candidate_ids
+    out = _ga_answer(g.selected, g.coverage_after[-1] if g.coverage_after else 0.0, r, ids,
+                     {"greedy": round(t1 - t0, 3), "genetic": round(t2 - t1, 3)})
+    return {"run_id": run.path.name, "scenario": scenario, "target": tgt, "interference_activity": load,
+            "coverage_threshold": thr, "overrides": overrides, "todays_values": dz.plain(today),
+            "candidates": len(ids), "label": CACHE_LABEL,
+            "classification": classification_out(planning.genetic_classification(base_class, r.params)).model_dump(),
+            **out}
+
+
+def genetic_auto(base: Path, config: dict, carrier_id: str, target: float, params: dict) -> dict:
+    """The greedy and the genetic algorithm over a design's stations from the cache (409 traces_missing with the
+    counts; nothing traced), with the patch that keeps the genetic selection (planned carrier only)."""
+    import time
+
+    d = dz.design(base, config)
+    c = _design_carrier(d, carrier_id)
+    _check({"coverage_target": target})
+    p = ga_params(params)
+    t0 = time.perf_counter()
+    try:
+        plan, r = planning.genetic_design(d.ctx, d.stations, c, d.radio, dz.trace_cache(base), target=target,
+                                          carriers=d.network(carrier_id), **_ga_kwargs(p))
+    except planning.TracesMissing as exc:
+        raise ApiError(409, "traces_missing", str(exc), {"carrier": carrier_id, "jobs": exc.jobs,
+                                                         "missing": exc.missing}) from exc
+    except planning.PlanningError as exc:
+        raise ApiError(409, "plan_unavailable", str(exc), {"carrier": carrier_id}) from exc
+    t1 = time.perf_counter()
+    candidates = plan.candidates
+    by_id = {sid: k for k, sid in enumerate(candidates)}
+    out = _ga_answer([by_id[i] for i in plan.selected], plan.coverage_after[-1] if plan.coverage_after else 0.0, r,
+                     candidates, {"greedy": None, "genetic": round(t1 - t0, 3)})
+    selected = [candidates[i] for i in r.selected]
+    patch = planning.plan_patch(d.stations, carrier_id, selected)
+    kept = planning.apply_plan(d.stations, patch, d.carriers)
+    network = d.network(carrier_id)
+    simulated = [x for x in network if x["id"] == carrier_id]
+    rec = ws.classify(d.ctx, kept, d.radio, simulated, network)
+    return {"carrier": carrier_id, "target": target, "candidates": len(candidates), "label": CACHE_LABEL,
+            "patch": patch, "classification": classification_out(planning.genetic_classification(rec, r.params))
+            .model_dump(), **out}
+
+
+# ---------------------------------------------------------------- Phase 5: distribution and candidates (§5.1 steps 2-3)
+DISTRIBUTION_NOTE = ("a suggestion to edit: stations on the eligible roofs nearest a hexagonal grid of the carrier's "
+                     "estimated cell radius; not an optimised or minimal set")
+
+
+def _template(d: dz.Design) -> ws.StationTemplate:
+    from dataclasses import fields as dc_fields
+
+    names = {f.name for f in dc_fields(ws.StationTemplate)}
+    own = {k: v for k, v in (d.experiment.template or {}).items() if k in names}
+    return ws.StationTemplate(**{**asdict(ws.StationTemplate.baseline(d.ctx)), **own})
+
+
+def _lonlat(d: dz.Design, xs, ys) -> list[tuple[float, float]]:
+    from bns_studio.api.common import to_wgs84
+
+    return to_wgs84(d.ctx.exp.area, xs, ys)
+
+
+def distribute(base: Path, config: dict, carrier_id: str, *, model: str, los: bool) -> dict:
+    """New stations from the hexagonal distribution of the carrier (bns.app.distribution); the design is not changed:
+    the stations are returned for the Studio to add as one edit."""
+    from bns.app import distribution as dist
+
+    if model not in ("UMa", "UMi"):
+        raise ApiError(422, "value_range", "model must be UMa or UMi.", {"field": "model"})
+    d = dz.design(base, config)
+    c = _design_carrier(d, carrier_id)
+    try:
+        out = dist.distribute(d.ctx, c, _template(d), d.stations, model=model, los=los)
+    except ws.PlacementError as exc:
+        raise ApiError(422, f"placement_{exc.code}", str(exc), dict(exc.values)) from exc
+    pts = out.points
+    ll = _lonlat(d, [p["point"][0] for p in pts], [p["point"][1] for p in pts]) if pts else []
+    st_ll = _lonlat(d, [s.x for s in out.stations], [s.y for s in out.stations]) if out.stations else []
+    roofs = dist.eligible_roofs(d.ctx)
+    return {"carrier": carrier_id, "radius": dz.plain(asdict(out.radius)), "radius_m": out.radius_m,
+            "spacing_m": out.spacing_m, "max_snap_m": out.max_snap_m,
+            "points": [{"x": p["point"][0], "y": p["point"][1], "lon": lo, "lat": la, "station_id": p["station_id"],
+                        "building_id": p["roof"].building_id if p["roof"] else None, "distance_m": p["distance_m"],
+                        "reason": p["reason"], "inside_area": p["inside_area"]}
+                       for p, (lo, la) in zip(pts, ll, strict=True)],
+            "stations": [dz.plain(asdict(s)) for s in out.stations],
+            "positions": [{"station_id": s.station_id, "lon": lo, "lat": la, "building_id": s.building_id}
+                          for s, (lo, la) in zip(out.stations, st_ll, strict=True)],
+            "added": len(out.stations), "unplaced": sum(1 for p in pts if p["roof"] is None),
+            "eligible_roofs": len(roofs), "note": DISTRIBUTION_NOTE,
+            "rule": "hexagonal grid sqrt(3) R apart through the area centre; each point to the nearest free eligible "
+                    "roof within sqrt(3)/2 R (R-tree), closest pairs first, no two stations closer than the site "
+                    "rule's spacing; existing stations and their roofs are kept"}
+
+
+def candidates(base: Path, config: dict, min_spacing_m: float | None) -> dict:
+    """The Poisson-disk candidate pool of a design's dataset (eligible roofs by the site rule, thinned at the
+    spacing; the site rule's spacing when none is given) and whether it lies in the 20-40 target range."""
+    from bns.app import distribution as dist
+
+    d = dz.design(base, config)
+    spacing = float(min_spacing_m if min_spacing_m is not None else d.ctx.exp.candidate_rule["min_spacing_m"])
+    if not 1.0 <= spacing <= 2000.0:
+        raise ApiError(422, "value_range", "min_spacing_m must be between 1 and 2000 m.", {"field": "min_spacing_m"})
+    pool = dist.candidate_pool(dist.eligible_roofs(d.ctx), spacing)
+    cs = pool["candidates"]
+    ll = _lonlat(d, [c.x for c in cs], [c.y for c in cs]) if cs else []
+    return {**{k: v for k, v in pool.items() if k != "candidates"},
+            "rule_spacing_m": float(d.ctx.exp.candidate_rule["min_spacing_m"]),
+            "candidates": [{"candidate_id": c.candidate_id, "building_id": c.building_id, "x": c.x, "y": c.y,
+                            "lon": lo, "lat": la, "roof_height_m": c.roof_height_m,
+                            "height_category": c.height_category}
+                           for c, (lo, la) in zip(cs, ll, strict=True)],
+            "method": "Poisson-disk thinning over a grid hash, tallest roof first (site rule order)"}
+
+
+# ---------------------------------------------------------------- Phase 5: elevation and line-of-sight profile (A11)
+_BUILDINGS = KeyedCache(size=4)
+
+
+def scene_buildings(base: Path, area: str, variant: str):
+    from bns.geospatial import pipeline
+
+    issues = dz.dataset_issues(base, area, variant)
+    if issues:
+        raise ApiError(404, issues[0].code, issues[0].message, issues[0].values)
+    folder = Path(base) / "data" / "scenes" / area / variant
+    key = (str(base), area, variant, stamp(folder / "buildings.geojson"))
+    return _BUILDINGS.get(key, lambda: pipeline.load_buildings(folder, study_area(base, area)))
+
+
+def los_profile(base: Path, *, area: str, variant: str, station: dict, point: dict, rx_height_m: float | None,
+                frequency_hz: float, samples: int) -> dict:
+    """The profile from a station's antenna to a point (bns.geospatial.profile), on the dataset's buildings."""
+    from bns.geospatial import profile as pf
+
+    buildings = scene_buildings(base, area, variant)
+    a = study_area(base, area)
+
+    def xy(p: dict, what: str) -> tuple[float, float]:
+        if p.get("x") is not None and p.get("y") is not None:
+            return float(p["x"]), float(p["y"])
+        if p.get("lon") is not None and p.get("lat") is not None:
+            x, y = a.transformer().transform(float(p["lon"]), float(p["lat"]))
+            return float(x), float(y)
+        raise ApiError(422, "point_invalid", f"Give the {what} as x, y (scene metres) or lon, lat.", {"field": what})
+
+    px, py = xy(point, "point")
+    sx, sy = xy(station, "station")
+    if rx_height_m is None:
+        rx_height_m = float(ex.baseline_values(base, "standard")["rx_height_m"])
+    try:
+        p = pf.los_profile(buildings, (sx, sy, float(station["antenna_height_m"])),
+                           (px, py, float(rx_height_m)), float(frequency_hz), samples=samples)
+    except ValueError as exc:
+        raise ApiError(422, "profile_invalid", str(exc)) from exc
+    return {"station_id": station.get("station_id"), "area": area, "variant": variant,
+            **dz.plain({k: v for k, v in asdict(p).items()}), "point_xy": [px, py],
+            "rx_height_m": float(rx_height_m),
+            "method": "straight line over the dataset's buildings (exact entry and exit), first Fresnel zone, "
+                      "60 % clearance criterion; geometry only"}

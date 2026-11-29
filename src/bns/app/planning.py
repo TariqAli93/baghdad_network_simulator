@@ -359,6 +359,71 @@ def apply_plan(stations, patch: dict[str, dict[str, bool]], carriers) -> list:
     return out
 
 
+# ---------------------------------------------------------------- the genetic algorithm (Phase 5, P11)
+def genetic(s: Stacks, target: float, *, interference_activity: float | None = None,
+            coverage_threshold: float | None = None, **params):
+    """(greedy, genetic) on a plan's cached stacks: the SINR greedy (greedy()) and the genetic algorithm seeded with
+    it (bns.optimization.genetic), both with exactly the coverage function of evaluate(). `params` go to
+    genetic_site_selection (seed, population, generations, ...). Heuristics, no optimality guarantee."""
+    from bns.optimization.genetic import genetic_site_selection
+
+    def coverage_of(sel):
+        return evaluate(s, sel, interference_activity=interference_activity,
+                        coverage_threshold=coverage_threshold).radio.summary["coverage_fraction"]
+
+    n_sites = int(s.sector_site.max()) + 1
+    g = greedy(s, target, interference_activity=interference_activity, coverage_threshold=coverage_threshold)
+    return g, genetic_site_selection(coverage_of, n_sites, target, greedy_selection=g.selected, **params)
+
+
+def design_coverage(ctx, stations, carrier: dict, radio, cache, carriers):
+    """(coverage_of, number of candidates, candidate -> station index) for a design's stations on a carrier: the
+    network function bns.app.workspace.greedy evaluates (every station a candidate, switched-off ones included;
+    the other carriers' overlapping power interferes). TracesMissing when a trace is not cached."""
+    cid = carrier["id"]
+    status = design_trace_status(ctx, stations, carrier, carriers, cache)
+    if not status.complete:
+        raise TracesMissing(status.missing, status.jobs, cid)
+    every = _every(stations)
+    _, _, stack, sector_site, loss, inputs, site_station = ws._network_inputs(ctx, every, carrier, radio, cache.get)
+    _, external = ws.other_carriers(ctx, every, carrier, carriers, radio, cache.get)
+
+    def coverage_of(selection):
+        keep = np.isin(sector_site, selection)
+        remap = {site: k for k, site in enumerate(sorted(selection))}
+        sub = replace(inputs, tx_power_dbm=inputs.tx_power_dbm[keep])
+        return network(stack[keep], np.array([remap[i] for i in sector_site[keep]]), ctx.exp.outdoor, sub,
+                       loss[keep], external).radio.summary["coverage_fraction"]
+
+    return coverage_of, len(site_station), list(site_station)
+
+
+def genetic_design(ctx, stations, carrier: dict, radio, cache, *, target: float, carriers=None, **params):
+    """(DesignPlan of the greedy, genetic result) over a design's stations from the cache only (plan_design, then the
+    genetic algorithm seeded with its selection on the same coverage function). Indices of the genetic result are
+    candidates (stations transmitting on the carrier once switched on, design_coverage)."""
+    from bns.optimization.genetic import genetic_site_selection
+
+    plan = plan_design(ctx, stations, carrier, radio, cache, target=target, carriers=carriers)
+    coverage_of, n, site_station = design_coverage(ctx, stations, carrier, radio, cache, carriers)
+    ids = [s.station_id for s in stations]
+    candidate_of = {ids[site_station[k]]: k for k in range(n)}
+    seed_sel = [candidate_of[i] for i in plan.selected]
+    return plan, genetic_site_selection(coverage_of, n, target, greedy_selection=seed_sel, **params)
+
+
+def genetic_classification(rec: cl.Classification, params: dict) -> cl.Classification:
+    """A selection by the genetic algorithm departs from the approved site selection (the SINR greedy): a custom
+    experiment with the algorithm and its seed as a deviation, never the research baseline (an unrecorded
+    configuration stays unrecorded)."""
+    config = cl.NOT_RECORDED if rec.configuration == cl.NOT_RECORDED else cl.CUSTOM
+    shown = ", ".join(f"{k} {v}" for k, v in params.items() if k in ("seed", "population", "generations",
+                                                                     "penalty_per_point"))
+    devs = tuple(rec.deviations) + (f"site selection by a genetic algorithm ({shown})",)
+    return cl.Classification(config, rec.dataset, rec.validation, devs, rec.validation_scope,
+                             rec.placement or cl.AUTOMATIC_PLACEMENT)
+
+
 def keep_plan(stations, carrier_id: str, selected_ids, carriers) -> list:
     """The stations with the plan kept: plan_patch applied by apply_plan."""
     return apply_plan(stations, plan_patch(stations, carrier_id, selected_ids), carriers)

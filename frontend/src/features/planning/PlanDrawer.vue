@@ -13,6 +13,8 @@ import Chart, { type ChartOption } from '@/components/Chart.vue'
 import Qty from '@/components/Qty.vue'
 import { ghz } from '@/features/projects/util'
 import { usePlanningData } from '@/features/planning/data'
+import GeneticPanel from '@/features/planning/GeneticPanel.vue'
+import LosProfile from '@/features/planning/LosProfile.vue'
 import { coverageCurve, degradingAdditions, maxSites } from '@/features/planning/plan'
 import PlanHistory from '@/features/planning/PlanHistory.vue'
 import ReevaluatePanel from '@/features/planning/ReevaluatePanel.vue'
@@ -25,7 +27,13 @@ const theme = useTheme()
 const store = usePlanningStore()
 const d = usePlanningData()
 
-const TABS: DrawerTab[] = ['curve', 'history', 'frequency', 'reevaluate']
+const TABS: DrawerTab[] = ['curve', 'history', 'frequency', 'reevaluate', 'genetic', 'profile']
+
+// the line-of-sight profile: the selected site's antenna (its recorded height) to the last point inspected on the map
+const profileStation = computed(() => {
+  const r = d.roofs.value.find((x) => x.id === store.selectedSite)
+  return r && r.antennaHeightM != null ? { station_id: r.id, lon: r.lon, lat: r.lat, antenna_height_m: r.antennaHeightM } : null
+})
 const bands = computed(() => d.plan.value?.bands ?? [])
 const option = computed<ChartOption>(() => {
   const c = theme.current.value.colors as Record<string, string>
@@ -98,6 +106,16 @@ const signed = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v *
     <PlanHistory v-if="store.drawerTab === 'history'" class="tw:min-h-0 tw:flex-1" />
     <SitesVsFrequency v-else-if="store.drawerTab === 'frequency'" class="tw:min-h-0 tw:flex-1" />
     <ReevaluatePanel v-else-if="store.drawerTab === 'reevaluate'" class="tw:min-h-0 tw:flex-1" />
+    <GeneticPanel v-else-if="store.drawerTab === 'genetic'" class="tw:min-h-0 tw:flex-1" />
+    <LosProfile
+      v-else-if="store.drawerTab === 'profile'"
+      class="tw:min-h-0 tw:flex-1"
+      :area="d.plan.value?.area ?? null"
+      :variant="d.plan.value?.variant ?? null"
+      :station="profileStation"
+      :point="store.profilePoint"
+      :frequency-hz="d.band.value?.frequency_hz ?? null"
+    />
     <div v-else class="tw:grid tw:min-h-0 tw:flex-1 tw:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
       <figure class="tw:m-0 tw:flex tw:min-h-0 tw:min-w-0 tw:flex-col tw:border-e tw:border-line tw:p-2">
         <figcaption class="tw:flex tw:items-baseline tw:gap-2 tw:px-1 tw:text-2xs">
@@ -133,7 +151,7 @@ const signed = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v *
               </tr>
             </thead>
             <tbody>
-              <tr v-for="s in steps" :key="s.step" class="tbl__row tw:cursor-pointer" :class="{ 'tbl__row--bad': s.change < 0, 'tbl__row--on': store.selectedSite === s.candidate }" @click="emit('focusSite', s.candidate)">
+              <tr v-for="s in steps" :key="s.step" data-testid="plan-step" class="tbl__row tw:cursor-pointer" :class="{ 'tbl__row--bad': s.change < 0, 'tbl__row--on': store.selectedSite === s.candidate }" @click="emit('focusSite', s.candidate)">
                 <td class="tw:ps-3 tw:pe-2 tw:py-1 tw:text-end"><span class="num">{{ s.step }}</span></td>
                 <td class="tw:px-2"><bdi dir="ltr" class="mono">{{ s.candidate }}</bdi></td>
                 <td class="tw:px-2"><bdi dir="ltr" class="mono tw:text-2xs! tw:text-ink-2">{{ building(s.candidate) }}</bdi></td>

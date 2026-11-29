@@ -212,6 +212,7 @@ const layerOptions = computed(() => [
         @ready="onReady"
         @station="(id) => (store.selectedSite = id)"
         @cursor="(p) => (cursor = p)"
+        @inspect="(lon, lat) => (store.profilePoint = { lon, lat })"
       />
 
       <div class="tw:pointer-events-none tw:absolute tw:inset-x-3 tw:top-3 tw:flex tw:flex-wrap tw:items-start tw:gap-2 tw:pe-12">

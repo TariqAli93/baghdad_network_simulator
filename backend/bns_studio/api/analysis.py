@@ -21,9 +21,11 @@ from bns.analysis import readiness
 from bns.app import evidence, results
 from bns_studio.api import runs as runs_api
 from bns_studio.api.common import (
+    AREA_ID,
     CARRIER_ID,
     LAYER_ID,
     RUN_ID,
+    VARIANT_ID,
     ClassificationOut,
     as_text,
     checked,
@@ -957,3 +959,214 @@ async def compare_matlab_results(case: str, request: Request, file: Annotated[Up
     except UnicodeDecodeError as exc:
         raise ApiError(422, "results_invalid", "The results file is not UTF-8 text.") from exc
     return MatlabComparison(**an.matlab_compare(root(request), case, text, record))
+
+
+# ---------------------------------------------------------------- Phase 5: genetic algorithm, distribution, profile
+class GaSettings(BaseModel):
+    seed: int | None = Field(None, description="fixed random seed (recorded in the result); default 42")
+    population: int | None = None
+    generations: int | None = None
+    patience: int | None = Field(None, description="generations without improvement before stopping")
+    penalty_per_point: float | None = Field(None, description="fitness penalty in sites per percentage point of "
+                                                              "coverage shortfall")
+
+
+class GeneticIn(GaSettings):
+    run_id: str
+    scenario: str
+    target: float | None = Field(None, description="default: the plan's recorded target")
+    interference_activity: float | None = None
+    coverage_threshold: float | None = None
+
+
+class AutoGeneticIn(GaSettings):
+    config: dict[str, Any]
+    carrier: str
+    target: float
+
+
+class GaArm(BaseModel):
+    selected: list[str]
+    sites: int
+    coverage: float
+    fitness: float
+    method: str
+    seconds: float | None
+    target_reached: bool | None = None
+    generations: int | None = None
+    evaluations: int | None = None
+    history: list[float] | None = None
+    stopped_because: str | None = None
+    params: dict[str, Any] | None = None
+
+
+class GeneticComparison(BaseModel):
+    run_id: str
+    scenario: str
+    target: float
+    interference_activity: float
+    coverage_threshold: float
+    overrides: dict[str, float]
+    todays_values: dict[str, Any]
+    candidates: int
+    label: str
+    classification: ClassificationOut
+    greedy: GaArm
+    genetic: GaArm
+    better: bool = Field(description="the genetic algorithm found a lower fitness than its greedy seed")
+    note: str
+    fitness_rule: str
+
+
+class AutoGenetic(BaseModel):
+    carrier: str
+    target: float
+    candidates: int
+    label: str
+    patch: dict[str, dict[str, bool]] = Field(description="keeps the genetic selection (planned carrier only); "
+                                                          "apply with POST /planning/auto/apply")
+    classification: ClassificationOut
+    greedy: GaArm
+    genetic: GaArm
+    better: bool
+    note: str
+    fitness_rule: str
+
+
+class DistributeIn(BaseModel):
+    config: dict[str, Any]
+    carrier: str
+    model: Literal["UMa", "UMi"] = Field(description="TR 38.901 scenario of the path loss")
+    los: bool = Field(description="LOS or NLOS path loss (NLOS: the conservative urban choice)")
+
+
+class DistributionOut(BaseModel):
+    carrier: str
+    radius: dict[str, Any] = Field(description="bns.app.distribution.CellRadius: R, model, LOS, link budget")
+    radius_m: float
+    spacing_m: float = Field(description="sqrt(3) R")
+    max_snap_m: float
+    points: list[dict[str, Any]]
+    stations: list[dict[str, Any]] = Field(description="new stations (bns.app.workspace.Station records) for the "
+                                                       "Studio to add as one edit")
+    positions: list[dict[str, Any]] = Field(description="station id, lon, lat and roof of each new station")
+    added: int
+    unplaced: int
+    eligible_roofs: int
+    note: str
+    rule: str
+
+
+class CandidatesIn(BaseModel):
+    config: dict[str, Any]
+    min_spacing_m: float | None = Field(None, description="default: the site rule's spacing")
+
+
+class CandidatePool(BaseModel):
+    count: int
+    eligible: int
+    min_spacing_m: float
+    rule_spacing_m: float
+    target_range: list[int]
+    in_range: bool
+    candidates: list[dict[str, Any]]
+    method: str
+
+
+class ProfileStation(BaseModel):
+    station_id: str | None = None
+    x: float | None = Field(None, description="scene metres; or lon and lat")
+    y: float | None = None
+    lon: float | None = None
+    lat: float | None = None
+    antenna_height_m: float = Field(description="antenna height above ground")
+
+
+class ProfilePoint(BaseModel):
+    x: float | None = None
+    y: float | None = None
+    lon: float | None = None
+    lat: float | None = None
+
+
+class ProfileIn(BaseModel):
+    area: str
+    variant: str
+    station: ProfileStation
+    point: ProfilePoint
+    frequency_hz: float = Field(gt=0)
+    rx_height_m: float | None = Field(None, description="default: the configured receiver height")
+    samples: int = Field(200, ge=2, le=2000)
+
+
+class LosProfileOut(BaseModel):
+    station_id: str | None
+    area: str
+    variant: str
+    distance_m: float
+    frequency_hz: float
+    wavelength_m: float
+    tx: list[float]
+    rx: list[float]
+    point_xy: list[float]
+    rx_height_m: float
+    los: bool
+    fresnel_clear: bool
+    min_clearance_m: float
+    obstructions: list[dict[str, Any]]
+    samples: list[dict[str, Any]]
+    worst: dict[str, Any] | None
+    point_inside: str | None
+    station_inside: str | None
+    assumptions: list[str]
+    method: str
+
+
+def _ga(body: GaSettings) -> dict:
+    return {k: getattr(body, k) for k in ("seed", "population", "generations", "patience", "penalty_per_point")}
+
+
+@router.post("/planning/genetic", response_model=GeneticComparison)
+def genetic_plan(body: GeneticIn, request: Request) -> GeneticComparison:
+    """The SINR greedy and the genetic algorithm seeded with it (bns.optimization.genetic) on a saved plan's cached
+    stacks: sites, coverage, fitness and generations of both, the seed recorded; nothing traced (409 not_reevaluable
+    when a trace is missing). Heuristics, no optimality guarantee; the genetic selection is a custom experiment."""
+    checked(body.scenario, CARRIER_ID, "carrier")
+    return GeneticComparison(**pl.genetic_plan(root(request), body.run_id, body.scenario, target=body.target,
+                                               interference_activity=body.interference_activity,
+                                               coverage_threshold=body.coverage_threshold, params=_ga(body)))
+
+
+@router.post("/planning/auto/genetic", response_model=AutoGenetic)
+def genetic_auto_plan(body: AutoGeneticIn, request: Request) -> AutoGenetic:
+    """The greedy and the genetic algorithm over a Studio design's stations from the cache (409 traces_missing with
+    the counts), with the patch that keeps the genetic selection."""
+    checked(body.carrier, CARRIER_ID, "carrier")
+    return AutoGenetic(**pl.genetic_auto(root(request), body.config, body.carrier, body.target, _ga(body)))
+
+
+@router.post("/planning/distribute", response_model=DistributionOut)
+def distribute_stations(body: DistributeIn, request: Request) -> DistributionOut:
+    """Distribute stations: the carrier's cell radius from the TR 38.901 path loss and the configured radio values,
+    a hexagonal grid at sqrt(3) R and each point snapped to the nearest eligible roof (bns.app.distribution). Nothing
+    traced, nothing saved: the new stations are returned for the Studio to add."""
+    checked(body.carrier, CARRIER_ID, "carrier")
+    return DistributionOut(**pl.distribute(root(request), body.config, body.carrier, model=body.model, los=body.los))
+
+
+@router.post("/planning/candidates", response_model=CandidatePool)
+def candidate_pool(body: CandidatesIn, request: Request) -> CandidatePool:
+    """The Poisson-disk candidate pool of the design's dataset (site rule eligibility) and whether it is 20-40."""
+    return CandidatePool(**pl.candidates(root(request), body.config, body.min_spacing_m))
+
+
+@router.post("/planning/profile", response_model=LosProfileOut)
+def los_profile(body: ProfileIn, request: Request) -> LosProfileOut:
+    """Elevation and line-of-sight profile from a station's antenna to a point (bns.geospatial.profile): buildings
+    crossed with their heights and provenance, first Fresnel zone, clearance, knife-edge parameter. Geometry only."""
+    checked(body.area, AREA_ID, "study area")
+    checked(body.variant, VARIANT_ID, "variant")
+    return LosProfileOut(**pl.los_profile(root(request), area=body.area, variant=body.variant,
+                                          station=body.station.model_dump(), point=body.point.model_dump(),
+                                          rx_height_m=body.rx_height_m, frequency_hz=body.frequency_hz,
+                                          samples=body.samples))

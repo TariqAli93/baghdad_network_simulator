@@ -1,0 +1,1137 @@
+{
+ "check": "phase5-planning-bench",
+ "created_utc": "2026-11-28T23:00:08+00:00",
+ "commit": "4fab0cd",
+ "python": "3.13.9",
+ "platform": "Windows-11-10.0.26300-SP0",
+ "cpu_count": 16,
+ "processor": "Intel64 Family 6 Model 191 Stepping 2, GenuineIntel",
+ "read_only": "cached path gain and saved plans only; nothing traced",
+ "ga_vs_greedy": [
+  {
+   "run": "site_plan-tahrir_bab_al_sharqi_study-synthetic_urban_high-seed42+fp_3d_globfp-preview-33cand-gpu-20261127T012932Z",
+   "invalid": false,
+   "band": "nr_3500",
+   "target": 0.95,
+   "candidates": 33,
+   "greedy": {
+    "sites": 1,
+    "coverage": 1.0,
+    "fitness": 1.0,
+    "stopped_because": "target reached"
+   },
+   "genetic": {
+    "sites": 1,
+    "coverage": 1.0,
+    "fitness": 1.0,
+    "generations": 15,
+    "evaluations": 329,
+    "stopped_because": "no improvement"
+   },
+   "ga_better": false,
+   "seconds_both": 2.161,
+   "peak_mib": 2.36
+  },
+  {
+   "run": "site_plan-tahrir_bab_al_sharqi_study-synthetic_urban_high-seed42+fp_3d_globfp-preview-33cand-gpu-20261127T012932Z",
+   "invalid": false,
+   "band": "nr_3500",
+   "target": 1.0,
+   "candidates": 33,
+   "greedy": {
+    "sites": 1,
+    "coverage": 1.0,
+    "fitness": 1.0,
+    "stopped_because": "target reached"
+   },
+   "genetic": {
+    "sites": 1,
+    "coverage": 1.0,
+    "fitness": 1.0,
+    "generations": 15,
+    "evaluations": 343,
+    "stopped_because": "no improvement"
+   },
+   "ga_better": false,
+   "seconds_both": 2.409,
+   "peak_mib": 1.73
+  },
+  {
+   "run": "site_plan-tahrir_bab_al_sharqi_study-synthetic_urban_high-seed42+fp_3d_globfp-preview-33cand-gpu-20261127T012932Z",
+   "invalid": false,
+   "band": "nr_28000",
+   "target": 0.95,
+   "candidates": 33,
+   "greedy": {
+    "sites": 1,
+    "coverage": 0.9901234567901235,
+    "fitness": 1.0,
+    "stopped_because": "target reached"
+   },
+   "genetic": {
+    "sites": 1,
+    "coverage": 0.9901234567901235,
+    "fitness": 1.0,
+    "generations": 15,
+    "evaluations": 336,
+    "stopped_because": "no improvement"
+   },
+   "ga_better": false,
+   "seconds_both": 2.839,
+   "peak_mib": 2.38
+  },
+  {
+   "run": "site_plan-tahrir_bab_al_sharqi_study-synthetic_urban_high-seed42+fp_3d_globfp-preview-33cand-gpu-20261127T012932Z",
+   "invalid": false,
+   "band": "nr_28000",
+   "target": 1.0,
+   "candidates": 33,
+   "greedy": {
+    "sites": 2,
+    "coverage": 1.0,
+    "fitness": 2.0,
+    "stopped_because": "target reached"
+   },
+   "genetic": {
+    "sites": 2,
+    "coverage": 1.0,
+    "fitness": 2.0,
+    "generations": 15,
+    "evaluations": 402,
+    "stopped_because": "no improvement"
+   },
+   "ga_better": false,
+   "seconds_both": 3.635,
+   "peak_mib": 2.38
+  },
+  {
+   "run": "site_plan-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-30cand-gpu-20261127T012216Z",
+   "invalid": false,
+   "band": "nr_3500",
+   "target": 0.95,
+   "candidates": 30,
+   "greedy": {
+    "sites": 1,
+    "coverage": 1.0,
+    "fitness": 1.0,
+    "stopped_because": "target reached"
+   },
+   "genetic": {
+    "sites": 1,
+    "coverage": 1.0,
+    "fitness": 1.0,
+    "generations": 15,
+    "evaluations": 384,
+    "stopped_because": "no improvement"
+   },
+   "ga_better": false,
+   "seconds_both": 2.602,
+   "peak_mib": 1.93
+  },
+  {
+   "run": "site_plan-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-30cand-gpu-20261127T012216Z",
+   "invalid": false,
+   "band": "nr_3500",
+   "target": 1.0,
+   "candidates": 30,
+   "greedy": {
+    "sites": 1,
+    "coverage": 1.0,
+    "fitness": 1.0,
+    "stopped_because": "target reached"
+   },
+   "genetic": {
+    "sites": 1,
+    "coverage": 1.0,
+    "fitness": 1.0,
+    "generations": 15,
+    "evaluations": 388,
+    "stopped_because": "no improvement"
+   },
+   "ga_better": false,
+   "seconds_both": 2.587,
+   "peak_mib": 1.94
+  },
+  {
+   "run": "site_plan-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-30cand-gpu-20261127T012216Z",
+   "invalid": false,
+   "band": "nr_28000",
+   "target": 0.95,
+   "candidates": 30,
+   "greedy": {
+    "sites": 1,
+    "coverage": 0.9901234567901235,
+    "fitness": 1.0,
+    "stopped_because": "target reached"
+   },
+   "genetic": {
+    "sites": 1,
+    "coverage": 0.9901234567901235,
+    "fitness": 1.0,
+    "generations": 15,
+    "evaluations": 347,
+    "stopped_because": "no improvement"
+   },
+   "ga_better": false,
+   "seconds_both": 2.41,
+   "peak_mib": 2.15
+  },
+  {
+   "run": "site_plan-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-30cand-gpu-20261127T012216Z",
+   "invalid": false,
+   "band": "nr_28000",
+   "target": 1.0,
+   "candidates": 30,
+   "greedy": {
+    "sites": 2,
+    "coverage": 1.0,
+    "fitness": 2.0,
+    "stopped_because": "target reached"
+   },
+   "genetic": {
+    "sites": 2,
+    "coverage": 1.0,
+    "fitness": 2.0,
+    "generations": 15,
+    "evaluations": 472,
+    "stopped_because": "no improvement"
+   },
+   "ga_better": false,
+   "seconds_both": 3.344,
+   "peak_mib": 3.06
+  },
+  {
+   "run": "site_plan-tahrir_bab_al_sharqi_study-synthetic_urban_low-seed42+fp_3d_globfp-preview-29cand-gpu-20261127T011533Z",
+   "invalid": false,
+   "band": "nr_3500",
+   "target": 0.95,
+   "candidates": 29,
+   "greedy": {
+    "sites": 1,
+    "coverage": 1.0,
+    "fitness": 1.0,
+    "stopped_because": "target reached"
+   },
+   "genetic": {
+    "sites": 1,
+    "coverage": 1.0,
+    "fitness": 1.0,
+    "generations": 15,
+    "evaluations": 324,
+    "stopped_because": "no improvement"
+   },
+   "ga_better": false,
+   "seconds_both": 2.042,
+   "peak_mib": 1.95
+  },
+  {
+   "run": "site_plan-tahrir_bab_al_sharqi_study-synthetic_urban_low-seed42+fp_3d_globfp-preview-29cand-gpu-20261127T011533Z",
+   "invalid": false,
+   "band": "nr_3500",
+   "target": 1.0,
+   "candidates": 29,
+   "greedy": {
+    "sites": 1,
+    "coverage": 1.0,
+    "fitness": 1.0,
+    "stopped_because": "target reached"
+   },
+   "genetic": {
+    "sites": 1,
+    "coverage": 1.0,
+    "fitness": 1.0,
+    "generations": 15,
+    "evaluations": 320,
+    "stopped_because": "no improvement"
+   },
+   "ga_better": false,
+   "seconds_both": 2.022,
+   "peak_mib": 1.74
+  },
+  {
+   "run": "site_plan-tahrir_bab_al_sharqi_study-synthetic_urban_low-seed42+fp_3d_globfp-preview-29cand-gpu-20261127T011533Z",
+   "invalid": false,
+   "band": "nr_28000",
+   "target": 0.95,
+   "candidates": 29,
+   "greedy": {
+    "sites": 1,
+    "coverage": 0.9901234567901235,
+    "fitness": 1.0,
+    "stopped_because": "target reached"
+   },
+   "genetic": {
+    "sites": 1,
+    "coverage": 0.9901234567901235,
+    "fitness": 1.0,
+    "generations": 15,
+    "evaluations": 306,
+    "stopped_because": "no improvement"
+   },
+   "ga_better": false,
+   "seconds_both": 1.906,
+   "peak_mib": 2.15
+  },
+  {
+   "run": "site_plan-tahrir_bab_al_sharqi_study-synthetic_urban_low-seed42+fp_3d_globfp-preview-29cand-gpu-20261127T011533Z",
+   "invalid": false,
+   "band": "nr_28000",
+   "target": 1.0,
+   "candidates": 29,
+   "greedy": {
+    "sites": 2,
+    "coverage": 1.0,
+    "fitness": 2.0,
+    "stopped_because": "target reached"
+   },
+   "genetic": {
+    "sites": 2,
+    "coverage": 1.0,
+    "fitness": 2.0,
+    "generations": 15,
+    "evaluations": 402,
+    "stopped_because": "no improvement"
+   },
+   "ga_better": false,
+   "seconds_both": 2.883,
+   "peak_mib": 1.76
+  },
+  {
+   "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120705Z",
+   "invalid": true,
+   "band": "nr_3500",
+   "target": 0.95,
+   "candidates": 20,
+   "greedy": {
+    "sites": 1,
+    "coverage": 0.9987623762376238,
+    "fitness": 1.0,
+    "stopped_because": "target reached"
+   },
+   "genetic": {
+    "sites": 1,
+    "coverage": 0.9987623762376238,
+    "fitness": 1.0,
+    "generations": 15,
+    "evaluations": 269,
+    "stopped_because": "no improvement"
+   },
+   "ga_better": false,
+   "seconds_both": 1.936,
+   "peak_mib": 1.78
+  },
+  {
+   "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120705Z",
+   "invalid": true,
+   "band": "nr_3500",
+   "target": 1.0,
+   "candidates": 20,
+   "greedy": {
+    "sites": 1,
+    "coverage": 0.9987623762376238,
+    "fitness": 2.2376237623762387,
+    "stopped_because": "no candidate raises coverage"
+   },
+   "genetic": {
+    "sites": 1,
+    "coverage": 0.9987623762376238,
+    "fitness": 2.2376237623762387,
+    "generations": 15,
+    "evaluations": 281,
+    "stopped_because": "no improvement"
+   },
+   "ga_better": false,
+   "seconds_both": 2.112,
+   "peak_mib": 1.88
+  },
+  {
+   "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120705Z",
+   "invalid": true,
+   "band": "nr_28000",
+   "target": 0.95,
+   "candidates": 20,
+   "greedy": {
+    "sites": 3,
+    "coverage": 0.9257425742574258,
+    "fitness": 27.257425742574167,
+    "stopped_because": "no candidate raises coverage"
+   },
+   "genetic": {
+    "sites": 3,
+    "coverage": 0.9257425742574258,
+    "fitness": 27.257425742574167,
+    "generations": 15,
+    "evaluations": 365,
+    "stopped_because": "no improvement"
+   },
+   "ga_better": false,
+   "seconds_both": 2.625,
+   "peak_mib": 2.4
+  },
+  {
+   "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120705Z",
+   "invalid": true,
+   "band": "nr_28000",
+   "target": 1.0,
+   "candidates": 20,
+   "greedy": {
+    "sites": 3,
+    "coverage": 0.9257425742574258,
+    "fitness": 77.25742574257421,
+    "stopped_because": "no candidate raises coverage"
+   },
+   "genetic": {
+    "sites": 3,
+    "coverage": 0.9257425742574258,
+    "fitness": 77.25742574257421,
+    "generations": 15,
+    "evaluations": 365,
+    "stopped_because": "no improvement"
+   },
+   "ga_better": false,
+   "seconds_both": 1.487,
+   "peak_mib": 2.4
+  },
+  {
+   "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120657Z",
+   "invalid": true,
+   "band": "nr_3500",
+   "target": 0.95,
+   "candidates": 20,
+   "greedy": {
+    "sites": 1,
+    "coverage": 1.0,
+    "fitness": 1.0,
+    "stopped_because": "target reached"
+   },
+   "genetic": {
+    "sites": 1,
+    "coverage": 1.0,
+    "fitness": 1.0,
+    "generations": 15,
+    "evaluations": 294,
+    "stopped_because": "no improvement"
+   },
+   "ga_better": false,
+   "seconds_both": 0.941,
+   "peak_mib": 1.72
+  },
+  {
+   "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120657Z",
+   "invalid": true,
+   "band": "nr_3500",
+   "target": 1.0,
+   "candidates": 20,
+   "greedy": {
+    "sites": 1,
+    "coverage": 1.0,
+    "fitness": 1.0,
+    "stopped_because": "target reached"
+   },
+   "genetic": {
+    "sites": 1,
+    "coverage": 1.0,
+    "fitness": 1.0,
+    "generations": 15,
+    "evaluations": 271,
+    "stopped_because": "no improvement"
+   },
+   "ga_better": false,
+   "seconds_both": 0.917,
+   "peak_mib": 1.92
+  },
+  {
+   "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120657Z",
+   "invalid": true,
+   "band": "nr_28000",
+   "target": 0.95,
+   "candidates": 20,
+   "greedy": {
+    "sites": 2,
+    "coverage": 0.9616336633663366,
+    "fitness": 2.0,
+    "stopped_because": "target reached"
+   },
+   "genetic": {
+    "sites": 2,
+    "coverage": 0.9653465346534653,
+    "fitness": 2.0,
+    "generations": 15,
+    "evaluations": 402,
+    "stopped_because": "no improvement"
+   },
+   "ga_better": false,
+   "seconds_both": 1.412,
+   "peak_mib": 2.38
+  },
+  {
+   "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120657Z",
+   "invalid": true,
+   "band": "nr_28000",
+   "target": 1.0,
+   "candidates": 20,
+   "greedy": {
+    "sites": 4,
+    "coverage": 0.9789603960396039,
+    "fitness": 25.039603960396057,
+    "stopped_because": "no candidate raises coverage"
+   },
+   "genetic": {
+    "sites": 6,
+    "coverage": 0.9938118811881188,
+    "fitness": 12.188118811881193,
+    "generations": 33,
+    "evaluations": 706,
+    "stopped_because": "no improvement"
+   },
+   "ga_better": true,
+   "seconds_both": 3.011,
+   "peak_mib": 2.83
+  },
+  {
+   "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120649Z",
+   "invalid": true,
+   "band": "nr_3500",
+   "target": 0.95,
+   "candidates": 20,
+   "greedy": {
+    "sites": 1,
+    "coverage": 0.9987623762376238,
+    "fitness": 1.0,
+    "stopped_because": "target reached"
+   },
+   "genetic": {
+    "sites": 1,
+    "coverage": 0.9987623762376238,
+    "fitness": 1.0,
+    "generations": 15,
+    "evaluations": 272,
+    "stopped_because": "no improvement"
+   },
+   "ga_better": false,
+   "seconds_both": 0.804,
+   "peak_mib": 1.94
+  },
+  {
+   "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120649Z",
+   "invalid": true,
+   "band": "nr_3500",
+   "target": 1.0,
+   "candidates": 20,
+   "greedy": {
+    "sites": 1,
+    "coverage": 0.9987623762376238,
+    "fitness": 2.2376237623762387,
+    "stopped_because": "no candidate raises coverage"
+   },
+   "genetic": {
+    "sites": 1,
+    "coverage": 0.9987623762376238,
+    "fitness": 2.2376237623762387,
+    "generations": 15,
+    "evaluations": 280,
+    "stopped_because": "no improvement"
+   },
+   "ga_better": false,
+   "seconds_both": 0.898,
+   "peak_mib": 1.72
+  },
+  {
+   "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120649Z",
+   "invalid": true,
+   "band": "nr_28000",
+   "target": 0.95,
+   "candidates": 20,
+   "greedy": {
+    "sites": 3,
+    "coverage": 0.9133663366336634,
+    "fitness": 39.633663366336556,
+    "stopped_because": "no candidate raises coverage"
+   },
+   "genetic": {
+    "sites": 5,
+    "coverage": 0.926980198019802,
+    "fitness": 28.01980198019793,
+    "generations": 25,
+    "evaluations": 582,
+    "stopped_because": "no improvement"
+   },
+   "ga_better": true,
+   "seconds_both": 2.098,
+   "peak_mib": 2.45
+  },
+  {
+   "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120649Z",
+   "invalid": true,
+   "band": "nr_28000",
+   "target": 1.0,
+   "candidates": 20,
+   "greedy": {
+    "sites": 3,
+    "coverage": 0.9133663366336634,
+    "fitness": 89.6336633663366,
+    "stopped_because": "no candidate raises coverage"
+   },
+   "genetic": {
+    "sites": 5,
+    "coverage": 0.926980198019802,
+    "fitness": 78.01980198019797,
+    "generations": 25,
+    "evaluations": 582,
+    "stopped_because": "no improvement"
+   },
+   "ga_better": true,
+   "seconds_both": 2.078,
+   "peak_mib": 2.45
+  },
+  {
+   "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120641Z",
+   "invalid": true,
+   "band": "nr_3500",
+   "target": 0.95,
+   "candidates": 20,
+   "greedy": {
+    "sites": 1,
+    "coverage": 1.0,
+    "fitness": 1.0,
+    "stopped_because": "target reached"
+   },
+   "genetic": {
+    "sites": 1,
+    "coverage": 1.0,
+    "fitness": 1.0,
+    "generations": 15,
+    "evaluations": 318,
+    "stopped_because": "no improvement"
+   },
+   "ga_better": false,
+   "seconds_both": 0.89,
+   "peak_mib": 1.95
+  },
+  {
+   "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120641Z",
+   "invalid": true,
+   "band": "nr_3500",
+   "target": 1.0,
+   "candidates": 20,
+   "greedy": {
+    "sites": 1,
+    "coverage": 1.0,
+    "fitness": 1.0,
+    "stopped_because": "target reached"
+   },
+   "genetic": {
+    "sites": 1,
+    "coverage": 1.0,
+    "fitness": 1.0,
+    "generations": 15,
+    "evaluations": 309,
+    "stopped_because": "no improvement"
+   },
+   "ga_better": false,
+   "seconds_both": 0.878,
+   "peak_mib": 1.7
+  },
+  {
+   "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120641Z",
+   "invalid": true,
+   "band": "nr_28000",
+   "target": 0.95,
+   "candidates": 20,
+   "greedy": {
+    "sites": 2,
+    "coverage": 0.9975247524752475,
+    "fitness": 2.0,
+    "stopped_because": "target reached"
+   },
+   "genetic": {
+    "sites": 2,
+    "coverage": 0.9975247524752475,
+    "fitness": 2.0,
+    "generations": 15,
+    "evaluations": 393,
+    "stopped_because": "no improvement"
+   },
+   "ga_better": false,
+   "seconds_both": 1.34,
+   "peak_mib": 1.95
+  },
+  {
+   "run": "site_plan-tahrir_bab_al_sharqi_v2-osm-preview-20cand-gpu-20261126T120641Z",
+   "invalid": true,
+   "band": "nr_28000",
+   "target": 1.0,
+   "candidates": 20,
+   "greedy": {
+    "sites": 3,
+    "coverage": 1.0,
+    "fitness": 3.0,
+    "stopped_because": "target reached"
+   },
+   "genetic": {
+    "sites": 3,
+    "coverage": 1.0,
+    "fitness": 3.0,
+    "generations": 15,
+    "evaluations": 375,
+    "stopped_because": "no improvement"
+   },
+   "ga_better": false,
+   "seconds_both": 1.454,
+   "peak_mib": 2.19
+  }
+ ],
+ "scaling": [
+  {
+   "band": "nr_3500",
+   "candidates": 20,
+   "target": 0.95,
+   "cells": 405,
+   "stack_mib": 0.73,
+   "greedy": {
+    "seconds": 0.152,
+    "peak_mib": 0.32,
+    "sites": 1,
+    "coverage": 1.0,
+    "evaluations": 20
+   },
+   "genetic_1_threads": {
+    "seconds": 1.847,
+    "peak_mib": 1.96,
+    "sites": 1,
+    "coverage": 1.0,
+    "fitness": 1.0,
+    "greedy_fitness": 1.0,
+    "generations": 15,
+    "evaluations": 297
+   },
+   "genetic_4_threads": {
+    "seconds": 2.023,
+    "peak_mib": 4.21,
+    "sites": 1,
+    "coverage": 1.0,
+    "fitness": 1.0,
+    "greedy_fitness": 1.0,
+    "generations": 15,
+    "evaluations": 297
+   }
+  },
+  {
+   "band": "nr_3500",
+   "candidates": 20,
+   "target": 1.0,
+   "cells": 405,
+   "stack_mib": 0.73,
+   "greedy": {
+    "seconds": 0.087,
+    "peak_mib": 0.32,
+    "sites": 1,
+    "coverage": 1.0,
+    "evaluations": 20
+   },
+   "genetic_1_threads": {
+    "seconds": 1.942,
+    "peak_mib": 1.71,
+    "sites": 1,
+    "coverage": 1.0,
+    "fitness": 1.0,
+    "greedy_fitness": 1.0,
+    "generations": 15,
+    "evaluations": 281
+   },
+   "genetic_4_threads": {
+    "seconds": 1.86,
+    "peak_mib": 4.15,
+    "sites": 1,
+    "coverage": 1.0,
+    "fitness": 1.0,
+    "greedy_fitness": 1.0,
+    "generations": 15,
+    "evaluations": 281
+   }
+  },
+  {
+   "band": "nr_3500",
+   "candidates": 40,
+   "target": 0.95,
+   "cells": 405,
+   "stack_mib": 1.46,
+   "greedy": {
+    "seconds": 0.185,
+    "peak_mib": 0.32,
+    "sites": 1,
+    "coverage": 1.0,
+    "evaluations": 40
+   },
+   "genetic_1_threads": {
+    "seconds": 2.771,
+    "peak_mib": 2.16,
+    "sites": 1,
+    "coverage": 1.0,
+    "fitness": 1.0,
+    "greedy_fitness": 1.0,
+    "generations": 15,
+    "evaluations": 387
+   },
+   "genetic_4_threads": {
+    "seconds": 2.738,
+    "peak_mib": 5.04,
+    "sites": 1,
+    "coverage": 1.0,
+    "fitness": 1.0,
+    "greedy_fitness": 1.0,
+    "generations": 15,
+    "evaluations": 387
+   }
+  },
+  {
+   "band": "nr_3500",
+   "candidates": 40,
+   "target": 1.0,
+   "cells": 405,
+   "stack_mib": 1.46,
+   "greedy": {
+    "seconds": 0.16,
+    "peak_mib": 0.32,
+    "sites": 1,
+    "coverage": 1.0,
+    "evaluations": 40
+   },
+   "genetic_1_threads": {
+    "seconds": 2.608,
+    "peak_mib": 1.94,
+    "sites": 1,
+    "coverage": 1.0,
+    "fitness": 1.0,
+    "greedy_fitness": 1.0,
+    "generations": 15,
+    "evaluations": 381
+   },
+   "genetic_4_threads": {
+    "seconds": 3.006,
+    "peak_mib": 4.84,
+    "sites": 1,
+    "coverage": 1.0,
+    "fitness": 1.0,
+    "greedy_fitness": 1.0,
+    "generations": 15,
+    "evaluations": 381
+   }
+  },
+  {
+   "band": "nr_3500",
+   "candidates": 80,
+   "target": 0.95,
+   "cells": 405,
+   "stack_mib": 2.93,
+   "greedy": {
+    "seconds": 0.428,
+    "peak_mib": 0.32,
+    "sites": 1,
+    "coverage": 1.0,
+    "evaluations": 80
+   },
+   "genetic_1_threads": {
+    "seconds": 3.421,
+    "peak_mib": 1.95,
+    "sites": 1,
+    "coverage": 1.0,
+    "fitness": 1.0,
+    "greedy_fitness": 1.0,
+    "generations": 15,
+    "evaluations": 480
+   },
+   "genetic_4_threads": {
+    "seconds": 3.396,
+    "peak_mib": 4.38,
+    "sites": 1,
+    "coverage": 1.0,
+    "fitness": 1.0,
+    "greedy_fitness": 1.0,
+    "generations": 15,
+    "evaluations": 480
+   }
+  },
+  {
+   "band": "nr_3500",
+   "candidates": 80,
+   "target": 1.0,
+   "cells": 405,
+   "stack_mib": 2.93,
+   "greedy": {
+    "seconds": 0.413,
+    "peak_mib": 0.33,
+    "sites": 1,
+    "coverage": 1.0,
+    "evaluations": 80
+   },
+   "genetic_1_threads": {
+    "seconds": 3.016,
+    "peak_mib": 1.95,
+    "sites": 1,
+    "coverage": 1.0,
+    "fitness": 1.0,
+    "greedy_fitness": 1.0,
+    "generations": 15,
+    "evaluations": 443
+   },
+   "genetic_4_threads": {
+    "seconds": 3.164,
+    "peak_mib": 4.61,
+    "sites": 1,
+    "coverage": 1.0,
+    "fitness": 1.0,
+    "greedy_fitness": 1.0,
+    "generations": 15,
+    "evaluations": 443
+   }
+  },
+  {
+   "band": "nr_28000",
+   "candidates": 20,
+   "target": 0.95,
+   "cells": 405,
+   "stack_mib": 0.73,
+   "greedy": {
+    "seconds": 0.144,
+    "peak_mib": 0.33,
+    "sites": 1,
+    "coverage": 0.9901234567901235,
+    "evaluations": 20
+   },
+   "genetic_1_threads": {
+    "seconds": 1.863,
+    "peak_mib": 1.95,
+    "sites": 1,
+    "coverage": 0.9901234567901235,
+    "fitness": 1.0,
+    "greedy_fitness": 1.0,
+    "generations": 15,
+    "evaluations": 273
+   },
+   "genetic_4_threads": {
+    "seconds": 1.972,
+    "peak_mib": 4.47,
+    "sites": 1,
+    "coverage": 0.9901234567901235,
+    "fitness": 1.0,
+    "greedy_fitness": 1.0,
+    "generations": 15,
+    "evaluations": 273
+   }
+  },
+  {
+   "band": "nr_28000",
+   "candidates": 20,
+   "target": 1.0,
+   "cells": 405,
+   "stack_mib": 0.73,
+   "greedy": {
+    "seconds": 0.291,
+    "peak_mib": 0.76,
+    "sites": 3,
+    "coverage": 1.0,
+    "evaluations": 57
+   },
+   "genetic_1_threads": {
+    "seconds": 2.35,
+    "peak_mib": 2.16,
+    "sites": 3,
+    "coverage": 1.0,
+    "fitness": 3.0,
+    "greedy_fitness": 3.0,
+    "generations": 15,
+    "evaluations": 355
+   },
+   "genetic_4_threads": {
+    "seconds": 1.288,
+    "peak_mib": 6.22,
+    "sites": 3,
+    "coverage": 1.0,
+    "fitness": 3.0,
+    "greedy_fitness": 3.0,
+    "generations": 15,
+    "evaluations": 355
+   }
+  },
+  {
+   "band": "nr_28000",
+   "candidates": 40,
+   "target": 0.95,
+   "cells": 405,
+   "stack_mib": 1.46,
+   "greedy": {
+    "seconds": 0.071,
+    "peak_mib": 0.32,
+    "sites": 1,
+    "coverage": 0.9901234567901235,
+    "evaluations": 40
+   },
+   "genetic_1_threads": {
+    "seconds": 1.159,
+    "peak_mib": 1.96,
+    "sites": 1,
+    "coverage": 0.9901234567901235,
+    "fitness": 1.0,
+    "greedy_fitness": 1.0,
+    "generations": 15,
+    "evaluations": 391
+   },
+   "genetic_4_threads": {
+    "seconds": 1.551,
+    "peak_mib": 4.92,
+    "sites": 1,
+    "coverage": 0.9901234567901235,
+    "fitness": 1.0,
+    "greedy_fitness": 1.0,
+    "generations": 15,
+    "evaluations": 391
+   }
+  },
+  {
+   "band": "nr_28000",
+   "candidates": 40,
+   "target": 1.0,
+   "cells": 405,
+   "stack_mib": 1.46,
+   "greedy": {
+    "seconds": 0.16,
+    "peak_mib": 0.53,
+    "sites": 2,
+    "coverage": 1.0,
+    "evaluations": 79
+   },
+   "genetic_1_threads": {
+    "seconds": 1.711,
+    "peak_mib": 2.39,
+    "sites": 2,
+    "coverage": 1.0,
+    "fitness": 2.0,
+    "greedy_fitness": 2.0,
+    "generations": 15,
+    "evaluations": 485
+   },
+   "genetic_4_threads": {
+    "seconds": 1.785,
+    "peak_mib": 5.53,
+    "sites": 2,
+    "coverage": 1.0,
+    "fitness": 2.0,
+    "greedy_fitness": 2.0,
+    "generations": 15,
+    "evaluations": 485
+   }
+  },
+  {
+   "band": "nr_28000",
+   "candidates": 80,
+   "target": 0.95,
+   "cells": 405,
+   "stack_mib": 2.93,
+   "greedy": {
+    "seconds": 0.148,
+    "peak_mib": 0.32,
+    "sites": 1,
+    "coverage": 0.9901234567901235,
+    "evaluations": 80
+   },
+   "genetic_1_threads": {
+    "seconds": 1.301,
+    "peak_mib": 2.4,
+    "sites": 1,
+    "coverage": 0.9901234567901235,
+    "fitness": 1.0,
+    "greedy_fitness": 1.0,
+    "generations": 15,
+    "evaluations": 409
+   },
+   "genetic_4_threads": {
+    "seconds": 1.645,
+    "peak_mib": 4.73,
+    "sites": 1,
+    "coverage": 0.9901234567901235,
+    "fitness": 1.0,
+    "greedy_fitness": 1.0,
+    "generations": 15,
+    "evaluations": 409
+   }
+  },
+  {
+   "band": "nr_28000",
+   "candidates": 80,
+   "target": 1.0,
+   "cells": 405,
+   "stack_mib": 2.93,
+   "greedy": {
+    "seconds": 0.31,
+    "peak_mib": 0.54,
+    "sites": 2,
+    "coverage": 1.0,
+    "evaluations": 159
+   },
+   "genetic_1_threads": {
+    "seconds": 1.607,
+    "peak_mib": 2.39,
+    "sites": 2,
+    "coverage": 1.0,
+    "fitness": 2.0,
+    "greedy_fitness": 2.0,
+    "generations": 15,
+    "evaluations": 464
+   },
+   "genetic_4_threads": {
+    "seconds": 1.774,
+    "peak_mib": 6.21,
+    "sites": 2,
+    "coverage": 1.0,
+    "fitness": 2.0,
+    "greedy_fitness": 2.0,
+    "generations": 15,
+    "evaluations": 464
+   }
+  }
+ ],
+ "scaling_note": "40 and 80 candidates pool the three valid plans' candidates (three height variants of one area on one grid): a timing workload, not a planning result",
+ "distribution_and_profile": {
+  "dataset": "tahrir_bab_al_sharqi_study/synthetic_urban-seed42+fp_3d_globfp",
+  "eligible_roofs": 270,
+  "eligible_seconds": 0.043,
+  "eligible_peak_mib": 0.11,
+  "pool": {
+   "count": 30,
+   "in_range": true,
+   "spacing_m": 125.0,
+   "seconds": 0.003
+  },
+  "distribution": [
+   {
+    "carrier": "nr_3500",
+    "radius_m": 1537.4200016857162,
+    "spacing_m": 2662.889555492289,
+    "max_path_loss_db": 148.9751871942281,
+    "points": 1,
+    "stations": 1,
+    "seconds": 0.049,
+    "peak_mib": 0.11
+   },
+   {
+    "carrier": "nr_28000",
+    "radius_m": 370.74926801848017,
+    "spacing_m": 642.1565690769787,
+    "max_path_loss_db": 142.9545872809485,
+    "points": 7,
+    "stations": 6,
+    "seconds": 0.05,
+    "peak_mib": 0.11
+   }
+  ],
+  "profile": {
+   "profiles": 50,
+   "buildings_in_scene": 2521,
+   "median_ms": 16.61,
+   "max_ms": 22.31,
+   "blocked": 42
+  }
+ },
+ "wall_seconds": 118.0
+}
