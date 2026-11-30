@@ -28,6 +28,14 @@ workspace, in the local Atlas Web Studio (Vue / FastAPI).
 - Node.js 22.12+ and pnpm 10.x are required to build the interface, not for normal startup.
 - Internet is needed for first installation and explicitly requested map/data downloads; the prepared application works offline.
 
+## Graphical Windows launcher (review candidate)
+
+The small CustomTkinter launcher manages installation, revalidation and local server startup.
+It is not a desktop rewrite of the simulator. The browser still serves the existing Atlas interface.
+The EXE bundle is not checked into Git; build it on Windows as described in
+[Native launcher build and acceptance](docs/web-studio/native-launcher.md).
+Until the bundle passes Windows acceptance, the BAT entry point remains the supported fallback.
+
 ## Installation and startup (Windows)
 
 Extract the delivery archive to a short local path, then double-click **Baghdad Network Simulator.bat**.

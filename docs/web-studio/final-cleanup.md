@@ -2,7 +2,10 @@
 
 Base: 1a052e5d98c9c920e97907cdf3bf67cbfa0a6961. This change makes the Atlas web application the normal installation and startup path.
 
-- Canonical Windows entry: `Baghdad Network Simulator.bat` → standard-library `scripts/launcher.py`.
+- The graphical CustomTkinter launcher is the new Windows UX candidate; it shares
+  `scripts/launcher.py` with the supported BAT fallback. See [native launcher](native-launcher.md).
+- The GUI build uses a separate environment, so its dependencies never enter the scientific lock.
+  The source and build recipe are included in this review; the compiled EXE has not been built or tested here.
 - Check → list mandatory gaps and optional warnings → request consent → repair only approved missing
   requirements → repeat the checks → start the existing `bns_studio` lifecycle on 8600 only if ready.
 - Python/uv bootstrap also asks before installing either tool; no automatic Python download during probing.
@@ -34,7 +37,7 @@ dependency locks, research tools or local files. No destructive local cleanup is
 - Ready installation launches offline without modifying dependencies or building; missing dependencies, stale assets,
   unsupported OS and failed installation refuse startup. Unit cases in tests/unit/test_smart_launcher.py (not executed here).
 - Upgrade a copy of an existing database and confirm the migration backup and old results.
-- Start through CMD and PowerShell; verify the alias, custom port, occupied port, second launch and Ctrl+C.
+- Test the GUI EXE on clean Windows without installed Python, including user approval, log streaming, failed repair, recheck, external browser launch, owned graceful stop, and already-running server. Verify the BAT fallback.
 - Offline start after map preparation; check all seven screens and real simulation.
 - Run frontend typecheck/lint/unit/browser, backend and engine suites and scientific regression.
 - Run the distribution build and verify required files and restricted-data exclusions.

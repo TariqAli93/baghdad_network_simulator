@@ -96,3 +96,36 @@ def test_missing_build_never_modifies_custom_static_directory(launch, monkeypatc
     monkeypatch.setenv("BNS_STUDIO_STATIC", str(tmp_path / "external"))
     assert not launch.built_frontend()
     assert not (tmp_path / "external").exists()
+
+
+def test_native_bundle_can_locate_project_without_using_cwd(launch, tmp_path):
+    root = tmp_path / "project"
+    bundle = root / "Baghdad Network Simulator"
+    bundle.mkdir(parents=True)
+    (root / "scripts").mkdir()
+    (root / "frontend").mkdir()
+    for path in ("pyproject.toml", "scripts/launcher.py", "frontend/package.json"):
+        (root / path).touch()
+    assert launch.project_root(bundle) == root
+    assert launch.project_root(root) == root
+    with pytest.raises(ValueError):
+        launch.project_root(tmp_path)
+
+
+def test_configured_root_updates_every_derived_path(launch, tmp_path):
+    launch.configure_root(tmp_path)
+    assert launch.ROOT == tmp_path
+    assert launch.FRONTEND == tmp_path / "frontend"
+    assert launch.PYTHON.parent.parent == tmp_path / ".venv"
+    assert launch.STAMP == tmp_path / "frontend/dist/.bns-build"
+
+
+def test_gui_repair_streams_subprocess_output(launch):
+    lines = []
+    token = launch.OUTPUT.set(lines.append)
+    try:
+        result = launch.run([sys.executable, "-c", "print('child output')"])
+    finally:
+        launch.OUTPUT.reset(token)
+    assert result.returncode == 0
+    assert "child output" in lines

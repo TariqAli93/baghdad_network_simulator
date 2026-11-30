@@ -14,6 +14,7 @@ def main():
         print("Build this Windows x64 launcher on Windows x64.", file=sys.stderr)
         return 1
     output = ROOT / "dist" / "native-launcher"
+    (output / "_build").mkdir(parents=True, exist_ok=True)
     # OneDir includes Tcl/Tk and CustomTkinter theme/font assets without requiring
     # the user to have Python installed. Do not freeze scientific dependencies.
     command = [sys.executable, "-m", "PyInstaller", "--noconfirm", "--onedir", "--windowed",
