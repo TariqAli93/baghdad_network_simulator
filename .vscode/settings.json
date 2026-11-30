@@ -1,0 +1,25 @@
+{
+  "files.exclude": {
+    "**/__pycache__": true,
+    ".venv": true,
+    ".launcher-venv": true,
+    ".pytest_cache": true,
+    ".ruff_cache": true,
+    ".claude": true,
+    ".claude-flow": true,
+    ".impeccable": true,
+    ".swarm": true,
+    ".streamlit": true,
+    "frontend/node_modules": true
+  },
+  "search.exclude": {
+    "**/__pycache__": true,
+    ".venv": true,
+    ".launcher-venv": true,
+    ".pytest_cache": true,
+    ".ruff_cache": true,
+    "frontend/node_modules": true,
+    "frontend/dist": true,
+    "dist/native-launcher": true
+  }
+}

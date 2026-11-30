@@ -8,12 +8,13 @@
   committed with the OpenAPI document it came from), type-checks and builds. All fonts, icons and map
   assets are bundled locally: the result works offline.
 .EXAMPLE
-  .\build-web.ps1
-  .\build-web.ps1 -SkipChecks     # build only (no type check)
+  .\scripts\legacy\build-web.ps1
+  .\scripts\legacy\build-web.ps1 -SkipChecks     # build only (no type check)
 #>
 param([switch]$SkipChecks)
 $ErrorActionPreference = "Stop"
-Set-Location -Path (Join-Path $PSScriptRoot "frontend")
+$repoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+Set-Location -Path (Join-Path $repoRoot "frontend")
 
 foreach ($tool in @("node", "pnpm")) {
     if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) {
@@ -42,4 +43,4 @@ if (-not $SkipChecks) {
 }
 pnpm exec vite build
 if ($LASTEXITCODE -ne 0) { Write-Host "The build failed." -ForegroundColor Red; exit 1 }
-Write-Host "Built: $(Join-Path (Get-Location) 'dist'). Start the studio with .\run.ps1" -ForegroundColor Green
+Write-Host "Built: $(Join-Path (Get-Location) 'dist'). Start the studio with .\scripts\legacy\run.ps1" -ForegroundColor Green

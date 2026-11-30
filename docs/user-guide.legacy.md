@@ -1,5 +1,7 @@
 # Historical Streamlit user guide (parity review only)
 
+**Historical instructions:** these screenshots and procedures describe the old application. The old launch scripts now reside in `scripts/legacy/`. To open Streamlit for comparison after preparing the environment, run `scripts/legacy/run-legacy.ps1`; for normal use read `user-guide.md`.
+
 For the student using the Baghdad Network Simulator on Windows. Arabic version:
 `docs/user-guide.ar.md`. For the research steps (study area to MATLAB comparison) see
 `docs/research-guide.md`.

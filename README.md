@@ -90,7 +90,7 @@ Git must not convert line endings in `data/raw/`; `.gitattributes` takes care of
 | 6G Roadmap | Research evidence, stages and recommendations |
 | Reports | Printable reports and scientific exports |
 
-Use `--build` after frontend changes. Legacy scripts remain in the repository for review/rollback only;
+Use `--build` after frontend changes. Legacy scripts are archived under `scripts/legacy/` for review/rollback only;
 they are not student-facing launchers. See [cleanup review](docs/web-studio/final-cleanup.md).
 
 ## Command line

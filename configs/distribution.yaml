@@ -17,6 +17,10 @@ restricted:
 # Repository files the student package does not need (development tools and records). Left out
 # of the archive like the restricted paths, but for delivery reasons rather than licences.
 not_delivered:
+  - pattern: "scripts/legacy/*"
+    reason: archived launchers retained only for source review and rollback
+  - pattern: ".vscode/*"
+    reason: developer editor configuration
   - pattern: "*.ps1"
     reason: old PowerShell launchers retained in source for review only
   - pattern: "*.cmd"

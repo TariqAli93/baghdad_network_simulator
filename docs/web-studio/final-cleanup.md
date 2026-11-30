@@ -11,9 +11,9 @@ Base: 1a052e5d98c9c920e97907cdf3bf67cbfa0a6961. This change makes the Atlas web 
 - Python/uv bootstrap also asks before installing either tool; no automatic Python download during probing.
 - Node/pnpm are needed only for missing/stale production builds. The build fingerprint tracks source and lock
   inputs; first adoption of an unstamped build requires one approved rebuild.
-- Previous PS1/CMD scripts remain in source for review/rollback until Windows acceptance; they are excluded
+- Previous PS1/CMD scripts are relocated to `scripts/legacy/` for review/rollback until Windows acceptance; they are excluded
   from student distribution. No PowerShell is required for the new path.
-- `scripts/run-legacy.ps1` holds the old Streamlit launcher, for parity review only.
+- `scripts/legacy/run-legacy.ps1` holds the old Streamlit launcher, for parity review only.
 - Database initialization and schema upgrades remain in the server's existing guarded startup path.
   Legacy import is still available explicitly and on first startup according to existing behavior.
 - Offline basemap acquisition stays explicit and confirmed in the existing UI. Setup diagnostics report missing maps;
@@ -23,6 +23,7 @@ Base: 1a052e5d98c9c920e97907cdf3bf67cbfa0a6961. This change makes the Atlas web 
 - The distribution manifest requires the web build sources, backend, migration and launch scripts.
 - The CMD wrappers preserve their exit codes. Added focused regression tests for launcher delegation and read-only diagnostics in `backend/tests/test_installation.py` (not run here).
 - The canonical bilingual guides describe the new application. Historical Streamlit guides are marked separately.
+- VS Code workspace exclusions hide local environments, caches and development tool state only. Research data and build output remain visible; no local files are deleted.
 
 ## Retirement and release gate
 

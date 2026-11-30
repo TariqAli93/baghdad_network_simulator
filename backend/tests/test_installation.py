@@ -71,14 +71,18 @@ def test_corrupt_database_is_reported_without_replacing_it(doctor):
     assert settings.database_path.read_bytes() == b"not a sqlite database"
 
 
-def test_default_cmd_and_compatibility_alias_use_one_web_launcher():
-    start = (ROOT / "2 - Start Baghdad Network Simulator.cmd").read_text(encoding="utf-8")
-    run = (ROOT / "run.ps1").read_text(encoding="utf-8")
-    alias = (ROOT / "run-web.ps1").read_text(encoding="utf-8")
-    setup = (ROOT / "setup.ps1").read_text(encoding="utf-8")
+def test_archived_cmd_and_compatibility_alias_use_one_web_launcher():
+    legacy = ROOT / "scripts" / "legacy"
+    start = (legacy / "2 - Start Baghdad Network Simulator.cmd").read_text(encoding="utf-8")
+    run = (legacy / "run.ps1").read_text(encoding="utf-8")
+    alias = (legacy / "run-web.ps1").read_text(encoding="utf-8")
+    setup = (legacy / "setup.ps1").read_text(encoding="utf-8")
     assert "run.ps1" in start
     assert '"bns_studio"' in run and "$Port = 8600" in run
     assert "-m streamlit" not in run
     assert '"run.ps1"' in alias and '"bns_studio"' not in alias
     assert setup.count("\nuv sync --frozen\n") == 1
     assert '"build-web.ps1"' in setup
+    assert not list(ROOT.glob("*.ps1"))
+    assert not list(ROOT.glob("*.cmd"))
+    assert (ROOT / "Baghdad Network Simulator.bat").is_file()

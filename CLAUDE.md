@@ -31,7 +31,7 @@ uv run python scripts/evaluate_gba.py --area NAME       # GlobalBuildingAtlas he
 uv run python scripts/diagnose_near_site.py RUN_DIR     # pattern vs own-roof shadow near a site
 "Baghdad Network Simulator.bat"                    # canonical Atlas web launcher (8600)
 "Baghdad Network Simulator.bat" --build             # developer frontend build
-.\scripts\run-legacy.ps1                            # Streamlit fallback for parity review only
+.\scripts\legacy\run-legacy.ps1                            # Streamlit fallback for parity review only
 uv run python scripts/run_workspace.py --request RUN.json   # a workspace run (started by the app; docs/simulation-workspace.md)
 uv run python scripts/plan_sites.py --area NAME --mode development [--backend gpu] [--threshold DB --load X]
 uv run python scripts/run_sensitivity.py RUN_DIR        # threshold x load sweep from cached maps

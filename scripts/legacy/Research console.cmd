@@ -1,9 +1,9 @@
 @echo off
 rem A ready window for the research commands of docs\research-guide.md (python is the project's own).
 title Baghdad Network Simulator - research console
-cd /d "%~dp0"
+cd /d "%~dp0..\.." || exit /b 1
 if not exist ".venv\Scripts\python.exe" (
-  echo The application is not installed yet: double-click "1 - Install.cmd" first.
+  echo The application is not installed yet: run the root BAT launcher first.
   pause
   exit /b 1
 )

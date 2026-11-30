@@ -18,12 +18,13 @@
   Running it again is safe: finished steps are skipped or repeated without changing results.
 
 .EXAMPLE
-  powershell -ExecutionPolicy Bypass -File .\setup.ps1
-  powershell -ExecutionPolicy Bypass -File .\setup.ps1 -Yes      # install missing tools without asking
+  powershell -ExecutionPolicy Bypass -File .\scripts\legacy\setup.ps1
+  powershell -ExecutionPolicy Bypass -File .\scripts\legacy\setup.ps1 -Yes      # install missing tools without asking
 #>
 param([switch]$SkipDataset, [switch]$Yes)
 $ErrorActionPreference = "Stop"
-Set-Location -Path $PSScriptRoot
+$repoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+Set-Location -Path $repoRoot
 
 function Update-SessionPath {
     $env:Path = [Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [Environment]::GetEnvironmentVariable("Path", "User")
@@ -106,7 +107,7 @@ if (-not $SkipDataset) {
         @{ Area = $study; Variant = "synthetic_urban_high-seed42+fp_3d_globfp"; Args = @("--height-model", "synthetic_urban_high", "--add-footprints", "3d_globfp") }
     )
     foreach ($d in $datasets) {
-        $scene = Join-Path $PSScriptRoot "data\scenes\$($d.Area)\$($d.Variant)\scene.xml"
+        $scene = Join-Path $repoRoot "data\scenes\$($d.Area)\$($d.Variant)\scene.xml"
         if (Test-Path $scene) { Write-Host "`nDataset $($d.Area)/$($d.Variant) already built."; continue }
         Write-Host "`n== Dataset $($d.Area)/$($d.Variant) ==" -ForegroundColor Cyan
         uv run --frozen python scripts/build_dataset.py --area $d.Area @($d.Args)
@@ -119,6 +120,6 @@ Write-Host "`n== Build production interface ==" -ForegroundColor Cyan"
 if ($LASTEXITCODE -ne 0) { Write-Host "Frontend build failed." -ForegroundColor Red; exit 1 }
 
 Write-Host "`n== Diagnostics ==" -ForegroundColor Cyan"
-& (Join-Path $PSScriptRoot ".venv\Scripts\python.exe") scripts/doctor.py
+& (Join-Path $repoRoot ".venv\Scripts\python.exe") scripts/doctor.py
 if ($LASTEXITCODE -ne 0) { Write-Host "`nSetup finished with failures; see the FAIL lines above." -ForegroundColor Red; exit 1 }
-Write-Host "`nSetup complete. Start the application by double-clicking '2 - Start Baghdad Network Simulator.cmd'." -ForegroundColor Green
+Write-Host "`nSetup complete. Start the application using the root BAT launcher." -ForegroundColor Green
