@@ -27,7 +27,6 @@ from fastapi import APIRouter, FastAPI, Query, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 
-from bns.runtime import PROJECT_ROOT
 from bns_studio.database import Database, uuid7
 from bns_studio.database.models import ImportRecord
 from bns_studio.errors import ApiError
@@ -194,13 +193,15 @@ class LegacyImports:
 
 
 def auto_import_enabled(settings: Settings) -> bool:
-    value = os.environ.get(AUTO_IMPORT_ENV, "").strip().lower()
-    if value in ("0", "false", "no", "off"):
-        return False
-    if value in ("1", "true", "yes", "on"):
-        return True
-    default_data = (PROJECT_ROOT / "outputs" / "studio").resolve()
-    return Path(settings.data_dir).resolve() == default_data and Path(settings.root).resolve() == PROJECT_ROOT.resolve()
+    """A first legacy import at start-up only on request (BNS_STUDIO_AUTO_IMPORT=1): a fresh workspace starts empty,
+    and the import stays available from Projects and `launcher --migrate`."""
+    return os.environ.get(AUTO_IMPORT_ENV, "").strip().lower() in ("1", "true", "yes", "on")
+
+
+def resume_enabled(settings: Settings) -> bool:
+    """An import that a stopped server left unfinished is started again, unless BNS_STUDIO_AUTO_IMPORT=0: it was
+    already under way in this workspace (an existing installation), so continuing it imports nothing new."""
+    return os.environ.get(AUTO_IMPORT_ENV, "").strip().lower() not in ("0", "false", "no", "off")
 
 
 def install(app: FastAPI) -> None:
@@ -212,9 +213,8 @@ def install(app: FastAPI) -> None:
             stale = [] if lock.busy(runner.db.path) else mark_interrupted(runner.reports_dir, INTERRUPTED)
             if stale:
                 log.warning("legacy import(s) %s were interrupted by a stopped process", ", ".join(stale))
-            if not auto_import_enabled(app.state.settings):
-                return
-            if runner.has_imports() and not stale:
+            settings = app.state.settings
+            if not (resume_enabled(settings) if stale else auto_import_enabled(settings) and not runner.has_imports()):
                 return
             report = runner.start()
             log.info("legacy import %s started in the background (%s)", report.migration_id,

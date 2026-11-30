@@ -60,6 +60,7 @@ import StageToolbar from '@/features/studio/StageToolbar.vue'
 import StatusStack from '@/features/studio/StatusStack.vue'
 import { onCarrier, useStudioStore } from '@/features/studio/store'
 import { useStudioReasons } from '@/features/studio/useReasons'
+import { hasScene } from '@/features/study-area/variants'
 import { ghz } from '@/lib/format'
 import { useUiStore } from '@/stores/ui'
 import { sheets } from '@/styles/tokens'
@@ -541,6 +542,8 @@ provideCommands(() => [
 const toolHint = computed(() => (studio.tool === 'add' || studio.tool === 'move' || studio.tool === 'measure' ? t(`studio.hint.${studio.tool}`) : null))
 const attribution = computed(() => (d.variant.value.includes('3d_globfp') ? '© OpenStreetMap contributors (ODbL) · 3D-GloBFP (CC BY 4.0)' : '© OpenStreetMap contributors (ODbL)'))
 const loadingMap = computed(() => d.buildings.isPending.value && !!d.area.value && !!d.variant.value)
+// the experiment's dataset (or the area's default) has no built scene on this computer: nothing to draw
+const noScene = computed(() => !!d.area.value && !hasScene(d.area.value, d.variant.value))
 const noExperiment = computed(() => !studio.config && !!d.area.value && !!d.experiments.data.value && !d.areaExperiments.value.length && !studio.experimentId)
 const failed = computed(() => !!studio.experimentId && d.experiment.isError.value && !studio.config)
 </script>
@@ -674,7 +677,7 @@ const failed = computed(() => !!studio.experimentId && d.experiment.isError.valu
     </div>
 
     <div v-if="noExperiment" class="studio__center">
-      <FirstRunOffer :area="d.area.value!.name" :variant="d.area.value!.primary_variant ?? ''" />
+      <FirstRunOffer :area="d.area.value!.name" :variant="d.builtPrimary.value" />
     </div>
     <div v-else-if="failed" class="studio__center">
       <StateBlock kind="error" :title="t('studio.empty.failed')" :text="t('common.offline')" class="studio__float">
@@ -684,6 +687,14 @@ const failed = computed(() => !!studio.experimentId && d.experiment.isError.valu
     <div v-else-if="d.areas.isError.value" class="studio__center">
       <StateBlock kind="error" :title="t('studio.area.failed')" :text="t('common.offline')" class="studio__float">
         <button type="button" class="at-btn at-btn--secondary at-btn--sm" @click="d.areas.refetch()">{{ t('common.retry') }}</button>
+      </StateBlock>
+    </div>
+    <div v-else-if="noScene" class="studio__anchor studio__loading" :style="{ insetBlockStart: px(g.top + 52), insetInlineStart: px(g.start), insetInlineEnd: px(g.end) }" data-testid="no-scene">
+      <StateBlock kind="empty" :title="t('studio.map.noScene')" :text="t('studio.map.noSceneText')" compact class="studio__float" />
+    </div>
+    <div v-else-if="d.buildings.isError.value" class="studio__anchor studio__loading" :style="{ insetBlockStart: px(g.top + 52), insetInlineStart: px(g.start), insetInlineEnd: px(g.end) }">
+      <StateBlock kind="error" :title="t('studio.map.failed')" compact class="studio__float">
+        <button type="button" class="at-btn at-btn--secondary at-btn--sm" @click="d.buildings.refetch()">{{ t('common.retry') }}</button>
       </StateBlock>
     </div>
     <div v-else-if="loadingMap" class="studio__anchor studio__loading" :style="{ insetBlockStart: px(g.top + 52), insetInlineStart: px(g.start), insetInlineEnd: px(g.end) }">

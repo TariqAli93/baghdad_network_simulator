@@ -20,9 +20,11 @@ const { t } = useI18n()
 const actions = useDesignActions()
 const life = useLifecycle()
 
+// without a built default dataset there is no run to offer (the query would never run)
+const enabled = computed(() => !!props.area && !!props.variant)
 const first = useQuery({
   queryKey: ['first-run', computed(() => props.area), computed(() => props.variant)],
-  enabled: computed(() => !!props.area && !!props.variant),
+  enabled,
   retry: false,
   queryFn: ({ signal }) => getFirstRun({ area: props.area, variant: props.variant }, signal),
 })
@@ -43,7 +45,7 @@ const refused = computed(() => {
       <p class="fr__run"><bdi dir="ltr">{{ first.data.value.run_id }}</bdi></p>
       <p v-if="refused" class="at-note at-note--bad" role="alert">{{ refused }}</p>
     </template>
-    <p v-else-if="first.isFetched.value" class="at-note">{{ t('studio.firstRun.none') }}</p>
+    <p v-else-if="first.isFetched.value || !enabled" class="at-note">{{ t('studio.firstRun.none') }}</p>
     <p v-else class="at-note" role="status">{{ t('common.loading') }}</p>
     <div class="fr__actions">
       <ExplainedAction v-if="first.data.value?.run_id" :reason="refused">

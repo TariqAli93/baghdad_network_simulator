@@ -389,6 +389,7 @@ const categoryCounts = computed<Record<string, number> | undefined>(() => {
 })
 const categoryColors = computed(() => (d.presentation.data.value?.height_category_colors as Record<string, string> | undefined) ?? {})
 const noVariant = computed(() => !!d.area.value && !d.variant.value)
+const noAreas = computed(() => d.areas.isSuccess.value && !d.areas.data.value?.length)
 </script>
 
 <template>
@@ -460,7 +461,17 @@ const noVariant = computed(() => !!d.area.value && !d.variant.value)
 
     <!-- what the map shows right now, at the top of the free map -->
     <div class="sa__status" :style="{ insetInlineStart: freeStart }">
-      <div v-if="d.buildings.isLoading.value" class="sa__chip"><StateBlock kind="loading" :title="t('studyArea.loadingBuildings')" compact plain /></div>
+      <div v-if="d.areas.isError.value" class="sa__chip sa__chip--bad">
+        <StateBlock kind="error" :title="t('studyArea.areasError')" compact plain>
+          <button type="button" class="at-btn at-btn--secondary at-btn--sm" @click="d.areas.refetch()">{{ t('common.retry') }}</button>
+        </StateBlock>
+      </div>
+      <div v-else-if="noAreas" class="sa__chip" data-testid="no-areas">
+        <StateBlock kind="empty" :title="t('studyArea.noAreas')" :text="t('studyArea.noAreasText')" compact plain>
+          <button type="button" class="at-btn at-btn--secondary at-btn--sm" @click="store.tab = 'draw'">{{ t('studyArea.create.title') }}</button>
+        </StateBlock>
+      </div>
+      <div v-else-if="d.buildings.isLoading.value" class="sa__chip"><StateBlock kind="loading" :title="t('studyArea.loadingBuildings')" compact plain /></div>
       <div v-else-if="d.buildings.error.value" class="sa__chip sa__chip--bad">
         <StateBlock kind="error" :title="t('studyArea.buildingsError')" compact plain>
           <button type="button" class="at-btn at-btn--secondary at-btn--sm" @click="d.buildings.refetch()">{{ t('common.retry') }}</button>

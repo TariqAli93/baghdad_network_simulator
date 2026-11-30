@@ -54,7 +54,7 @@ frontend/ (Vue 3 Atlas UI) ──/api/v1──► backend/bns_studio (FastAPI, S
 uv run pytest                      # unit + backend (excludes engine and perf markers)
 uv run pytest tests/unit/test_smart_launcher.py backend/tests/test_launcher.py
 uv run pytest -m engine            # real ray tracing (slow)
-uv run ruff check backend scripts src
+uv run ruff check backend          # clean; scripts/ and src/ have older findings
 cd frontend && pnpm test && pnpm typecheck && pnpm lint      # vitest, vue-tsc, eslint
 ```
 

@@ -11,6 +11,7 @@ import type { FeatureCollection } from '@/features/map/StudioMap.vue'
 import { defaultArea } from '@/features/projects/util'
 import { readReport } from '@/features/study-area/report'
 import { useStudyAreaStore } from '@/features/study-area/store'
+import { builtPrimary } from '@/features/study-area/variants'
 import { useUiStore } from '@/stores/ui'
 
 const FOREVER = { staleTime: Infinity, gcTime: 30 * 60_000 }
@@ -26,7 +27,9 @@ export function useStudyAreaData() {
     const a = area.value
     if (!a) return ''
     const chosen = store.variantByArea[a.name]
-    return chosen && a.variants.includes(chosen) ? chosen : (a.primary_variant ?? a.variants[0] ?? '')
+    if (chosen && a.variants.includes(chosen)) return chosen
+    // the area's default dataset only once its scene is built; otherwise the map shows the empty state
+    return builtPrimary(a) || (a.variants[0] ?? '')
   })
   const enabled = computed(() => !!areaName.value && !!variant.value)
 

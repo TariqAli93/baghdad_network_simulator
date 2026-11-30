@@ -14,6 +14,7 @@ import { useListBuildings, useListStudyAreas } from '@/api/generated/study-areas
 import { api, ApiError } from '@/api/http'
 import { perfMark } from '@/lib/perf'
 import { signature, useStudioStore, type ExperimentConfig } from '@/features/studio/store'
+import { builtPrimary } from '@/features/study-area/variants'
 import { useUiStore } from '@/stores/ui'
 
 const FOREVER = { staleTime: Infinity, gcTime: 30 * 60_000 }
@@ -118,7 +119,9 @@ export function useStudioData() {
   )
   watch(() => studio.experimentId, () => (deletedElsewhere.value = false))
   const config = computed(() => studio.config)
-  const variant = computed(() => String(studio.config?.variant ?? area.value?.primary_variant ?? ''))
+  // the area's default dataset only once its scene is built (variants are the built scenes)
+  const primary = computed(() => builtPrimary(area.value))
+  const variant = computed(() => String(studio.config?.variant ?? primary.value))
 
   // the saved experiment becomes the working copy; a version saved elsewhere replaces an unedited copy and is
   // reported over an edited one (the save then answers 409 with the difference)
@@ -181,6 +184,7 @@ export function useStudioData() {
     experiment,
     config,
     variant,
+    builtPrimary: primary,
     buildings,
     presentation,
     technologies,

@@ -129,3 +129,59 @@ def test_gui_repair_streams_subprocess_output(launch):
         launch.OUTPUT.reset(token)
     assert result.returncode == 0
     assert "child output" in lines
+
+
+def _software_ready(launch, monkeypatch, root):
+    """A ready machine: every software probe passes, whatever research data the folder holds."""
+    launch.configure_root(root)
+    monkeypatch.delenv("BNS_STUDIO_STATIC", raising=False)
+    monkeypatch.setenv("BNS_STUDIO_TILES", str(root / "data" / "tiles"))
+    monkeypatch.setattr(launch.os, "name", "nt")
+    monkeypatch.setattr(launch.sys, "getwindowsversion", lambda: type("V", (), {"major": 10})(), raising=False)
+    monkeypatch.setattr(launch, "tool", lambda name: name)
+    monkeypatch.setattr(launch, "tool_version", lambda name: (0, 9, 5))
+    monkeypatch.setattr(launch, "llvm_path", lambda: root / "LLVM-C.dll")
+    monkeypatch.setattr(launch, "built_frontend", lambda: True)
+    monkeypatch.setattr(launch, "run", lambda *a, **k: launch.subprocess.CompletedProcess(a, 0, "", ""))
+    launch.PYTHON.parent.mkdir(parents=True, exist_ok=True)
+    launch.PYTHON.touch()
+
+
+def test_an_empty_workspace_is_ready_without_research_scenes(launch, monkeypatch, tmp_path):
+    _software_ready(launch, monkeypatch, tmp_path)
+    assert not (tmp_path / "data").exists()                  # no scenes, datasets, database or basemap
+    checks = launch.inspect_environment()
+    assert launch.pending(checks) == []
+    keys = {check.key for check in checks}
+    assert keys <= {"windows", "uv", "python", "llvm", "frontend", "node", "pnpm", "build tools", "basemap", "gpu"}
+    assert all(check.status in ("PASS", "INFO") for check in checks)
+    assert not (tmp_path / "data").exists()                  # inspection creates nothing
+
+
+def test_existing_research_scenes_do_not_change_readiness(launch, monkeypatch, tmp_path):
+    _software_ready(launch, monkeypatch, tmp_path)
+    empty = launch.inspect_environment()
+    scene = tmp_path / "data/scenes/tahrir_bab_al_sharqi_v2/osm/scene.xml"
+    scene.parent.mkdir(parents=True)
+    scene.write_text("<scene/>", encoding="utf-8")
+    assert launch.inspect_environment() == empty
+    assert scene.read_text(encoding="utf-8") == "<scene/>"   # kept untouched
+
+
+def test_startup_never_builds_or_downloads_research_data(launch):
+    source = (ROOT / "scripts/launcher.py").read_text(encoding="utf-8")
+    assert "build_dataset" not in source and "data/scenes" not in source
+    assert not hasattr(launch, "DATASETS") and not hasattr(launch, "missing_datasets")
+
+
+def test_an_empty_workspace_starts_the_server_after_the_software_check(launch, monkeypatch, tmp_path):
+    _software_ready(launch, monkeypatch, tmp_path)
+    started = []
+    monkeypatch.setattr(launch, "python_command", lambda *args: started.append(args) or 0)
+    assert launch.main([]) == 0
+    assert started == [("-m", "bns_studio", "--port", "8600")]
+
+
+def test_the_gui_lists_only_software_requirements():
+    gui = (ROOT / "scripts/launcher_gui.py").read_text(encoding="utf-8")
+    assert '"datasets"' not in gui and "Research scenes" not in gui

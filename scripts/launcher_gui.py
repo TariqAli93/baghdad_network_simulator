@@ -29,7 +29,7 @@ COLORS = {"PASS": ACCENT, "MISSING": "#FBBF24", "BLOCKED": "#F87171",
           "WARN": "#FBBF24", "INFO": MUTED}
 LABELS = {"windows": "Operating system", "uv": "Package manager", "python": "Python and dependencies",
           "llvm": "Scientific engine / LLVM", "frontend": "Production interface", "node": "Node.js",
-          "pnpm": "Frontend package manager", "build tools": "Build tools", "datasets": "Research scenes",
+          "pnpm": "Frontend package manager", "build tools": "Build tools",
           "basemap": "Offline basemap", "gpu": "GPU acceleration"}
 
 
