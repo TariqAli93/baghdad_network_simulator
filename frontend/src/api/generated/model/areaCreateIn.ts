@@ -17,6 +17,8 @@ export interface AreaCreateIn {
   margin_m?: number;
   /** ^[a-z][a-z0-9_]{2,47}$, unique */
   name: string;
+  /** the project the new area belongs to (its study_areas row is made at once); 404 when there is no such project */
+  project_id?: string | null;
   /** the drawn outline: a GeoJSON Polygon, a circle, or a rectangle (bounds, or centre with width and height: the core's rectangle as entered) */
   shape: PolygonInput | CircleInput | RectangleInput;
 }

@@ -483,22 +483,7 @@ class Importer:
 
     # ------------------------------------------------------------------ study areas and projects
     def _area_values(self, name: str, a: AreaConfig, entry: dict) -> dict:
-        sx, sy = a.receiver_size_m
-        hx, hy = a.half_extent_m
-
-        def polygon(x0, y0, x1, y1) -> dict:
-            xs, ys = densified_box(x0, y0, x1, y1)
-            return {"type": "Polygon", "coordinates": [[[lon, lat] for lon, lat in to_wgs84(a, xs, ys)]]}
-
-        return {"name": name, "role": a.role, "approved": a.approved,
-                "geometry_geojson": polygon(-sx / 2, -sy / 2, sx / 2, sy / 2),
-                "clip_geojson": polygon(-hx, -hy, hx, hy),
-                "shape_kind": "rectangle",
-                "shape_params": {"center": {"lat": a.center_lat, "lon": a.center_lon}, "receiver_area_m": [sx, sy],
-                                 "margin_m": a.margin_m},
-                "local_crs": proj_string(a), "center_lat": a.center_lat, "center_lon": a.center_lon,
-                "area_m2": sx * sy, "margin_m": a.margin_m, "snapshot": a.snapshot,
-                "primary_variant": entry.get("primary_variant"), "source": "config"}
+        return area_values(name, a, entry)
 
     def study_areas(self) -> None:
         """Projects from the study areas of the workspace: the research configuration, then (outside the
@@ -533,6 +518,9 @@ class Importer:
     def _study_area(self, s: Session, key: str, name: str, a: AreaConfig, values: dict, content: str,
                     cfg_sha: str) -> None:
         project = s.scalar(select(m.Project).where(m.Project.legacy_area == name))
+        if project is None:                         # an area the user attached to a project of their own
+            project = s.scalar(select(m.Project).join(m.StudyArea, m.StudyArea.project_id == m.Project.id)
+                               .where(m.StudyArea.name == name).limit(1))
         if project is None:
             if (key, "project") in self.prev:
                 self.record(s, key, content, "study_area_config", "project", None, "conflict",
@@ -1414,6 +1402,26 @@ def metric_unit(key: str) -> str:
 
 
 # ---------------------------------------------------------------------------- entry points
+def area_values(name: str, a: AreaConfig, entry: dict) -> dict:
+    """The database row of a configured study area (geometry in WGS84, the local frame)."""
+    sx, sy = a.receiver_size_m
+    hx, hy = a.half_extent_m
+
+    def polygon(x0, y0, x1, y1) -> dict:
+        xs, ys = densified_box(x0, y0, x1, y1)
+        return {"type": "Polygon", "coordinates": [[[lon, lat] for lon, lat in to_wgs84(a, xs, ys)]]}
+
+    return {"name": name, "role": a.role, "approved": a.approved,
+            "geometry_geojson": polygon(-sx / 2, -sy / 2, sx / 2, sy / 2),
+            "clip_geojson": polygon(-hx, -hy, hx, hy),
+            "shape_kind": "rectangle",
+            "shape_params": {"center": {"lat": a.center_lat, "lon": a.center_lon}, "receiver_area_m": [sx, sy],
+                             "margin_m": a.margin_m},
+            "local_crs": proj_string(a), "center_lat": a.center_lat, "center_lon": a.center_lon,
+            "area_m2": sx * sy, "margin_m": a.margin_m, "snapshot": a.snapshot,
+            "primary_variant": entry.get("primary_variant"), "source": "config"}
+
+
 def _has_imports(db: Database) -> bool:
     with db.session() as s:
         return bool(s.scalar(select(func.count()).select_from(m.ImportRecord)))

@@ -17,13 +17,14 @@ import { useCompareRuns } from '@/api/generated/analysis/analysis'
 import { useGetPresentation } from '@/api/generated/catalog/catalog'
 import type { GridMeta, NetworkSummary, RunCarrier, RunDetail, RunListItem } from '@/api/generated/model'
 import { useGetRun } from '@/api/generated/runs/runs'
-import { useListBuildings, useListStudyAreas } from '@/api/generated/study-areas/study-areas'
+import { useListBuildings } from '@/api/generated/study-areas/study-areas'
 import { ApiError } from '@/api/http'
 import ClassificationBadge from '@/components/ClassificationBadge.vue'
 import Sheet from '@/components/Sheet.vue'
 import { useSheetState } from '@/components/sheets'
 import StateBlock from '@/components/StateBlock.vue'
 import ToolbarSelect from '@/components/ToolbarSelect.vue'
+import { useProjectAreas } from '@/features/projects/scope'
 import AbMapPane from '@/features/analysis/AbMapPane.vue'
 import AnalysisLegend from '@/features/analysis/AnalysisLegend.vue'
 import AnSection from '@/features/analysis/AnSection.vue'
@@ -45,7 +46,7 @@ const FOREVER = { staleTime: Infinity, gcTime: 30 * 60_000 }
 const a = useGetRun(computed(() => props.runA), { query: { enabled: computed(() => !!props.runA), ...FOREVER } })
 const b = useGetRun(computed(() => props.runB), { query: { enabled: computed(() => !!props.runB), ...FOREVER } })
 const presentation = useGetPresentation({ query: FOREVER })
-const areas = useListStudyAreas({ query: { staleTime: 5 * 60_000 } })
+const areas = useProjectAreas()
 
 // ------------------------------------------------------------------ runs, carriers and layer
 const runOptions = computed(() => props.runs.map((r) => ({ value: r.run_id, title: `${stamp(r.created_utc)} · ${r.profile ?? '—'}`, subtitle: [r.variant ?? '—', t('analysis.carriersN', { n: r.carriers.length }), t('analysis.stationsN', { n: r.stations })].join(' · '), ltr: true })))

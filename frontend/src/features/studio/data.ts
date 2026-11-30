@@ -7,13 +7,14 @@ import { useQuery } from '@tanstack/vue-query'
 import { computed, ref, watch, type Ref } from 'vue'
 
 import { useGetPresentation, useListTechnologies } from '@/api/generated/catalog/catalog'
-import { useGetExperiment, useListExperiments } from '@/api/generated/experiments/experiments'
+import { useGetExperiment } from '@/api/generated/experiments/experiments'
 import type { ExperimentDetail, GridMeta } from '@/api/generated/model'
-import { useGetRun, useListRuns } from '@/api/generated/runs/runs'
-import { useListBuildings, useListStudyAreas } from '@/api/generated/study-areas/study-areas'
+import { useGetRun } from '@/api/generated/runs/runs'
+import { useListBuildings } from '@/api/generated/study-areas/study-areas'
 import { api, ApiError } from '@/api/http'
 import { perfMark } from '@/lib/perf'
 import { signature, useStudioStore, type ExperimentConfig } from '@/features/studio/store'
+import { useProjectAreas, useProjectExperiments, useProjectRuns } from '@/features/projects/scope'
 import { builtPrimary } from '@/features/study-area/variants'
 import { useUiStore } from '@/stores/ui'
 
@@ -76,14 +77,16 @@ export function useStudioData() {
   const ui = useUiStore()
   const studio = useStudioStore()
 
-  const areas = useListStudyAreas({ query: { staleTime: 5 * 60_000 } })
+  // the open project's areas only (features/projects/scope.ts); the area is the open experiment's or the one the user
+  // chose in the project, never a default
+  const areas = useProjectAreas()
   const area = computed(() => {
     const list = areas.data.value ?? []
     const name = studio.config?.area
-    return list.find((a) => a.name === name) ?? list.find((a) => a.name === ui.activeProject) ?? list.find((a) => a.role === 'study district') ?? list[0] ?? null
+    return list.find((a) => a.name === name) ?? list.find((a) => a.name === ui.activeArea) ?? null
   })
 
-  const experiments = useListExperiments()
+  const experiments = useProjectExperiments()
   const areaExperiments = computed(() => (experiments.data.value ?? []).filter((e) => e.area === area.value?.name))
   // an experiment is chosen only when none is open (a list fetched before a new experiment was saved must not
   // replace it); one deleted elsewhere is noticed by its detail answering 404 below
@@ -94,8 +97,9 @@ export function useStudioData() {
       if (!studio.experimentId) {
         const last = remembered()
         const mine = list.filter((e) => e.area === area.value?.name)
-        const pick = list.find((e) => e.experiment_id === last) ?? mine.find((e) => e.experiment_id === 'demo-research-baseline-network') ?? mine[0] ?? list[0]!
-        studio.experimentId = pick.experiment_id
+        // the user's last experiment, else the first of the chosen area; nothing outside the open project
+        const pick = list.find((e) => e.experiment_id === last) ?? mine[0]
+        if (pick) studio.experimentId = pick.experiment_id
       }
     },
     { immediate: true },
@@ -152,7 +156,7 @@ export function useStudioData() {
   const presentation = useGetPresentation({ query: FOREVER })
   const technologies = useListTechnologies({ query: FOREVER })
 
-  const runs = useListRuns({ query: { staleTime: 15_000 } })
+  const runs = useProjectRuns()
   const experimentRuns = computed(() => {
     const ids = new Set(experiment.data.value?.run_ids ?? [])
     return (runs.data.value ?? []).filter((r) => ids.has(r.run_id) && !r.invalid)

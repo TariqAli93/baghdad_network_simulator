@@ -5,6 +5,8 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { ProjectCounts } from './projectCounts';
+import type { ProjectDetailState } from './projectDetailState';
+import type { ProjectDetailStatus } from './projectDetailStatus';
 import type { ProjectExperiment } from './projectExperiment';
 import type { ProjectRun } from './projectRun';
 import type { ProjectSceneBuild } from './projectSceneBuild';
@@ -17,12 +19,15 @@ export interface ProjectDetail {
   experiments: ProjectExperiment[];
   id: string;
   last_activity: string | null;
+  last_opened_at?: string | null;
   legacy_area: string | null;
   name: string;
   revision: number;
   /** newest first */
   runs: ProjectRun[];
   scene_builds: ProjectSceneBuild[];
+  state?: ProjectDetailState;
+  status?: ProjectDetailStatus;
   study_areas: ProjectStudyAreaDetail[];
   updated_at: string;
 }

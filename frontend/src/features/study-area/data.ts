@@ -6,9 +6,10 @@ import { computed } from 'vue'
 
 import { useGetPresentation } from '@/api/generated/catalog/catalog'
 import type { BuildingCollection } from '@/api/generated/model'
-import { useGetQuality, useListBuildings, useListStudyAreas } from '@/api/generated/study-areas/study-areas'
+import { useGetQuality, useListBuildings } from '@/api/generated/study-areas/study-areas'
 import type { FeatureCollection } from '@/features/map/StudioMap.vue'
 import { defaultArea } from '@/features/projects/util'
+import { useProjectAreas } from '@/features/projects/scope'
 import { readReport } from '@/features/study-area/report'
 import { useStudyAreaStore } from '@/features/study-area/store'
 import { builtPrimary } from '@/features/study-area/variants'
@@ -20,8 +21,8 @@ export function useStudyAreaData() {
   const ui = useUiStore()
   const store = useStudyAreaStore()
 
-  const areas = useListStudyAreas({ query: { staleTime: 5 * 60_000 } })
-  const area = computed(() => defaultArea(areas.data.value ?? [], ui.activeProject))
+  const areas = useProjectAreas()
+  const area = computed(() => defaultArea(areas.data.value ?? [], ui.activeArea))
   const areaName = computed(() => area.value?.name ?? '')
   const variant = computed(() => {
     const a = area.value

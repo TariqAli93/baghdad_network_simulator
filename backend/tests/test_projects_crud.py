@@ -1,0 +1,171 @@
+"""Task 04: projects as the user's own records: an empty project, editing, opening, saved state, activity,
+search, persistence across a restart, isolation between projects and study areas attached to a project."""
+
+from __future__ import annotations
+
+import sqlite3
+
+import pytest
+from area_tree import H, tiny_area_body
+from fastapi.testclient import TestClient
+
+from bns_studio.main import create_app
+
+P = "/api/v1/projects"
+
+
+def _new(client, name="Karrada coverage", description=""):
+    r = client.post(P, json={"name": name, "description": description}, headers=H)
+    assert r.status_code == 201, r.text
+    return r.json()
+
+
+# ------------------------------------------------------------------ creation
+def test_an_empty_project_needs_only_a_name(client):
+    assert client.get(P).json() == []
+    p = _new(client, "  Karrada   coverage  ", "first look")
+    assert p["name"] == "Karrada coverage" and p["description"] == "first look"
+    assert p["study_areas"] == [] and p["status"] == "empty" and p["legacy_area"] is None
+    assert p["counts"] == {"experiments": 0, "deleted_experiments": 0, "runs": 0, "invalid_runs": 0,
+                           "scene_builds": 0, "buildings": 0}
+    assert [x["id"] for x in client.get(P).json()] == [p["id"]]
+    detail = client.get(f"{P}/{p['id']}").json()
+    assert detail["experiments"] == [] and detail["runs"] == [] and detail["scene_builds"] == []
+
+
+@pytest.mark.parametrize("name,code", [("", "name_required"), ("   ", "name_required"), ("x" * 201, "name_too_long"),
+                                       ("a\x07b", "name_invalid")])
+def test_unusable_names_are_refused(client, name, code):
+    r = client.post(P, json={"name": name}, headers=H)
+    assert r.status_code == 422 and r.json()["error"]["code"] == code
+    assert client.get(P).json() == []
+
+
+def test_names_are_unique_ignoring_case(client):
+    _new(client, "Karrada")
+    r = client.post(P, json={"name": "karrada"}, headers=H)
+    assert r.status_code == 409 and r.json()["error"]["code"] == "name_taken"
+
+
+def test_creation_needs_the_session_token(client):
+    assert client.post(P, json={"name": "x"}).status_code == 403
+    assert client.get(P).json() == []
+
+
+# ------------------------------------------------------------------ editing
+def test_rename_and_describe_with_the_revision_read(client):
+    p = _new(client, "Old name")
+    r = client.patch(f"{P}/{p['id']}", json={"revision": p["revision"], "name": "New name", "description": "why"},
+                     headers=H)
+    assert r.status_code == 200, r.text
+    edited = r.json()
+    assert edited["name"] == "New name" and edited["description"] == "why" and edited["revision"] == p["revision"] + 1
+    stale = client.patch(f"{P}/{p['id']}", json={"revision": p["revision"], "name": "Other"}, headers=H)
+    assert stale.status_code == 409 and stale.json()["error"]["code"] == "changed_elsewhere"
+    assert client.get(f"{P}/{p['id']}").json()["name"] == "New name"
+
+
+def test_a_rename_to_another_projects_name_is_refused(client):
+    _new(client, "First")
+    second = _new(client, "Second")
+    r = client.patch(f"{P}/{second['id']}", json={"revision": second["revision"], "name": "FIRST"}, headers=H)
+    assert r.status_code == 409 and r.json()["error"]["code"] == "name_taken"
+
+
+def test_an_unknown_project_is_404(client):
+    assert client.get(f"{P}/nope").status_code == 404
+    assert client.patch(f"{P}/nope", json={"revision": 1, "name": "x"}, headers=H).status_code == 404
+    assert client.post(f"{P}/nope/open", headers=H).status_code == 404
+    assert client.put(f"{P}/nope/state", json={"state": {}}, headers=H).status_code == 404
+
+
+# ------------------------------------------------------------------ opening, saved state, activity, search
+def test_opening_and_saved_state_do_not_move_the_revision(client):
+    p = _new(client, "Stateful")
+    opened = client.post(f"{P}/{p['id']}/open", headers=H).json()
+    assert opened["last_opened_at"] and opened["revision"] == p["revision"]
+    r = client.put(f"{P}/{p['id']}/state", json={"state": {"screen": "studio", "area": None}}, headers=H)
+    assert r.status_code == 200 and r.json()["state"] == {"screen": "studio", "area": None}
+    again = client.get(f"{P}/{p['id']}").json()
+    assert again["state"] == {"screen": "studio", "area": None} and again["revision"] == p["revision"]
+    # an edit made with the revision read before opening still applies
+    r = client.patch(f"{P}/{p['id']}", json={"revision": p["revision"], "name": "Renamed"}, headers=H)
+    assert r.status_code == 200
+
+
+@pytest.mark.parametrize("state", [{"password": "x"}, {"screen": 3}, {"screen": "x" * 9000}])
+def test_only_known_short_state_is_saved(client, state):
+    p = _new(client)
+    r = client.put(f"{P}/{p['id']}/state", json={"state": state}, headers=H)
+    assert r.status_code == 422
+
+
+def test_recent_activity_lists_the_projects_changes(client):
+    p = _new(client, "Active")
+    client.patch(f"{P}/{p['id']}", json={"revision": p["revision"], "description": "changed"}, headers=H)
+    acts = client.get(f"{P}/{p['id']}/activity").json()
+    assert [a["action"] for a in acts] == ["update", "create"]
+    assert all(a["entity"] == "project" and a["entity_id"] == p["id"] for a in acts)
+
+
+def test_search_sort_and_recent_order(client):
+    a = _new(client, "Karrada north", "towers along the river")
+    b = _new(client, "Mansour", "")
+    c = _new(client, "Adhamiya", "river bank")
+    assert [x["name"] for x in client.get(P, params={"q": "RIVER"}).json()] == ["Karrada north", "Adhamiya"]
+    assert [x["name"] for x in client.get(P, params={"q": "mans"}).json()] == ["Mansour"]
+    assert client.get(P, params={"q": "nothing"}).json() == []
+    assert [x["name"] for x in client.get(P, params={"sort": "name"}).json()] == ["Adhamiya", "Karrada north",
+                                                                                   "Mansour"]
+    for x in (b, c):
+        client.post(f"{P}/{x['id']}/open", headers=H)
+    assert [x["id"] for x in client.get(P, params={"sort": "recent"}).json()][:2] == [c["id"], b["id"]]
+    assert a["id"] in [x["id"] for x in client.get(P).json()]
+
+
+# ------------------------------------------------------------------ persistence and isolation
+def test_projects_persist_across_a_restart(settings):
+    with TestClient(create_app(settings), base_url=f"http://127.0.0.1:{settings.port}") as c:
+        p = _new(c, "Kept")
+        c.put(f"{P}/{p['id']}/state", json={"state": {"screen": "planning"}}, headers=H)
+    with TestClient(create_app(settings), base_url=f"http://127.0.0.1:{settings.port}") as c:
+        [again] = c.get(P).json()
+        assert again["name"] == "Kept" and again["state"] == {"screen": "planning"}
+    con = sqlite3.connect(settings.database_path)
+    assert con.execute("SELECT COUNT(*) FROM study_areas").fetchone()[0] == 0     # created nothing else
+    con.close()
+
+
+def test_a_study_area_created_in_a_project_belongs_to_it_only(studio):
+    one = _new(studio, "One")
+    two = _new(studio, "Two")
+    r = studio.post("/api/v1/study-areas", json={**tiny_area_body("one_area"), "project_id": one["id"]}, headers=H)
+    assert r.status_code == 201, r.text
+    first = studio.get(f"{P}/{one['id']}").json()
+    second = studio.get(f"{P}/{two['id']}").json()
+    assert [a["name"] for a in first["study_areas"]] == ["one_area"] and first["status"] == "areas"
+    assert second["study_areas"] == [] and second["status"] == "empty"
+    assert [a["entity"] for a in studio.get(f"{P}/{one['id']}/activity").json()][0] == "study_area"
+    assert studio.get(f"{P}/{two['id']}/activity").json()[0]["action"] == "create"
+    assert {x["name"] for x in studio.get(P, params={"q": "one_area"}).json()} == {"One"}
+
+
+def test_an_area_for_an_unknown_project_is_refused_before_anything_is_written(studio, area_root):
+    before = (area_root / "configs" / "study_area.yaml").read_bytes()
+    r = studio.post("/api/v1/study-areas", json={**tiny_area_body("orphan_area"), "project_id": "missing"},
+                    headers=H)
+    assert r.status_code == 404
+    assert (area_root / "configs" / "study_area.yaml").read_bytes() == before
+
+
+def test_the_import_keeps_an_attached_area_in_its_project(studio, area_root):
+    """A later data import (as after a scene build) must not make a second project for an area the user attached."""
+    from bns_studio.migration.importer import run_import
+
+    one = _new(studio, "Owner")
+    assert studio.post("/api/v1/study-areas", json={**tiny_area_body("owned_area"), "project_id": one["id"]},
+                       headers=H).status_code == 201
+    app_db = studio.app.state.db
+    run_import(area_root, app_db, area_root / "reports")
+    names = [p["name"] for p in studio.get(P).json()]
+    assert names.count("owned_area") == 0 and "Owner" in names

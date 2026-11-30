@@ -9,9 +9,9 @@ file after an interruption.
 | 00 | Implementation baseline | Done | — | `88a7ae1` |
 | 01 | Startup without existing research data | Done | 00 | `4ab6881` |
 | 02 | Separate application code from workspace storage | Done | 01 | `e7547c6` (+ record keys in Task 03) |
-| 03 | Safe legacy workspace migration | Done | 02 | see git log (`feat(migration): …`) |
-| 04 | Scene management | Not started (brief pending) | 03 | — |
-| 05 | Building heights per project | Not started (brief pending) | 04 | — |
+| 03 | Safe legacy workspace migration | Done | 02 | `7b7e2fa` |
+| 04 | Project-first creation and editing | Done | 03 | see git log (`feat(projects): project-first …`) |
+| 05 | Safe project lifecycle (archive, restore, duplicate, delete) | Not started | 04 | — |
 | 06 | Project experiments | Not started (brief pending) | 04 | — |
 | 07 | Project runs | Not started (brief pending) | 06 | — |
 | 08 | Results and analysis per project | Not started (brief pending) | 07 | — |
@@ -256,3 +256,89 @@ path with Arabic and spaces):
     skips, the other experiments in `.deleted/`. Not done here: it reverses the owner's own action.
 - Not done: the owner's own installation was **not** migrated (needs separate explicit approval). Project archives
   (`services/archive.py`) still use repository paths (Task 02 list).
+
+## Task 04 — Project-first creation and editing (Done, 2026-12-01)
+
+Backend (reusing the `projects` table and API; no study area needed: `study_areas.project_id` already allowed a
+project without areas):
+- Migration `0007_project_state` (additive, reversible): `projects.state` (JSON) and `projects.last_opened_at`.
+- `backend/bns_studio/services/projects.py`: create (name 1–200 characters, unique ignoring case, no control
+  characters; optional description), edit (optimistic `revision`, 409 `changed_elsewhere`, 409 `name_taken`),
+  save state (only `screen`, `area`, `experiment`, `run`, `view`; at most 8 KB) and mark opened, both written
+  outside the revision so opening never conflicts with an edit; status (`empty` / `areas` / `scenes` /
+  `results`); recent activity (audit log of the project and its areas, experiments and runs); attach a study area
+  to a project. Every change is an event and an audit-log entry.
+- `api/projects.py`: `POST /projects`, `PATCH /projects/{id}`, `POST /projects/{id}/open`,
+  `PUT /projects/{id}/state`, `GET /projects/{id}/activity`; `GET /projects?q=&sort=created|recent|name`; summaries
+  and detail carry `status`, `state`, `last_opened_at`.
+- `POST /study-areas` takes `project_id`: the new area becomes the project's study-area row (404 checked before
+  anything is written). The importer no longer makes a second project for an area attached to a user's project
+  (`importer.area_values` extracted for that).
+
+Frontend:
+- `ui.projectId` is the open project; the former `ui.activeProject` (an area name) is now `ui.activeArea`, the area
+  chosen inside the open project, and is not carried over from before.
+- `features/projects/scope.ts`: `useProjectAreas` / `useProjectExperiments` / `useProjectRuns` filter the existing
+  list queries to the open project. They are used by Studio, Study Area, Planning, Analysis (comparison,
+  validation), Reports, Roadmap, the data panels and the top bar. Without an open project every list is empty.
+- No silent defaults: `defaultArea` returns only the user's choice (no study district / first area); the Studio
+  no longer opens the demonstration experiment or another area's experiment; Planning offers only the project's
+  other areas.
+- Router: Projects is the entry point (`/` → the open project's Studio, else Projects); every other screen without
+  an open project redirects to Projects with a notice.
+- `features/projects/session.ts`: open/switch/close. Opening restores the saved area only when it still belongs to
+  the project. Switching closes the Studio's experiment and asks first when it has unsaved edits. The screen, area
+  and experiment are saved to the project (debounced). A project that no longer exists is closed.
+- Projects page rebuilt around database projects:
+  - the register: search, order, an "Open" tag on the open project; first-launch empty state with New project and
+    the explicit legacy import;
+  - the page: name, description, Open / Close / Edit, study areas (empty state with "Create a study area"),
+    experiments and runs of the project's areas, recent activity, last opened and created times;
+  - `ProjectFormDialog` for New / Edit, with the server's refusals shown in the dialog;
+  - the studio-wide pages are unchanged.
+- Area creation sends `project_id` and refreshes the project.
+- Texts: new English and Arabic keys (`projects.search`, `statusLabel`, `areas`, `activity`, `form`, `switch`, ...);
+  project names are shown `dir="auto"` (Arabic names read right to left in the register, the title and the top bar).
+
+Tests:
+- `backend/tests/test_projects_crud.py` (20):
+  - creation: an empty project with only a name; refused names; uniqueness ignoring case; CSRF;
+  - editing: rename and describe with the revision; stale revision 409; rename to another project's name 409;
+    404s;
+  - opening and state: opening and saved state leave the revision unchanged; unknown or long state refused;
+  - activity, search, sort, and the recent order;
+  - persistence across a restart;
+  - areas: an area created in one project appears only there; an unknown project is refused before anything is
+    written; a later import keeps the attached area in its project.
+- `backend/tests/test_database.py`: head revision 0007.
+- `frontend/tests/unit/projects-scope.spec.ts` (new, 6): no scope without a project; scope filters areas,
+  experiments, runs; an empty project scopes everything out; no default area; saved state; restore only what
+  belongs.
+- `projects-migration.spec.ts`, `projects-util.spec.ts`: rows keyed by project id, no default row or area (old
+  "study district / first" expectations replaced). `functional-completion.spec.ts`: the test of the removed
+  area-as-project "pending rows" dropped with `rowsWithPending`.
+- `frontend/tests/e2e/project-first.spec.ts` (new, 5; own server on 8661, temporary `BNS_WORKSPACE`, own build):
+  empty workspace opens on Projects with no project chosen and `/studio` redirects; create, edit, activity,
+  reload, second project, search, switch back, Study Area empty inside the project; Arabic/English, light/dark.
+  **5 passed.** Screenshots checked in Arabic/light and English/dark; the top bar's "no project" text next to an
+  open project was fixed after that check.
+- Results:
+  - `uv run pytest` (7 min 39 s): **1555 passed, 45 failed, 48 skipped**. The failure set is identical to the
+    Task 03 run (the 3 pre-existing failures and the 42 caused by the missing demonstration experiment); 1535 + 20
+    new. `uv run ruff check backend`: clean.
+  - `pnpm test`: **48 files, 322 tests passed**; `vue-tsc -b`: clean; `pnpm lint`: clean.
+  - Playwright `project-first.spec.ts`: 5 passed (above).
+
+Owner's data observed during this task (not touched, not staged):
+- The live studio on 8600 ran this task's uncommitted code. Its database `outputs/studio/bns.sqlite` is now at
+  schema **0007**; the pre-upgrade backup is `outputs/studio/backups/bns-20261130T212950Z.sqlite`. A master build
+  (head 0006) cannot open a 0007 database: use the backup or stay on this branch.
+- The owner created project `tt1` and study area `karrada` there (21:31–21:36 UTC): `configs/study_area.yaml`
+  (appended entry) and `data/raw/osm/karrada.json|.meta.json` are the owner's uncommitted changes.
+
+Not done / limitations:
+- Older Playwright specs still seed the former `activeProject` key and assume area-as-project:
+  `phase4-projects-history`, `phase4-reports-study-area`, `phase7-functional-completion`,
+  `phase7-projects-register` (and the prototype shot scripts). They need updating to open a project; not run here.
+- Project archive, restore, duplication and deletion are Task 05.
+

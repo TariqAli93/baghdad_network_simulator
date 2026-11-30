@@ -281,6 +281,19 @@
             "title": "Name",
             "type": "string"
           },
+          "project_id": {
+            "anyOf": [
+              {
+                "maxLength": 36,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "the project the new area belongs to (its study_areas row is made at once); 404 when there is no such project",
+            "title": "Project Id"
+          },
           "shape": {
             "anyOf": [
               {
@@ -10769,6 +10782,58 @@
         "title": "ProfileValues",
         "type": "object"
       },
+      "ProjectActivity": {
+        "properties": {
+          "action": {
+            "title": "Action",
+            "type": "string"
+          },
+          "actor": {
+            "title": "Actor",
+            "type": "string"
+          },
+          "entity": {
+            "enum": [
+              "project",
+              "study_area",
+              "experiment",
+              "run"
+            ],
+            "title": "Entity",
+            "type": "string"
+          },
+          "entity_id": {
+            "title": "Entity Id",
+            "type": "string"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "the study area, experiment or run name (null for the project itself)",
+            "title": "Label"
+          },
+          "ts": {
+            "title": "Ts",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ts",
+          "entity",
+          "entity_id",
+          "label",
+          "action",
+          "actor"
+        ],
+        "title": "ProjectActivity",
+        "type": "object"
+      },
       "ProjectCounts": {
         "properties": {
           "buildings": {
@@ -10808,6 +10873,27 @@
         "title": "ProjectCounts",
         "type": "object"
       },
+      "ProjectCreateIn": {
+        "properties": {
+          "description": {
+            "default": "",
+            "maxLength": 8000,
+            "title": "Description",
+            "type": "string"
+          },
+          "name": {
+            "description": "1-200 characters; unique (ignoring case)",
+            "maxLength": 400,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "ProjectCreateIn",
+        "type": "object"
+      },
       "ProjectDetail": {
         "properties": {
           "counts": {
@@ -10843,6 +10929,17 @@
             ],
             "title": "Last Activity"
           },
+          "last_opened_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Opened At"
+          },
           "legacy_area": {
             "anyOf": [
               {
@@ -10877,6 +10974,31 @@
             "title": "Scene Builds",
             "type": "array"
           },
+          "state": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "State",
+            "type": "object"
+          },
+          "status": {
+            "default": "empty",
+            "enum": [
+              "empty",
+              "areas",
+              "scenes",
+              "results"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
           "study_areas": {
             "items": {
               "$ref": "#/components/schemas/ProjectStudyAreaDetail"
@@ -10905,6 +11027,44 @@
           "runs"
         ],
         "title": "ProjectDetail",
+        "type": "object"
+      },
+      "ProjectEditIn": {
+        "properties": {
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 8000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 400,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "revision": {
+            "description": "the revision the client read (409 changed_elsewhere when it moved on)",
+            "title": "Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "revision"
+        ],
+        "title": "ProjectEditIn",
         "type": "object"
       },
       "ProjectExperiment": {
@@ -11158,6 +11318,53 @@
         "title": "ProjectSceneBuild",
         "type": "object"
       },
+      "ProjectStateIn": {
+        "properties": {
+          "state": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "description": "screen, area, experiment, run, view (names or null)",
+            "title": "State",
+            "type": "object"
+          }
+        },
+        "required": [
+          "state"
+        ],
+        "title": "ProjectStateIn",
+        "type": "object"
+      },
+      "ProjectStateOut": {
+        "properties": {
+          "state": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "State",
+            "type": "object"
+          }
+        },
+        "required": [
+          "state"
+        ],
+        "title": "ProjectStateOut",
+        "type": "object"
+      },
       "ProjectStudyArea": {
         "properties": {
           "approved": {
@@ -11402,6 +11609,18 @@
             "description": "newest experiment modification or run creation (recorded times)",
             "title": "Last Activity"
           },
+          "last_opened_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "when the project was last opened in the studio",
+            "title": "Last Opened At"
+          },
           "legacy_area": {
             "anyOf": [
               {
@@ -11421,6 +11640,33 @@
           "revision": {
             "title": "Revision",
             "type": "integer"
+          },
+          "state": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "description": "what was open (screen, area, ...)",
+            "title": "State",
+            "type": "object"
+          },
+          "status": {
+            "default": "empty",
+            "description": "empty: no study area yet; areas: no scene; scenes: no run; results: runs exist",
+            "enum": [
+              "empty",
+              "areas",
+              "scenes",
+              "results"
+            ],
+            "title": "Status",
+            "type": "string"
           },
           "study_areas": {
             "items": {
@@ -21831,8 +22077,44 @@
     },
     "/api/v1/projects": {
       "get": {
-        "description": "Every project of the database, in the order they were created (the import follows configs/study_area.yaml).",
+        "description": "The projects of the database: in the order they were created, most recently opened first (`recent`), or by\nname; `q` filters.",
         "operationId": "list_projects",
+        "parameters": [
+          {
+            "description": "case-insensitive text in the name, the description or a study area's name",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "case-insensitive text in the name, the description or a study area's name",
+              "title": "Q"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "default": "created",
+              "enum": [
+                "created",
+                "recent",
+                "name"
+              ],
+              "title": "Sort",
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -21847,9 +22129,59 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "summary": "List Projects",
+        "tags": [
+          "projects"
+        ]
+      },
+      "post": {
+        "description": "A new, empty project: a name and an optional description; no study area, dataset, scene or station.",
+        "operationId": "create_project",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectCreateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectSummary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Project",
         "tags": [
           "projects"
         ]
@@ -22009,6 +22341,210 @@
           }
         },
         "summary": "Get Project",
+        "tags": [
+          "projects"
+        ]
+      },
+      "patch": {
+        "operationId": "edit_project",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectEditIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectSummary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Edit Project",
+        "tags": [
+          "projects"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/activity": {
+      "get": {
+        "description": "The newest changes of the project and of its study areas, experiments and runs (the audit log).",
+        "operationId": "get_project_activity",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ProjectActivity"
+                  },
+                  "title": "Response Get Project Activity",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Project Activity",
+        "tags": [
+          "projects"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/open": {
+      "post": {
+        "description": "Record that the project was opened (the recent-projects order); returns it with its saved state.",
+        "operationId": "open_project",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectSummary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Open Project",
+        "tags": [
+          "projects"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/state": {
+      "put": {
+        "operationId": "save_project_state",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectStateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectStateOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Project State",
         "tags": [
           "projects"
         ]

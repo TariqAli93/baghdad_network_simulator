@@ -6,6 +6,8 @@
  */
 import type { ProjectCounts } from './projectCounts';
 import type { ProjectStudyArea } from './projectStudyArea';
+import type { ProjectSummaryState } from './projectSummaryState';
+import type { ProjectSummaryStatus } from './projectSummaryStatus';
 
 export interface ProjectSummary {
   counts: ProjectCounts;
@@ -14,10 +16,16 @@ export interface ProjectSummary {
   id: string;
   /** newest experiment modification or run creation (recorded times) */
   last_activity: string | null;
+  /** when the project was last opened in the studio */
+  last_opened_at?: string | null;
   /** the study area the project was imported from */
   legacy_area: string | null;
   name: string;
   revision: number;
+  /** what was open (screen, area, ...) */
+  state?: ProjectSummaryState;
+  /** empty: no study area yet; areas: no scene; scenes: no run; results: runs exist */
+  status?: ProjectSummaryStatus;
   study_areas: ProjectStudyArea[];
   updated_at: string;
 }

@@ -50,9 +50,11 @@ from bns_studio.api.common import (
     study_areas,
     to_wgs84,
 )
+from bns_studio.database.models import Project
 from bns_studio.errors import ApiError
 from bns_studio.services import areas as svc
 from bns_studio.services import dataset_builds as svc_builds
+from bns_studio.services import projects as projects_svc
 from bns_studio.services.dataset_builds import DatasetBuilds
 
 router = APIRouter(prefix="/api/v1/study-areas", tags=["study-areas"])
@@ -262,6 +264,8 @@ class AreaProposalOut(BaseModel):
 
 class AreaCreateIn(AreaProposalIn):
     name: str = Field(description="^[a-z][a-z0-9_]{2,47}$, unique")
+    project_id: str | None = Field(None, max_length=36, description=(
+        "the project the new area belongs to (its study_areas row is made at once); 404 when there is no such project"))
     copied_from: str | None = Field(None, max_length=48, description=(
         "the configured study area whose boundary this one copies (centre, receiver area, building margin): checked "
         "against it (422 copy_unknown_area, copy_mismatch) and recorded; the shape must be its centre and size"))
@@ -309,9 +313,16 @@ def create_study_area(body: AreaCreateIn, request: Request) -> AreaCreatedOut:
     """Append a new provisional study area (the outline's enclosing rectangle) to configs/study_area.yaml. 422 or
     409 (`area_refused`, details.proposal) when refused; 500 `config_write_failed` (the file is restored)."""
     base = root(request)
+    db = request.app.state.db
+    if body.project_id is not None:
+        with db.session() as s:
+            if s.get(Project, body.project_id) is None:          # checked before anything is written
+                raise ApiError(404, "not_found", f"No project {body.project_id!r}")
     record = svc.create_area(base, body.shape.model_dump(), name=body.name, margin_m=body.margin_m,
                              description=body.description, outline_check=_outline_check(body.shape),
-                             db=request.app.state.db, copied_from=body.copied_from)
+                             db=db, copied_from=body.copied_from)
+    if body.project_id is not None:
+        projects_svc.attach_area(db, base, body.project_id, body.name)
     return AreaCreatedOut(**{k: record[k] for k in ("name", "created_utc", "kind", "rectangle", "margin_m",
                                                     "description", "warnings", "config")},
                           area=_area_out(base, body.name))

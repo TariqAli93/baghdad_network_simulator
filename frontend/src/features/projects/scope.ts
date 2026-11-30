@@ -1,0 +1,68 @@
+/**
+ * The open project's scope (project-driven Task 04). Every screen reads its study areas, experiments and runs through
+ * these wrappers, so it shows only what belongs to the project the user opened (ui.projectId): the project's study
+ * areas (database rows), and the experiments and runs of those areas. Without an open project every list is empty;
+ * nothing is chosen for the user (no "study district" or first-area fallback).
+ */
+import { computed, type ComputedRef } from 'vue'
+
+import { useListExperiments } from '@/api/generated/experiments/experiments'
+import { useGetProject } from '@/api/generated/projects/projects'
+import { useListRuns } from '@/api/generated/runs/runs'
+import { useListStudyAreas } from '@/api/generated/study-areas/study-areas'
+import { useUiStore } from '@/stores/ui'
+
+interface Named {
+  name: string
+}
+interface InArea {
+  area?: string | null
+}
+
+/** the names of the open project's study areas; null while no project is open or it is loading */
+export function scopeNames(project: { study_areas: readonly Named[] } | null | undefined): Set<string> | null {
+  return project ? new Set(project.study_areas.map((a) => a.name)) : null
+}
+
+/** items of an area list that belong to the project (none without a project) */
+export function inScope<T extends Named>(list: readonly T[] | undefined, names: Set<string> | null): T[] {
+  return names ? (list ?? []).filter((a) => names.has(a.name)) : []
+}
+
+/** experiments or runs whose study area belongs to the project (none without a project) */
+export function ofScope<T extends InArea>(list: readonly T[] | undefined, names: Set<string> | null): T[] {
+  return names ? (list ?? []).filter((x) => !!x.area && names.has(x.area)) : []
+}
+
+/** the area the user chose in the project, only while it belongs to it (never a default) */
+export function chosenArea<T extends Named>(areas: readonly T[], active: string | null): T | null {
+  return active ? (areas.find((a) => a.name === active) ?? null) : null
+}
+
+export function useActiveProject() {
+  const ui = useUiStore()
+  const id = computed(() => ui.projectId ?? '')
+  const project = useGetProject(id, { query: { enabled: computed(() => !!ui.projectId), retry: false, staleTime: 15_000 } })
+  const names = computed(() => (ui.projectId ? scopeNames(project.data.value) : null))
+  return { id, project, names }
+}
+
+type Scoped<Q, T> = Omit<Q, 'data'> & { data: ComputedRef<T[]> }
+
+export function useProjectAreas(options?: { staleTime?: number }) {
+  const { names } = useActiveProject()
+  const q = useListStudyAreas({ query: { staleTime: options?.staleTime ?? 5 * 60_000 } })
+  return { ...q, data: computed(() => inScope(q.data.value, names.value)) } as Scoped<typeof q, NonNullable<typeof q.data.value>[number]>
+}
+
+export function useProjectExperiments() {
+  const { names } = useActiveProject()
+  const q = useListExperiments()
+  return { ...q, data: computed(() => ofScope(q.data.value, names.value)) } as Scoped<typeof q, NonNullable<typeof q.data.value>[number]>
+}
+
+export function useProjectRuns(options?: { staleTime?: number }) {
+  const { names } = useActiveProject()
+  const q = useListRuns({ query: { staleTime: options?.staleTime ?? 15_000 } })
+  return { ...q, data: computed(() => ofScope(q.data.value, names.value)) } as Scoped<typeof q, NonNullable<typeof q.data.value>[number]>
+}

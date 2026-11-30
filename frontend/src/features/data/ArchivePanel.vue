@@ -6,13 +6,13 @@
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { useListStudyAreas } from '@/api/generated/study-areas/study-areas'
 import ToolbarSelect from '@/components/ToolbarSelect.vue'
+import { useProjectAreas } from '@/features/projects/scope'
 import ArchiveExport from '@/features/data/ArchiveExport.vue'
 import ArchiveImport from '@/features/data/ArchiveImport.vue'
 
 const { t } = useI18n()
-const areas = useListStudyAreas({ query: { staleTime: 60_000 } })
+const areas = useProjectAreas({ staleTime: 60_000 })
 const area = ref<string | null>(null)
 watch(
   () => areas.data.value,

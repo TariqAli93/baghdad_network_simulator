@@ -35,12 +35,12 @@ describe('projects display helpers', () => {
     expect(c.get('b')).toEqual({ experiments: 0, runs: 1, invalidRuns: 1 })
   })
 
-  it('opens on the active project, else the study district, else the first area', () => {
+  it('opens on the area the user chose, never on a default one (Task 04)', () => {
     const areas = [area('dev', 'development fixture'), area('study', 'study district')]
     expect(defaultArea(areas, 'dev')?.name).toBe('dev')
-    expect(defaultArea(areas, null)?.name).toBe('study')
-    expect(defaultArea(areas, 'gone')?.name).toBe('study')
-    expect(defaultArea([area('only', 'x')], null)?.name).toBe('only')
+    expect(defaultArea(areas, null)).toBeNull()
+    expect(defaultArea(areas, 'gone')).toBeNull()
+    expect(defaultArea([area('only', 'x')], null)).toBeNull()
     expect(defaultArea([], null)).toBeNull()
   })
 

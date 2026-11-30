@@ -22,7 +22,7 @@ Branch `feature/project-driven-simulator`, from master `9cff611` (2026-11-30). S
 
 ## Tasks
 
-Tasks 00–03 are defined by the owner's briefs. The titles of Tasks 04–15 are the working outline
+Tasks 00–05 are defined by the owner's briefs. The titles of Tasks 06–15 are the working outline
 inferred from those briefs (project CRUD and project study areas, outlined first as 02–03, now wait for a later brief) (Task 01 defers "project CRUD" and "scene management"); each is replaced by the
 owner's brief when it is issued, and PROGRESS.md records the brief actually executed.
 
@@ -32,8 +32,8 @@ owner's brief when it is issued, and PROGRESS.md records the brief actually exec
 | 01 | Allow startup without existing research data (launcher checks software only; empty workspace starts; honest empty states; no automatic import, download, scene build or demo) | 00 | issued |
 | 02 | Separate application code from user workspace storage (one workspace path resolver, `bns.storage`; research configuration vs user records; compatibility with the repository layout) | 01 | issued |
 | 03 | Safe legacy workspace migration (dry run, backup, copy-then-switch, verification, idempotent, resumable, rollback) | 02 | issued |
-| 04 | Scene management: prepare a project's OSM snapshot and scene build explicitly from the app (existing dataset-build jobs) | 03 | outline |
-| 05 | Building heights per project: height datasets, Synthetic Urban Model variants, provenance kept | 04 | outline |
+| 04 | Project-first creation and editing (create an empty project, edit, open/switch, saved state, status and activity, search; every screen scoped to the open project) | 03 | issued |
+| 05 | Safe project lifecycle: archive, restore, duplicate configuration, delete with dependency preview, active-job protection | 04 | issued |
 | 06 | Project experiments: carriers, stations and radio configuration scoped to a project | 04 | outline |
 | 07 | Project runs: start, follow, cancel and reopen runs of a project's experiments (existing job system) | 06 | outline |
 | 08 | Results and analysis scoped to a project (coverage, SINR, rates, CDFs from the cache) | 07 | outline |

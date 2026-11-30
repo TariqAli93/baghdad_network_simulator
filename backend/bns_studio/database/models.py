@@ -61,6 +61,8 @@ class Project(Base):
     name: Mapped[str] = mapped_column(String(200))
     description: Mapped[str] = mapped_column(Text, default="")
     legacy_area: Mapped[str | None] = mapped_column(String(64), unique=True)   # the study area it was imported from
+    state: Mapped[dict[str, Any] | None] = mapped_column(JSON)                  # what was open (screen, area, ...)
+    last_opened_at: Mapped[str | None] = mapped_column(String(40))
     created_at: Mapped[str] = _created()
     updated_at: Mapped[str] = mapped_column(String(40), default=utcnow, onupdate=utcnow)
     revision: Mapped[int] = mapped_column(Integer, default=1)

@@ -11,14 +11,15 @@ const project = (id: string, area: string, role: string, lastActivity: string | 
     study_areas: [{ id: `sa-${id}`, name: area, role, approved: role === 'study district', area_m2: 1e6 }],
     counts: { experiments: 3, deleted_experiments: 1, runs: 7, invalid_runs: 2, scene_builds: 4, buildings: 10000 },
     last_activity: lastActivity,
+    status: 'results',
   }) as unknown as ProjectSummary
 
 describe('project rows', () => {
   it('come from the database with its counts, keyed by the study area name', () => {
     const [row] = rowsFromProjects([project('p1', 'study', 'study district', '2026-11-27T20:55:25+00:00')])
     expect(row).toEqual({
-      key: 'study', name: 'study', role: 'study district', approved: true, km2: 1, experiments: 3, runs: 7,
-      invalidRuns: 2, variants: 4, lastActivity: '2026-11-27T20:55:25+00:00', projectId: 'p1',
+      key: 'p1', name: 'study', role: 'study district', approved: true, km2: 1, experiments: 3, runs: 7,
+      invalidRuns: 2, variants: 4, lastActivity: '2026-11-27T20:55:25+00:00', projectId: 'p1', status: 'results', areas: 1,
     })
   })
 
@@ -28,10 +29,11 @@ describe('project rows', () => {
     expect(row).toMatchObject({ key: 'dev', km2: 0.5, experiments: 1, runs: 2, variants: 1, projectId: null })
   })
 
-  it('open on the active project, else the study district, else the first', () => {
+  it('show the open project only: never a default one (Task 04)', () => {
     const rows = rowsFromProjects([project('a', 'dev', 'development fixture', null), project('b', 'study', 'study district', null)])
-    expect(defaultRow(rows, 'dev')?.key).toBe('dev')
-    expect(defaultRow(rows, null)?.key).toBe('study')
+    expect(defaultRow(rows, 'a')?.key).toBe('a')
+    expect(defaultRow(rows, null)).toBeNull()
+    expect(defaultRow(rows, 'gone')).toBeNull()
     expect(defaultRow([], null)).toBeNull()
   })
 })

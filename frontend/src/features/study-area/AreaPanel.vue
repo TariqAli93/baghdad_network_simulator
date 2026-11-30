@@ -67,7 +67,7 @@ function onTabKey(e: KeyboardEvent): void {
 }
 
 function setArea(name: string): void {
-  ui.activeProject = name
+  ui.activeArea = name
   store.selectedBuilding = null
 }
 function setVariant(v: string): void {

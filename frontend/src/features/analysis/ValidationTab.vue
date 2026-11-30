@@ -15,12 +15,12 @@ import { useTheme } from 'vuetify'
 import { useGetValidation } from '@/api/generated/analysis/analysis'
 import { useGetPresentation, useListTechnologies } from '@/api/generated/catalog/catalog'
 import type { ErrorStats, ModelBand } from '@/api/generated/model'
-import { useListStudyAreas } from '@/api/generated/study-areas/study-areas'
 import Chart, { type ChartOption } from '@/components/Chart.vue'
 import Folio from '@/components/Folio.vue'
 import Segmented from '@/components/Segmented.vue'
 import StateBlock from '@/components/StateBlock.vue'
 import ToolbarSelect from '@/components/ToolbarSelect.vue'
+import { useProjectAreas } from '@/features/projects/scope'
 import AnSection from '@/features/analysis/AnSection.vue'
 import { tooltip } from '@/features/analysis/chart'
 import MatlabCases from '@/features/analysis/MatlabCases.vue'
@@ -35,7 +35,7 @@ const theme = useTheme()
 const store = useAnalysisStore()
 const FOREVER = { staleTime: Infinity, gcTime: 30 * 60_000 }
 const validation = useGetValidation({ query: { staleTime: 60_000 } })
-const areas = useListStudyAreas({ query: { staleTime: 5 * 60_000 } })
+const areas = useProjectAreas()
 const technologies = useListTechnologies({ query: FOREVER })
 const presentation = useGetPresentation({ query: FOREVER })
 const v = computed(() => validation.data.value ?? null)

@@ -11,7 +11,7 @@ import { ExternalLink } from '@lucide/vue'
 import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { useGetRun, useListRuns } from '@/api/generated/runs/runs'
+import { useGetRun } from '@/api/generated/runs/runs'
 import { classKind } from '@/components/classification'
 import ClassificationBadge from '@/components/ClassificationBadge.vue'
 import Folio from '@/components/Folio.vue'
@@ -20,6 +20,7 @@ import StateBlock from '@/components/StateBlock.vue'
 import ToolbarSelect from '@/components/ToolbarSelect.vue'
 import { provideCommands } from '@/composables/commands'
 import { useScreenActive } from '@/composables/screen'
+import { useProjectRuns } from '@/features/projects/scope'
 import { reportableRuns } from '@/features/analysis/runs'
 import ExportPanel from '@/features/reports/ExportPanel.vue'
 import { scrollParent, useFolioWidths } from '@/features/reports/layout'
@@ -37,7 +38,7 @@ const ui = useUiStore()
 const active = useScreenActive()
 const widths = useFolioWidths()
 
-const runs = useListRuns({ query: { staleTime: 15_000 } })
+const runs = useProjectRuns()
 const list = computed(() => reportableRuns(runs.data.value))
 const runId = ref<string | null>(null)
 watch(

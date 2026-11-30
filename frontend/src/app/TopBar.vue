@@ -9,10 +9,10 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 
-import { useListStudyAreas } from '@/api/generated/study-areas/study-areas'
 import JobStatus from '@/app/JobStatus.vue'
 import { SCREENS } from '@/app/screens'
 import Segmented from '@/components/Segmented.vue'
+import { useActiveProject, useProjectAreas } from '@/features/projects/scope'
 import { defaultArea } from '@/features/projects/util'
 import type { Lang } from '@/i18n'
 import { useUiStore } from '@/stores/ui'
@@ -22,9 +22,11 @@ const route = useRoute()
 const ui = useUiStore()
 
 const screen = computed(() => SCREENS.find((s) => route.path.startsWith(s.path)))
-// the project the screens open on: the active one, else the study district (the same rule as every screen)
-const areas = useListStudyAreas({ query: { staleTime: 60_000, retry: false } })
-const project = computed(() => defaultArea(areas.data.value ?? [], ui.activeProject)?.name ?? null)
+// the open project and the study area chosen in it (never a default)
+const { project: openProject } = useActiveProject()
+const areas = useProjectAreas({ staleTime: 60_000 })
+const project = computed(() => (ui.projectId ? (openProject.data.value?.name ?? null) : null))
+const area = computed(() => defaultArea(areas.data.value ?? [], ui.activeArea)?.name ?? null)
 const languages = [
   { value: 'ar' as Lang, label: 'ع', title: 'العربية' },
   { value: 'en' as Lang, label: 'EN', title: 'English' },
@@ -43,7 +45,10 @@ const languages = [
       >
         <FolderOpen :size="13" aria-hidden="true" class="top__project-icon" />
         <span class="tw:sr-only">{{ t('shell.project.label') }}:</span>
-        <bdi v-if="project" dir="ltr" class="top__project-name mono">{{ project }}</bdi>
+        <template v-if="project">
+          <bdi dir="auto" class="top__project-name" data-testid="shell-project-name">{{ project }}</bdi>
+          <template v-if="area"><span aria-hidden="true">·</span><bdi dir="ltr" class="top__project-name mono" data-testid="shell-project-area">{{ area }}</bdi></template>
+        </template>
         <span v-else class="top__project-name">{{ t('shell.project.none') }}</span>
       </RouterLink>
     </div>

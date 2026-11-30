@@ -116,9 +116,11 @@ async function create(): Promise<void> {
   failure.value = null
   refused.value = []
   try {
-    const out = await areaApi.create({ name: store.newName, shape: s, margin_m: margin.value, description: store.newDescription, copied_from: copyOf.value })
+    // the new area belongs to the open project (Task 04): its study_areas row is made with it
+    const out = await areaApi.create({ name: store.newName, shape: s, margin_m: margin.value, description: store.newDescription, copied_from: copyOf.value, project_id: ui.projectId })
     await qc.invalidateQueries({ queryKey: keys.areas() })
-    ui.activeProject = out.name
+    await qc.invalidateQueries({ queryKey: ['api', 'v1', 'projects'] })      // the project now lists the area
+    ui.activeArea = out.name
     store.newName = ''
     store.newDescription = ''
     store.copySource = null

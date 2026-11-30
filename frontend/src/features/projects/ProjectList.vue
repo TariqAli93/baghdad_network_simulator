@@ -45,11 +45,12 @@ function onKey(e: KeyboardEvent, i: number): void {
       @keydown="onKey($event, i)"
     >
       <div class="reg__line">
-        <bdi dir="ltr" class="reg__name" :title="r.name">{{ r.name }}</bdi>
-        <span v-if="active === r.key" class="at-tag reg__active">{{ t('projects.active') }}</span>
+        <bdi dir="auto" class="reg__name" :title="r.name">{{ r.name }}</bdi>
+        <span v-if="active === r.key" class="at-tag reg__active">{{ t('projects.isOpen') }}</span>
       </div>
       <div class="reg__meta">
-        <span>{{ role(r.role) }}</span>
+        <span v-if="r.status" :data-status="r.status">{{ t(`projects.statusLabel.${r.status}`) }}</span>
+        <span v-else>{{ role(r.role) }}</span>
         <template v-if="r.approved !== null">
           <span aria-hidden="true">·</span>
           <span :class="{ 'reg__ok': r.approved }">{{ r.approved ? t('projects.approved') : t('projects.notApproved') }}</span>

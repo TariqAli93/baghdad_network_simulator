@@ -84,7 +84,7 @@ export function useHistoryActions() {
   }
 
   function openStudio(area: string, experimentId?: string, runId?: string | null): void {
-    ui.activeProject = area
+    ui.activeArea = area
     if (experimentId && studio.experimentId !== experimentId) {
       studio.experimentId = experimentId
       studio.saved = null
@@ -143,7 +143,7 @@ export function useHistoryActions() {
     const w = await act(`reopen:${r.run_id}`, () => createFromRun({ run_id: r.run_id, name: t('studio.reopen.name', { run: r.run_id.slice(-16) }) }))
     if (!w) return false
     refresh()
-    ui.activeProject = area
+    ui.activeArea = area
     studio.experimentId = w.experiment_id
     studio.load({ config: w.config as unknown as ExperimentConfig, sha256: w.sha256 })
     void router.push('/studio')

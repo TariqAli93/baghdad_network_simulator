@@ -13,11 +13,11 @@ import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 
 import type { RunListItem } from '@/api/generated/model'
-import { useListRuns } from '@/api/generated/runs/runs'
 import Folio from '@/components/Folio.vue'
 import Segmented from '@/components/Segmented.vue'
 import StateBlock from '@/components/StateBlock.vue'
 import { provideCommands } from '@/composables/commands'
+import { useProjectRuns } from '@/features/projects/scope'
 import ComparisonAB from '@/features/analysis/ComparisonAB.vue'
 import ComparisonGenerations from '@/features/analysis/ComparisonGenerations.vue'
 import ComparisonRuns from '@/features/analysis/ComparisonRuns.vue'
@@ -38,7 +38,7 @@ onMounted(() => (active.value = true))
 onActivated(() => (active.value = true))
 onDeactivated(() => (active.value = false))
 
-const runs = useListRuns({ query: { staleTime: 15_000 } })
+const runs = useProjectRuns()
 const list = computed(() => networkRuns(runs.data.value))
 /** every valid saved run (network runs, site plans, single-site runs), newest first: the across-runs choice */
 const allRuns = computed(() => reportableRuns(runs.data.value).filter((r) => !r.invalid))
