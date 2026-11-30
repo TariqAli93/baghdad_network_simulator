@@ -135,7 +135,7 @@ function created(name: string): void {
         <div class="ap__rule" />
         <CreateAreaPanel :outline="outline" @preview="(p) => emit('preview', p)" @created="created" />
       </template>
-      <DatasetPanel v-else-if="store.tab === 'dataset'" />
+      <DatasetPanel v-else-if="store.tab === 'dataset'" :key="d.areaName.value" />
       <ObservationsPanel v-else @focus-building="(id) => emit('focusBuilding', id)" />
     </div>
   </Sheet>

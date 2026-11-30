@@ -57,7 +57,11 @@ def test_an_uploaded_overpass_file_becomes_the_areas_new_snapshot(studio, area_r
     assert sorted(p.name for p in stored.iterdir()) == [f"{NAME}.json", f"{NAME}.meta.json"]
     data, meta = osm_source.load_snapshot(stored, NAME)          # the CLI reads it like a download
     assert meta["sha256"] == info["sha256"]
-    assert studio.get(f"{P}/{NAME}/snapshot").json()["sha256"] == info["sha256"]
+    restored = studio.get(f"{P}/{NAME}/snapshot").json()
+    assert restored["sha256"] == info["sha256"]
+    assert restored["extent"]["height_tag"] == 1 and restored["extent"]["levels_only"] == 1
+    assert restored["extent"]["missing_heights"] == 3
+    assert restored["warnings"] == info["warnings"]
     # never overwritten
     again = upload(studio, tiny_snapshot(buildings=[(0, 0, 10, {"building": "yes"})]))
     assert again.status_code == 409 and again.json()["error"]["code"] == "snapshot_exists"
@@ -109,10 +113,10 @@ def test_the_overpass_download_runs_only_on_confirmation_and_is_stored_once(stud
 
     class Answer:
         def __init__(self, raw):
-            self.raw = raw
+            self.raw = io.BytesIO(raw)
 
-        def read(self):
-            return self.raw
+        def read(self, size=-1):
+            return self.raw.read(size)
 
         def __enter__(self):
             return self
@@ -454,3 +458,64 @@ def test_observation_texts_with_control_characters_are_refused(text):
         svc._clean_fields({"note": text, "source": "", "observer": ""})
     assert caught.value.status == 422 and caught.value.code == "invalid_observation"
     assert svc._clean_fields({"note": "two\nlines\tand tab", "observed_at": None})["note"] == "two lines and tab"
+
+
+def test_verified_download_can_be_reused_offline(studio, area_root):
+    create(studio, "source_area")
+    create(studio, "target_area")
+    source = svc.area_of(area_root, "source_area")
+    raw = tiny_snapshot()
+    folder = svc.raw_osm(area_root)
+    import bns.geospatial.osm_source as osm
+
+    bbox = source.bbox_degrees()
+    meta = {"area": {"name": "source_area"}, "query": osm.overpass_query(bbox),
+            "endpoint": osm.OVERPASS_ENDPOINTS[0], "fetched_utc": "2026-11-28T00:00:00+00:00",
+            "bbox_south_west_north_east": list(bbox), "licence": osm.LICENCE,
+            "sha256": hashlib.sha256(raw).hexdigest()}
+    osm._write_snapshot(folder, source.snapshot, raw, meta)
+    original = (folder / "source_area.meta.json").read_bytes()
+    candidates = studio.get(f"{P}/target_area/snapshots/compatible").json()
+    assert [x["name"] for x in candidates] == ["source_area"]
+    r = studio.post(f"{P}/target_area/snapshots/reuse", json={"source": "source_area"}, headers=H)
+    assert r.status_code == 201, r.text
+    assert r.json()["sha256"] == meta["sha256"] and r.json()["source"]["kind"] == "reused"
+    assert r.json()["fetched_utc"] == meta["fetched_utc"]
+    assert (folder / "source_area.meta.json").read_bytes() == original
+    assert (folder / "source_area.json").read_bytes() == (folder / "target_area.json").read_bytes() == raw
+    assert studio.post(f"{P}/target_area/snapshots/reuse", json={"source": "source_area"},
+                       headers=H).status_code == 409
+
+
+def test_import_is_not_claimed_to_cover_its_requested_box(studio):
+    create(studio, "source_area")
+    create(studio, "target_area")
+    assert upload(studio, tiny_snapshot(), name="source_area").status_code == 201
+    assert studio.get(f"{P}/target_area/snapshots/compatible").json() == []
+    r = studio.post(f"{P}/target_area/snapshots/reuse", json={"source": "source_area"}, headers=H)
+    assert r.status_code == 422 and r.json()["error"]["code"] == "snapshot_incompatible"
+
+
+def test_cancelled_download_is_not_published(studio, area_root, monkeypatch):
+    create(studio)
+
+    class Answer(io.BytesIO):
+        def read(self, size=-1):
+            assert svc.download_status(area_root, NAME)["phase"] == "downloading"
+            svc.cancel_download(area_root, NAME)
+            return super().read(size)
+
+    monkeypatch.setattr(osm_source.urllib.request, "urlopen", lambda *_a, **_kw: Answer(tiny_snapshot()))
+    r = studio.post(f"{P}/{NAME}/snapshots/fetch", json={"confirm": True}, headers=H)
+    assert r.status_code == 409 and r.json()["error"]["code"] == "download_cancelled"
+    assert studio.get(f"{P}/{NAME}/snapshots/fetch").json()["phase"] == "idle"
+    assert studio.get(f"{P}/{NAME}/snapshot").status_code == 404
+
+
+def test_overpass_error_payload_never_becomes_snapshot(studio, monkeypatch):
+    create(studio)
+    raw = json.dumps({"elements": [], "remark": "runtime error: timeout"}).encode()
+    monkeypatch.setattr(osm_source.urllib.request, "urlopen", lambda *_a, **_kw: io.BytesIO(raw))
+    r = studio.post(f"{P}/{NAME}/snapshots/fetch", json={"confirm": True}, headers=H)
+    assert r.status_code == 502
+    assert studio.get(f"{P}/{NAME}/snapshot").status_code == 404

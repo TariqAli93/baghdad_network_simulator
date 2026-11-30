@@ -35,7 +35,7 @@ owner's brief when it is issued, and PROGRESS.md records the brief actually exec
 | 04 | Project-first creation and editing (create an empty project, edit, open/switch, saved state, status and activity, search; every screen scoped to the open project) | 03 | issued |
 | 05 | Safe project lifecycle: archive, restore, duplicate configuration, delete with dependency preview, active-job protection | 04 | issued |
 | 06 | Project-scoped map-based study area creation (draw, preview, validate, save in workspace; no automatic data preparation) | 04 | issued |
-| 07 | Project runs: start, follow, cancel and reopen runs of a project's experiments (existing job system) | 06 | outline |
+| 07 | Acquire and manage building data for the selected study area | 06 | issued |
 | 08 | Results and analysis scoped to a project (coverage, SINR, rates, CDFs from the cache) | 07 | outline |
 | 09 | Site planning per project (SINR greedy, sensitivity cases recorded) | 08 | outline |
 | 10 | Validation evidence and classification shown per project (scope rules unchanged) | 08 | outline |

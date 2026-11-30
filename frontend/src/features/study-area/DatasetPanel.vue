@@ -37,6 +37,19 @@ const snapshot = useQuery({
   queryFn: ({ signal }) => areaApi.snapshot(name.value, signal).catch((e) => (e instanceof ApiError && e.status === 404 ? null : Promise.reject(e))),
   enabled: computed(() => !!name.value),
 })
+const download = useQuery({
+  queryKey: computed(() => [...keys.snapshot(name.value), 'download']),
+  queryFn: ({ signal }) => areaApi.downloadStatus(name.value, signal),
+  enabled: computed(() => !!name.value && !snapshot.data.value),
+  refetchInterval: 1000,
+  retry: false,
+})
+const candidates = useQuery({
+  queryKey: computed(() => [...keys.snapshot(name.value), 'compatible']),
+  queryFn: ({ signal }) => areaApi.compatibleSnapshots(name.value, signal),
+  enabled: computed(() => !!name.value && snapshot.isSuccess.value && !snapshot.data.value),
+  retry: false,
+})
 const options = useQuery({ queryKey: computed(() => keys.buildOptions(name.value)), queryFn: ({ signal }) => areaApi.buildOptions(name.value, signal), enabled: computed(() => !!name.value) })
 const builds = useQuery({
   queryKey: computed(() => keys.builds(name.value)),
@@ -57,7 +70,10 @@ const followed = useQuery({
 const format = ref<OsmFormat>('overpass_json')
 const formats = computed(() => (['overpass_json', 'osm_xml'] as const).map((f) => ({ value: f, label: t(`studyArea.dataset.formats.${f}`) })))
 const file = shallowRef<File | null>(null)
-const busy = ref<'upload' | 'fetch' | 'build' | null>(null)
+const busy = ref<'upload' | 'fetch' | 'reuse' | 'build' | null>(null)
+const phase = computed(() => download.data.value?.phase ?? 'idle')
+const acquiring = computed(() => phase.value !== 'idle' || busy.value === 'fetch')
+const cancellable = computed(() => phase.value === 'downloading' || phase.value === 'validating')
 const failure = shallowRef<unknown>(null)
 const confirmFetch = ref(false)
 const lastWarnings = shallowRef<{ code: string; message: string; details: Record<string, unknown> }[]>([])
@@ -72,7 +88,7 @@ async function refresh(): Promise<void> {
   await qc.invalidateQueries({ queryKey: keys.areas() })
 }
 
-async function act(kind: 'upload' | 'fetch', run: () => Promise<{ warnings?: typeof lastWarnings.value }>): Promise<void> {
+async function act(kind: 'upload' | 'fetch' | 'reuse', run: () => Promise<{ warnings?: typeof lastWarnings.value }>): Promise<void> {
   busy.value = kind
   failure.value = null
   try {
@@ -83,12 +99,22 @@ async function act(kind: 'upload' | 'fetch', run: () => Promise<{ warnings?: typ
     failure.value = e
   } finally {
     busy.value = null
+    void download.refetch()
   }
 }
 const upload = () => file.value && act('upload', () => areaApi.upload(name.value, file.value!, format.value))
 async function fetchOnline(): Promise<void> {
   confirmFetch.value = false
   await act('fetch', () => areaApi.fetch(name.value))
+}
+const reuse = (source: string) => act('reuse', () => areaApi.reuseSnapshot(name.value, source))
+async function cancel(): Promise<void> {
+  try {
+    await areaApi.cancelDownload(name.value)
+    await download.refetch()
+  } catch (e) {
+    failure.value = e
+  }
 }
 
 // ------------------------------------------------------------------ build
@@ -129,6 +155,7 @@ function failureText(e: unknown): string {
 }
 const source = computed(() => {
   const s = snapshot.data.value?.source ?? {}
+  if (s.kind === 'reused') return t('studyArea.dataset.fromReused', { name: String(s.snapshot ?? '—') })
   return String(s.kind ?? '') === 'overpass' || snapshot.data.value?.fetched_utc ? t('studyArea.dataset.fromOverpass') : t('studyArea.dataset.fromFile', { name: String(s.filename ?? '—') })
 })
 const variants = computed(() => d.area.value?.variants ?? [])
@@ -153,40 +180,73 @@ function openVariant(v: string): void {
             <dt>{{ t('studyArea.dataset.recordedAt') }}</dt>
             <dd><bdi dir="ltr" class="num">{{ stamp(snapshot.data.value.fetched_utc ?? snapshot.data.value.imported_utc) }}</bdi></dd>
           </div>
+          <template v-if="snapshot.data.value.extent">
+            <div><dt>{{ t('studyArea.dataset.rawBuildings') }}</dt><dd>{{ snapshot.data.value.extent.buildings }}</dd></div>
+            <div><dt>{{ t('studyArea.dataset.knownHeights') }}</dt><dd>{{ snapshot.data.value.extent.height_tag ?? '—' }}</dd></div>
+            <div><dt>{{ t('studyArea.dataset.levelHeights') }}</dt><dd>{{ snapshot.data.value.extent.levels_only ?? '—' }}</dd></div>
+            <div><dt>{{ t('studyArea.dataset.missingHeights') }}</dt><dd>{{ snapshot.data.value.extent.missing_heights ?? '—' }}</dd></div>
+            <div><dt>{{ t('studyArea.dataset.heightWarnings') }}</dt><dd>{{ snapshot.data.value.extent.height_tag_warnings ?? '—' }}</dd></div>
+          </template>
           <div v-if="snapshot.data.value.licence">
             <dt>{{ t('studyArea.dataset.licence') }}</dt>
             <dd><bdi dir="ltr">{{ snapshot.data.value.licence }}</bdi></dd>
           </div>
         </dl>
+        <details>
+          <summary>{{ t('studyArea.dataset.advanced') }}</summary>
+          <dl class="at-rows">
+            <div><dt>SHA-256</dt><dd><bdi dir="ltr" style="overflow-wrap: anywhere">{{ snapshot.data.value.sha256 }}</bdi></dd></div>
+            <div><dt>{{ t('studyArea.dataset.coverage') }}</dt><dd><bdi dir="ltr">{{ snapshot.data.value.extent?.bounds_west_south_east_north?.join(', ') ?? '—' }}</bdi></dd></div>
+            <div><dt>{{ t('studyArea.dataset.osmTimestamp') }}</dt><dd><bdi dir="ltr">{{ stamp(snapshot.data.value.osm_base_utc) }}</bdi></dd></div>
+          </dl>
+        </details>
         <p class="at-note">{{ t('studyArea.dataset.immutable') }}</p>
       </template>
       <template v-else-if="snapshot.isSuccess.value">
         <StateBlock kind="empty" :title="t('studyArea.dataset.noSnapshotTitle')" :text="t('studyArea.dataset.noSnapshot')" compact plain />
+        <div v-if="candidates.data.value?.length" class="ds__opts">
+          <p class="at-note">{{ t('studyArea.dataset.compatible') }}</p>
+          <button v-for="candidate in candidates.data.value" :key="candidate.name" type="button" class="at-btn at-btn--secondary at-btn--sm" :disabled="!!busy || acquiring" @click="reuse(candidate.name)">
+            {{ t('studyArea.dataset.reuse', { name: candidate.name }) }}
+          </button>
+        </div>
+        <QueryState :loading="candidates.isLoading.value" :error="candidates.error.value" compact @retry="candidates.refetch()" />
         <FileField :label="t('studyArea.dataset.file')" accept=".json,.osm,application/json,application/xml" testid="snapshot-file" @change="picked" />
-        <Segmented v-model="format" :options="formats" :label="t('studyArea.dataset.format')" size="sm" block testid="snapshot-format" />
+        <details>
+          <summary>{{ t('studyArea.dataset.advanced') }}</summary>
+          <Segmented v-model="format" :options="formats" :label="t('studyArea.dataset.format')" size="sm" block testid="snapshot-format" />
+        </details>
         <div class="ds__btns">
           <ExplainedAction :reason="file ? null : t('data.common.chooseFirst')">
-            <button type="button" class="at-btn at-btn--secondary at-btn--sm" :disabled="!file || !!busy" :aria-busy="busy === 'upload'" data-testid="snapshot-upload" @click="upload">
+            <button type="button" class="at-btn at-btn--secondary at-btn--sm" :disabled="!file || !!busy || acquiring" :aria-busy="busy === 'upload'" data-testid="snapshot-upload" @click="upload">
               <LoaderCircle v-if="busy === 'upload'" :size="15" class="at-spin" aria-hidden="true" />
               <FileUp v-else :size="15" aria-hidden="true" />{{ t('studyArea.dataset.import') }}
             </button>
           </ExplainedAction>
-          <button type="button" class="at-btn at-btn--quiet at-btn--sm" :disabled="!!busy" :aria-busy="busy === 'fetch'" data-testid="snapshot-fetch" @click="confirmFetch = true">
+          <button type="button" class="at-btn at-btn--quiet at-btn--sm" :disabled="!!busy || acquiring" :aria-busy="acquiring" data-testid="snapshot-fetch" @click="confirmFetch = true">
             <LoaderCircle v-if="busy === 'fetch'" :size="15" class="at-spin" aria-hidden="true" />
             <CloudDownload v-else :size="15" aria-hidden="true" />{{ t('studyArea.dataset.fetch') }}
           </button>
         </div>
       </template>
-      <IssueList :issues="lastWarnings" kind="warning" />
+      <div v-if="acquiring" role="status" class="ds__opts" data-testid="download-progress">
+        <v-progress-linear indeterminate />
+        <p class="at-note">{{ t(`studyArea.dataset.downloadPhase.${phase === 'idle' ? 'downloading' : phase}`) }} · {{ (download.data.value?.bytes ?? 0).toLocaleString('en') }} B</p>
+        <button type="button" class="at-btn at-btn--secondary at-btn--sm" :disabled="!cancellable" data-testid="download-cancel" @click="cancel">{{ t('studyArea.dataset.cancelDownload') }}</button>
+      </div>
+      <IssueList :issues="snapshot.data.value?.warnings ?? lastWarnings" kind="warning" />
     </section>
 
     <section class="at-sec" aria-labelledby="ds-build">
       <h3 id="ds-build" class="at-sec__title">{{ t('studyArea.dataset.build') }}</h3>
-      <div class="ds__field">
+      <details>
+        <summary>{{ t('studyArea.dataset.advanced') }}</summary>
+        <div class="ds__field">
         <span class="ds__label">{{ t('studyArea.dataset.heightModel') }}</span>
         <ToolbarSelect v-model="heightModel" :options="modelOptions" :label="t('studyArea.dataset.heightModel')" compact max-width="100%" />
       </div>
       <LiveField v-if="heightModel" v-model="seed" kind="integer" :label="t('studyArea.dataset.seed')" :placeholder="String(options.data.value?.default_seed ?? 42)" testid="build-seed" />
+      </details>
       <p v-if="heightModel" class="at-callout at-callout--warn">{{ t('studyArea.dataset.modelNote') }}</p>
       <div v-if="footprintOptions.length" class="ds__opts">
         <Toggle v-for="f in footprintOptions" :key="f.key" :model-value="footprints.includes(f.key)" :label="t('studyArea.dataset.addFootprints', { name: f.name })" show-label @update:model-value="(on: boolean) => setFootprint(f.key, on)" />

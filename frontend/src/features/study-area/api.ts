@@ -84,8 +84,22 @@ export interface SnapshotInfo {
   imported_utc: string | null
   osm_base_utc: string | null
   licence: string | null
-  extent?: { elements: number; buildings: number; bounds_west_south_east_north: number[] | null } | null
+  bbox_south_west_north_east?: number[] | null
+  extent?: { elements: number; buildings: number; bounds_west_south_east_north: number[] | null; height_tag?: number; levels_only?: number; missing_heights?: number; height_tag_warnings?: number } | null
   warnings?: AreaIssue[]
+}
+
+export interface SnapshotCandidate {
+  name: string
+  sha256: string
+  fetched_utc: string
+  licence: string
+  bbox_south_west_north_east: number[]
+}
+
+export interface DownloadStatus {
+  phase: 'idle' | 'downloading' | 'validating' | 'saving' | 'cancelling'
+  bytes: number
 }
 
 export type OsmFormat = 'overpass_json' | 'osm_xml'
@@ -219,6 +233,10 @@ export const areaApi = {
     return request<SnapshotInfo>({ url: `${BASE}/${enc(area)}/snapshots`, method: 'POST', params: { format }, data })
   },
   fetch: (area: string) => request<SnapshotInfo>({ url: `${BASE}/${enc(area)}/snapshots/fetch`, method: 'POST', data: { confirm: true } }),
+  downloadStatus: (area: string, signal?: AbortSignal) => request<DownloadStatus>({ url: `${BASE}/${enc(area)}/snapshots/fetch`, method: 'GET', signal }),
+  cancelDownload: (area: string) => request<DownloadStatus>({ url: `${BASE}/${enc(area)}/snapshots/fetch`, method: 'DELETE' }),
+  compatibleSnapshots: (area: string, signal?: AbortSignal) => request<SnapshotCandidate[]>({ url: `${BASE}/${enc(area)}/snapshots/compatible`, method: 'GET', signal }),
+  reuseSnapshot: (area: string, source: string) => request<SnapshotInfo>({ url: `${BASE}/${enc(area)}/snapshots/reuse`, method: 'POST', data: { source } }),
   buildOptions: (area: string, signal?: AbortSignal) => request<BuildOptions>({ url: `${BASE}/${enc(area)}/build-options`, method: 'GET', signal }),
   startBuild: (area: string, body: BuildRequest) => request<Build>({ url: `${BASE}/${enc(area)}/builds`, method: 'POST', data: body }),
   builds: (area: string, signal?: AbortSignal) => request<Build[]>({ url: `${BASE}/builds`, method: 'GET', params: { area, limit: 10 }, signal }),

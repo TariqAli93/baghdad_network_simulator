@@ -13,7 +13,7 @@ file after an interruption.
 | 04 | Project-first creation and editing | Done | 03 | `e3f23fe` |
 | 05 | Safe project lifecycle (archive, restore, duplicate, delete) | Done | 04 | see git log (`feat(projects): safe lifecycle …`) |
 | 06 | Project-scoped map-based study area creation | In progress (tests blocked) | 04 | see git log |
-| 07 | Project runs | Not started (brief pending) | 06 | — |
+| 07 | Acquire and manage building data for selected study area | In progress (tests blocked) | 06 | see git log |
 | 08 | Results and analysis per project | Not started (brief pending) | 07 | — |
 | 09 | Site planning per project | Not started (brief pending) | 08 | — |
 | 10 | Validation evidence per project | Not started (brief pending) | 08 | — |
@@ -476,3 +476,31 @@ github.com or registry.npmjs.org; clone and pnpm bootstrap failed. Repository te
 lint and browser checks were NOT run. This is a coherent partial commit, not a completed or accepted task.
 Remaining: run focused backend/frontend and map-drawing browser tests in a real checkout, verify camera restore
 on refresh/switch, map errors and boundary adjustment, and resolve any failures. Do not start Task 07.
+
+
+## Task 07 — Acquire and manage building data (In progress, 2026-12-01)
+
+Owner requested Task 07 on this branch despite Task 06's unresolved verification gate; Task 06 remains In progress.
+Existing Study Area Data & builds tab, OSM XML/JSON imports, supplementary footprint extracts, height observations,
+and explicit builds are reused. No new navigation or synthetic defaults.
+
+Changes in this coherent partial commit:
+- Explicit Overpass download: bytes received and phases (downloading, validating, saving, cancelling); cancellation
+  is cooperative at read/checkpoint boundaries, not immediate during blocking network IO. Existing socket timeout,
+  overall deadline checkpoints, size cap, invalid/partial-error payload rejection and exclusive immutable writes.
+- Offline reuse: compatible downloaded snapshots only, verified SHA-256 and recorded query box covering the
+  selected area's box and margin. Imported file target boxes do not prove source coverage. Copy exact bytes into
+  a new area snapshot; original metadata, query, timestamps, licence and checksum retained. No source is overwritten.
+- Verified snapshot GET includes raw building element counts with valid height tags, estimates from levels, missing
+  heights and height-tag warnings, using the existing height policy. Raw counts are not processed scene counts
+  or independently measured heights. Existing partial-coverage warnings survive reload.
+- Bilingual UI, advanced format/height-model controls, explicit supplementary footprints and manual observations;
+  area-keyed acquisition panel prevents carrying source choices into a different area.
+
+Tests added/updated using local fixtures and mocked Overpass responses: offline reuse, immutable source, refusal
+of imported coverage claims, raw height counts, cancellation and incomplete/error payload.
+Verification blocker: execution container cannot resolve github.com; pnpm is unavailable. No checkout or full
+test execution was possible. OpenAPI/client generation, backend tests, frontend typecheck/lint/browser checks
+remain pending. Existing generated API client does not yet include the new endpoints (the Study Area uses
+its handwritten typed HTTP wrapper). Do not mark Done before verification. Cancellation is not a durable job
+across server restarts; manual observations still require a built variant as before.

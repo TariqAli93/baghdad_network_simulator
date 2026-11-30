@@ -587,7 +587,7 @@ def _area_name(area: str) -> str:
 def get_snapshot(area: str, request: Request) -> SnapshotOut:
     """The area's stored OpenStreetMap snapshot (404 when it has none yet)."""
     base = root(request)
-    info = svc.snapshot_info(base, study_area(base, _area_name(area)))
+    info = svc.snapshot_details(base, study_area(base, _area_name(area)))
     if info is None:
         raise not_found("snapshot of", area)
     return SnapshotOut(**info)
@@ -611,6 +611,30 @@ def fetch_snapshot(area: str, body: FetchIn, request: Request) -> SnapshotOut:
     """Download the area's buildings from the Overpass API (explicit user action, `confirm: true`) as its new
     snapshot. 502 `overpass_failed` when no endpoint answers."""
     return SnapshotOut(**svc.fetch_snapshot(root(request), _area_name(area), request.app.state.db))
+
+
+@router.get("/{area}/snapshots/fetch")
+def download_status(area: str, request: Request) -> dict:
+    return svc.download_status(root(request), _area_name(area))
+
+
+@router.delete("/{area}/snapshots/fetch")
+def cancel_download(area: str, request: Request) -> dict:
+    return svc.cancel_download(root(request), _area_name(area))
+
+
+class ReuseSnapshotIn(BaseModel):
+    source: str = Field(min_length=3, max_length=48)
+
+
+@router.get("/{area}/snapshots/compatible")
+def compatible_snapshots(area: str, request: Request) -> list[dict]:
+    return svc.compatible_snapshots(root(request), _area_name(area))
+
+
+@router.post("/{area}/snapshots/reuse", status_code=201, response_model=SnapshotOut)
+def reuse_snapshot(area: str, body: ReuseSnapshotIn, request: Request) -> SnapshotOut:
+    return SnapshotOut(**svc.reuse_snapshot(root(request), _area_name(area), body.source, request.app.state.db))
 
 
 # ------------------------------------------------------------------ builds of one area

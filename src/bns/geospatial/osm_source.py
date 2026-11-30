@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import time
 import urllib.parse
 import urllib.request
 from collections import Counter
@@ -45,40 +46,85 @@ def overpass_query(bbox: tuple[float, float, float, float]) -> str:
             '(way["building"];relation["building"];);out geom;')
 
 
+class DownloadCancelled(RuntimeError):
+    """The caller cancelled before the immutable snapshot was committed."""
+
+
 def fetch_snapshot(raw_dir: Path, name: str, bbox, area_info: dict | None = None,
-                   replace: bool = False) -> dict:
+                   replace: bool = False, *, progress=None, max_bytes: int | None = None,
+                   validate=None, deadline_s: float = 360.0) -> dict:
     """Download the buildings of a bounding box and store them with their hash.
 
     An existing snapshot is never overwritten unless replace=True: snapshots are
     the record of the data behind earlier results.
     """
-    if (Path(raw_dir) / f"{name}.json").exists() and not replace:
+    if not replace and any((Path(raw_dir) / f"{name}{suffix}").exists() for suffix in (".json", ".meta.json")):
         raise FileExistsError(
             f"Snapshot '{name}' already exists in {raw_dir}. Use a new snapshot name "
             "(configs/study_area.yaml) or replace it explicitly.")
     query = overpass_query(bbox)
     body = urllib.parse.urlencode({"data": query}).encode()
     last_error = None
+    deadline = time.monotonic() + deadline_s
     for endpoint in OVERPASS_ENDPOINTS:
         try:
+            if progress:
+                progress("downloading", 0)
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise TimeoutError("Overpass download deadline exceeded")
             request = urllib.request.Request(endpoint, data=body,
                                              headers={"User-Agent": "bns-dataset-builder/0.2"})
-            with urllib.request.urlopen(request, timeout=180) as response:
-                raw = response.read()
-            json.loads(raw)                    # must be valid JSON before it is stored
+            with urllib.request.urlopen(request, timeout=min(180, remaining)) as response:
+                if max_bytes is None and progress is None:
+                    raw = response.read()
+                else:
+                    chunks = bytearray()
+                    while True:
+                        if progress:
+                            progress("downloading", len(chunks))
+                        if time.monotonic() >= deadline:
+                            raise TimeoutError("Overpass download deadline exceeded")
+                        part = response.read(65536)
+                        if not part:
+                            break
+                        chunks.extend(part)
+                        if max_bytes is not None and len(chunks) > max_bytes:
+                            raise ValueError("Overpass response exceeds the supported snapshot size")
+                    raw = bytes(chunks)
+            if progress:
+                progress("validating", len(raw))
+            if time.monotonic() >= deadline:
+                raise TimeoutError("Overpass download deadline exceeded")
+            data = json.loads(raw)
+            if not isinstance(data, dict) or not isinstance(data.get("elements"), list) or data.get("remark"):
+                raise ValueError("Incomplete or invalid Overpass response")
+            if validate:
+                validate(data)
             break
+        except DownloadCancelled:
+            raise
         except Exception as error:             # try the next mirror
             last_error = error
     else:
+        if progress:
+            progress("validating", 0)
         raise RuntimeError(f"All Overpass endpoints failed: {last_error}")
-    raw_dir = Path(raw_dir)
-    raw_dir.mkdir(parents=True, exist_ok=True)
-    (raw_dir / f"{name}.json").write_bytes(raw)
+    base = data.get("osm3s") if isinstance(data.get("osm3s"), dict) else {}
     meta = {"area": area_info or {"name": name},
             "bbox_south_west_north_east": list(bbox), "query": query, "endpoint": endpoint,
             "fetched_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "osm_base_utc": base.get("timestamp_osm_base"),
             "sha256": hashlib.sha256(raw).hexdigest(), "licence": LICENCE}
-    (raw_dir / f"{name}.meta.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
+    if progress:
+        progress("saving", len(raw))  # final cancellation checkpoint before committing
+    raw_dir = Path(raw_dir)
+    if replace:                      # explicit legacy CLI option; the studio never uses it
+        raw_dir.mkdir(parents=True, exist_ok=True)
+        (raw_dir / f"{name}.json").write_bytes(raw)
+        (raw_dir / f"{name}.meta.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
+    else:
+        _write_snapshot(raw_dir, name, raw, meta)
     return meta
 
 
@@ -105,16 +151,43 @@ def store_snapshot(raw_dir: Path, name: str, raw: bytes, *, source: dict, area_i
             "imported_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "osm_base_utc": base.get("timestamp_osm_base"), "source": source,
             "sha256": hashlib.sha256(raw).hexdigest(), "licence": LICENCE}
+    _write_snapshot(raw_dir, name, raw, meta)
+    return meta
+
+
+def _write_snapshot(raw_dir: Path, name: str, raw: bytes, meta: dict) -> None:
+    """Publish a new raw snapshot/metadata pair without replacing either existing path."""
     raw_dir.mkdir(parents=True, exist_ok=True)
-    with open(data_path, "xb") as handle:          # exclusive: a concurrent store of the same name fails here
-        handle.write(raw)
+    data_path, meta_path = raw_dir / f"{name}.json", raw_dir / f"{name}.meta.json"
+    if meta_path.exists():
+        raise FileExistsError(meta_path)
+    data_created = meta_created = False
     try:
+        with open(data_path, "xb") as handle:
+            data_created = True
+            handle.write(raw)
         with open(meta_path, "x", encoding="utf-8") as handle:
+            meta_created = True
             handle.write(json.dumps(meta, indent=2))
     except BaseException:
-        data_path.unlink(missing_ok=True)
+        if meta_created:
+            meta_path.unlink(missing_ok=True)
+        if data_created:
+            data_path.unlink(missing_ok=True)
         raise
-    return meta
+
+
+def reuse_snapshot(source_dir: Path, source_name: str, target_dir: Path, target_name: str,
+                   area_info: dict) -> dict:
+    """Copy exact verified bytes and retain source query, timestamps, extent, licence and original metadata."""
+    raw = (source_dir / f"{source_name}.json").read_bytes()
+    meta = json.loads((source_dir / f"{source_name}.meta.json").read_text(encoding="utf-8"))
+    if hashlib.sha256(raw).hexdigest() != meta.get("sha256"):
+        raise ValueError("Source snapshot checksum mismatch")
+    new_meta = {**meta, "area": area_info, "reused_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                "source": {"kind": "reused", "snapshot": source_name, "original_metadata": meta}}
+    _write_snapshot(target_dir, target_name, raw, new_meta)
+    return new_meta
 
 
 def building_extent(overpass_json: dict) -> dict:
