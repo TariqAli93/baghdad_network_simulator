@@ -44,7 +44,7 @@ The synthetic heights are modelling assumptions (seed 42), not measurements
 
 ## 3. Configure a simulation
 
-**Simulation Workspace** (the page the application opens on; `docs/user-guide.md` sections 5-11):
+**Simulation Studio** (open it from the Atlas navigation; `docs/user-guide.md` describes the workflow):
 
 1. **Experiment → New experiment**: every value starts at the research baseline.
 2. **Area** and **Dataset** under *Study area and dataset*, as in steps 1-2.

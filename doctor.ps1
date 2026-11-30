@@ -8,8 +8,13 @@
 #>
 param([switch]$Quick, [switch]$Save)
 Set-Location -Path $PSScriptRoot
-$argsList = @("run", "python", "scripts/doctor.py")
+$python = Join-Path $PSScriptRoot ".venv\Scripts\python.exe"
+if (-not (Test-Path $python)) {
+    Write-Host "The Python environment is missing. Run '1 - Install.cmd' first." -ForegroundColor Red
+    exit 1
+}
+$argsList = @("scripts/doctor.py")
 if ($Quick) { $argsList += "--quick" }
 if ($Save) { $argsList += "--save" }
-& uv @argsList
+& $python @argsList
 exit $LASTEXITCODE

@@ -1,63 +1,36 @@
 <#
 .SYNOPSIS
-  Start the application and open it in the default browser.
-  Students: double-click "2 - Start Baghdad Network Simulator.cmd" instead.
+  Start the Local Web Studio (http://127.0.0.1:8600) and open it in the default browser.
 
 .DESCRIPTION
-  Uses the project's own Python environment (.venv, created by setup.ps1), so it works offline
-  and needs no other tool. Serves on localhost only (not reachable from other computers).
-  Opens the browser as soon as the application answers. If the
-  application is already running, it only opens the browser; if the port is taken by another
-  program, the next free port is used. Closing this window stops the application.
+  Checks the Python environment, the built interface and the port, then starts one studio server on the
+  loopback interface (not reachable from other computers). If a studio already answers on the port, it only
+  opens the browser. The legacy Streamlit fallback is isolated in scripts/run-legacy.ps1. Closing or refreshing the browser does not stop a running
+  simulation; Ctrl+C stops the server, whose persisted jobs support recovery.
 .EXAMPLE
-  .\run.ps1               # http://localhost:8501
-  .\run.ps1 -Port 8502
-  .\run.ps1 -NoBrowser
+  .\run.ps1
+  .\run.ps1 -Port 8610 -NoBrowser
 #>
-param([int]$Port = 8501, [switch]$NoBrowser)
+param([int]$Port = 8600, [switch]$NoBrowser)
 Set-Location -Path $PSScriptRoot
 $python = Join-Path $PSScriptRoot ".venv\Scripts\python.exe"
 if (-not (Test-Path $python)) {
-    Write-Host "The application is not installed yet. Double-click '1 - Install.cmd' first." -ForegroundColor Red
+    Write-Host "The Python environment is missing. Run setup.ps1 (or '1 - Install.cmd') first." -ForegroundColor Red
+    exit 1
+}
+if ($Port -eq 8501) { Write-Host "Port 8501 is reserved for the Streamlit application; choose another." -ForegroundColor Red; exit 1 }
+if (-not (Test-Path (Join-Path $PSScriptRoot "frontend\dist\index.html"))) {
+    Write-Host "The studio interface is not built yet. Run '1 - Install.cmd' or .\build-web.ps1 first." -ForegroundColor Red
+    exit 1
+}
+& $python -c "import fastapi, sqlalchemy, bns_studio" 2>$null
+if ($LASTEXITCODE -ne 0) {
+    Write-Host "The studio backend is not installed in .venv. Run '1 - Install.cmd' (setup.ps1) first." -ForegroundColor Red
     exit 1
 }
 
-# health checks use 127.0.0.1: "localhost" tries IPv6 first and takes about 2 s to fall back to the
-# IPv4-only server; the browser is still sent to http://localhost:<port>
-function Test-App([int]$p) {
-    try { (Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:$p/_stcore/health" -TimeoutSec 3).Content -eq "ok" }
-    catch { $false }
-}
-function Test-PortInUse([int]$p) {
-    $client = New-Object System.Net.Sockets.TcpClient
-    try { $client.Connect("127.0.0.1", $p); $true } catch { $false } finally { $client.Close() }
-}
-
-if (Test-App $Port) {
-    Write-Host "The application is already running at http://localhost:$Port - opening it in the browser."
-    if (-not $NoBrowser) { Start-Process "http://localhost:$Port" }
-    exit 0
-}
-$first = $Port
-while (Test-PortInUse $Port) {
-    $Port++
-    if ($Port -gt $first + 10) { Write-Host "Ports $first to $Port are all in use; close other programs and try again." -ForegroundColor Red; exit 1 }
-}
-$url = "http://localhost:$Port"
-Write-Host "Baghdad Network Simulator: starting at $url" -ForegroundColor Cyan
-Write-Host "Keep this window open while you use the application. Close it to stop the application."
-Write-Host "Every result states its scientific classification (configuration, dataset, validation)."
-if (-not $NoBrowser) {
-    # open the browser as soon as the application answers (at most about a minute)
-    Start-Job -ScriptBlock {
-        param($u, $p)
-        for ($i = 0; $i -lt 120; $i++) {
-            try { if ((Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:$p/_stcore/health" -TimeoutSec 3).Content -eq "ok") { break } } catch {}
-            Start-Sleep -Milliseconds 500
-        }
-        Start-Process $u
-    } -ArgumentList $url, $Port | Out-Null
-}
-# localhost only: the application is not reachable from other computers on the network, and Streamlit
-# then skips its online look-up of the computer's public address (offline operation)
-& $python -m streamlit run app/main.py --server.port $Port --server.address localhost
+$studioArgs = @("-m", "bns_studio", "--port", "$Port")
+if ($NoBrowser) { $studioArgs += "--no-browser" }
+# bns_studio checks for a running studio (opens it instead) and for another program on the port itself
+& $python @studioArgs
+exit $LASTEXITCODE

@@ -4,7 +4,7 @@ Research tool for the graduation project *Coverage and Data Rate of 4G, 5G and C
 in Baghdad — ray-tracing study and 6G roadmap for Iraq*. Ray-traced (Sionna RT) coverage,
 SINR and Shannon rate of five scenarios (1.8, 3.5, 28 GHz and candidate 6G at 8 and 15 GHz),
 multi-site networks, site planning, validation against 3GPP TR 38.901, and a roadmap
-workspace, in a local Streamlit application.
+workspace, in the local Atlas Web Studio (Vue / FastAPI).
 
 > **Status.** Software: delivery candidate after release candidate **v1.0.0-rc.1** (feature
 > freeze). Methodology: the research baseline is approved by the supervisor
@@ -25,7 +25,8 @@ workspace, in a local Streamlit application.
   `winget install --id LLVM.LLVM -e --version 18.1.8`
 - Optional: an NVIDIA GPU with a current driver for the GPU backend. Nothing extra is
   installed for it; without a GPU everything runs on the CPU.
-- No internet connection is needed after installation (maps use local scene coordinates).
+- Node.js 22.12+ and pnpm 10.x are required to build the interface, not for normal startup.
+- Internet is needed for first installation and explicitly requested map/data downloads; the prepared application works offline.
 
 ## Install (Windows PowerShell)
 
@@ -36,7 +37,7 @@ Unpack the delivery archive into a path without Arabic letters and double-click
 it, otherwise it prints the command), creates the environment exactly from `uv.lock`
 (`uv sync --frozen`), builds the datasets from the committed OpenStreetMap snapshot and
 3D-GloBFP extract (development area; study district with footprints and the Synthetic Urban
-Model baseline, low and high) and runs the diagnostics. **Internet** is needed the first time
+Model baseline, low and high), builds the locked production frontend and runs the diagnostics. The server creates or safely upgrades its database on first startup. If offline basemap tiles are missing, prepare them in the Studio while online. **Internet** is needed the first time
 (Python 3.13 and about 1 GB of packages); afterwards everything runs offline. **Administrator
 approval** may be needed only for installing LLVM through winget.
 
@@ -48,31 +49,40 @@ approval** may be needed only for installing LLVM through winget.
 | `Laptop benchmark.cmd` | `benchmark.ps1` | target-laptop acceptance measurements (`docs/laptop-acceptance.md`) |
 | `Research console.cmd` | — | a PowerShell window with the project's Python, for the research commands |
 
-Tests: `uv run pytest` (unit, about 10 s), `uv run pytest -m engine` (real ray tracer, about a
-minute), `uv run pytest -m app` (every page headless on the saved development data).
+Tests: `uv run pytest`, `uv run pytest -m engine`, and in `frontend/`, `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm e2e`. Legacy parity tests (`uv run pytest -m app`) remain available until retirement is approved.
 
 (`git` must not convert line endings in `data/raw/`; `.gitattributes` takes care of it.
 If a snapshot reports a SHA-256 mismatch, check out `data/raw` again.)
 
 ## Run the application
 
-```
-.\run.ps1                        # or: uv run streamlit run app/main.py
+Double-click **2 - Start Baghdad Network Simulator.cmd**, or use PowerShell:
+
+```powershell
+.\run.ps1
+.\run.ps1 -Port 8610 -NoBrowser
 ```
 
-Open http://localhost:8501. Arabic (default, right-to-left) or English; the choice is kept on
-the computer. Pages:
+Open http://127.0.0.1:8600. A single local FastAPI server serves the production Vue build.
+Keep the server window open; refreshing or closing the browser does not stop a running simulation.
+Use Ctrl+C in the server window for graceful shutdown. No Node process, package installation or
+frontend rebuild is needed for ordinary startup.
 
-| Page | What it does |
+| Screen | Purpose |
 |---|---|
-| Simulation Workspace (start page) | place and edit stations on the map, choose 4G/5G/candidate 6G or custom carriers, run (cancel/resume, progress), result layers, saved experiments (`docs/simulation-workspace.md`) |
-| Scenario Comparison | scenarios, runs (with comparability warnings, two runs side by side), site counts, 3GPP check, sensitivity, limitations |
-| Automatic Site Planning | saved site plans; re-evaluate any selection and rerun the SINR greedy from the cache |
-| Experiment History | experiments and runs: open, rerun, rename, duplicate, delete, compare, background simulations |
-| Reports | printable report (Arabic or English), configuration, provenance, statistics, figures, CSV/JSON/ZIP downloads |
-| Settings and Research Details | research status, study area (height provenance), radio scenarios and parameters, validation, 6G roadmap |
+| Projects | Manage projects, experiments, data import/export and saved runs |
+| Study Area | Draw an area, inspect building data, edit heights and build scenes |
+| Simulation Studio | Edit stations and carriers, run simulations, view result maps and metrics |
+| Network Planning | Automatic placement and site planning |
+| Analysis | Run comparison, CDFs and scientific validation |
+| 6G Roadmap | Research evidence, stages and recommendations |
+| Reports | Printable reports and scientific exports |
 
-Only one simulation runs at a time from the app. Showing saved results never re-traces.
+Developers: run `.\build-web.ps1` after frontend source changes; `.\run-web.ps1` is only a
+compatibility alias to the canonical launcher. The old Streamlit UI is retained solely for parity
+review via `.\scripts\run-legacy.ps1`; do not use it as the regular application.
+Legacy data import remains available through Projects or `.\migrate-web.ps1`.
+See [cleanup review](docs/web-studio/final-cleanup.md) for open release gates.
 
 ## Command line
 

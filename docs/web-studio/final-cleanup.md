@@ -1,0 +1,34 @@
+# Cleanup and unified launcher — review candidate
+
+Base: 1a052e5d98c9c920e97907cdf3bf67cbfa0a6961. This change makes the Atlas web application the normal installation and startup path.
+
+- `1 - Install.cmd` → `setup.ps1` → locked Python and Vue build, existing dataset preparation, diagnostics.
+- `2 - Start Baghdad Network Simulator.cmd` → `run.ps1` → existing `bns_studio` launcher on 8600.
+- `run-web.ps1` is a compatibility alias, not a second implementation.
+- `scripts/run-legacy.ps1` holds the old Streamlit launcher, for parity review only.
+- Database initialization and schema upgrades remain in the server's existing guarded startup path.
+  Legacy import is still available explicitly and on first startup according to existing behavior.
+- Offline basemap acquisition stays explicit and confirmed in the existing UI. Setup diagnostics report missing maps;
+  they do not overwrite a map archive or its provenance record.
+- Diagnostics inspect the production frontend, package availability, port, database (read-only), schema and tile headers.
+  They do not create or migrate a database. Existing research/engine checks remain.
+- The distribution manifest requires the web build sources, backend, migration and launch scripts.
+- The canonical bilingual guides describe the new application. Historical Streamlit guides are marked separately.
+
+## Retirement and release gate
+
+The recorded Gate B report still awaits owner acceptance and lists incomplete archive portability, full project
+copy and audit-log viewing. Keep the root legacy application, its tests and dependencies until the owner confirms
+functional/scientific parity and authorizes retirement. The cleanup does not remove scientific code, data, manifests,
+dependency locks, research tools or local files. No destructive local cleanup is performed remotely.
+
+## Review checklist (not yet executed on Windows)
+
+- Clean installation with a fresh isolated data directory; run setup twice.
+- Upgrade a copy of an existing database and confirm the migration backup and old results.
+- Start through CMD and PowerShell; verify the alias, custom port, occupied port, second launch and Ctrl+C.
+- Offline start after map preparation; check all seven screens and real simulation.
+- Run frontend typecheck/lint/unit/browser, backend and engine suites and scientific regression.
+- Run the distribution build and verify required files and restricted-data exclusions.
+- Decide on Streamlit retirement only after acceptance; then remove verified legacy-only code and dependencies
+  with a minimal lock update. Do not delete the compatibility importer or `src/bns/app`.

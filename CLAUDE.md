@@ -29,7 +29,9 @@ uv run python scripts/run_convergence.py --area NAME # ray-count check behind th
 uv run python scripts/run_multi_site.py --area NAME --mode development [--profile preview] [--sites N | --buildings ID...]
 uv run python scripts/evaluate_gba.py --area NAME       # GlobalBuildingAtlas heights vs OSM and 3D-GloBFP
 uv run python scripts/diagnose_near_site.py RUN_DIR     # pattern vs own-roof shadow near a site
-uv run streamlit run app/main.py                       # the application; the Simulation Workspace is the landing page
+.\run.ps1                                           # canonical Atlas web launcher (8600)
+.\build-web.ps1                                     # developer frontend build
+.\scripts\run-legacy.ps1                            # Streamlit fallback for parity review only
 uv run python scripts/run_workspace.py --request RUN.json   # a workspace run (started by the app; docs/simulation-workspace.md)
 uv run python scripts/plan_sites.py --area NAME --mode development [--backend gpu] [--threshold DB --load X]
 uv run python scripts/run_sensitivity.py RUN_DIR        # threshold x load sweep from cached maps
