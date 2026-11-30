@@ -316,8 +316,10 @@ def create_study_area(body: AreaCreateIn, request: Request) -> AreaCreatedOut:
     db = request.app.state.db
     if body.project_id is not None:
         with db.session() as s:
-            if s.get(Project, body.project_id) is None:          # checked before anything is written
+            project = s.get(Project, body.project_id)             # checked before anything is written
+            if project is None:
                 raise ApiError(404, "not_found", f"No project {body.project_id!r}")
+            projects_svc.require_active(project)
     record = svc.create_area(base, body.shape.model_dump(), name=body.name, margin_m=body.margin_m,
                              description=body.description, outline_check=_outline_check(body.shape),
                              db=db, copied_from=body.copied_from)

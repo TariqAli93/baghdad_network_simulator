@@ -14,6 +14,11 @@ import { createUndoStack } from '@/features/study-area/history'
 
 export type DrawTool = 'select' | DrawKind
 
+/** Camera state is keyed by the owning project, never by the selected area or a shared screen key. */
+export function studyAreaViewKey(projectId: string | null): string {
+  return `study-area:${projectId ?? 'none'}`
+}
+
 /** the stage sheet's width (px): the four stage names in either language fit side by side from 360 */
 export const STAGE_SHEET = { min: 360, max: 520 } as const
 
@@ -81,9 +86,9 @@ export const useStudyAreaStore = defineStore('studyArea', () => {
   const history = markRaw(createUndoStack()) // raw: its refs stay refs (a reactive store would unwrap them)
   /** the new-area form: from the selected outline, or a centre and size typed in (keyboard alternative) */
   const createFrom = ref<'outline' | 'numeric'>('numeric')
-  const numeric = ref<NumericArea>({ lat: 33.328, lon: 44.4085, width_m: 1000, height_m: 1000 })
+  const numeric = ref<NumericArea>({ lat: null, lon: null, width_m: null, height_m: null })
   const margin = ref<number | null>(150)
-  const kbd = ref<KeyboardDrawing>({ on: false, kind: 'polygon', points: [], radius_m: 300, note: null })
+  const kbd = ref<KeyboardDrawing>({ on: false, kind: 'rectangle', points: [], radius_m: 300, note: null })
   const newName = ref('')
   const newDescription = ref('')
   /** set when another screen opens the new-area form (Projects › New project); the form scrolls in, focuses its name
@@ -116,7 +121,27 @@ export const useStudyAreaStore = defineStore('studyArea', () => {
     createFrom.value = 'outline'
   }
 
+  /** Drafts and undo actions are not transferable between projects. Saved areas remain on the server. */
+  function resetDraft(): void {
+    shapes.value = []
+    selectedShape.value = null
+    selectedBuilding.value = null
+    nextN.value = 1
+    tool.value = 'select'
+    tab.value = 'data'
+    createFrom.value = 'numeric'
+    numeric.value = { lat: null, lon: null, width_m: null, height_m: null }
+    margin.value = 150
+    newName.value = ''
+    newDescription.value = ''
+    createPending.value = false
+    copySource.value = null
+    kbd.value = { on: false, kind: 'rectangle', points: [], radius_m: 300, note: null }
+    history.clear()
+  }
+
   return {
+    resetDraft,
     variantByArea,
     fill,
     view3d,

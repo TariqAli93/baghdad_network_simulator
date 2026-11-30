@@ -575,7 +575,8 @@ function fitArea(animate = true): void {
 }
 
 onMounted(() => {
-  const saved = ui.mapViews[props.viewKey]
+  const cameraKey = props.viewKey // the mounted map must never write into another project's view
+  const saved = ui.mapViews[cameraKey]
   perfMark('map-create', { view: props.viewKey })
   const m = new maplibregl.Map({
     container: el.value!,
@@ -639,7 +640,7 @@ onMounted(() => {
   m.on('move', onCamera)
   m.on('moveend', () => {
     const c = m.getCenter()
-    ui.mapViews[props.viewKey] = { center: [c.lng, c.lat], zoom: m.getZoom(), pitch: m.getPitch(), bearing: m.getBearing() }
+    ui.mapViews[cameraKey] = { center: [c.wrap().lng, c.lat], zoom: m.getZoom(), pitch: m.getPitch(), bearing: m.getBearing() }
   })
   m.on('mousemove', (e) => emit('cursor', { lon: e.lngLat.lng, lat: e.lngLat.lat }))
   m.on('contextmenu', (e) => emit('context', e.lngLat.lng, e.lngLat.lat, e.originalEvent.clientX, e.originalEvent.clientY))

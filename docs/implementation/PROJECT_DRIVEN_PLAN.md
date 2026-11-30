@@ -34,7 +34,7 @@ owner's brief when it is issued, and PROGRESS.md records the brief actually exec
 | 03 | Safe legacy workspace migration (dry run, backup, copy-then-switch, verification, idempotent, resumable, rollback) | 02 | issued |
 | 04 | Project-first creation and editing (create an empty project, edit, open/switch, saved state, status and activity, search; every screen scoped to the open project) | 03 | issued |
 | 05 | Safe project lifecycle: archive, restore, duplicate configuration, delete with dependency preview, active-job protection | 04 | issued |
-| 06 | Project experiments: carriers, stations and radio configuration scoped to a project | 04 | outline |
+| 06 | Project-scoped map-based study area creation (draw, preview, validate, save in workspace; no automatic data preparation) | 04 | issued |
 | 07 | Project runs: start, follow, cancel and reopen runs of a project's experiments (existing job system) | 06 | outline |
 | 08 | Results and analysis scoped to a project (coverage, SINR, rates, CDFs from the cache) | 07 | outline |
 | 09 | Site planning per project (SINR greedy, sensitivity cases recorded) | 08 | outline |

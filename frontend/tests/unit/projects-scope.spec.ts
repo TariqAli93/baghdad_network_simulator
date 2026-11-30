@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { ProjectSummary } from '@/api/generated/model'
 import { chosenArea, inScope, ofProject, ofScope, scopeNames } from '@/features/projects/scope'
-import { restorable, stateOf } from '@/features/projects/session'
+import { restorable, restoredMapView, stateOf } from '@/features/projects/session'
 import { defaultArea } from '@/features/projects/util'
 
 const areas = [{ name: 'karrada' }, { name: 'mansour' }, { name: 'tahrir_bab_al_sharqi_study', role: 'study district' }]
@@ -78,3 +78,17 @@ describe('experiments of a project (Task 05: duplicates share areas)', () => {
   })
 })
 
+
+
+describe('project map camera state', () => {
+  it('round-trips the camera through the existing project state', () => {
+    const view = { center: [44.4, 33.3] as [number, number], zoom: 16, pitch: 0, bearing: 0 }
+    expect(restoredMapView(stateOf('studyArea', null, null, view).view)).toEqual(view)
+  })
+
+  it('ignores invalid or legacy camera values', () => {
+    for (const raw of ['old-view', 'null', '{}', '{"center":[500,33],"zoom":16,"pitch":0,"bearing":0}', '{"center":[44,33],"zoom":99,"pitch":0,"bearing":0}']) {
+      expect(restoredMapView(raw)).toBeUndefined()
+    }
+  })
+})

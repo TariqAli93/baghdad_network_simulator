@@ -12,7 +12,7 @@ file after an interruption.
 | 03 | Safe legacy workspace migration | Done | 02 | `7b7e2fa` |
 | 04 | Project-first creation and editing | Done | 03 | `e3f23fe` |
 | 05 | Safe project lifecycle (archive, restore, duplicate, delete) | Done | 04 | see git log (`feat(projects): safe lifecycle …`) |
-| 06 | Project experiments | Not started (brief pending) | 04 | — |
+| 06 | Project-scoped map-based study area creation | In progress (tests blocked) | 04 | see git log |
 | 07 | Project runs | Not started (brief pending) | 06 | — |
 | 08 | Results and analysis per project | Not started (brief pending) | 07 | — |
 | 09 | Site planning per project | Not started (brief pending) | 08 | — |
@@ -449,3 +449,30 @@ Not done / limitations:
 - A later explicit legacy import may create a project again for the data of a permanently deleted user project's
   area (the importer's existing rule only remembers deleted *imported* projects).
 
+
+
+## Task 06 — Project-scoped map-based study area creation (In progress, 2026-12-01)
+
+Owner brief supersedes the previous outline: map selection, adjustment, coordinates, dimensions, area,
+margin, validation, workspace persistence, map state and project isolation. No automatic data download/build.
+
+Existing capabilities reused: Terra Draw selection/editing and keyboard drawing, server geometry validation and
+local projection, proposed receiver rectangle and margin, workspace user-area config and creation record
+(Task 02), explicit project attachment (Task 04), offline PMTiles. No scientific calculations changed.
+
+This commit:
+- Keys Study Area map cameras by project, restores local camera and serializes it into the existing project's
+  state `view` string (restored on explicit open when no local camera exists). Drafts and undo history reset
+  on project switches; stale proposal responses and late creation responses cannot select another project's area.
+- Empty numeric draft, rectangle-first drawing shortcut, explicit basemap-unavailable/outside-bounds notice,
+  bilingual text clarifying that circle/polygon outlines are display-only, and workspace-save wording.
+- Reject archived/trashed projects before writing area files. Existing legacy unscoped API remains compatible.
+- Adds backend tests for inactive projects and map rectangle creation without snapshot/build, plus unit tests for
+  draft reset and camera key/state round-trip. Existing geometry and storage tests cover invalid outlines,
+  bounds, immutable research config and persisted area records.
+
+Verification blocker: GitHub connector can read/write the branch, but the execution container cannot resolve
+github.com or registry.npmjs.org; clone and pnpm bootstrap failed. Repository test suites, frontend typecheck,
+lint and browser checks were NOT run. This is a coherent partial commit, not a completed or accepted task.
+Remaining: run focused backend/frontend and map-drawing browser tests in a real checkout, verify camera restore
+on refresh/switch, map errors and boundary adjustment, and resolve any failures. Do not start Task 07.

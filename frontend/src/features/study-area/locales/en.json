@@ -101,7 +101,7 @@
     "findNeedId": "Type a building id first (for example way/123)."
   },
   "draw": {
-    "note": "Outlines are measured by the local server and stay in this browser. A study area is created from one (or from a typed centre and size) as its enclosing rectangle.",
+    "note": "Outlines are measured by the local server. The enclosing rectangle is the actual simulation boundary; circles and polygons are display-only outlines.",
     "empty": "Draw a polygon (P), rectangle (R) or circle (C) on the map, or with the keyboard below. The local server measures each finished outline.",
     "shape": "Area {n}",
     "kinds": {
@@ -218,7 +218,7 @@
     "failed": "The local server could not check this area:",
     "limits": "Sides {min}–{max} m, at most {km2} km² (provisional limits).",
     "submit": "Create study area",
-    "writes": "Adds a provisional study area to configs/study_area.yaml (a backup is kept).",
+    "writes": "Saves a provisional study area in the project workspace. No building download or scene build is started.",
     "copying": "The boundary of {area} (centre, receiver area, building margin): the new area records that it was copied from it.",
     "copyEdited": "Changed after copying the boundary of {area}: the new area is recorded as an entered centre and size.",
     "marginNeeded": "Enter the building margin in metres.",
@@ -439,5 +439,6 @@
   },
   "noAreas": "No study area yet.",
   "noAreasText": "Create one under Drawing: draw an outline on the map or enter a centre and size. Its data is prepared afterwards under Data & builds.",
+  "basemapUnavailable": "Offline basemap unavailable here. You can draw or enter coordinates; no map landmarks are available.",
   "areasError": "The study areas could not be loaded."
 }

@@ -169,3 +169,41 @@ def test_the_import_keeps_an_attached_area_in_its_project(studio, area_root):
     run_import(area_root, app_db, area_root / "reports")
     names = [p["name"] for p in studio.get(P).json()]
     assert names.count("owned_area") == 0 and "Owner" in names
+
+
+@pytest.mark.parametrize("action,code", [("archive", "project_archived"), ("trash", "project_in_trash")])
+def test_inactive_project_refuses_area_before_workspace_write(studio, area_root, action, code):
+    from bns.storage import for_root
+
+    project = _new(studio, "Inactive")
+    assert studio.post(f"{P}/{project['id']}/{action}", headers=H).status_code == 200
+    ws = for_root(area_root)
+    research = ws.research_config("study_area.yaml").read_bytes()
+    assert not ws.user_area_config.exists()
+    r = studio.post("/api/v1/study-areas",
+                    json={**tiny_area_body("inactive_area"), "project_id": project["id"]}, headers=H)
+    assert r.status_code == 409 and r.json()["error"]["code"] == code
+    assert not ws.user_area_config.exists()
+    assert not (ws.study_areas / "inactive_area.json").exists()
+    assert ws.research_config("study_area.yaml").read_bytes() == research
+
+
+def test_project_rectangle_does_not_prepare_data(studio, area_root):
+    from bns.storage import for_root
+
+    project = _new(studio, "Draw on map")
+    other = _new(studio, "Other map")
+    ws = for_root(area_root)
+    original = ws.research_config("study_area.yaml").read_bytes()
+    body = {**tiny_area_body("map_rectangle"), "project_id": project["id"],
+            "shape": {"kind": "rectangle", "bounds": [44.37, 33.30, 44.375, 33.305]}}
+    proposed = studio.post("/api/v1/study-areas/proposal", json=body, headers=H)
+    assert proposed.status_code == 200 and proposed.json()["valid"], proposed.text
+    assert not ws.user_area_config.exists()
+    made = studio.post("/api/v1/study-areas", json=body, headers=H)
+    assert made.status_code == 201, made.text
+    assert made.json()["area"]["variants"] == [] and not made.json()["area"]["snapshot_present"]
+    assert ws.user_area_config.exists() and ws.research_config("study_area.yaml").read_bytes() == original
+    assert not (ws.scenes / "map_rectangle").exists()
+    assert not (ws.raw / "osm" / "map_rectangle.json").exists()
+    assert studio.get(f"{P}/{other['id']}").json()["study_areas"] == []

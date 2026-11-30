@@ -86,8 +86,7 @@ _FETCH_LOCK = threading.Lock()
 
 
 def config_path(root: Path) -> Path:
-    """Where a new study area is written: configs/study_area.yaml in the repository's own layout, the workspace's
-    study_areas/study_area.yaml otherwise (bns.storage; the research configuration is never written there)."""
+    """Where a new study area is written: the workspace user-area configuration in either layout (bns.storage)."""
     return for_root(root).user_area_config
 
 

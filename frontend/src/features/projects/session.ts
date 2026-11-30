@@ -16,6 +16,8 @@ import type { ProjectSummary } from '@/api/generated/model'
 import { openProject as openOnServer, saveProjectState } from '@/api/generated/projects/projects'
 import { ApiError } from '@/api/http'
 import { useActiveProject } from '@/features/projects/scope'
+import { studyAreaViewKey, useStudyAreaStore } from '@/features/study-area/store'
+import type { MapView } from '@/stores/ui'
 import { useStudioStore } from '@/features/studio/store'
 import { useUiStore } from '@/stores/ui'
 
@@ -23,9 +25,24 @@ export const STATE_DEBOUNCE_MS = 800
 const SCREENS = new Set(['studyArea', 'studio', 'planning', 'analysis', 'roadmap', 'reports'])
 
 /** the state saved for a project: the screen, the chosen area and the open experiment (names, or null) */
-export function stateOf(screen: unknown, area: string | null, experiment: string | null): Record<string, string | null> {
+export function stateOf(screen: unknown, area: string | null, experiment: string | null, view?: MapView): Record<string, string | null> {
   const name = typeof screen === 'string' && SCREENS.has(screen) ? screen : null
-  return { screen: name, area, experiment }
+  return { screen: name, area, experiment, ...(view ? { view: JSON.stringify(view) } : {}) }
+}
+
+/** The existing project state stores short strings. Reject corrupt or out-of-range saved cameras. */
+export function restoredMapView(value: string | null | undefined): MapView | undefined {
+  if (!value) return undefined
+  try {
+    const v = JSON.parse(value) as MapView | null
+    if (!v || !Array.isArray(v.center) || v.center.length !== 2) return undefined
+    const [lon, lat] = v.center
+    if (![lon, lat, v.zoom, v.pitch, v.bearing].every(Number.isFinite)) return undefined
+    if (lon < -180 || lon > 180 || lat < -85.051129 || lat > 85.051129 || v.zoom < 0 || v.zoom > 24 || v.pitch < 0 || v.pitch > 70) return undefined
+    return { center: [lon, lat], zoom: v.zoom, pitch: v.pitch, bearing: v.bearing }
+  } catch {
+    return undefined
+  }
 }
 
 /** what to restore from a project's saved state: only what still belongs to the project */
@@ -40,6 +57,7 @@ export function restorable(project: Pick<ProjectSummary, 'state' | 'study_areas'
 export function useProjectSession() {
   const ui = useUiStore()
   const studio = useStudioStore()
+  const areaStore = useStudyAreaStore()
   const qc = useQueryClient()
   const router = useRouter()
 
@@ -55,7 +73,13 @@ export function useProjectSession() {
   /** open (or switch to) a project; `go` also navigates to the screen it was left on */
   async function open(id: string, go = false): Promise<ProjectSummary> {
     const project = await openOnServer(id)
-    if (ui.projectId !== id) closeStudio()
+    if (ui.projectId !== id) {
+      closeStudio()
+      areaStore.resetDraft()
+      const key = studyAreaViewKey(id)
+      const view = restoredMapView(project.state?.view)
+      if (!ui.mapViews[key] && view) ui.mapViews[key] = view
+    }
     ui.projectId = id
     const { area, screen } = restorable(project)
     ui.activeArea = area
@@ -67,6 +91,7 @@ export function useProjectSession() {
 
   function close(): void {
     closeStudio()
+    areaStore.resetDraft()
     ui.projectId = null
     ui.activeArea = null
   }
@@ -84,11 +109,11 @@ export function installProjectSession(): void {
   let last = ''
 
   watch(
-    () => [ui.projectId, route.name, ui.activeArea, studio.experimentId] as const,
-    ([id, screen, area, experiment]) => {
+    () => [ui.projectId, route.name, ui.activeArea, studio.experimentId, ui.mapViews[studyAreaViewKey(ui.projectId)]] as const,
+    ([id, screen, area, experiment, view]) => {
       if (timer) clearTimeout(timer)
       if (!id) return
-      const state = stateOf(screen, area, experiment)
+      const state = stateOf(screen, area, experiment, view)
       const key = JSON.stringify([id, state])
       if (key === last) return
       timer = setTimeout(() => {
