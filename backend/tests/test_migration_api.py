@@ -112,3 +112,53 @@ def test_the_first_start_imports_in_the_background_once(tree, tmp_path, monkeypa
     with TestClient(create_app(settings), base_url="http://127.0.0.1:8600") as c:   # a restart: not again
         assert len(c.get("/api/v1/migration/imports").json()) == 1
         assert len(c.get("/api/v1/projects").json()) == 2
+
+
+def _default_workspace(tree, monkeypatch) -> Settings:
+    """The studio's own data folder (outputs/studio of the project root), where the first start used to import."""
+    from bns_studio.api import migration
+
+    monkeypatch.setattr(migration, "PROJECT_ROOT", tree, raising=False)     # the default-folder rule before Task 01
+    return Settings(root=tree, data_dir=tree / "outputs" / "studio", static_dir=tree / "dist", session_token=TOKEN)
+
+
+def test_a_fresh_workspace_starts_empty_without_importing(tree, monkeypatch):
+    monkeypatch.delenv("BNS_STUDIO_AUTO_IMPORT", raising=False)
+    settings = _default_workspace(tree, monkeypatch)
+    with TestClient(create_app(settings), base_url="http://127.0.0.1:8600") as c:
+        assert c.get("/api/v1/health").status_code == 200
+        time.sleep(0.5)                                          # a background import would have reported by now
+        assert c.get("/api/v1/migration/imports").json() == []
+        assert c.get("/api/v1/projects").json() == []
+        assert c.get("/api/v1/experiments").status_code == 200
+    assert not (settings.data_dir / "migrations").exists() or not list((settings.data_dir / "migrations").iterdir())
+
+
+def test_an_existing_workspace_keeps_its_imported_projects(tree, monkeypatch):
+    monkeypatch.delenv("BNS_STUDIO_AUTO_IMPORT", raising=False)
+    settings = _default_workspace(tree, monkeypatch)
+    with TestClient(create_app(settings), base_url="http://127.0.0.1:8600") as c:
+        mid = c.post("/api/v1/migration/import", headers=CSRF).json()["migration_id"]    # explicit import
+        assert _wait(c, mid)["state"] == "completed"
+        projects = c.get("/api/v1/projects").json()
+    assert projects
+    with TestClient(create_app(settings), base_url="http://127.0.0.1:8600") as c:        # a restart
+        assert c.get("/api/v1/projects").json() == projects
+        assert len(c.get("/api/v1/migration/imports").json()) == 1
+
+
+def test_an_interrupted_import_resumes_by_default(tree, monkeypatch):
+    from bns_studio.migration.report import Report
+
+    monkeypatch.delenv("BNS_STUDIO_AUTO_IMPORT", raising=False)
+    settings = _default_workspace(tree, monkeypatch)
+    Report(migration_id="01a22000-0000-7000-8000-000000000002", root=str(tree),
+           database=str(settings.database_path)).write(settings.data_dir / "migrations")
+    with TestClient(create_app(settings), base_url="http://127.0.0.1:8600") as c:
+        deadline = time.monotonic() + 120
+        while time.monotonic() < deadline:
+            items = c.get("/api/v1/migration/imports").json()
+            if len(items) == 2 and items[0]["state"] != "running":
+                break
+            time.sleep(0.2)
+    assert [i["state"] for i in items] == ["completed", "interrupted"]

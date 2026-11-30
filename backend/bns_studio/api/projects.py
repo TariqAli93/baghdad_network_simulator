@@ -1,10 +1,12 @@
-"""Projects from the studio database: the project register the legacy import created (one per study area with data).
+"""Projects from the studio database: the user's projects (project-driven Task 04) and those the legacy import created
+(one per study area with data).
 
-Read-only here. A project lists its study areas and counts its experiments, runs and scene builds as the
-database holds them; `last_activity` is the newest recorded time of its experiments (their own modification
-time, legacy_modified_utc) and runs (created_utc), i.e. when the user last worked on it, not when it was
-imported. When the database holds no project yet (no import ran), the list is empty and the Projects screen
-falls back to the study areas of configs/study_area.yaml.
+A project is created with a name only (POST); it is renamed and described (PATCH, optimistic revision), opened
+(POST /{id}/open: last_opened_at) and remembers what was open in it (PUT /{id}/state). A project lists its study
+areas and counts its experiments, runs and scene builds as the database holds them; `last_activity` is the newest
+recorded time of its experiments (their own modification time, legacy_modified_utc) and runs (created_utc), i.e.
+when the user last worked on it, not when it was imported. An empty database lists no project: the Projects screen
+then offers to create one (no study area is chosen for the user).
 
 The research status (legacy Research status page) and the background runs of the former Run Simulation page are read
 from the core (bns_studio.services.history); workspace runs are the job API's (/api/v1/jobs).
@@ -14,7 +16,7 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Query, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -23,6 +25,7 @@ from bns_studio.api.common import RUN_ID, checked, root
 from bns_studio.database.models import Building, Experiment, Project, Run, SceneBuild, Station, StudyArea
 from bns_studio.errors import ApiError
 from bns_studio.services import history
+from bns_studio.services import projects as svc
 
 router = APIRouter(prefix="/api/v1/projects", tags=["projects"])
 
@@ -71,6 +74,15 @@ class ProjectSummary(BaseModel):
     study_areas: list[ProjectStudyArea]
     counts: ProjectCounts
     last_activity: str | None = Field(description="newest experiment modification or run creation (recorded times)")
+    last_opened_at: str | None = Field(None, description="when the project was last opened in the studio")
+    state: dict[str, str | None] = Field(default_factory=dict, description="what was open (screen, area, ...)")
+    status: Literal["empty", "areas", "scenes", "results"] = Field(
+        "empty", description="empty: no study area yet; areas: no scene; scenes: no run; results: runs exist")
+    lifecycle: Literal["active", "archived", "trash"] = Field("active", description="archived and trashed projects "
+                                                                                     "are read-only (restore first)")
+    archived_at: str | None = None
+    deleted_at: str | None = Field(None, description="moved to the trash (restorable)")
+    duplicated_from: str | None = Field(None, description="the project this one was duplicated from")
 
 
 class ProjectSceneBuild(BaseModel):
@@ -127,6 +139,13 @@ class ProjectDetail(BaseModel):
     scene_builds: list[ProjectSceneBuild]
     experiments: list[ProjectExperiment]
     runs: list[ProjectRun] = Field(description="newest first")
+    last_opened_at: str | None = None
+    state: dict[str, str | None] = Field(default_factory=dict)
+    status: Literal["empty", "areas", "scenes", "results"] = "empty"
+    lifecycle: Literal["active", "archived", "trash"] = "active"
+    archived_at: str | None = None
+    deleted_at: str | None = None
+    duplicated_from: str | None = None
 
 
 def _area(a: StudyArea) -> dict:
@@ -173,16 +192,178 @@ def _summaries(s: Session, projects: list[Project]) -> list[tuple[Project, list[
     return out
 
 
-@router.get("", response_model=list[ProjectSummary])
-def list_projects(request: Request) -> list[ProjectSummary]:
-    """Every project of the database, in the order they were created (the import follows configs/study_area.yaml)."""
+def _summary(p: Project, areas: list[StudyArea], counts: ProjectCounts, last: str | None) -> ProjectSummary:
+    return ProjectSummary(id=p.id, name=p.name, description=p.description, legacy_area=p.legacy_area,
+                          created_at=p.created_at, updated_at=p.updated_at, revision=p.revision,
+                          study_areas=[ProjectStudyArea(**_area(a)) for a in areas], counts=counts,
+                          last_activity=last, last_opened_at=p.last_opened_at, state=p.state or {},
+                          status=svc.status(areas, counts.scene_builds, counts.runs), lifecycle=svc.lifecycle(p),
+                          archived_at=p.archived_at, deleted_at=p.deleted_at, duplicated_from=p.duplicated_from)
+
+
+def _one(request: Request, project_id: str) -> ProjectSummary:
     with request.app.state.db.session() as s:
-        projects = list(s.scalars(select(Project).order_by(Project.created_at, Project.id)))
-        return [ProjectSummary(id=p.id, name=p.name, description=p.description, legacy_area=p.legacy_area,
-                               created_at=p.created_at, updated_at=p.updated_at, revision=p.revision,
-                               study_areas=[ProjectStudyArea(**_area(a)) for a in areas], counts=counts,
-                               last_activity=last)
-                for p, areas, counts, last in _summaries(s, projects)]
+        p = s.get(Project, project_id)
+        if p is None:
+            raise ApiError(404, "not_found", f"No project {project_id!r}")
+        [row] = _summaries(s, [p])
+        return _summary(*row)
+
+
+@router.get("", response_model=list[ProjectSummary])
+def list_projects(request: Request, q: str | None = Query(None, max_length=200, description=(
+        "case-insensitive text in the name, the description or a study area's name")),
+        sort: Literal["created", "recent", "name"] = "created",
+        state: Literal["active", "archived", "trash", "all"] = "active") -> list[ProjectSummary]:
+    """The projects of the database: in the order they were created, most recently opened first (`recent`), or by
+    name; `q` filters; `state` shows the active ones (default), the archive, the trash or all."""
+    with request.app.state.db.session() as s:
+        projects = [p for p in s.scalars(select(Project).order_by(Project.created_at, Project.id))
+                    if state == "all" or svc.lifecycle(p) == state]
+        rows = [r for r in _summaries(s, projects) if svc.matches(r[0], [a.name for a in r[1]], q or "")]
+        if sort == "recent":
+            rows.sort(key=lambda r: r[0].last_opened_at or "", reverse=True)
+        elif sort == "name":
+            rows.sort(key=lambda r: r[0].name.casefold())
+        return [_summary(*r) for r in rows]
+
+
+class ProjectCreateIn(BaseModel):
+    name: str = Field(max_length=400, description="1-200 characters; unique (ignoring case)")
+    description: str = Field("", max_length=8000)
+
+
+class ProjectEditIn(BaseModel):
+    revision: int = Field(description="the revision the client read (409 changed_elsewhere when it moved on)")
+    name: str | None = Field(None, max_length=400)
+    description: str | None = Field(None, max_length=8000)
+
+
+class ProjectStateIn(BaseModel):
+    state: dict[str, str | None] = Field(description="screen, area, experiment, run, view (names or null)")
+
+
+class ProjectStateOut(BaseModel):
+    state: dict[str, str | None]
+
+
+class ProjectActivity(BaseModel):
+    ts: str
+    entity: Literal["project", "study_area", "experiment", "run"]
+    entity_id: str
+    label: str | None = Field(description="the study area, experiment or run name (null for the project itself)")
+    action: str
+    actor: str
+
+
+@router.post("", status_code=201, response_model=ProjectSummary)
+def create_project(body: ProjectCreateIn, request: Request) -> ProjectSummary:
+    """A new, empty project: a name and an optional description; no study area, dataset, scene or station."""
+    return _one(request, svc.create(request.app.state.db, body.name, body.description))
+
+
+@router.patch("/{project_id}", response_model=ProjectSummary)
+def edit_project(project_id: str, body: ProjectEditIn, request: Request) -> ProjectSummary:
+    svc.edit(request.app.state.db, project_id, revision=body.revision, name=body.name, description=body.description)
+    return _one(request, project_id)
+
+
+@router.post("/{project_id}/open", response_model=ProjectSummary)
+def open_project(project_id: str, request: Request) -> ProjectSummary:
+    """Record that the project was opened (the recent-projects order); returns it with its saved state."""
+    svc.mark_opened(request.app.state.db, project_id)
+    return _one(request, project_id)
+
+
+@router.put("/{project_id}/state", response_model=ProjectStateOut)
+def save_project_state(project_id: str, body: ProjectStateIn, request: Request) -> ProjectStateOut:
+    return ProjectStateOut(state=svc.save_state(request.app.state.db, project_id, body.state))
+
+
+class ProjectDependencies(BaseModel):
+    project: dict[str, str]
+    removed_records: dict[str, int] = Field(description="database records a permanent deletion removes")
+    kept_records: dict[str, int] = Field(description="records never deleted (runs and their results: project link "
+                                                     "cleared)")
+    files_untouched: dict[str, Any] = Field(description="files are never deleted by removing a project")
+    shared_areas: list[dict[str, str]] = Field(description="its study areas that other projects also use")
+    observations: int = Field(description="field observations of its areas (only in the database)")
+    blockers: list[dict[str, Any]] = Field(description="what prevents moving it to the trash")
+    purge_blockers: list[dict[str, Any]] = Field(description="what prevents a permanent deletion")
+    can_trash: bool
+    can_delete_permanently: bool
+
+
+class ProjectDeleteIn(BaseModel):
+    confirm: str = Field(description="the project's exact name")
+
+
+class ProjectDuplicateIn(BaseModel):
+    name: str | None = Field(None, max_length=400, description="default: '<name> (copy)'")
+
+
+class ProjectDuplicated(BaseModel):
+    project: ProjectSummary
+    copied: dict[str, list[Any]] = Field(description="study_areas (references) and experiments ({from, to, name})")
+    referenced: dict[str, int] = Field(description="results of the source referenced, not copied (runs, scene builds)")
+    skipped: list[dict[str, str]]
+
+
+def _running_build(request: Request) -> dict | None:
+    builds = getattr(request.app.state, "dataset_builds", None)
+    return builds.running() if builds is not None else None
+
+
+@router.get("/{project_id}/dependencies", response_model=ProjectDependencies)
+def get_project_dependencies(project_id: str, request: Request) -> ProjectDependencies:
+    """What archiving, trashing or permanently deleting the project would do, before doing it (reads only)."""
+    return ProjectDependencies(**svc.dependencies(request.app.state.db, root(request), project_id,
+                                                  _running_build(request)))
+
+
+@router.post("/{project_id}/archive", response_model=ProjectSummary)
+def archive_project(project_id: str, request: Request) -> ProjectSummary:
+    """Archive: read-only and hidden from the register (state=archived lists it); nothing is removed."""
+    svc.archive(request.app.state.db, project_id)
+    return _one(request, project_id)
+
+
+@router.post("/{project_id}/restore", response_model=ProjectSummary)
+def restore_project(project_id: str, request: Request) -> ProjectSummary:
+    """Back to active from the archive or the trash."""
+    svc.restore(request.app.state.db, project_id)
+    return _one(request, project_id)
+
+
+@router.post("/{project_id}/trash", response_model=ProjectSummary)
+def trash_project(project_id: str, request: Request) -> ProjectSummary:
+    """Move to the trash (soft deletion, restorable): 409 active_jobs while its jobs run. Nothing is removed."""
+    svc.trash(request.app.state.db, project_id, _running_build(request))
+    return _one(request, project_id)
+
+
+@router.delete("/{project_id}", response_model=ProjectDependencies)
+def delete_project(project_id: str, body: ProjectDeleteIn, request: Request) -> ProjectDependencies:
+    """Permanently remove the project's database records, from the trash, with its exact name as confirmation;
+    refused while jobs run or field observations exist. Run records and every file stay. Returns what was removed."""
+    return ProjectDependencies(**svc.delete_permanently(request.app.state.db, root(request), project_id,
+                                                        body.confirm, _running_build(request)))
+
+
+@router.post("/{project_id}/duplicate", status_code=201, response_model=ProjectDuplicated)
+def duplicate_project(project_id: str, body: ProjectDuplicateIn, request: Request) -> ProjectDuplicated:
+    """A new project with the source's configuration (description, study areas as references, copies of its saved
+    experiments); its runs and datasets are referenced, not copied."""
+    out = svc.duplicate(request.app.state.db, root(request), project_id, body.name)
+    return ProjectDuplicated(project=_one(request, out["project_id"]), copied=out["copied"],
+                             referenced=out["referenced"], skipped=out["skipped"])
+
+
+@router.get("/{project_id}/activity", response_model=list[ProjectActivity])
+def get_project_activity(project_id: str, request: Request,
+                         limit: int = Query(30, ge=1, le=200)) -> list[ProjectActivity]:
+    """The newest changes of the project and of its study areas, experiments and runs (the audit log)."""
+    return [ProjectActivity(**a) for a in svc.activity(request.app.state.db, project_id, limit)]
 
 
 class StatusText(BaseModel):
@@ -320,4 +501,7 @@ def get_project(project_id: str, request: Request) -> ProjectDetail:
         return ProjectDetail(id=p.id, name=p.name, description=p.description, legacy_area=p.legacy_area,
                              created_at=p.created_at, updated_at=p.updated_at, revision=p.revision,
                              study_areas=detail_areas, counts=counts, last_activity=last, scene_builds=scenes,
-                             experiments=experiments, runs=runs)
+                             experiments=experiments, runs=runs, last_opened_at=p.last_opened_at,
+                             state=p.state or {}, status=svc.status(areas, counts.scene_builds, counts.runs),
+                             lifecycle=svc.lifecycle(p), archived_at=p.archived_at, deleted_at=p.deleted_at,
+                             duplicated_from=p.duplicated_from)

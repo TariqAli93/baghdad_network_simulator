@@ -35,6 +35,7 @@ from bns.analysis import readiness
 from bns.analysis import validation_scope as vs
 from bns.app import evidence, results
 from bns.app import workspace as ws
+from bns.storage import for_root
 from bns.validation import matlab_case as mc
 from bns_studio.api import runs as runs_api
 from bns_studio.api.common import KeyedCache, classification_out, finite, signature, stamp, study_area
@@ -335,7 +336,7 @@ def scopes(base: Path) -> dict:
     runs = results.list_runs(base)
     sig = (signature([r.path / "manifest.json" for r in runs]),
            signature([*(Path(base) / "validation").glob("**/comparison.json"),
-                      *(Path(base) / "outputs" / "validation").glob("**/comparison.json"),
+                      *(for_root(base).validation).glob("**/comparison.json"),
                       Path(base) / "configs" / "simulation.yaml", Path(base) / "configs" / "approvals.yaml"]))
     rows = _SCOPES.get((str(base), sig), lambda: [_scope_row(base, r) for r in runs])
     return {"runs": rows, "note": "Evidence applies only to runs with the same scene, grid, rays, engine, antennas, "
@@ -393,7 +394,7 @@ _CASE_LOCKS: dict[str, threading.Lock] = {}
 def lock_base(base: Path, case: str) -> Path:
     """Where a case's record lock lives: the studio's folder of the repository (outputs/studio/locks), never inside
     validation/matlab; every server on this repository uses the same path."""
-    return Path(base) / "outputs" / "studio" / "locks" / f"matlab-{case}"
+    return for_root(base).studio_dir / "locks" / f"matlab-{case}"
 
 
 @contextmanager

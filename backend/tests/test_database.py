@@ -44,7 +44,7 @@ def _experiment(s, legacy_id="exp-1") -> Experiment:
 
 
 def test_the_schema_is_created_once_and_sound(db):
-    assert dbe.current_revision(db) == dbe.head_revision() == "0006"
+    assert dbe.current_revision(db) == dbe.head_revision() == "0008"
     again = upgrade(db)
     assert again["from"] == again["to"] and again["backup"] is None          # idempotent
     report = integrity(db)

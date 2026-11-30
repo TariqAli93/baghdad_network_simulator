@@ -17,6 +17,8 @@ export interface ExperimentCreate {
      * @maxLength 300
      */
   name: string;
+  /** the project the experiment belongs to (the open project); its area must be one of the project's */
+  project_id?: string | null;
   /** a sensitivity template id (GET /experiments/templates): the baseline, one value */
   template?: string | null;
   /** a built dataset of the area (default: its primary variant) */

@@ -28,6 +28,7 @@ from bns import i18n
 from bns.app import evidence, planning, results
 from bns.app import workspace as ws
 from bns.simulation import experiment as ex
+from bns.storage import for_root
 from bns_studio.api import runs as runs_api
 from bns_studio.api.common import KeyedCache, classification_out, signature, stamp, study_area
 from bns_studio.errors import ApiError
@@ -571,7 +572,7 @@ def scene_buildings(base: Path, area: str, variant: str):
     issues = dz.dataset_issues(base, area, variant)
     if issues:
         raise ApiError(404, issues[0].code, issues[0].message, issues[0].values)
-    folder = Path(base) / "data" / "scenes" / area / variant
+    folder = for_root(base).scenes / area / variant
     key = (str(base), area, variant, stamp(folder / "buildings.geojson"))
     return _BUILDINGS.get(key, lambda: pipeline.load_buildings(folder, study_area(base, area)))
 

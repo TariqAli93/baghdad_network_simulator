@@ -18,6 +18,8 @@ export interface ExperimentSummary {
   modified_utc: string;
   name: string;
   profile: string;
+  /** the project the database records it in (null: not mirrored) */
+  project_id?: string | null;
   /** runs made from it, newest first (from the runs' own manifests) */
   run_ids: string[];
   runs: number;

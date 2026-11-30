@@ -24,11 +24,12 @@ from bns.core.units import linear_to_db
 from bns.geospatial import heights as ht
 from bns.geospatial import osm_source, pipeline, sites
 from bns.geospatial.grid import outdoor_mask
-from bns.geospatial.study_area import load_study_areas
+from bns.geospatial.study_area import load_area_configs
 from bns.simulation import propagation as prop
 from bns.simulation.cache import PathGainCache
 from bns.simulation.jobs import Antenna
 from bns.simulation.setup import SimulationConfig, site_jobs
+from bns.storage import for_root
 
 ROOT = Path(__file__).resolve().parents[1]
 RAYS = (10**6, 3 * 10**6, 10**7, 3 * 10**7, 10**8)
@@ -56,7 +57,7 @@ def main() -> int:
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--area", required=True)
     args = parser.parse_args()
-    area = load_study_areas(ROOT / "configs" / "study_area.yaml")[args.area]
+    area = load_area_configs(ROOT)[args.area]
     policy = ht.load_height_policy(ROOT / "configs" / "study_area.yaml")
     config = SimulationConfig.load(ROOT / "configs" / "simulation.yaml")
     config = replace(config, seeds=(1,))
@@ -67,7 +68,7 @@ def main() -> int:
     variants = {"osm": None, "mixed_1_to_8-seed1": models["mixed_1_to_8"]}
     scenes = {}
     for name, model in variants.items():
-        folder = ROOT / "data" / "scenes" / area.name / name
+        folder = for_root(ROOT).scenes / area.name / name
         if not (folder / "scene.xml").exists():
             pipeline.build_dataset(area, data, folder, policy, meta["sha256"], height_model=model,
                                    seed=1 if model else None)
@@ -101,8 +102,8 @@ def main() -> int:
         plan.append((variant, site, band, per_rays, floor))
 
     start = time.perf_counter()
-    cache = PathGainCache(ROOT / "data" / "cache" / "pathgain")
-    maps = prop.compute(jobs, cache, work_dir=ROOT / "data" / "cache" / "work",
+    cache = PathGainCache(for_root(ROOT).pathgain_cache)
+    maps = prop.compute(jobs, cache, work_dir=for_root(ROOT).work_dir,
                         on_progress=lambda d, t, i: print(f"traced {d}/{t} ({i.get('seconds')} s)", flush=True))
     wall = time.perf_counter() - start
 
@@ -130,7 +131,7 @@ def main() -> int:
                    and r["by_rays"][str(rays)][cell]["missed_share"] <= missed for r in results)
 
     smallest = {cell: next((rays for rays in RAYS if meets(rays, cell)), None) for cell in (25, 10, 5)}
-    out = ROOT / "outputs" / "runs" / "convergence" / area.name
+    out = for_root(ROOT).runs / "convergence" / area.name
     out.mkdir(parents=True, exist_ok=True)
     summary = {"area": area.name, "osm_snapshot_sha256": meta["sha256"], "criteria": CRITERIA,
                "reference_rays": REFERENCE, "smallest_rays_meeting_criteria": smallest,

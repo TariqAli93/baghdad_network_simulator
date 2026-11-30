@@ -26,6 +26,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.orm.exc import StaleDataError
 
 from bns.app import workspace_runs as wr
+from bns.storage import for_root
 from bns_studio.database import Database
 from bns_studio.database.events import publish
 from bns_studio.database.models import Experiment, Job, JobCheckpoint, JobEvent, utcnow
@@ -214,7 +215,7 @@ class JobManager:
 
         job, folder = retrying(op)
         if folder:                                  # after the commit; the supervisor repeats it after a crash
-            wr.cancel(self.root / folder)
+            wr.cancel(for_root(self.root).recorded(folder))
         return job
 
     def resume(self, job_id: str, idempotency_key: str | None = None) -> tuple[Job, bool]:
@@ -292,7 +293,7 @@ class JobManager:
         evaluating = False
         if j.state in st.LIVE and j.legacy_folder:
             try:
-                run = wr.state(self.root / j.legacy_folder)
+                run = wr.state(for_root(self.root).recorded(j.legacy_folder))
                 current, evaluating, remaining = run.current, run.evaluating, run.remaining_seconds
             except (OSError, ValueError, KeyError):
                 pass

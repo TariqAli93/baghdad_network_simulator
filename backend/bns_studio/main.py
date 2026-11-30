@@ -140,5 +140,6 @@ def _spa(app: FastAPI, static: Path) -> None:
         if index.exists():
             return FileResponse(index, headers={"cache-control": "no-cache"})
         return JSONResponse({"error": {"code": "frontend_not_built",
-                                       "message": "Run build-web.ps1 to compile the application", "details": {}}},
+                                       "message": "Build the interface: \"Baghdad Network Simulator.bat\" --build",
+                                       "details": {}}},
                             status_code=503)

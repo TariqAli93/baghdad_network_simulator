@@ -102,7 +102,7 @@ function onPlanKey(e: KeyboardEvent, i: number): void {
         </ul>
         <div v-if="d.otherAreas.value.length" class="pp__others">
           <p class="at-note">{{ t('planning.otherAreas', { n: d.otherPlans.value }) }}</p>
-          <button v-for="o in d.otherAreas.value" :key="o.name" type="button" class="pp__other" :title="t('planning.switchProject')" @click="ui.activeProject = o.name">
+          <button v-for="o in d.otherAreas.value" :key="o.name" type="button" class="pp__other" :title="t('planning.switchProject')" @click="ui.activeArea = o.name">
             <bdi dir="ltr" class="pp__other-name">{{ o.name }}</bdi><span class="num">{{ o.n }}</span>
           </button>
         </div>

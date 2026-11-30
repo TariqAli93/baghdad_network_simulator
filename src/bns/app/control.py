@@ -20,6 +20,8 @@ from pathlib import Path
 
 import psutil
 
+from bns.storage import for_root
+
 SCRIPT = "scripts/run_multi_site.py"
 
 
@@ -63,7 +65,7 @@ def build_argv(root: Path, request: dict) -> list[str]:
 
 def start(root: Path, request: dict) -> Path:
     root = Path(root)
-    folder = root / "outputs" / "app_runs" / datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+    folder = for_root(root).app_runs / datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
     folder.mkdir(parents=True)
     argv = build_argv(root, request) + ["--cancel-file", str(folder / "cancel")]
     if request.get("overrides"):                   # values that differ from the research baseline
@@ -119,6 +121,6 @@ def state(folder: Path) -> RunState:
 
 
 def history(root: Path) -> list[Path]:
-    folder = Path(root) / "outputs" / "app_runs"
+    folder = for_root(root).app_runs
     return sorted((d for d in folder.iterdir() if (d / "request.json").exists()), reverse=True) \
         if folder.exists() else []

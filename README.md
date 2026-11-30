@@ -41,15 +41,18 @@ Until the bundle passes Windows acceptance, the BAT entry point remains the supp
 Extract the delivery archive to a short local path, then double-click **Baghdad Network Simulator.bat**.
 The same file is used on the first and every subsequent launch.
 
-1. Inspect the Windows/Python environment, locked dependencies, LLVM, production frontend and initial scenes.
+1. Inspect the software only: Windows/Python environment, locked dependencies, LLVM and the production frontend.
 2. Show missing or stale requirements and ask permission to install or repair them.
 3. Recheck the environment; refuse startup if anything mandatory is still missing.
 4. Start or reuse the existing local FastAPI server and open the browser after health readiness.
 
 Normal startup is offline and never installs or rebuilds a ready environment. The first launcher-managed
 build may be requested once to record its source fingerprint. Node.js/pnpm are build-only. Missing optional
-offline basemaps are reported; prepare them explicitly from the Studio while online. Database upgrades and
-legacy import remain guarded by the server. The Windows Package Manager may prompt for administrator approval;
+offline basemaps are reported; prepare them explicitly from the Studio while online. Study areas, scenes and
+datasets are not startup requirements: the studio starts on an empty workspace, and they are prepared explicitly
+in the application (Study Area › Data & builds) or with `scripts/build_dataset.py`. Legacy research records are
+imported only on request (Projects, or `--migrate`; `BNS_STUDIO_AUTO_IMPORT=1` restores the import at first start).
+Database upgrades remain guarded by the server. The Windows Package Manager may prompt for administrator approval;
 if it is absent, install the named tools manually and reopen the BAT file.
 
 From Command Prompt (or prefix with `&` in PowerShell):

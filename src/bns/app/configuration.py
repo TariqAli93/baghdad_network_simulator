@@ -14,6 +14,8 @@ import numpy as np
 import yaml
 
 from bns.analysis import rate_models, research_baseline
+from bns.geospatial.study_area import area_entries
+from bns.storage import for_root
 
 
 def _yaml(root: Path, name: str) -> dict:
@@ -93,7 +95,7 @@ def site_rule_rows(root: Path) -> list[dict]:
 
 def study_area_rows(root: Path, area_name: str) -> list[dict]:
     data = _yaml(root, "study_area.yaml")
-    a = (data.get("areas") or {})[area_name]
+    a = area_entries(for_root(root).area_configs)[area_name]     # a workspace's user areas included
     policy = data.get("height_policy") or {}
     states = _states(root)
     area_state = baseline_state(states.get(f"area.{area_name}"))

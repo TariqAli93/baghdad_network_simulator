@@ -18,6 +18,8 @@ Base: 1a052e5d98c9c920e97907cdf3bf67cbfa0a6961. This change makes the Atlas web 
 - `scripts/legacy/run-legacy.ps1` holds the old Streamlit launcher, for parity review only.
 - Database initialization and schema upgrades remain in the server's existing guarded startup path.
   Legacy import is still available explicitly and on first startup according to existing behavior.
+  (Superseded 2026-11-30, project-driven Task 01: no import at first startup unless `BNS_STUDIO_AUTO_IMPORT=1`;
+  an interrupted import is still resumed; `docs/implementation/PROGRESS.md`.)
 - Offline basemap acquisition stays explicit and confirmed in the existing UI. Setup diagnostics report missing maps;
   they do not overwrite a map archive or its provenance record.
 - Diagnostics inspect the production frontend, package availability, port, database (read-only), schema and tile headers.

@@ -10,6 +10,8 @@ from pathlib import Path
 
 import numpy as np
 
+from bns.storage import for_root
+
 
 def read_ply(path: Path) -> tuple[np.ndarray, np.ndarray]:
     """Vertices [n, 3] and triangles [m, 3] of a binary little-endian PLY written by osm_scene.write_ply."""
@@ -133,7 +135,7 @@ def export_case(root: Path, run_dir: Path, out_parent: Path, scenario: str = "UM
     from bns.core.units import linear_to_db
     from bns.geospatial import pipeline
     from bns.geospatial.grid import Grid, outdoor_mask
-    from bns.geospatial.study_area import load_study_areas
+    from bns.geospatial.study_area import load_area_configs
     from bns.simulation.cache import PathGainCache
     from bns.simulation.experiment import load_scenarios
 
@@ -145,11 +147,11 @@ def export_case(root: Path, run_dir: Path, out_parent: Path, scenario: str = "UM
         raise ValueError(f"The comparison has no {scenario} configuration.")
     g = manifest["grid"]
     grid = Grid(tuple(g["center_xy"]), tuple(g["size_xy"]), g["cell_size_m"], g["height_m"])
-    area = load_study_areas(root / "configs" / "study_area.yaml")[manifest["area"]["name"]]
-    scene_dir = root / "data" / "scenes" / area.name / manifest["area"]["variant"]
+    area = load_area_configs(root)[manifest["area"]["name"]]
+    scene_dir = for_root(root).scenes / area.name / manifest["area"]["variant"]
     outdoor = outdoor_mask(grid, [b.polygon for b in pipeline.load_buildings(scene_dir, area)])
     tx = summary[scenario]["bs_position_m"]
-    cache = PathGainCache(root / "data" / "cache" / "pathgain")
+    cache = PathGainCache(for_root(root).pathgain_cache)
     keys = manifest["jobs"][scenario]
     entries = {"los_only": cache.get(keys["los_only"]), **{b: cache.get(keys["bands"][b]) for b in BANDS}}
     missing = [k for k, v in entries.items() if v is None]

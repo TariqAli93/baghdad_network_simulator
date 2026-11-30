@@ -18,6 +18,8 @@ from dataclasses import asdict, dataclass, field, fields, replace
 from datetime import datetime, timezone
 from pathlib import Path
 
+from bns.storage import for_root
+
 SCHEMA = 1
 
 
@@ -64,7 +66,7 @@ ENV = "BNS_EXPERIMENTS_DIR"                 # tests point this at a temporary fo
 
 
 def folder(root: Path) -> Path:
-    return Path(os.environ[ENV]) if os.environ.get(ENV) else Path(root) / "outputs" / "experiments"
+    return Path(os.environ[ENV]) if os.environ.get(ENV) else for_root(root).experiments
 
 
 def new_id(name: str) -> str:
@@ -185,7 +187,7 @@ def delete(root: Path, experiment_id: str) -> None:
 def runs_of(root: Path, experiment_id: str) -> list[str]:
     """Run ids made from this experiment, newest first (from the runs' own manifests)."""
     found = []
-    for manifest in (Path(root) / "outputs" / "runs").glob("*/*/manifest.json"):
+    for manifest in (for_root(root).runs).glob("*/*/manifest.json"):
         try:
             m = json.loads(manifest.read_text(encoding="utf-8"))
         except (OSError, ValueError):

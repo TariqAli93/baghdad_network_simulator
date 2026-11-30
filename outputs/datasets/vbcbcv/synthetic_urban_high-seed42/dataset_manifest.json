@@ -1,0 +1,171 @@
+{
+  "dataset": "vbcbcv/synthetic_urban_high-seed42",
+  "created_utc": "2026-11-30T22:03:41+00:00",
+  "software_commit": "e3f23fe",
+  "inputs": {
+    "osm_snapshot": "vbcbcv",
+    "osm_snapshot_sha256": "85887b0c1414c7f83f9af4fbffc76fd8d90c01c6801f0b27b32dca4adc975b7b",
+    "observations": null,
+    "required_observations": null,
+    "footprint_datasets": [],
+    "height_datasets": []
+  },
+  "outputs": {
+    "scene_fingerprint": "d480d0db5ea8b4d661cddeaf876c729383be530490ba69fc3543ae9e9c976bbc",
+    "buildings_geojson_sha256": "50c5c219907717cdf1670ff625b02e5a9530c1e7b3a8d919fea8a9553ec47c8b",
+    "quality_report_sha256": "9c63d1cd0b7d26ed2f9d70c238e16294ce87f7758e5dc5cd745dc2d8ce783bbe"
+  },
+  "height_categories": {
+    "observed": 10,
+    "estimated": 4,
+    "placeholder": 1180
+  },
+  "height_model": {
+    "name": "synthetic_urban_high",
+    "kind": "synthetic_urban",
+    "params": {
+      "version": "synthetic-urban-1",
+      "scenario": "high",
+      "mode_position": 1.0,
+      "storey_height_m": 3.0,
+      "neighbour_radius_m": 60.0,
+      "neighbour_weight": 0.4,
+      "large_commercial_min_area_m2": 1500.0,
+      "classes": {
+        "small_residential": {
+          "floors": [
+            1,
+            2
+          ]
+        },
+        "standard_residential": {
+          "floors": [
+            2,
+            4
+          ]
+        },
+        "commercial": {
+          "floors": [
+            2,
+            6
+          ]
+        },
+        "apartments": {
+          "floors": [
+            3,
+            8
+          ]
+        },
+        "large_commercial": {
+          "floors": [
+            4,
+            12
+          ]
+        },
+        "high_rise": {
+          "floors": [
+            10,
+            20
+          ]
+        }
+      },
+      "tag_classes": {
+        "small_residential": [
+          "house",
+          "detached",
+          "semidetached_house",
+          "bungalow",
+          "hut",
+          "shed",
+          "garage",
+          "garages",
+          "cabin",
+          "kiosk",
+          "roof",
+          "carport",
+          "service",
+          "toilets"
+        ],
+        "standard_residential": [
+          "residential",
+          "terrace"
+        ],
+        "apartments": [
+          "apartments",
+          "dormitory"
+        ],
+        "commercial": [
+          "commercial",
+          "retail",
+          "office",
+          "shop",
+          "supermarket",
+          "hotel",
+          "warehouse",
+          "industrial",
+          "public",
+          "civic",
+          "government",
+          "school",
+          "college",
+          "university",
+          "hospital",
+          "mosque",
+          "church",
+          "train_station",
+          "transportation"
+        ],
+        "high_rise": [
+          "tower",
+          "skyscraper"
+        ]
+      },
+      "area_classes": [
+        [
+          80.0,
+          "small_residential"
+        ],
+        [
+          300.0,
+          "standard_residential"
+        ],
+        [
+          1000.0,
+          "commercial"
+        ],
+        [
+          3000.0,
+          "apartments"
+        ],
+        [
+          Infinity,
+          "large_commercial"
+        ]
+      ]
+    },
+    "approved": false,
+    "seed": 42,
+    "synthetic": {
+      "algorithm": "synthetic-urban-1",
+      "scenario": "high",
+      "buildings": 1194,
+      "synthetic_buildings": 1180,
+      "synthetic_percent": 98.82747068676717,
+      "remaining_placeholders": 0,
+      "classes": {
+        "apartments": 35,
+        "commercial": 242,
+        "large_commercial": 6,
+        "small_residential": 361,
+        "standard_residential": 536
+      }
+    }
+  },
+  "observation_worklist": null,
+  "fit_for_research": false,
+  "not_fit_reasons": [
+    "the area is a provisional study area, not the study district",
+    "98.8 % of buildings have placeholder heights"
+  ],
+  "fitness_notes": []
+}

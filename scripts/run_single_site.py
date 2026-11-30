@@ -36,13 +36,14 @@ from bns.core.units import linear_to_db
 from bns.geospatial import heights as ht
 from bns.geospatial import pipeline, sites
 from bns.geospatial.grid import outdoor_mask
-from bns.geospatial.study_area import load_study_areas
+from bns.geospatial.study_area import load_area_configs
 from bns.propagation import atmosphere as atm
 from bns.simulation import experiment as ex
 from bns.simulation import propagation as prop
 from bns.simulation.cache import PathGainCache, scene_fingerprint
 from bns.simulation.radio import RadioInputs, multi_site
 from bns.simulation.setup import SimulationConfig, sector_antennas, site_jobs
+from bns.storage import for_root
 
 ROOT = Path(__file__).resolve().parents[1]
 USED = ["tx_power_dbm", "tx_antenna_gain_dbi", "tx_antenna_pattern", "sectors_per_site",
@@ -52,8 +53,9 @@ USED = ["tx_power_dbm", "tx_antenna_gain_dbi", "tx_antenna_pattern", "sectors_pe
 
 
 def figures(out: Path, grid, results: dict, outdoor, site, label: str, scenarios: list[dict]) -> list[str]:
-    from bns.reporting import plotstyle as style
     import matplotlib.pyplot as plt
+
+    from bns.reporting import plotstyle as style
 
     style.apply()
     half = grid.cell_size_m / 2
@@ -147,7 +149,7 @@ def main() -> int:
         print(f"Redrew {names} in {args.replot}")
         return 0
 
-    areas = load_study_areas(ROOT / "configs" / "study_area.yaml")
+    areas = load_area_configs(ROOT)
     if args.area not in areas:
         print(f"Unknown study area '{args.area}'.")
         return 1
@@ -162,7 +164,7 @@ def main() -> int:
         sc["frequency_hz"], sc["bandwidth_hz"] = float(sc["frequency_hz"]), float(sc["bandwidth_hz"])
     baseline, _ = atm.load_conditions(ROOT / "configs" / "atmosphere.yaml")
 
-    scene_dir = ROOT / "data" / "scenes" / area.name / args.variant
+    scene_dir = for_root(ROOT).scenes / area.name / args.variant
     if not (scene_dir / "scene.xml").exists():
         print(f"No dataset {scene_dir}; run scripts/build_dataset.py first.")
         return 1
@@ -190,10 +192,10 @@ def main() -> int:
 
     jobs = {sc["id"]: site_jobs(scene_dir, sc["frequency_hz"], position, antennas, grid, config,
                                 profile.rays_per_site) for sc in scenarios}
-    cache = PathGainCache(ROOT / "data" / "cache" / "pathgain")
+    cache = PathGainCache(for_root(ROOT).pathgain_cache)
     trace_start = time.perf_counter()
     maps = prop.compute([j for js in jobs.values() for j in js], cache,
-                        work_dir=ROOT / "data" / "cache" / "work",
+                        work_dir=for_root(ROOT).work_dir,
                         on_progress=lambda d, t, i: print(f"  traced {d}/{t} in {i.get('seconds')} s",
                                                           flush=True))
     trace_seconds = time.perf_counter() - trace_start
@@ -238,7 +240,7 @@ def main() -> int:
 
     run_id = (f"single_site-{area.name}-{args.variant}-{args.profile}-"
               f"{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}")
-    out = ROOT / "outputs" / "runs" / args.mode / run_id
+    out = for_root(ROOT).runs / args.mode / run_id
     out.mkdir(parents=True)
     np.savez_compressed(out / "bands.npz", x=grid.x_centers, y=grid.y_centers, outdoor=outdoor,
                         **{f"{sid}_{k}": v for sid, r in results.items()

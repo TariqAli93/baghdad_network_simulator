@@ -27,8 +27,9 @@ from shapely.geometry import LineString, Point
 from bns.core.units import free_space_path_gain, linear_to_db
 from bns.geospatial import pipeline
 from bns.geospatial.grid import Grid
-from bns.geospatial.study_area import load_study_areas
+from bns.geospatial.study_area import load_area_configs
 from bns.simulation.cache import PathGainCache
+from bns.storage import for_root
 from bns.validation.analytic import tr38901_element_gain_dbi
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -50,15 +51,15 @@ def main() -> int:
     site = manifest["site"]["candidate"]
     tx = np.array(manifest["site"]["position_m"], dtype=float)
     sc = next(s for s in manifest["scenarios"] if s["id"] == args.scenario)
-    cache = PathGainCache(ROOT / "data" / "cache" / "pathgain")
+    cache = PathGainCache(for_root(ROOT).pathgain_cache)
     jobs = [j for j in manifest["jobs"] if j["scenario"] == args.scenario]
     stack = np.stack([cache.get(j["key"])[0] for j in jobs])
     orientations = [tuple(j["sector_orientation_rad"]) for j in jobs]
     covered = arrays[f"{args.scenario}_covered"]
     outdoor = arrays["outdoor"]
 
-    area = load_study_areas(ROOT / "configs" / "study_area.yaml")[manifest["area"]["name"]]
-    host = next(b for b in pipeline.load_buildings(ROOT / "data" / "scenes" / area.name / manifest["area"]["variant"], area)
+    area = load_area_configs(ROOT)[manifest["area"]["name"]]
+    host = next(b for b in pipeline.load_buildings(for_root(ROOT).scenes / area.name / manifest["area"]["variant"], area)
                 if b.building_id == site["building_id"])
     roof = host.height.height_m
     edge = host.polygon.exterior
@@ -129,8 +130,9 @@ def main() -> int:
     (args.run / f"near_site_{args.scenario}.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     (args.run / f"near_site_{args.scenario}.json").write_text(json.dumps(rows), encoding="utf-8")
 
-    from bns.reporting import plotstyle as style
     import matplotlib.pyplot as plt
+
+    from bns.reporting import plotstyle as style
     style.apply()
     fig, ax = plt.subplots(figsize=(8, 4.5))
     for flag, colour, name in ((True, "#c0504d", "behind own roof edge"), (False, "#2a78d6", "clears own roof")):

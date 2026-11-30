@@ -1,0 +1,41 @@
+{
+  "dataset": "vbcbcv/mixed_1_to_8-seed42",
+  "created_utc": "2026-11-30T21:46:17+00:00",
+  "software_commit": "e3f23fe",
+  "inputs": {
+    "osm_snapshot": "vbcbcv",
+    "osm_snapshot_sha256": "85887b0c1414c7f83f9af4fbffc76fd8d90c01c6801f0b27b32dca4adc975b7b",
+    "observations": null,
+    "required_observations": null,
+    "footprint_datasets": [],
+    "height_datasets": []
+  },
+  "outputs": {
+    "scene_fingerprint": "046f05f5a41bf9c1c0ad03d1b7dec7fdd3a4f000060f53bb247a87e80b30f2a7",
+    "buildings_geojson_sha256": "9a1827d890c904de3cf094ceb4f0169a8e78c59d63db4f0b0d6487849f82b0c1",
+    "quality_report_sha256": "c5c8a6ae350ad334093dd2ed276de12ab432cabe28179b667b6cc1e683d361d1"
+  },
+  "height_categories": {
+    "observed": 10,
+    "estimated": 4,
+    "placeholder": 1180
+  },
+  "height_model": {
+    "name": "mixed_1_to_8",
+    "kind": "uniform_levels",
+    "params": {
+      "min_levels": 1,
+      "max_levels": 8,
+      "storey_height_m": 3.0
+    },
+    "approved": false,
+    "seed": 42
+  },
+  "observation_worklist": null,
+  "fit_for_research": false,
+  "not_fit_reasons": [
+    "the area is a provisional study area, not the study district",
+    "98.8 % of buildings have placeholder heights"
+  ],
+  "fitness_notes": []
+}

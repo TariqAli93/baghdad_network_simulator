@@ -13,4 +13,6 @@ export interface ExperimentSaveAs {
      * @maxLength 300
      */
   name: string;
+  /** the project the copy belongs to */
+  project_id?: string | null;
 }

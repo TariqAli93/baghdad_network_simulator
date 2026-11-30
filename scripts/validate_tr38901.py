@@ -36,6 +36,7 @@ from bns.simulation import propagation as prop
 from bns.simulation.cache import PathGainCache, scene_fingerprint
 from bns.simulation.jobs import Antenna, Mechanisms
 from bns.simulation.setup import site_jobs
+from bns.storage import for_root
 from bns.validation import tr38901 as m
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -88,16 +89,16 @@ def main() -> int:
                                                          exp.config.polarization, exp.config.backends),
                                         exp.profile.rays_per_site)[0]}
     jobs = [j for c in cases.values() for j in [*c["bands"].values(), c["los"]]]
-    cache = PathGainCache(ROOT / "data" / "cache" / "pathgain")
+    cache = PathGainCache(for_root(ROOT).pathgain_cache)
     print(f"WORKLOAD {json.dumps(ex.workload(jobs, cache, exp.profile.rays_per_site, exp.profile.cell_size_m))}", flush=True)
     # one job per worker: a first-compile crash then repeats only the job that crashed
-    maps = prop.compute(jobs, cache, work_dir=ROOT / "data" / "cache" / "work", batch_size=1,
+    maps = prop.compute(jobs, cache, work_dir=for_root(ROOT).work_dir, batch_size=1,
                         on_progress=lambda d, t, i: print(f"PROGRESS {d}/{t} {i.get('seconds')} s", flush=True))
 
     xs, ys = np.meshgrid(exp.grid.x_centers, exp.grid.y_centers)
     d2d = np.hypot(xs - x0, ys - y0)
     outdoor = exp.outdoor
-    out = ROOT / "outputs" / "validation" / (f"tr38901-{exp.area.name}-{exp.variant}-{exp.profile.name}-"
+    out = for_root(ROOT).validation / (f"tr38901-{exp.area.name}-{exp.variant}-{exp.profile.name}-"
                                               f"{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}")
     out.mkdir(parents=True)
     summary, rows = {}, []
@@ -139,8 +140,9 @@ def main() -> int:
         w.writerow(["scenario", "band", "d2d_m", "class", "traced_pl_db", "tr38901_pl_db"])
         w.writerows(rows)
 
-    from bns.reporting import plotstyle as style
     import matplotlib.pyplot as plt
+
+    from bns.reporting import plotstyle as style
     style.apply()
     for scen, c in cases.items():
         fig, axes = plt.subplots(1, len(exp.scenarios), figsize=(20, 4.4), sharey=True)

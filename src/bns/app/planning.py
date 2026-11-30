@@ -19,6 +19,7 @@ from bns.optimization.greedy import SinrGreedyResult, greedy_sinr_site_selection
 from bns.simulation import experiment as ex
 from bns.simulation.cache import PathGainCache
 from bns.simulation.network import NetworkResult, network
+from bns.storage import for_root
 
 
 class PlanningError(RuntimeError):
@@ -49,7 +50,7 @@ def load_stacks(root, run, scenario_id: str) -> Stacks:
         raise PlanningError("The receiver grid of the current configuration differs from the run's.")
     now = exp.system.status_report(list(m["radio_parameters"]))
     changed = [k for k, v in m["radio_parameters"].items() if now.get(k) != v]
-    cache = PathGainCache(root / "data" / "cache" / "pathgain")
+    cache = PathGainCache(for_root(root).pathgain_cache)
     site_index = {s["candidate_id"]: i for i, s in enumerate(m["sites"])}
     jobs = [j for j in m["jobs"] if j["scenario"] == scenario_id]
     maps = []

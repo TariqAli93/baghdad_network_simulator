@@ -28,6 +28,7 @@ from bns import i18n
 from bns.app import evidence, results, sources
 from bns.app import workspace as ws
 from bns.reporting.report import build_html
+from bns.storage import for_root
 from bns_studio.api.catalog import raw_unit
 from bns_studio.api.common import (
     CARRIER_ID,
@@ -303,7 +304,7 @@ def _invalidated(base: Path) -> dict[str, str]:
 def run_folder(base: Path, run_id: str) -> Path:
     checked(run_id, RUN_ID, "run")
     for mode in MODES:
-        parent = base / "outputs" / "runs" / mode
+        parent = for_root(base).runs / mode
         folder = parent / run_id
         if (folder / "manifest.json").is_file() and folder.resolve().parent == parent.resolve():
             return folder

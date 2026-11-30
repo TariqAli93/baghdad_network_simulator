@@ -35,6 +35,7 @@ from bns.app import carriers as ca
 from bns.app import experiments as xp
 from bns.app import workspace as ws
 from bns.simulation.experiment import ExperimentError
+from bns.storage import for_root
 from bns_studio.api.catalog import raw_unit
 from bns_studio.api.common import (
     CARRIER_ID,
@@ -187,7 +188,7 @@ def _context(base: Path, e: xp.Experiment, configs: tuple) -> dict:
     try:
         custom = (float(e.cell_size_m), int(e.rays_per_site)) if e.profile == "custom" else None
         key = (str(base), e.area, e.variant, xp.base_profile(e), custom, float(e.rx_height_m), configs,
-               signature((base / "data" / "scenes" / e.area / e.variant).glob("*.json")))
+               signature((for_root(base).scenes / e.area / e.variant).glob("*.json")))
     except (TypeError, ValueError, OSError) as exc:
         raise ApiError(422, "invalid_config", f"The configuration cannot be loaded: {exc}") from exc
 

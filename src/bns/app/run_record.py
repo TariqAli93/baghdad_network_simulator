@@ -20,6 +20,7 @@ import numpy as np
 from bns.app import carriers as ca
 from bns.app import workspace as ws
 from bns.simulation import experiment as ex
+from bns.storage import for_root
 
 MAP_KEYS = ("path_gain_db", "rx_power_dbm", "sinr_db", "rate_bps", "covered", "serving_site", "serving_sector",
             "interference_dbm")
@@ -152,7 +153,7 @@ def write(root: Path, ctx: ws.Context, experiment: dict, stations: list[ws.Stati
     label = c.label
     run_id = (f"multi_site-{exp.area.name}-{exp.variant}-{exp.profile.name}-{len(on)}sites-ws-"
               f"{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}")
-    out = Path(root) / "outputs" / "runs" / mode / run_id
+    out = for_root(root).runs / mode / run_id
     out.mkdir(parents=True)
 
     arrays = {"x": exp.grid.x_centers, "y": exp.grid.y_centers, "outdoor": exp.outdoor}

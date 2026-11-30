@@ -1,9 +1,9 @@
 {
   "configNote": "A project is a study area with its data. The list shows the study areas of configs/study_area.yaml until the legacy import has filled the studio database.",
   "count": "Projects: {n}",
-  "chooseProject": "Choose a project in the list.",
+  "chooseProject": "Choose a project",
   "new": "New project",
-  "newHint": "Opens the Study Area's new-area form: a centre and size typed in, or an outline drawn on the map; then an OpenStreetMap snapshot and a scene build there.",
+  "newHint": "Create an empty project: a name is all it needs",
   "import": "Import",
   "importHint": "Import a project archive (.bnsproj): checked first, refused on any conflict; nothing is overwritten.",
   "importTitle": "Import a project archive",
@@ -86,7 +86,10 @@
     "compare": "Compare ({n})",
     "compareHint": "Select two or more runs to compare them in Analysis",
     "selectAll": "Select every run",
-    "clear": "Clear"
+    "clear": "Clear",
+    "referenced": "Referenced",
+    "referencedHint": "A run of the project this one was duplicated from: referenced, not copied",
+    "referencedNote": "{n} run(s) belong to the project this one was duplicated from: they are referenced here, not copied."
   },
   "incomplete": {
     "title": "Incomplete run folders",
@@ -188,6 +191,133 @@
   "studioWide": "For every project",
   "factsTitle": "The project's study area",
   "pendingTag": "Pending import",
-  "noProjectsTitle": "No study area is configured yet.",
-  "noProjectsText": "Create one with New project (a centre and size, or an outline drawn on the map), or import a project archive."
+  "noProjectsTitle": "Start with a project",
+  "noProjectsText": "A project holds your study areas, scenes, experiments and results. Create an empty project and add a study area inside it. Earlier research data is imported only when you ask for it.",
+  "chooseProjectText": "Pick a project in the register to see it, or create a new one.",
+  "registerNote": "Projects of this computer's studio database. Every other screen works inside the open project.",
+  "needProject": "Open a project first: every screen works inside the open project.",
+  "isOpen": "Open",
+  "open": "Open project",
+  "edit": "Edit",
+  "close": "Close project",
+  "noDescription": "No description.",
+  "lastOpened": "Last opened",
+  "createdAt": "Created",
+  "search": {
+    "label": "Search projects",
+    "placeholder": "Search",
+    "order": "Order",
+    "recent": "Recently opened",
+    "created": "Oldest first",
+    "name": "By name",
+    "none": "No project matches “{q}”."
+  },
+  "statusLabel": {
+    "empty": "No study area yet",
+    "areas": "Study areas, no scene",
+    "scenes": "Scenes ready, no run",
+    "results": "Has results"
+  },
+  "areas": {
+    "title": "Study areas",
+    "emptyTitle": "No study area yet",
+    "emptyText": "Draw or enter a study area in this project; its data and scenes are prepared there afterwards.",
+    "create": "Create a study area"
+  },
+  "activity": {
+    "title": "Recent activity",
+    "empty": "No activity recorded yet.",
+    "actions": {
+      "create": "Created",
+      "update": "Changed",
+      "delete": "Deleted",
+      "import": "Imported",
+      "archive": "Archived",
+      "restore": "Restored"
+    },
+    "entities": {
+      "project": "project",
+      "study_area": "study area",
+      "experiment": "experiment",
+      "run": "run"
+    }
+  },
+  "form": {
+    "createTitle": "New project",
+    "editTitle": "Edit project",
+    "createNote": "Only a name is needed. Study areas, datasets and experiments are added inside the project.",
+    "name": "Name",
+    "description": "Description (optional)",
+    "create": "Create project",
+    "save": "Save",
+    "errors": {
+      "name_taken": "Another project already has this name.",
+      "name_required": "Give the project a name.",
+      "name_too_long": "The name is too long (at most 200 characters).",
+      "name_invalid": "The name contains a character that cannot be used.",
+      "description_too_long": "The description is too long (at most 4,000 characters).",
+      "changed_elsewhere": "This project was changed in another window. Close this dialog to see the latest version, then try again."
+    }
+  },
+  "switch": {
+    "title": "Unsaved changes in the Studio",
+    "text": "Switching project closes the experiment open in the Studio and discards its unsaved changes. Save them first, or switch anyway.",
+    "confirm": "Switch anyway"
+  },
+  "lifecycle": {
+    "listLabel": "Show",
+    "listActive": "Active",
+    "listArchived": "Archive",
+    "listTrash": "Trash",
+    "empty": {
+      "archived": "No archived project.",
+      "trash": "The trash is empty."
+    },
+    "archive": "Archive",
+    "archiveHint": "Read-only and hidden from the register; nothing is removed",
+    "restore": "Restore",
+    "duplicate": "Duplicate",
+    "duplicateHint": "A new project with this one's configuration; its results are referenced, not copied",
+    "duplicateTitle": "Duplicate project",
+    "duplicateNote": "The copy gets this project's description, its study areas (the same datasets and scenes, shared) and a copy of each saved experiment. Runs are not copied: the copy shows them as referenced.",
+    "copyName": "{name} (copy)",
+    "duplicateOf": "Duplicated from another project: its results are referenced, not copied.",
+    "duplicated": "Project duplicated: {experiments} experiment(s) copied, {runs} run(s) referenced.",
+    "trash": "Move to trash",
+    "trashHint": "Hidden and read-only; restore it from the trash at any time",
+    "trashTitle": "Move the project to the trash",
+    "trashText": "the project is hidden and read-only until you restore it. Nothing is removed.",
+    "purge": "Delete permanently",
+    "purgeTitle": "Delete the project's records permanently",
+    "purgeText": "this removes the project's records from the studio database. It cannot be undone. Files on disk are never deleted.",
+    "typeName": "Type the project's name to confirm",
+    "recordsHidden": "Records hidden (restorable)",
+    "recordsRemoved": "Database records removed",
+    "records": "the project, {areas} study area(s), {scenes} scene build(s), {experiments} experiment(s)",
+    "recordsKept": "Records kept",
+    "runsKept": "{n} run record(s) and their results: never deleted (their project link is cleared)",
+    "filesKept": "Files kept on disk",
+    "filesKeptText": "{scenes} scene folder(s), {runs} run folder(s), {experiments} experiment file(s), snapshots, caches and artifacts: removing a project never deletes a file",
+    "shared": "Study areas shared with other projects (they keep theirs)",
+    "blockers": {
+      "active_jobs": "A simulation or dataset build of this project is running or queued ({n}): wait for it or cancel it first.",
+      "observations": "Its study areas hold {n} field observation(s) that exist only in the database: apply or export them first.",
+      "not_in_trash": "Move the project to the trash first."
+    },
+    "inArchive": "This project is archived: it is read-only. Restore it to work in it again.",
+    "inTrash": "This project is in the trash: it is read-only. Restore it, or delete its records permanently.",
+    "archived": "Project archived. It is listed under Archive.",
+    "restored": "Project restored.",
+    "trashed": "Project moved to the trash. Restore it from the trash at any time.",
+    "purged": "The project's records were deleted. No file was deleted.",
+    "errors": {
+      "active_jobs": "A simulation or dataset build of this project is running or queued: wait for it or cancel it first.",
+      "confirmation_mismatch": "The name does not match.",
+      "observations": "Its study areas hold field observations that exist only in the database: apply or export them first.",
+      "not_in_trash": "Move the project to the trash first.",
+      "project_in_trash": "The project is in the trash: restore it first.",
+      "project_archived": "The project is archived: restore it first.",
+      "name_taken": "Another project already has this name."
+    }
+  }
 }

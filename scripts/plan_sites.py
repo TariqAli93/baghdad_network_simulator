@@ -34,15 +34,15 @@ from pathlib import Path
 import numpy as np
 
 from bns import runtime
-from bns.analysis import metrics
+from bns.analysis import classification, metrics
 from bns.geospatial import sites as site_rules
 from bns.optimization.greedy import greedy_sinr_site_selection
 from bns.reporting import export
-from bns.analysis import classification
 from bns.simulation import experiment as ex
 from bns.simulation import propagation as prop
 from bns.simulation.cache import PathGainCache, scene_fingerprint
 from bns.simulation.network import network
+from bns.storage import for_root
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -96,13 +96,13 @@ def main() -> int:
     target = overrides.get("coverage_target", exp.system.require("coverage_target", mode=args.mode))
     jobs = ex.jobs_for(exp, candidates)
     all_jobs = [j for js in jobs.values() for _, j in js]
-    cache = PathGainCache(ROOT / "data" / "cache" / "pathgain")
+    cache = PathGainCache(for_root(ROOT).pathgain_cache)
     work = ex.workload(all_jobs, cache, exp.profile.rays_per_site, exp.profile.cell_size_m)
     print(f"WORKLOAD {json.dumps(work)}", flush=True)
     cancel = (lambda: args.cancel_file.exists()) if args.cancel_file else None
     t0 = time.perf_counter()
     try:
-        traced = prop.compute(all_jobs, cache, work_dir=ROOT / "data" / "cache" / "work", should_cancel=cancel,
+        traced = prop.compute(all_jobs, cache, work_dir=for_root(ROOT).work_dir, should_cancel=cancel,
                               on_progress=lambda d, t, i: print(f"PROGRESS {d}/{t} {i.get('seconds')} s", flush=True))
     except runtime.Cancelled:
         print("CANCELLED finished traces stay cached; run again to resume.", flush=True)
@@ -181,7 +181,7 @@ def main() -> int:
 
     run_id = (f"site_plan-{exp.area.name}-{exp.variant}-{exp.profile.name}-{len(candidates)}cand-{exp.backend}-"
               f"{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}")
-    out = ROOT / "outputs" / "runs" / args.mode / run_id
+    out = for_root(ROOT).runs / args.mode / run_id
     out.mkdir(parents=True)
     np.savez_compressed(out / "plan.npz", x=exp.grid.x_centers, y=exp.grid.y_centers, outdoor=exp.outdoor,
                         **{f"{sid}_{k}": v for sid, mm in maps.items() for k, v in mm.items()})
@@ -197,8 +197,9 @@ def main() -> int:
                          {"sinr_db": mm["sinr_db"], "covered": mm["covered"], "serving_site": mm["serving_site"],
                           "rate_mbps": mm["rate_bps"] / 1e6}, exp.label)
 
-    from bns.reporting import plotstyle as style
     import matplotlib.pyplot as plt
+
+    from bns.reporting import plotstyle as style
     style.apply()
     half = exp.grid.cell_size_m / 2
     extent = [exp.grid.x_centers[0] - half, exp.grid.x_centers[-1] + half,

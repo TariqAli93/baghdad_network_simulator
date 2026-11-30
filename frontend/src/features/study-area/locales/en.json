@@ -436,5 +436,8 @@
       "rectangle": "Two points: opposite corners. The second completes it.",
       "circle": "One point, the centre; the radius is typed above."
     }
-  }
+  },
+  "noAreas": "No study area yet.",
+  "noAreasText": "Create one under Drawing: draw an outline on the map or enter a centre and size. Its data is prepared afterwards under Data & builds.",
+  "areasError": "The study areas could not be loaded."
 }

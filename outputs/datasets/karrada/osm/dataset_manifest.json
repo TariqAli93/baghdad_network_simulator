@@ -1,0 +1,31 @@
+{
+  "dataset": "karrada/osm",
+  "created_utc": "2026-11-30T21:36:46+00:00",
+  "software_commit": "7b7e2fa",
+  "inputs": {
+    "osm_snapshot": "karrada",
+    "osm_snapshot_sha256": "0820f0e7da9106b958766b64586f669c6d03640350466cdd308d0ed4b8e8dcf9",
+    "observations": null,
+    "required_observations": null,
+    "footprint_datasets": [],
+    "height_datasets": []
+  },
+  "outputs": {
+    "scene_fingerprint": "f7ee113b5e1ec2592e9c5a240bb34a6e303abd72e42eb4b9528f1d031cfe1766",
+    "buildings_geojson_sha256": "ac4d7f8ed11528aa7fa13bf51a78f0e3b74326a4698979006523056d29266900",
+    "quality_report_sha256": "d5a0902add1f3b1433bb8411d52165870e8cb3a23b5087449ff41eebecd02c48"
+  },
+  "height_categories": {
+    "observed": 0,
+    "estimated": 0,
+    "placeholder": 436
+  },
+  "height_model": null,
+  "observation_worklist": null,
+  "fit_for_research": false,
+  "not_fit_reasons": [
+    "the area is a provisional study area, not the study district",
+    "100.0 % of buildings have placeholder heights"
+  ],
+  "fitness_notes": []
+}

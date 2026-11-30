@@ -36,7 +36,8 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 
-from bns.app.control import _alive          # one definition of "this run's process is still alive"
+from bns.app.control import _alive  # one definition of "this run's process is still alive"
+from bns.storage import for_root
 
 SCRIPT = "scripts/run_workspace.py"
 SLOW_TRACE_SECONDS = 30.0         # at or above: one worker per trace
@@ -46,7 +47,7 @@ MAX_RETRY_RATE = 0.5              # the estimate never assumes more than every s
 
 
 def folder_root(root: Path) -> Path:
-    return Path(root) / "outputs" / "app_runs" / "workspace"
+    return for_root(root).app_runs / "workspace"
 
 
 def batch_size(expected_seconds: float | None) -> int | None:

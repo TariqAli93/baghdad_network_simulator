@@ -1,0 +1,18 @@
+{
+  "area": {
+    "name": "vbcbcv",
+    "lat": 33.328,
+    "lon": 44.4085
+  },
+  "bbox_south_west_north_east": [
+    33.32195887135035,
+    44.401304389428475,
+    33.334040705904705,
+    44.41569660372397
+  ],
+  "query": "[out:json][timeout:120][bbox:33.321959,44.401304,33.334041,44.415697];(way[\"building\"];relation[\"building\"];);out geom;",
+  "endpoint": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+  "fetched_utc": "2026-11-30T21:45:44+00:00",
+  "sha256": "85887b0c1414c7f83f9af4fbffc76fd8d90c01c6801f0b27b32dca4adc975b7b",
+  "licence": "OpenStreetMap contributors, ODbL 1.0"
+}

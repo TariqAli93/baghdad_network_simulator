@@ -2,6 +2,8 @@
 
 No PowerShell or project dependencies are needed to inspect the installation.
 Normal startup never downloads packages, rebuilds the UI or deletes research data.
+Readiness covers software only (Windows, uv, the locked Python runtime, LLVM, the frontend build): the
+studio starts on an empty workspace, and study areas, scenes and datasets are prepared from the application.
 """
 from __future__ import annotations
 
@@ -40,16 +42,6 @@ configure_root(Path(sys.executable).resolve().parent if getattr(sys, "frozen", F
                else Path(__file__).resolve().parents[1])
 # A GUI worker can stream subprocess output without changing the console CLI.
 OUTPUT = ContextVar("launcher_output", default=None)
-DATASETS = (
-    ("tahrir_bab_al_sharqi_v2", "osm", ()),
-    ("tahrir_bab_al_sharqi_study", "osm+fp_3d_globfp", ("--add-footprints", "3d_globfp")),
-    ("tahrir_bab_al_sharqi_study", "synthetic_urban-seed42+fp_3d_globfp",
-     ("--height-model", "synthetic_urban", "--add-footprints", "3d_globfp")),
-    ("tahrir_bab_al_sharqi_study", "synthetic_urban_low-seed42+fp_3d_globfp",
-     ("--height-model", "synthetic_urban_low", "--add-footprints", "3d_globfp")),
-    ("tahrir_bab_al_sharqi_study", "synthetic_urban_high-seed42+fp_3d_globfp",
-     ("--height-model", "synthetic_urban_high", "--add-footprints", "3d_globfp")),
-)
 # The scientific engine must never be imported by the launcher itself.
 RUNTIME_PROBE = (
     "import sys,struct; assert sys.version_info[:2] == (3,13) and struct.calcsize('P') == 8;"
@@ -204,11 +196,6 @@ def built_frontend() -> bool:
         return False
 
 
-def missing_datasets():
-    return [entry for entry in DATASETS
-            if not (ROOT / "data/scenes" / entry[0] / entry[1] / "scene.xml").is_file()]
-
-
 def inspect_environment(*, force_build=False) -> list[Check]:
     checks = []
     supported = os.name == "nt" and sys.getwindowsversion().major >= 10 and struct.calcsize("P") == 8
@@ -241,13 +228,11 @@ def inspect_environment(*, force_build=False) -> list[Check]:
         checks.append(Check("pnpm", "PASS" if pnpm and pnpm[0] == 10 else "MISSING", "pnpm 10.x"))
     else:
         checks.append(Check("build tools", "INFO", "Node.js and pnpm not needed for a ready frontend"))
-    missing = missing_datasets()
-    checks.append(Check("datasets", "MISSING" if missing else "PASS",
-                        f"{len(missing)} of {len(DATASETS)} required initial scenes missing" if missing else "Initial scenes present"))
+    # Research data (study areas, scenes, datasets, basemaps) is never a startup requirement.
     tiles = Path(os.environ.get("BNS_STUDIO_TILES", str(ROOT / "data/tiles")))
     has_map = any(p.is_file() for p in tiles.glob("*.pmtiles"))
-    checks.append(Check("basemap", "PASS" if has_map else "WARN",
-                        "Local archive present" if has_map else "Optional basemap: prepare explicitly in the Studio while online"))
+    checks.append(Check("basemap", "INFO", "Local archive present" if has_map else
+                        "Optional basemap: prepare explicitly in the Studio while online"))
     checks.append(Check("gpu", "INFO", "Optional; use --doctor for engine/GPU and database checks"))
     return checks
 
@@ -309,15 +294,6 @@ def repair(checks):
         if not (DIST / "index.html").is_file() or not (DIST / "assets").is_dir():
             raise LaunchError("Frontend build finished without index.html.")
         STAMP.write_text(frontend_fingerprint() + "\n", encoding="ascii")
-    if "datasets" in keys:
-        for area, variant, options in missing_datasets():
-            scene = ROOT / "data/scenes" / area / variant / "scene.xml"
-            # Never overwrite a completed scene, even if it appeared after inspection.
-            if scene.is_file():
-                continue
-            require([PYTHON, "scripts/build_dataset.py", "--area", area, *options])
-            if not scene.is_file():
-                raise LaunchError(f"Dataset builder did not produce {area}/{variant}.")
 
 
 def port_state(port):

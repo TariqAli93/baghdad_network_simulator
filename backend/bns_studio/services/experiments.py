@@ -187,7 +187,7 @@ def _valid(root: Path, config: dict) -> None:
 
 # ---------------------------------------------------------------- mirror, audit, event
 def _mirror(db: Database, root: Path, experiment_id: str, *, action: str, diff: dict | None, saved: dict | None,
-            drop_draft: bool) -> dict:
+            drop_draft: bool, project_id: str | None = None) -> dict:
     """import_experiment and, in its transaction, the audit row, the event and the draft removal. A failed mirror
     never undoes the file write (the file is authoritative): it is reported and the event is still recorded."""
     event_type = "experiment.deleted" if action == "delete" else "experiment.saved"
@@ -205,7 +205,7 @@ def _mirror(db: Database, root: Path, experiment_id: str, *, action: str, diff: 
 
     try:
         with import_lock(db.path, wait=LOCK_WAIT_SECONDS):      # one import into the database at a time
-            result = importer.import_experiment(db, root, experiment_id, within=within)
+            result = importer.import_experiment(db, root, experiment_id, within=within, project_id=project_id)
     except ImportBusy as exc:                           # another process imports: the next import mirrors the file
         result = {"id": None, "outcome": "deferred", "path": None, "message": str(exc)}
     except Exception as exc:                            # noqa: BLE001 - the write stands; the mirror is reported
@@ -230,7 +230,8 @@ def _answer(root: Path, experiment_id: str, mirror: dict, diff: dict | None) -> 
 
 # ---------------------------------------------------------------- writes
 def create(root: Path, db: Database, *, name: str, area: str | None = None, variant: str | None = None,
-           duplicate_of: str | None = None, as_candidate_6g: bool = False, template: str | None = None) -> dict:
+           duplicate_of: str | None = None, as_candidate_6g: bool = False, template: str | None = None,
+           project_id: str | None = None) -> dict:
     """A new experiment from the research baseline (design.baseline_config), a copy of a saved one
     (bns.app.experiments.duplicate) or a copy on the two candidate 6G presets (bns.app.design_actions.as_candidate_6g:
     "duplicate as candidate 6G")."""
@@ -257,7 +258,8 @@ def create(root: Path, db: Database, *, name: str, area: str | None = None, vari
             action = "create"
         new = saved.to_dict()
         diff = difference({}, new)
-        mirror = _mirror(db, root, saved.experiment_id, action=action, diff=diff, saved=new, drop_draft=False)
+        mirror = _mirror(db, root, saved.experiment_id, action=action, diff=diff, saved=new, drop_draft=False,
+                         project_id=project_id)
         return _answer(root, saved.experiment_id, mirror, diff)
 
 
@@ -287,7 +289,8 @@ def save(root: Path, db: Database, experiment_id: str, config: dict, base_modifi
         return _answer(root, experiment_id, mirror, diff)
 
 
-def save_as(root: Path, db: Database, experiment_id: str, config: dict, name: str) -> dict:
+def save_as(root: Path, db: Database, experiment_id: str, config: dict, name: str,
+            project_id: str | None = None) -> dict:
     """The working configuration under a new id and name (xp.save_as; origin saved_as_from); the original stays."""
     if not name or not name.strip():
         raise ApiError(422, "name_required", "An experiment needs a name.")
@@ -300,7 +303,8 @@ def save_as(root: Path, db: Database, experiment_id: str, config: dict, name: st
     with WRITE_LOCK:
         saved = _core(xp.save_as_new, root, xp.Experiment.from_dict(mine), name.strip()).to_dict()
         diff = difference({}, saved)
-        mirror = _mirror(db, root, saved["experiment_id"], action="save_as", diff=diff, saved=saved, drop_draft=False)
+        mirror = _mirror(db, root, saved["experiment_id"], action="save_as", diff=diff, saved=saved, drop_draft=False,
+                         project_id=project_id)
         return _answer(root, saved["experiment_id"], mirror, diff)
 
 

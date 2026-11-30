@@ -16,13 +16,15 @@ import struct
 import sys
 from pathlib import Path
 
+from bns.storage import for_root
+
 CPU_VARIANT = "llvm_ad_mono_polarized"
 LLVM_ENV = "DRJIT_LIBLLVM_PATH"
 CACHE_ENV = "DRJIT_CACHE_DIR"
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 # Compiled ray-tracing kernels are kept here so that only the very first run of
 # a given configuration has to compile anything (see run_isolated below).
-KERNEL_CACHE_DIR = PROJECT_ROOT / "data" / "cache" / "drjit"
+KERNEL_CACHE_DIR = for_root(PROJECT_ROOT).kernel_cache
 _LLVM_CANDIDATES = (
     Path(r"C:\Program Files\LLVM\bin\LLVM-C.dll"),
     Path(r"C:\Program Files (x86)\LLVM\bin\LLVM-C.dll"),
@@ -448,8 +450,8 @@ def power_plan() -> dict | None:
 
 def versions() -> dict:
     """Versions of the packages that determine the numerical results."""
-    from importlib.metadata import version
     import platform
+    from importlib.metadata import version
 
     names = ("sionna-rt", "mitsuba", "drjit", "numpy", "shapely", "pyproj", "itur")
     out = {name: version(name) for name in names}

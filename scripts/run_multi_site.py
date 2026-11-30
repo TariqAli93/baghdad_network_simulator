@@ -20,9 +20,9 @@ from __future__ import annotations
 
 import argparse
 import json
-from dataclasses import replace
 import sys
 import time
+from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -36,10 +36,11 @@ from bns.core.units import linear_to_db
 from bns.optimization.greedy import greedy_sinr_site_selection
 from bns.reporting import export
 from bns.simulation import experiment as ex
-from bns.simulation.setup import scene_azimuth_to_bearing_deg
 from bns.simulation import propagation as prop
 from bns.simulation.cache import PathGainCache, scene_fingerprint
 from bns.simulation.network import network, sites_alone
+from bns.simulation.setup import scene_azimuth_to_bearing_deg
+from bns.storage import for_root
 
 ROOT = Path(__file__).resolve().parents[1]
 MAP_KEYS = ("path_gain_db", "rx_power_dbm", "sinr_db", "rate_bps", "covered", "serving_site",
@@ -54,9 +55,10 @@ def summarise(result) -> dict:
 
 
 def figures(out: Path, exp, placed, maps: dict, curves: dict, alone: dict) -> list[str]:
-    from bns.reporting import plotstyle as style
     import matplotlib.pyplot as plt
     from matplotlib.colors import ListedColormap
+
+    from bns.reporting import plotstyle as style
 
     style.apply()
     grid, outdoor, scenarios = exp.grid, exp.outdoor, exp.scenarios
@@ -170,14 +172,14 @@ def main() -> int:
     target = exp.system.require("coverage_target", mode=args.mode)
     jobs = ex.jobs_for(exp, placed)
     all_jobs = [j for js in jobs.values() for _, j in js]
-    cache = PathGainCache(ROOT / "data" / "cache" / "pathgain")
+    cache = PathGainCache(for_root(ROOT).pathgain_cache)
     work = ex.workload(all_jobs, cache, exp.profile.rays_per_site, exp.profile.cell_size_m)
     print(f"WORKLOAD {json.dumps(work)}", flush=True)
 
     trace_start = time.perf_counter()
     cancel = (lambda: args.cancel_file.exists()) if args.cancel_file else None
     try:
-        traced = prop.compute(all_jobs, cache, work_dir=ROOT / "data" / "cache" / "work", should_cancel=cancel,
+        traced = prop.compute(all_jobs, cache, work_dir=for_root(ROOT).work_dir, should_cancel=cancel,
                               on_progress=lambda d, t, i: print(f"PROGRESS {d}/{t} {i.get('seconds')} s", flush=True))
     except runtime.Cancelled:
         print("CANCELLED finished traces stay cached; run again to resume.", flush=True)
@@ -236,7 +238,7 @@ def main() -> int:
 
     run_id = (f"multi_site-{exp.area.name}-{exp.variant}-{exp.profile.name}-{len(placed)}sites-"
               f"{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}")
-    out = ROOT / "outputs" / "runs" / args.mode / run_id
+    out = for_root(ROOT).runs / args.mode / run_id
     out.mkdir(parents=True)
     np.savez_compressed(out / "network.npz", x=exp.grid.x_centers, y=exp.grid.y_centers, outdoor=exp.outdoor,
                         **{f"{sid}_{k}": v for sid, m in maps.items() for k, v in m.items()},

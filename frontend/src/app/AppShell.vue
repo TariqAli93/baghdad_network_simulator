@@ -17,10 +17,12 @@ import StatusBar from '@/app/StatusBar.vue'
 import TopBar from '@/app/TopBar.vue'
 import { SCREENS } from '@/app/screens'
 import { useShortcuts } from '@/composables/shortcuts'
+import { installProjectSession } from '@/features/projects/session'
 import { useUiStore } from '@/stores/ui'
 import { tokens } from '@/styles/tokens'
 
 const ui = useUiStore()
+installProjectSession()
 const router = useRouter()
 const { t } = useI18n()
 

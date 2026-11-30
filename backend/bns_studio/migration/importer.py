@@ -71,9 +71,10 @@ from bns.app.area_statistics import display_category
 from bns.geospatial import sites
 from bns.geospatial.osm_source import LICENCE as OSM_LICENCE
 from bns.geospatial.study_area import StudyArea as AreaConfig
-from bns.geospatial.study_area import load_study_areas
+from bns.geospatial.study_area import load_area_configs
 from bns.simulation.cache import scene_fingerprint
 from bns.simulation.experiment import load_scenarios
+from bns.storage import for_root
 from bns_studio.api import runs as runs_api
 from bns_studio.api.catalog import raw_unit
 from bns_studio.api.common import densified_box, finite, proj_string, to_wgs84
@@ -298,7 +299,7 @@ class Importer:
 
     # ------------------------------------------------------------------ helpers
     def rel(self, path: Path) -> str:
-        return Path(path).resolve().relative_to(self.root).as_posix()
+        return for_root(self.root).record_key(Path(path).resolve())    # layout-independent (bns.storage)
 
     def cancelled(self) -> bool:
         return bool(self.cancel and self.cancel.is_set())
@@ -434,14 +435,14 @@ class Importer:
     # ------------------------------------------------------------------ discovery
     def discover(self) -> None:
         self.inv = inv = discover(self.root)
-        cache = self.root / "data" / "cache" / "pathgain"
-        exp_dir = self.root / "outputs" / "experiments"
+        cache = for_root(self.root).pathgain_cache
+        exp_dir = for_root(self.root).experiments
         self.r.discovered = {
             "experiments": len(inv.experiments), "deleted_experiments": len(inv.deleted_experiments),
             "runs_with_manifest": len(inv.runs), "incomplete_run_folders": len(inv.incomplete_runs),
-            "validation_folders": len(list((self.root / "outputs" / "validation").glob("*/summary.json"))),
+            "validation_folders": len(list((for_root(self.root).validation).glob("*/summary.json"))),
             "scenes": len(inv.scenes),
-            "osm_snapshots": len(list((self.root / "data" / "raw" / "osm").glob("*.meta.json"))),
+            "osm_snapshots": sum(len(list((d / "osm").glob("*.meta.json"))) for d in for_root(self.root).raw_dirs),
             "pathgain_metadata": len(list(cache.glob("*/*.json"))), "pathgain_entries": inv.pathgain_cache["entries"],
             "other_result_folders": len(inv.other_result_folders),
             "app_run_folders": sum(inv.app_runs.values()) if inv.app_runs else 0}
@@ -465,9 +466,9 @@ class Importer:
             self.r.note("outputs/experiments does not exist")
 
     def _areas_with_data(self) -> set[str]:
-        found = {p.parent.parent.name for p in (self.root / "data" / "scenes").glob("*/*/scene.xml")}
-        for p in [*(self.root / "outputs" / "experiments").glob("*.json"),
-                  *(self.root / "outputs" / "experiments" / ".deleted").glob("*.json")]:
+        found = {p.parent.parent.name for p in (for_root(self.root).scenes).glob("*/*/scene.xml")}
+        for p in [*(for_root(self.root).experiments).glob("*.json"),
+                  *(for_root(self.root).experiments / ".deleted").glob("*.json")]:
             try:
                 found.add(str(json.loads(p.read_text(encoding="utf-8")).get("area")))
             except (OSError, ValueError, AttributeError):
@@ -482,34 +483,25 @@ class Importer:
 
     # ------------------------------------------------------------------ study areas and projects
     def _area_values(self, name: str, a: AreaConfig, entry: dict) -> dict:
-        sx, sy = a.receiver_size_m
-        hx, hy = a.half_extent_m
-
-        def polygon(x0, y0, x1, y1) -> dict:
-            xs, ys = densified_box(x0, y0, x1, y1)
-            return {"type": "Polygon", "coordinates": [[[lon, lat] for lon, lat in to_wgs84(a, xs, ys)]]}
-
-        return {"name": name, "role": a.role, "approved": a.approved,
-                "geometry_geojson": polygon(-sx / 2, -sy / 2, sx / 2, sy / 2),
-                "clip_geojson": polygon(-hx, -hy, hx, hy),
-                "shape_kind": "rectangle",
-                "shape_params": {"center": {"lat": a.center_lat, "lon": a.center_lon}, "receiver_area_m": [sx, sy],
-                                 "margin_m": a.margin_m},
-                "local_crs": proj_string(a), "center_lat": a.center_lat, "center_lon": a.center_lon,
-                "area_m2": sx * sy, "margin_m": a.margin_m, "snapshot": a.snapshot,
-                "primary_variant": entry.get("primary_variant"), "source": "config"}
+        return area_values(name, a, entry)
 
     def study_areas(self) -> None:
-        path = self.root / "configs" / "study_area.yaml"
-        if not path.is_file():
+        """Projects from the study areas of the workspace: the research configuration, then (outside the
+        repository's own layout) the workspace's user areas (bns.storage); each keeps its own file as source."""
+        files = [p for p in for_root(self.root).area_configs if p.is_file()]
+        if not files:
             self.r.issue("unsupported", "no configs/study_area.yaml: no project can be imported", None, "study_area")
             return
+        self.areas = load_area_configs(self.root)
+        with_data = self._areas_with_data()
+        for path in files:
+            self._study_areas_of(path, with_data)
+
+    def _study_areas_of(self, path: Path, with_data: set[str]) -> None:
         raw = path.read_bytes()
         cfg_sha, cfg_rel = _sha(raw), self.rel(path)
-        self.areas = load_study_areas(path)
         entries = (yaml.safe_load(raw.decode("utf-8")) or {}).get("areas") or {}
-        with_data = self._areas_with_data()
-        for name, a in self.areas.items():
+        for name, a in ((n, self.areas[n]) for n in entries):
             if name not in with_data:
                 self.r.note(f"study area {name}: configured, but no scene, experiment or run: no project imported")
                 continue
@@ -526,6 +518,9 @@ class Importer:
     def _study_area(self, s: Session, key: str, name: str, a: AreaConfig, values: dict, content: str,
                     cfg_sha: str) -> None:
         project = s.scalar(select(m.Project).where(m.Project.legacy_area == name))
+        if project is None:                         # an area the user attached to a project of their own
+            project = s.scalar(select(m.Project).join(m.StudyArea, m.StudyArea.project_id == m.Project.id)
+                               .where(m.StudyArea.name == name).limit(1))
         if project is None:
             if (key, "project") in self.prev:
                 self.record(s, key, content, "study_area_config", "project", None, "conflict",
@@ -628,7 +623,11 @@ class Importer:
         return None
 
     def osm_snapshots(self) -> None:
-        folder = self.root / "data" / "raw" / "osm"
+        """Snapshots of the workspace's raw folder, then of the committed research data (bns.storage)."""
+        for base in for_root(self.root).raw_dirs:
+            self._osm_snapshots_in(base / "osm")
+
+    def _osm_snapshots_in(self, folder: Path) -> None:
         metas = sorted(folder.glob("*.meta.json"))
         named = {p.name.removesuffix(".meta.json") for p in metas}
         for p in sorted(folder.glob("*.json")):
@@ -689,7 +688,7 @@ class Importer:
 
     # ------------------------------------------------------------------ scenes and buildings
     def scenes(self) -> None:
-        found = sorted((self.root / "data" / "scenes").glob("*/*/scene.xml"))
+        found = sorted((for_root(self.root).scenes).glob("*/*/scene.xml"))
         for i, scene_xml in enumerate(found):
             if self.cancelled():
                 return
@@ -825,7 +824,7 @@ class Importer:
 
     # ------------------------------------------------------------------ experiments
     def experiments(self) -> None:
-        exp_dir = self.root / "outputs" / "experiments"
+        exp_dir = for_root(self.root).experiments
         files = [(p, False) for p in sorted(exp_dir.glob("*.json"))] + \
                 [(p, True) for p in sorted((exp_dir / ".deleted").glob("*.json"))]
         by_id: dict[str, list] = defaultdict(list)
@@ -999,7 +998,7 @@ class Importer:
                 self.fail("errors", rec.manifest.path, None, "run_manifest", "run", f"{type(exc).__name__}: {exc}")
 
     def _run(self, s: Session, rec, invalid: dict[str, str]) -> None:
-        folder = self.root / rec.path
+        folder = for_root(self.root).recorded(rec.path)
         mraw = (folder / "manifest.json").read_bytes()
         manifest = json.loads(mraw.decode("utf-8"))
         files = [(self.rel(folder / "manifest.json"), _sha(mraw), "run_manifest")]
@@ -1173,7 +1172,7 @@ class Importer:
 
     # ------------------------------------------------------------------ validation
     def validations(self) -> None:
-        for path in sorted((self.root / "outputs" / "validation").glob("*/summary.json")):
+        for path in sorted((for_root(self.root).validation).glob("*/summary.json")):
             folder = path.parent
             raw = path.read_bytes()
             rel, sha = self.rel(path), _sha(raw)
@@ -1222,7 +1221,7 @@ class Importer:
 
     # ------------------------------------------------------------------ path-gain cache index
     def pathgain_cache(self) -> None:
-        cache = self.root / "data" / "cache" / "pathgain"
+        cache = for_root(self.root).pathgain_cache
         metas = sorted(cache.glob("*/*.json"))
         for npz in sorted(cache.glob("*/*.npz")):
             if not npz.with_suffix(".json").is_file():
@@ -1403,6 +1402,26 @@ def metric_unit(key: str) -> str:
 
 
 # ---------------------------------------------------------------------------- entry points
+def area_values(name: str, a: AreaConfig, entry: dict) -> dict:
+    """The database row of a configured study area (geometry in WGS84, the local frame)."""
+    sx, sy = a.receiver_size_m
+    hx, hy = a.half_extent_m
+
+    def polygon(x0, y0, x1, y1) -> dict:
+        xs, ys = densified_box(x0, y0, x1, y1)
+        return {"type": "Polygon", "coordinates": [[[lon, lat] for lon, lat in to_wgs84(a, xs, ys)]]}
+
+    return {"name": name, "role": a.role, "approved": a.approved,
+            "geometry_geojson": polygon(-sx / 2, -sy / 2, sx / 2, sy / 2),
+            "clip_geojson": polygon(-hx, -hy, hx, hy),
+            "shape_kind": "rectangle",
+            "shape_params": {"center": {"lat": a.center_lat, "lon": a.center_lon}, "receiver_area_m": [sx, sy],
+                             "margin_m": a.margin_m},
+            "local_crs": proj_string(a), "center_lat": a.center_lat, "center_lon": a.center_lon,
+            "area_m2": sx * sy, "margin_m": a.margin_m, "snapshot": a.snapshot,
+            "primary_variant": entry.get("primary_variant"), "source": "config"}
+
+
 def _has_imports(db: Database) -> bool:
     with db.session() as s:
         return bool(s.scalar(select(func.count()).select_from(m.ImportRecord)))
@@ -1451,8 +1470,7 @@ def import_run(db: Database, root: Path, run_folder: Path) -> str | None:
     with _LOCK:
         imp = Importer(root, db, Report(migration_id=uuid7(), root=str(root), database=str(db.path)))
         imp._load_prev()
-        cfg = root / "configs" / "study_area.yaml"
-        imp.areas = load_study_areas(cfg) if cfg.is_file() else {}
+        imp.areas = load_area_configs(root)
         with db.session() as s:
             imp.area_rows = {name: (pid, sa_id) for name, pid, sa_id in s.execute(
                 select(m.Project.legacy_area, m.Project.id, m.StudyArea.id)
@@ -1488,8 +1506,31 @@ def glob_escape(text_: str) -> str:
     return re.sub(r"([*?\[])", r"[\1]", text_)
 
 
+def project_for_area(s: Session, area: str, *, experiment_id: str | None = None,
+                     prefer: str | None = None) -> tuple[str, str] | None:
+    """(project id, study-area row id) an experiment of `area` belongs to: the project that already holds this
+    experiment, else the `prefer`red project (the project open in the studio) when it has the area, else the project
+    imported for the area (legacy_area), else the oldest project that has it. None when no project has the area."""
+    rows = s.execute(select(m.StudyArea.project_id, m.StudyArea.id, m.Project.legacy_area, m.Project.created_at)
+                     .join(m.Project, m.Project.id == m.StudyArea.project_id)
+                     .where(m.StudyArea.name == area)).all()
+    if not rows:
+        return None
+    by_project = {pid: (pid, sa_id) for pid, sa_id, _, _ in rows}
+    if experiment_id is not None:
+        owner = s.scalar(select(m.Experiment.project_id).where(m.Experiment.legacy_id == experiment_id))
+        if owner in by_project:
+            return by_project[owner]
+    if prefer in by_project:
+        return by_project[prefer]
+    legacy = [r for r in rows if r[2] == area]
+    first = legacy[0] if legacy else min(rows, key=lambda r: (r[3] or "", r[0]))
+    return first[0], first[1]
+
+
 def import_experiment(db: Database, root: Path, experiment_id: str, *,
-                      within: Callable[[Session, m.Experiment | None, str], None] | None = None) -> dict:
+                      within: Callable[[Session, m.Experiment | None, str], None] | None = None,
+                      project_id: str | None = None) -> dict:
     """Mirror one experiment file into the database after the studio wrote it through bns.app.experiments (the file
     stays the authoritative store): its active file, else its newest copy in .deleted/ (imported as deleted). The
     rules of the full import (Importer._experiment): skipped when exactly that file was imported, re-imported when it
@@ -1508,22 +1549,19 @@ def import_experiment(db: Database, root: Path, experiment_id: str, *,
     raw = path.read_bytes()
     sha = _sha(raw)
     data = json.loads(raw.decode("utf-8"))
-    try:
-        rel = path.resolve().relative_to(root).as_posix()
-    except ValueError:                                   # BNS_EXPERIMENTS_DIR outside the repository (tests)
-        rel = path.resolve().as_posix()
+    rel = for_root(root).record_key(path.resolve())     # absolute outside the storage (BNS_EXPERIMENTS_DIR in tests)
     with _LOCK:
         imp = Importer(root, db, Report(migration_id=uuid7(), root=str(root), database=str(db.path)))
         imp._load_prev()
-        cfg = root / "configs" / "study_area.yaml"
-        imp.areas = load_study_areas(cfg) if cfg.is_file() else {}
+        imp.areas = load_area_configs(root)
 
         def area_rows() -> dict:
+            # the experiment's own area: the project it belongs to (project_for_area), also a user's project
+            # (Task 05: before, only an imported project's area was found and a user project's experiment failed)
             with db.session() as s:
-                return {name: (pid, sa_id) for name, pid, sa_id in s.execute(
-                    select(m.Project.legacy_area, m.Project.id, m.StudyArea.id)
-                    .join(m.StudyArea, m.StudyArea.project_id == m.Project.id)
-                    .where(m.StudyArea.name == m.Project.legacy_area))}
+                found = project_for_area(s, str(data.get("area")), experiment_id=data.get("experiment_id"),
+                                         prefer=project_id)
+            return {data.get("area"): found} if found else {}
 
         imp.area_rows = area_rows()
         if data.get("area") not in imp.area_rows and data.get("area") in imp.areas:

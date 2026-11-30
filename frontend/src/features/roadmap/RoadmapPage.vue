@@ -12,11 +12,11 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { useGetRoadmap } from '@/api/generated/catalog/catalog'
-import { useListRuns } from '@/api/generated/runs/runs'
 import Folio from '@/components/Folio.vue'
 import StateBlock from '@/components/StateBlock.vue'
 import ToolbarSelect from '@/components/ToolbarSelect.vue'
 import { useScreenActive } from '@/composables/screen'
+import { useProjectRuns } from '@/features/projects/scope'
 import { defaultBandRun, networkRuns } from '@/features/analysis/runs'
 import { scrollParent, useFolioWidths } from '@/features/reports/layout'
 import { evidenceRunOption } from '@/features/reports/runText'
@@ -49,7 +49,7 @@ const title = computed(() => (stage.value ? stageText(stage.value.id, 'title', s
 const purpose = computed(() => (stage.value ? stageText(stage.value.id, 'purpose', stage.value.purpose, ui.lang) : null))
 
 // the evidence run of the band comparison and the capacity trade-off (as the legacy page: a saved network run)
-const runs = useListRuns({ query: { staleTime: 15_000 } })
+const runs = useProjectRuns()
 const list = computed(() => networkRuns(runs.data.value))
 const evidenceRun = ref<string | null>(null)
 watch(

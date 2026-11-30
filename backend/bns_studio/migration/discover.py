@@ -22,6 +22,8 @@ from collections import Counter
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
+from bns.storage import for_root
+
 RUN_ARRAYS = {"single_site": "bands.npz", "multi_site": "network.npz", "site_plan": "plan.npz"}
 
 
@@ -87,7 +89,7 @@ class Inventory:
 
 
 def _record(root: Path, path: Path, checksums: bool = True) -> FileRecord:
-    return FileRecord(path.relative_to(root).as_posix(), path.stat().st_size, sha256(path) if checksums else None)
+    return FileRecord(for_root(root).record_key(path), path.stat().st_size, sha256(path) if checksums else None)
 
 
 def generation(manifest: dict) -> str:
@@ -101,7 +103,7 @@ def _run(root: Path, folder: Path, inv: Inventory, checksums: bool = True) -> Ru
     try:
         manifest = json.loads(mpath.read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
-        inv.warnings.append(f"{folder.relative_to(root).as_posix()}: unreadable manifest ({exc})")
+        inv.warnings.append(f"{for_root(root).record_key(folder)}: unreadable manifest ({exc})")
         return None
     kind = manifest.get("kind") or "single_site"         # single-site manifests have no kind
     files = [p for p in folder.rglob("*") if p.is_file()]
@@ -111,7 +113,7 @@ def _run(root: Path, folder: Path, inv: Inventory, checksums: bool = True) -> Ru
     missing = [n for n in ("summary.json", arrays_name) if arrays_name and n and not (folder / n).exists()]
     cls = manifest.get("classification")
     return RunRecord(
-        path=folder.relative_to(root).as_posix(), kind=kind, generation=generation(manifest),
+        path=for_root(root).record_key(folder), kind=kind, generation=generation(manifest),
         experiment_id=manifest["experiment"].get("id") if isinstance(manifest.get("experiment"), dict) else None,
         created_utc=manifest.get("created_utc"),
         classification=(cls.get("result") if isinstance(cls, dict) else cls) if cls else None,
@@ -124,10 +126,10 @@ def incomplete(root: Path) -> tuple[list[dict], list[str], list[str]]:
     """(run folders without a manifest, other result folders, their warnings) under outputs/runs; no file is read."""
     root = Path(root).resolve()
     runs, other, warnings = [], [], []
-    for folder in sorted((root / "outputs" / "runs").glob("*/*")):
+    for folder in sorted((for_root(root).runs).glob("*/*")):
         if not folder.is_dir() or (folder / "manifest.json").exists():
             continue
-        rel = folder.relative_to(root).as_posix()
+        rel = for_root(root).record_key(folder)
         if folder.parent.name in ("development", "research"):
             present = sorted(p.name for p in folder.iterdir() if p.is_file())
             runs.append({"path": rel, "files_present": present})
@@ -141,30 +143,30 @@ def discover(root: Path, *, checksums: bool = True) -> Inventory:
     """The inventory; checksums=False: the same inventory without any file's SHA-256 (counts only)."""
     root = Path(root).resolve()
     inv = Inventory(root=str(root))
-    exp_dir = root / "outputs" / "experiments"
+    exp_dir = for_root(root).experiments
     inv.experiments = [_record(root, p, checksums) for p in sorted(exp_dir.glob("*.json"))]
     inv.deleted_experiments = [_record(root, p, checksums) for p in sorted((exp_dir / ".deleted").glob("*.json"))]
-    for manifest in sorted((root / "outputs" / "runs").glob("*/*/manifest.json")):
+    for manifest in sorted((for_root(root).runs).glob("*/*/manifest.json")):
         if (r := _run(root, manifest.parent, inv, checksums)) is not None:
             inv.runs.append(r)
     inv.incomplete_runs, inv.other_result_folders, warnings = incomplete(root)
     inv.warnings.extend(warnings)
-    for manifest in sorted((root / "outputs" / "validation").glob("*/manifest.json")):
+    for manifest in sorted((for_root(root).validation).glob("*/manifest.json")):
         if (r := _run(root, manifest.parent, inv, checksums)) is not None:
             inv.validations.append(r)
-    app_runs = root / "outputs" / "app_runs"
+    app_runs = for_root(root).app_runs
     inv.app_runs = {"workspace": len(list((app_runs / "workspace").glob("*/request.json"))),
                     "script": len(list(app_runs.glob("*/request.json")))}
-    cache = root / "data" / "cache" / "pathgain"
+    cache = for_root(root).pathgain_cache
     entries = list(cache.glob("*/*.npz"))
     orphans = sum(1 for m in cache.glob("*/*.json") if not m.with_suffix(".npz").exists())
     inv.pathgain_cache = {"entries": len(entries), "bytes": sum(p.stat().st_size for p in entries),
                           "orphan_metadata": orphans}
-    work = root / "data" / "cache" / "work"
+    work = for_root(root).work_dir
     leftovers = [p.name for p in work.glob("run-*")] if work.exists() else []
     if leftovers:
         inv.warnings.append(f"data/cache/work holds {len(leftovers)} work folder(s) of interrupted runs: {leftovers}")
-    for scene in sorted((root / "data" / "scenes").glob("*/*/scene.xml")):
+    for scene in sorted((for_root(root).scenes).glob("*/*/scene.xml")):
         inv.scenes.append({"area": scene.parent.parent.name, "variant": scene.parent.name,
                            "quality_report": (scene.parent / "quality_report.json").exists()})
     return inv

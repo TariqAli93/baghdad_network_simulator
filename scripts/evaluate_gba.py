@@ -22,10 +22,10 @@ import numpy as np
 import yaml
 from scipy.stats import spearmanr
 
-from bns.geospatial import gba
+from bns.geospatial import gba, osm_source, pipeline
 from bns.geospatial import heights as ht
-from bns.geospatial import osm_source, pipeline
-from bns.geospatial.study_area import load_study_areas
+from bns.geospatial.study_area import load_area_configs
+from bns.storage import for_root
 
 ROOT = Path(__file__).resolve().parents[1]
 TOWER = "way/919688856"
@@ -62,7 +62,7 @@ def main() -> int:
     args = parser.parse_args()
 
     spec = yaml.safe_load((ROOT / "configs" / "height_datasets.yaml").read_text(encoding="utf-8"))["datasets"]["gba"]
-    tile = ROOT / "data" / "cache" / "datasets" / "gba" / spec["file"]
+    tile = for_root(ROOT).cache / "datasets" / "gba" / spec["file"]
     if not tile.exists():
         print(f"Missing {tile}; download it from {spec['url']} (see configs/height_datasets.yaml).")
         return 1
@@ -71,7 +71,7 @@ def main() -> int:
         print(f"Checksum mismatch for {tile}: {digest}")
         return 1
 
-    area = load_study_areas(ROOT / "configs" / "study_area.yaml")[args.area]
+    area = load_area_configs(ROOT)[args.area]
     policy = ht.load_height_policy(ROOT / "configs" / "study_area.yaml")
     data, meta = osm_source.load_snapshot(ROOT / "data" / "raw" / "osm", area.snapshot)
     buildings, _, _ = pipeline.provenance_buildings(area, data, policy, meta["sha256"])
@@ -79,7 +79,7 @@ def main() -> int:
     receiver = area.receiver_box()
 
     globfp = {}
-    gpath = ROOT / "outputs" / "datasets" / area.name / "3d_globfp_buildings.csv"
+    gpath = for_root(ROOT).datasets / area.name / "3d_globfp_buildings.csv"
     if gpath.exists():
         with gpath.open(encoding="utf-8") as f:
             globfp = {r["building_id"]: r for r in csv.DictReader(f)}
@@ -105,7 +105,7 @@ def main() -> int:
             "globfp_height_m": g.get("dataset_height_m", ""), "globfp_match": g.get("match_kind", ""),
         })
 
-    out_dir = ROOT / "outputs" / "datasets" / area.name
+    out_dir = for_root(ROOT).datasets / area.name
     out_dir.mkdir(parents=True, exist_ok=True)
     with (out_dir / "gba_buildings.csv").open("w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=list(rows[0]))

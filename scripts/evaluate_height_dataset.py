@@ -22,7 +22,8 @@ import yaml
 from bns.geospatial import height_datasets as hd
 from bns.geospatial import heights as ht
 from bns.geospatial import osm_source, pipeline
-from bns.geospatial.study_area import load_study_areas
+from bns.geospatial.study_area import load_area_configs
+from bns.storage import for_root
 
 ROOT = Path(__file__).resolve().parents[1]
 MIN_COVERAGE = 0.5
@@ -48,7 +49,7 @@ def main() -> int:
 
     spec = yaml.safe_load((ROOT / "configs" / "height_datasets.yaml").read_text(encoding="utf-8"))
     spec = spec["datasets"][args.dataset]
-    area = load_study_areas(ROOT / "configs" / "study_area.yaml")[args.area]
+    area = load_area_configs(ROOT)[args.area]
     policy = ht.load_height_policy(ROOT / "configs" / "study_area.yaml")
     data, meta = osm_source.load_snapshot(ROOT / "data" / "raw" / "osm", area.snapshot)
     buildings, _, _ = pipeline.provenance_buildings(area, data, policy, meta["sha256"])
@@ -76,7 +77,7 @@ def main() -> int:
             "dataset_footprints": "" if m is None else " ".join(m.footprint_ids),
         })
 
-    out_dir = ROOT / "outputs" / "datasets" / area.name
+    out_dir = for_root(ROOT).datasets / area.name
     out_dir.mkdir(parents=True, exist_ok=True)
     with open(out_dir / f"{args.dataset}_buildings.csv", "w", newline="", encoding="utf-8") as handle:
         writer = csv.DictWriter(handle, fieldnames=list(rows[0]))

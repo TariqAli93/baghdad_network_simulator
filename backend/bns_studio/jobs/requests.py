@@ -13,6 +13,7 @@ import json
 from pathlib import Path
 
 from bns.app import experiments as xp
+from bns.storage import for_root
 
 KIND = "workspace_run"
 HASHED = ("kind", "experiment", "carriers", "coverage_target")     # what the run process receives
@@ -40,7 +41,7 @@ def check_inline(root: Path, experiment: dict) -> None:
     problems = []
     if not AREA_ID.fullmatch(area) or area not in study_areas(root):
         problems.append("area")
-    if not VARIANT_ID.fullmatch(variant) or not (root / "data" / "scenes" / area / variant / "scene.xml").is_file():
+    if not VARIANT_ID.fullmatch(variant) or not (for_root(root).scenes / area / variant / "scene.xml").is_file():
         problems.append("variant")
     if experiment.get("profile") not in ("preview", "standard", "custom"):
         problems.append("profile")

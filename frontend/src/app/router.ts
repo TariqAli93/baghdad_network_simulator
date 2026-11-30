@@ -7,7 +7,8 @@ import { useUiStore } from '@/stores/ui'
 export const router = createRouter({
   history: createWebHistory(),
   routes: [
-    { path: '/', redirect: () => (useUiStore().activeProject ? '/studio' : '/projects') },
+    // Projects is the entry point: the studio opens on the open project's Studio, otherwise on the project register
+    { path: '/', redirect: () => (useUiStore().projectId ? '/studio' : '/projects') },
     { path: '/projects', name: 'projects', component: () => import('@/features/projects/ProjectsPage.vue') },
     { path: '/study-area', name: 'studyArea', component: () => import('@/features/study-area/StudyAreaPage.vue') },
     { path: '/studio', name: 'studio', component: () => import('@/features/studio/StudioPage.vue') },
@@ -35,6 +36,13 @@ router.onError((error, to) => {
     /* storage unavailable: reload anyway */
   }
   window.location.assign(to.fullPath)
+})
+// every screen but Projects works inside a project: without an open one it shows the register (Task 04), never a
+// default project or study area
+export const PROJECT_FREE = new Set(['projects'])
+router.beforeEach((to) => {
+  if (!PROJECT_FREE.has(String(to.name ?? '')) && !useUiStore().projectId) return { name: 'projects', query: { needProject: '1' } }
+  return true
 })
 router.afterEach(() => {
   try {

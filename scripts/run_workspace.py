@@ -27,6 +27,7 @@ from bns.app import workspace as ws
 from bns.app import workspace_runs as wr
 from bns.simulation import propagation as prop
 from bns.simulation.cache import PathGainCache
+from bns.storage import for_root
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -64,7 +65,7 @@ def main() -> int:
     design = ws.jobs(ctx, stations, traced)
     labels = ws.job_labels(design, stations)
     all_jobs = [sj.job for js in design.values() for sj in js]
-    cache = PathGainCache(ROOT / "data" / "cache" / "pathgain")
+    cache = PathGainCache(for_root(ROOT).pathgain_cache)
     unique = {j.key(): j for j in all_jobs}
     missing = [j for k, j in unique.items() if not cache.has(k)]
     workload = {"jobs": len(unique), "cached": len(unique) - len(missing), "to_trace": len(missing)}
@@ -86,7 +87,7 @@ def main() -> int:
     cancel = (lambda: args.cancel_file.exists()) if args.cancel_file else None
     trace_start = time.perf_counter()
     try:
-        prop.compute(all_jobs, cache, work_dir=ROOT / "data" / "cache" / "work", should_cancel=cancel,
+        prop.compute(all_jobs, cache, work_dir=for_root(ROOT).work_dir, should_cancel=cancel,
                      on_progress=progress, on_attempt=lambda r: emit("ATTEMPT", r), batch_size=size)
     except runtime.Cancelled:
         emit("CANCELLED", "committed traces stay cached; run again to resume.")

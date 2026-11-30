@@ -31,6 +31,7 @@ import {
 import type { ExperimentWritten, Job, JobRequest, StationCarriersInField } from '@/api/generated/model'
 import { ApiError } from '@/api/http'
 import { clone, signature, useStudioStore, type CarrierRecord, type ExperimentConfig, type StationRecord } from '@/features/studio/store'
+import { useUiStore } from '@/stores/ui'
 
 /**
  * An answer computed for a design is applied only to that design: when the working copy changed while the request ran
@@ -294,7 +295,7 @@ export function useDesignActions() {
     busy.value = true
     error.value = null
     try {
-      opened(await createExperiment({ name, duplicate_of: id, as_candidate_6g: true }))
+      opened(await createExperiment({ name, duplicate_of: id, as_candidate_6g: true, project_id: useUiStore().projectId }))
       return true
     } catch (e) {
       fail(e)

@@ -1,5 +1,6 @@
 /**
- * Client-side interface state (Pinia): language, theme, panel layout, map views, the active project.
+ * Client-side interface state (Pinia): language, theme, panel layout, map views, the open project (`projectId`, a
+ * database project's id) and the study area chosen in it (`activeArea`). A project is never chosen for the user.
  * Server data never lives here (that is Vue Query's cache). Preferences are kept in localStorage; every access
  * is guarded, so the studio works with storage blocked.
  */
@@ -86,20 +87,24 @@ export const useUiStore = defineStore('ui', () => {
   }
 
   const mapViews = reactive<Record<string, MapView>>({ ...((saved.mapViews ?? {}) as Record<string, MapView>) })
-  const activeProject = ref<string | null>(typeof saved.activeProject === 'string' ? saved.activeProject : null)
+  const projectId = ref<string | null>(typeof saved.projectId === 'string' ? saved.projectId : null)
+  // the area chosen inside the open project (before Task 04, `activeProject` held an area name with no project: it
+  // is not carried over, so no area is ever picked for a project the user did not open)
+  const activeArea = ref<string | null>(typeof saved.activeArea === 'string' ? saved.activeArea : null)
   const settingsOpen = ref(false)
   const paletteOpen = ref(false)
   const shortcutsOpen = ref(false)
 
   watch(
-    [lang, themePreference, panels, mapViews, activeProject],
+    [lang, themePreference, panels, mapViews, projectId, activeArea],
     () =>
       persist({
         lang: lang.value,
         theme: themePreference.value,
         panels,
         mapViews,
-        activeProject: activeProject.value,
+        projectId: projectId.value,
+        activeArea: activeArea.value,
       }),
     { deep: true },
   )
@@ -113,7 +118,8 @@ export const useUiStore = defineStore('ui', () => {
     setPanelSize,
     togglePanel,
     mapViews,
-    activeProject,
+    projectId,
+    activeArea,
     settingsOpen,
     paletteOpen,
     shortcutsOpen,

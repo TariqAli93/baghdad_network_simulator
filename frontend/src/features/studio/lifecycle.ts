@@ -24,6 +24,7 @@ import type { DraftOut, ExperimentWritten } from '@/api/generated/model'
 import { ApiError } from '@/api/http'
 import { changedElsewhere, deletedElsewhere } from '@/features/studio/data'
 import { clone, signature, useStudioStore, type ExperimentConfig, type SavedVersion, type WriteBase } from '@/features/studio/store'
+import { useUiStore } from '@/stores/ui'
 
 export const DRAFT_MS = 1500
 
@@ -72,6 +73,7 @@ export function recoverable(draft: DraftOut | null, saved: ExperimentConfig | nu
 
 function createLifecycle() {
   const studio = useStudioStore()
+  const ui = useUiStore()          // new experiments belong to the open project (Task 05)
   const client = useQueryClient()
   const busy = ref(false)
   const conflict = shallowRef<Conflict | null>(null)
@@ -173,7 +175,7 @@ function createLifecycle() {
   async function create(name: string, area?: string, template?: string): Promise<boolean> {
     busy.value = true
     try {
-      const w = await createExperiment({ name, area: area ?? studio.config?.area ?? undefined, ...(template ? { template } : {}) })
+      const w = await createExperiment({ name, area: area ?? studio.config?.area ?? undefined, project_id: ui.projectId, ...(template ? { template } : {}) })
       await open(w.experiment_id, written(w))
       message.value = { text: 'studio.lifecycle.created', params: { name } }
       return true
@@ -190,7 +192,7 @@ function createLifecycle() {
     if (!config) return false
     busy.value = true
     try {
-      const w = await saveExperimentAs(config.experiment_id, { config: clone(config) as never, name })
+      const w = await saveExperimentAs(config.experiment_id, { config: clone(config) as never, name, project_id: ui.projectId })
       deletedElsewhere.value = false
       await open(w.experiment_id, written(w))
       message.value = { text: 'studio.lifecycle.saved', params: { name } }
@@ -208,7 +210,7 @@ function createLifecycle() {
     if (!id) return false
     busy.value = true
     try {
-      const w = await createExperiment({ name, duplicate_of: id })
+      const w = await createExperiment({ name, duplicate_of: id, project_id: ui.projectId })
       await open(w.experiment_id, written(w))
       message.value = { text: 'studio.lifecycle.duplicated', params: { name } }
       return true

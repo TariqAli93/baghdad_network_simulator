@@ -24,7 +24,7 @@ import type { ArchivePlan } from '@/features/data/schemas'
 import { usePlanInStudio } from '@/features/planning/studioLink'
 import { AREA_NAME, boundaryOf, copyName, useProjectActions } from '@/features/projects/projectActions'
 import { areaReason, compareReason, reopenReason as runReopenReason, runAgainReason, viewReason } from '@/features/projects/reasons'
-import { pendingNote, rowsWithPending } from '@/features/projects/util'
+import { pendingNote } from '@/features/projects/util'
 import { carrierToolReason, reopenReason, reportReason, ruleRoofsReason, saveReason, savedOnlyReason, simulateReason, type DesignState } from '@/features/studio/reasons'
 import { useStudioStore } from '@/features/studio/store'
 import { creationText } from '@/features/study-area/creation'
@@ -186,20 +186,6 @@ describe('Projects: New project and New project with this boundary', () => {
   })
 })
 
-describe('Projects lists a study area created since the last data import', () => {
-  it('adds the configured areas the database has no project for, marked pending, after the database projects', () => {
-    const projects = [{ id: 'p1', name: 'tahrir_bab_al_sharqi_study', legacy_area: 'tahrir_bab_al_sharqi_study', study_areas: [], counts: { experiments: 7, runs: 35, invalid_runs: 1, scene_builds: 6 }, last_activity: null }] as never
-    const areas = [area, { ...area, name: 'karrada_north', variants: [] }] as unknown as StudyAreaOut[]
-    const counts = new Map([['karrada_north', { experiments: 1, runs: 0, invalidRuns: 0 }]])
-    const rows = rowsWithPending(projects, areas, counts)
-    expect(rows.map((r) => [r.key, !!r.pending])).toEqual([
-      ['tahrir_bab_al_sharqi_study', false],
-      ['karrada_north', true],
-    ])
-    expect(rows[1]!.experiments).toBe(1)
-  })
-})
-
 describe('Network Planning opens the Studio tools', () => {
   it('asks the Studio for automatic planning or the distribution, then shows it', () => {
     const open = usePlanInStudio()
@@ -271,12 +257,6 @@ describe('Projects: why a pending project is not in the database yet follows its
     expect(pendingNote({ pending: true, createdInStudio: true })).toBe('projects.pendingStudio')
     expect(pendingNote({ pending: true, createdInStudio: false })).toBe('projects.pendingConfigured')
     expect(pendingNote({ pending: false, createdInStudio: true })).toBeNull()
-    const projects = [] as never
-    const rows = rowsWithPending(projects, [{ ...area, variants: [], created_in_studio: '2026-11-29T10:00:00Z' }, { ...area, name: 'tahrir_bab_al_sharqi', variants: [], created_in_studio: null }] as unknown as StudyAreaOut[], new Map())
-    expect(rows.map((r) => [r.key, pendingNote(r)])).toEqual([
-      ['tahrir_bab_al_sharqi_study', 'projects.pendingStudio'],
-      ['tahrir_bab_al_sharqi', 'projects.pendingConfigured'],
-    ])
   })
 })
 

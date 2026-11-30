@@ -1,0 +1,31 @@
+{
+  "dataset": "dora/osm",
+  "created_utc": "2026-11-30T23:30:49+00:00",
+  "software_commit": "7549f25",
+  "inputs": {
+    "osm_snapshot": "dora",
+    "osm_snapshot_sha256": "882ca138bb58ee1188e1543e92f15a1cb22a9c767f22c48963ae7a3e004a5800",
+    "observations": null,
+    "required_observations": null,
+    "footprint_datasets": [],
+    "height_datasets": []
+  },
+  "outputs": {
+    "scene_fingerprint": "7f025e01f61b3e56ac1a5358556c1d8f56ca16fdeeb2e7c5fe16064cc0b01810",
+    "buildings_geojson_sha256": "9a77baea1b7911d19807ba3070ba01c7db79cd6b6d97f4421e689abf1e56604b",
+    "quality_report_sha256": "13df398ae52c673c4a55bebe3c3f026669e8536897f9d202a2e09233e646715d"
+  },
+  "height_categories": {
+    "observed": 10,
+    "estimated": 4,
+    "placeholder": 1180
+  },
+  "height_model": null,
+  "observation_worklist": null,
+  "fit_for_research": false,
+  "not_fit_reasons": [
+    "the area is a provisional study area, not the study district",
+    "98.8 % of buildings have placeholder heights"
+  ],
+  "fitness_notes": []
+}

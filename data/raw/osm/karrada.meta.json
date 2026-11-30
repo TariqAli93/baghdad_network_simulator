@@ -1,0 +1,18 @@
+{
+  "area": {
+    "name": "karrada",
+    "lat": 33.3452771,
+    "lon": 44.3979023
+  },
+  "bbox_south_west_north_east": [
+    33.340011438008936,
+    44.39162901143987,
+    33.35054244059858,
+    44.404176343761165
+  ],
+  "query": "[out:json][timeout:120][bbox:33.340011,44.391629,33.350542,44.404176];(way[\"building\"];relation[\"building\"];);out geom;",
+  "endpoint": "https://overpass-api.de/api/interpreter",
+  "fetched_utc": "2026-11-30T21:35:22+00:00",
+  "sha256": "0820f0e7da9106b958766b64586f669c6d03640350466cdd308d0ed4b8e8dcf9",
+  "licence": "OpenStreetMap contributors, ODbL 1.0"
+}

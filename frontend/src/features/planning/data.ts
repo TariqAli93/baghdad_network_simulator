@@ -9,8 +9,8 @@ import { applyAutoPlan, useListSitePlans } from '@/api/generated/analysis/analys
 import type { GridMeta } from '@/api/generated/model'
 import { api } from '@/api/http'
 import { useGetPresentation } from '@/api/generated/catalog/catalog'
-import { useGetRun, useListRuns } from '@/api/generated/runs/runs'
-import { useListStudyAreas } from '@/api/generated/study-areas/study-areas'
+import { useGetRun } from '@/api/generated/runs/runs'
+import { useActiveProject, useProjectAreas, useProjectRuns } from '@/features/projects/scope'
 import { defaultArea, sortRows } from '@/features/projects/util'
 import { candidateRoofs, planCriterion, selectedSites } from '@/features/planning/plan'
 import { usePlanningStore } from '@/features/planning/store'
@@ -23,14 +23,16 @@ export function usePlanningData() {
   const store = usePlanningStore()
 
   const plans = useListSitePlans({ query: { staleTime: 60_000 } })
-  const areas = useListStudyAreas({ query: { staleTime: 5 * 60_000 } })
-  const area = computed(() => defaultArea(areas.data.value ?? [], ui.activeProject))
+  const areas = useProjectAreas()
+  const { names } = useActiveProject()
+  const area = computed(() => defaultArea(areas.data.value ?? [], ui.activeArea))
   const areaPlans = computed(() => sortRows((plans.data.value?.plans ?? []).filter((p) => p.area === area.value?.name), (p) => p.created_utc, 'desc'))
-  const otherPlans = computed(() => (plans.data.value?.plans.length ?? 0) - areaPlans.value.length)
+  const otherPlans = computed(() => (plans.data.value?.plans ?? []).filter((p) => !!p.area && !!names.value?.has(p.area)).length - areaPlans.value.length)
   /** other projects that have recorded plans, with their count */
   const otherAreas = computed(() => {
     const out = new Map<string, number>()
-    for (const p of plans.data.value?.plans ?? []) if (p.area && p.area !== area.value?.name) out.set(p.area, (out.get(p.area) ?? 0) + 1)
+    // only the open project's other areas: a plan of another project is never offered here
+    for (const p of plans.data.value?.plans ?? []) if (p.area && p.area !== area.value?.name && names.value?.has(p.area)) out.set(p.area, (out.get(p.area) ?? 0) + 1)
     return [...out].map(([name, n]) => ({ name, n }))
   })
   const plan = computed(() => areaPlans.value.find((p) => p.run_id === store.planRunId) ?? areaPlans.value[0] ?? null)
@@ -39,7 +41,7 @@ export function usePlanningData() {
   const sites = computed(() => (band.value ? selectedSites(band.value, roofs.value) : []))
   const criterion = computed(() => (plan.value ? planCriterion(plan.value, plans.data.value?.rows ?? []) : null))
 
-  const runs = useListRuns({ query: { staleTime: 15_000 } })
+  const runs = useProjectRuns()
   const classification = computed(() => new Map((runs.data.value ?? []).map((r) => [r.run_id, r.classification])))
   const runId = computed(() => plan.value?.run_id ?? '')
   const run = useGetRun(runId, { query: { enabled: computed(() => !!runId.value), ...FOREVER } })

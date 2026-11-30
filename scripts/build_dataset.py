@@ -22,18 +22,19 @@ import hashlib
 import json
 import shutil
 import subprocess
-from datetime import datetime, timezone
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 import yaml
 
 from bns.geospatial import heights as ht
 from bns.geospatial import osm_source, pipeline
-from bns.geospatial.study_area import load_study_areas
+from bns.geospatial.study_area import area_entries, load_area_configs
+from bns.storage import for_root
 
 ROOT = Path(__file__).resolve().parents[1]
-RAW_OSM = ROOT / "data" / "raw" / "osm"
+WS = for_root(ROOT)                          # bns.storage: the configured workspace
 
 
 def main() -> int:
@@ -54,19 +55,19 @@ def main() -> int:
                              "building are added (decision A2); their heights are NOT used")
     args = parser.parse_args()
 
-    areas = load_study_areas(ROOT / "configs" / "study_area.yaml")
+    areas = load_area_configs(ROOT)
     if args.area not in areas:
         print(f"Unknown area '{args.area}'. Defined: {', '.join(areas)}")
         return 1
     area = areas[args.area]
-    policy = ht.load_height_policy(ROOT / "configs" / "study_area.yaml")
+    policy = ht.load_height_policy(WS.research_config("study_area.yaml"))
 
     if args.fetch:
         meta = osm_source.fetch_snapshot(
-            RAW_OSM, area.snapshot, area.bbox_degrees(),
+            WS.raw / "osm", area.snapshot, area.bbox_degrees(),
             {"name": area.name, "lat": area.center_lat, "lon": area.center_lon})
         print(f"Fetched snapshot {area.snapshot}.json ({meta['sha256'][:12]}, {meta['fetched_utc']})")
-    data, meta = osm_source.load_snapshot(RAW_OSM, area.snapshot)
+    data, meta = osm_source.load_snapshot(WS.find_raw("osm", f"{area.snapshot}.json").parent, area.snapshot)
 
     model, variant = None, "osm"
     if args.height_model:
@@ -89,9 +90,8 @@ def main() -> int:
         specs = yaml.safe_load((ROOT / "configs" / "height_datasets.yaml").read_text(
             encoding="utf-8"))["datasets"]
         for key in args.height_dataset:
-            folder = ROOT / "data" / "raw" / "heights" / key
-            extract = next((p for p in (folder / f"{area.name}.geojson", folder / f"{area.name}.json")
-                            if p.exists()), None)
+            extract = next((p for p in (WS.find_raw("heights", key, f"{area.name}.geojson"),
+                                        WS.find_raw("heights", key, f"{area.name}.json")) if p.exists()), None)
             if extract is None:
                 print(f"No {key} extract for {area.name}: run scripts/import_height_dataset.py "
                       "(footprint datasets) or scripts/evaluate_gba.py (GBA) first.")
@@ -107,7 +107,7 @@ def main() -> int:
         specs = yaml.safe_load((ROOT / "configs" / "height_datasets.yaml").read_text(encoding="utf-8"))["datasets"]
         for key in args.add_footprints:
             # an area that reuses another area's snapshot (same extent) reuses its extract
-            extract = next((p for p in (ROOT / "data" / "raw" / "heights" / key / f"{n}.geojson"
+            extract = next((p for p in (WS.find_raw("heights", key, f"{n}.geojson")
                                         for n in (area.name, area.snapshot)) if p.exists()), None)
             if extract is None:
                 print(f"No {key} footprint extract for {area.name}: run scripts/import_height_dataset.py first.")
@@ -115,12 +115,12 @@ def main() -> int:
             spec = specs[key]
             footprints.append((key, extract, f"{spec['name']} {spec.get('tile', '')}, {spec.get('licence', '')}"))
             variant += f"+fp_{key}"
-    area_config = yaml.safe_load((ROOT / "configs" / "study_area.yaml").read_text(encoding="utf-8"))
+    area_config = yaml.safe_load(WS.research_config("study_area.yaml").read_text(encoding="utf-8"))
     method_approved = bool(area_config["height_policy"].get("approved_by"))
     # the mandatory observations of the approved method (A2): the configured worklist, filtered
     # by the required priorities; the submitted file never defines what is mandatory
     required, accepted = None, None
-    requirement = (area_config["areas"][area.name].get("observations") or {})
+    requirement = (area_entries(WS.area_configs)[area.name].get("observations") or {})
     if requirement:
         worklist_path = ROOT / requirement["worklist"]
         if not worklist_path.exists():
@@ -133,14 +133,14 @@ def main() -> int:
         accepted = pipeline.accepted_methods(listed, requirement)
         required = list(accepted)
 
-    scene_dir = ROOT / "data" / "scenes" / area.name / variant
+    scene_dir = for_root(ROOT).scenes / area.name / variant
     report = pipeline.build_dataset(
         area, data, scene_dir, policy, meta["sha256"], height_model=model, seed=args.seed,
         manual_rows=rows, manual_name=args.observations.name if args.observations else "manual",
         height_datasets=datasets, extra_footprints=footprints, height_method_approved=method_approved,
         required_observations=required, accepted_observations=accepted)
 
-    report_dir = ROOT / "outputs" / "datasets" / area.name / variant
+    report_dir = for_root(ROOT).datasets / area.name / variant
     report_dir.mkdir(parents=True, exist_ok=True)
     for name in ("quality_report.md", "quality_report.json"):
         shutil.copyfile(scene_dir / name, report_dir / name)

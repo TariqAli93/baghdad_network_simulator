@@ -17,6 +17,7 @@ from pathlib import Path
 import numpy as np
 
 from bns.geospatial.grid import Grid
+from bns.storage import for_root
 
 ARRAYS = {"single_site": "bands.npz", "multi_site": "network.npz", "site_plan": "plan.npz"}
 
@@ -178,7 +179,7 @@ def list_runs(root: Path) -> list[Run]:
     bad = invalidated(root)
     runs = []
     for mode in ("research", "development"):
-        folder = Path(root) / "outputs" / "runs" / mode
+        folder = for_root(root).runs / mode
         if not folder.exists():
             continue
         for d in folder.iterdir():
@@ -210,7 +211,7 @@ def differences(a: Run, b: Run) -> list[str]:
 
 def list_validations(root: Path) -> list[Path]:
     """TR 38.901 comparison folders under outputs/validation, newest first."""
-    folder = Path(root) / "outputs" / "validation"
+    folder = for_root(root).validation
     return sorted((d for d in folder.glob("tr38901-*") if (d / "summary.json").exists()), reverse=True) \
         if folder.exists() else []
 

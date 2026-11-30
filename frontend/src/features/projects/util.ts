@@ -46,9 +46,9 @@ export function countsByArea(areas: readonly StudyAreaOut[], experiments: readon
   return out
 }
 
-/** the project the screens open on: the active one, else the study district, else the first */
+/** the study area the user chose (ui.activeArea) among the open project's areas; never a default (Task 04) */
 export function defaultArea(areas: readonly StudyAreaOut[], active: string | null): StudyAreaOut | null {
-  return areas.find((a) => a.name === active) ?? areas.find((a) => a.role === 'study district') ?? areas[0] ?? null
+  return active ? (areas.find((a) => a.name === active) ?? null) : null
 }
 
 /** receiver area in km² from the recorded rectangle (metres) */
@@ -97,7 +97,7 @@ export function roleLabel(r: string | null | undefined, t: T, te: Te): string {
 
 /**
  * One line of the project list, from the studio database (GET /api/v1/projects) or, before any legacy import,
- * from the configured study areas. `key` is the study area name the other screens use (ui.activeProject).
+ * from the configured study areas. `key` is the study area name the other screens use (ui.activeArea).
  */
 export interface ProjectRow {
   key: string
@@ -111,18 +111,22 @@ export interface ProjectRow {
   variants: number | null
   lastActivity: string | null
   projectId: string | null
+  /** what the project holds so far (database projects): empty, areas, scenes, results */
+  status?: 'empty' | 'areas' | 'scenes' | 'results'
+  /** its study areas (database projects) */
+  areas?: number
   /** a configured study area the studio database has no project for (yet) */
   pending?: boolean
   /** the area was created in the studio (its creation record), not configured by hand */
   createdInStudio?: boolean
 }
 
-/** database projects as list rows (the project's study area names the row; counts as the database holds them) */
+/** database projects as register rows, keyed by the project's id (Task 04: a project is not a study area) */
 export function rowsFromProjects(projects: readonly ProjectSummary[]): ProjectRow[] {
   return projects.map((p) => {
-    const a = p.study_areas[0]
+    const a = p.study_areas.length === 1 ? p.study_areas[0] : undefined
     return {
-      key: p.legacy_area ?? a?.name ?? p.id,
+      key: p.id,
       name: p.name,
       role: a?.role ?? null,
       approved: a?.approved ?? null,
@@ -133,6 +137,8 @@ export function rowsFromProjects(projects: readonly ProjectSummary[]): ProjectRo
       variants: p.counts.scene_builds,
       lastActivity: p.last_activity,
       projectId: p.id,
+      status: p.status,
+      areas: p.study_areas.length,
     }
   })
 }
@@ -155,27 +161,15 @@ export function rowsFromAreas(areas: readonly StudyAreaOut[], counts: Map<string
   }))
 }
 
-/**
- * The database's projects, followed by the configured study areas it does not hold (the data import adds a study area
- * once it has a scene, an experiment or a run; an area created in the Study Area screen gets there with its first scene
- * build): such a project is listed at once, marked as pending with the reason that fits its origin
- * (pendingNote), with its counts from the experiment and run lists.
- */
-export function rowsWithPending(projects: readonly ProjectSummary[], areas: readonly StudyAreaOut[], counts: Map<string, AreaCounts>): ProjectRow[] {
-  const rows = rowsFromProjects(projects)
-  const known = new Set(rows.map((r) => r.key))
-  return [...rows, ...rowsFromAreas(areas.filter((a) => !known.has(a.name)), counts).map((r) => ({ ...r, pending: true }))]
-}
-
 /** why a pending row is not a database project yet: created here (its first build adds it), or configured by hand */
 export function pendingNote(r: Pick<ProjectRow, 'pending' | 'createdInStudio'>): 'projects.pendingStudio' | 'projects.pendingConfigured' | null {
   if (!r.pending) return null
   return r.createdInStudio ? 'projects.pendingStudio' : 'projects.pendingConfigured'
 }
 
-/** the row the screen opens on: the active project, else the study district, else the first */
+/** the row the register shows: the open project's, never a default one (Task 04) */
 export function defaultRow(rows: readonly ProjectRow[], active: string | null): ProjectRow | null {
-  return rows.find((r) => r.key === active) ?? rows.find((r) => r.role === 'study district') ?? rows[0] ?? null
+  return active ? (rows.find((r) => r.key === active) ?? null) : null
 }
 
 /**

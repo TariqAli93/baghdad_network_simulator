@@ -16,6 +16,8 @@ from fnmatch import fnmatch
 from functools import lru_cache
 from pathlib import Path
 
+from bns.storage import for_root
+
 # the fixed limitations section (P16): simulation not measurement, candidate 6G, building heights (accuracy and
 # synthetic heights), 3.5 GHz assumed for Iraq; then the method limits every result shares
 LIMITATION_KEYS = ("simulation", "heights", "candidate_6g", "band_3500", "validated", "shannon", "greedy",
@@ -174,7 +176,7 @@ def gba_derived(manifest: dict, root: Path | None = None) -> bool:
         return True
     if root is None or not area.get("name") or not area.get("variant"):
         return False
-    folder = Path(root) / "data" / "scenes" / str(area["name"]) / str(area["variant"])
+    folder = for_root(root).scenes / str(area["name"]) / str(area["variant"])
     for name in ("quality_report.json", "buildings.geojson"):
         path = folder / name
         if path.is_file():

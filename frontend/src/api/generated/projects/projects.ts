@@ -30,9 +30,20 @@ import type {
 } from 'vue';
 
 import type {
+  GetProjectActivityParams,
   GetResearchStatusParams,
   HTTPValidationError,
+  ListProjectsParams,
+  ProjectActivity,
+  ProjectCreateIn,
+  ProjectDeleteIn,
+  ProjectDependencies,
   ProjectDetail,
+  ProjectDuplicateIn,
+  ProjectDuplicated,
+  ProjectEditIn,
+  ProjectStateIn,
+  ProjectStateOut,
   ProjectSummary,
   ResearchStatus,
   ScriptRun
@@ -44,17 +55,19 @@ import { request } from '../../http';
 
 
 /**
- * Every project of the database, in the order they were created (the import follows configs/study_area.yaml).
+ * The projects of the database: in the order they were created, most recently opened first (`recent`), or by
+ * name; `q` filters; `state` shows the active ones (default), the archive, the trash or all.
  * @summary List Projects
  */
 export const listProjects = (
-
+    params?: MaybeRefOrGetter<ListProjectsParams>,
  signal?: AbortSignal
 ) => {
-
+      params = toValue(params);
 
       return request<ProjectSummary[]>(
-      {url: `/api/v1/projects`, method: 'GET', signal
+      {url: `/api/v1/projects`, method: 'GET',
+        params, signal
     },
       );
     }
@@ -62,23 +75,23 @@ export const listProjects = (
 
 
 
-export const getListProjectsQueryKey = () => {
+export const getListProjectsQueryKey = (params?: MaybeRefOrGetter<ListProjectsParams>,) => {
     return [
-    'api','v1','projects'
+    'api','v1','projects', ...(params ? [params] : [])
     ] as const;
     }
 
 
-export const getListProjectsQueryOptions = <TData = Awaited<ReturnType<typeof listProjects>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listProjects>>, TError, TData>>, }
+export const getListProjectsQueryOptions = <TData = Awaited<ReturnType<typeof listProjects>>, TError = HTTPValidationError>(params?: MaybeRefOrGetter<ListProjectsParams>, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listProjects>>, TError, TData>>, }
 ) => {
 
 const {query: queryOptions} = options ?? {};
 
-  const queryKey =  getListProjectsQueryKey();
+  const queryKey =  getListProjectsQueryKey(params);
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof listProjects>>> = ({ signal }) => listProjects(signal);
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listProjects>>> = ({ signal }) => listProjects(params, signal);
 
 
 
@@ -88,19 +101,20 @@ const {query: queryOptions} = options ?? {};
 }
 
 export type ListProjectsQueryResult = NonNullable<Awaited<ReturnType<typeof listProjects>>>
-export type ListProjectsQueryError = unknown
+export type ListProjectsQueryError = HTTPValidationError
 
 
 /**
- * Every project of the database, in the order they were created (the import follows configs/study_area.yaml).
+ * The projects of the database: in the order they were created, most recently opened first (`recent`), or by
+ * name; `q` filters; `state` shows the active ones (default), the archive, the trash or all.
  * @summary List Projects
  */
-export function useListProjects<TData = Awaited<ReturnType<typeof listProjects>>, TError = unknown>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listProjects>>, TError, TData>>, }
+export function useListProjects<TData = Awaited<ReturnType<typeof listProjects>>, TError = HTTPValidationError>(
+ params?: MaybeRefOrGetter<ListProjectsParams>, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listProjects>>, TError, TData>>, }
  , queryClient?: QueryClient
  ): UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
-  const queryOptions = getListProjectsQueryOptions(options)
+  const queryOptions = getListProjectsQueryOptions(params,options)
 
   const query = useQuery(queryOptions as UseQueryOptions<Awaited<ReturnType<typeof listProjects>>, TError, TData>, queryClient) as UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
@@ -115,6 +129,75 @@ export function useListProjects<TData = Awaited<ReturnType<typeof listProjects>>
 
 
 /**
+ * A new, empty project: a name and an optional description; no study area, dataset, scene or station.
+ * @summary Create Project
+ */
+export const createProject = (
+    projectCreateIn: MaybeRefOrGetter<ProjectCreateIn>,
+ signal?: AbortSignal
+) => {
+      projectCreateIn = toValue(projectCreateIn);
+
+      return request<ProjectSummary>(
+      {url: `/api/v1/projects`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: projectCreateIn, signal
+    },
+      );
+    }
+
+
+
+
+export const getCreateProjectMutationKey = () => ['createProject'] as const;
+
+export const getCreateProjectMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createProject>>, TError,CreateProjectMutationVariables, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof createProject>>, TError,CreateProjectMutationVariables, TContext> => {
+
+const mutationKey = getCreateProjectMutationKey();
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createProject>>, CreateProjectMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createProject(data,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateProjectMutationResult = NonNullable<Awaited<ReturnType<typeof createProject>>>
+    export type CreateProjectMutationBody = ProjectCreateIn
+    export type CreateProjectMutationError = HTTPValidationError
+    export type CreateProjectMutationVariables = {data: ProjectCreateIn}
+
+    /**
+ * A new, empty project: a name and an optional description; no study area, dataset, scene or station.
+ * @summary Create Project
+ */
+export const useCreateProject = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createProject>>, TError,CreateProjectMutationVariables, TContext>, }
+ , queryClient?: QueryClient): UseMutationReturnType<
+        Awaited<ReturnType<typeof createProject>>,
+        TError,
+        CreateProjectMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateProjectMutationOptions(options), queryClient);
+    }
+    /**
  * The study district's dataset, configuration and validation state, the readiness indicators
  * (bns.analysis.readiness) and the general limitations (bns.app.research_status), worded by bns.i18n. Information
  * only: none of it blocks a simulation; a run's standing is its own classification.
@@ -331,6 +414,79 @@ export const useCancelScriptRun = <TError = HTTPValidationError,
       return useMutation(getCancelScriptRunMutationOptions(options), queryClient);
     }
     /**
+ * Permanently remove the project's database records, from the trash, with its exact name as confirmation;
+ * refused while jobs run or field observations exist. Run records and every file stay. Returns what was removed.
+ * @summary Delete Project
+ */
+export const deleteProject = (
+    projectId: MaybeRefOrGetter<string>,
+    projectDeleteIn: MaybeRefOrGetter<ProjectDeleteIn>,
+ signal?: AbortSignal
+) => {
+      projectId = toValue(projectId);
+projectDeleteIn = toValue(projectDeleteIn);
+
+      return request<ProjectDependencies>(
+      {url: `/api/v1/projects/${projectId}`, method: 'DELETE',
+      headers: {'Content-Type': 'application/json', },
+      data: projectDeleteIn, signal
+    },
+      );
+    }
+
+
+
+
+export const getDeleteProjectMutationKey = () => ['deleteProject'] as const;
+
+export const getDeleteProjectMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteProject>>, TError,DeleteProjectMutationVariables, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof deleteProject>>, TError,DeleteProjectMutationVariables, TContext> => {
+
+const mutationKey = getDeleteProjectMutationKey();
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteProject>>, DeleteProjectMutationVariables> = (props) => {
+          const {projectId,data} = props ?? {};
+
+          return  deleteProject(projectId,data,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteProjectMutationResult = NonNullable<Awaited<ReturnType<typeof deleteProject>>>
+    export type DeleteProjectMutationBody = ProjectDeleteIn
+    export type DeleteProjectMutationError = HTTPValidationError
+    export type DeleteProjectMutationVariables = {projectId: string;data: ProjectDeleteIn}
+
+    /**
+ * Permanently remove the project's database records, from the trash, with its exact name as confirmation;
+ * refused while jobs run or field observations exist. Run records and every file stay. Returns what was removed.
+ * @summary Delete Project
+ */
+export const useDeleteProject = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteProject>>, TError,DeleteProjectMutationVariables, TContext>, }
+ , queryClient?: QueryClient): UseMutationReturnType<
+        Awaited<ReturnType<typeof deleteProject>>,
+        TError,
+        DeleteProjectMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteProjectMutationOptions(options), queryClient);
+    }
+    /**
  * @summary Get Project
  */
 export const getProject = (
@@ -397,3 +553,626 @@ export function useGetProject<TData = Awaited<ReturnType<typeof getProject>>, TE
 
 
 
+/**
+ * @summary Edit Project
+ */
+export const editProject = (
+    projectId: MaybeRefOrGetter<string>,
+    projectEditIn: MaybeRefOrGetter<ProjectEditIn>,
+ signal?: AbortSignal
+) => {
+      projectId = toValue(projectId);
+projectEditIn = toValue(projectEditIn);
+
+      return request<ProjectSummary>(
+      {url: `/api/v1/projects/${projectId}`, method: 'PATCH',
+      headers: {'Content-Type': 'application/json', },
+      data: projectEditIn, signal
+    },
+      );
+    }
+
+
+
+
+export const getEditProjectMutationKey = () => ['editProject'] as const;
+
+export const getEditProjectMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof editProject>>, TError,EditProjectMutationVariables, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof editProject>>, TError,EditProjectMutationVariables, TContext> => {
+
+const mutationKey = getEditProjectMutationKey();
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof editProject>>, EditProjectMutationVariables> = (props) => {
+          const {projectId,data} = props ?? {};
+
+          return  editProject(projectId,data,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type EditProjectMutationResult = NonNullable<Awaited<ReturnType<typeof editProject>>>
+    export type EditProjectMutationBody = ProjectEditIn
+    export type EditProjectMutationError = HTTPValidationError
+    export type EditProjectMutationVariables = {projectId: string;data: ProjectEditIn}
+
+    /** @summary Edit Project */
+export const useEditProject = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof editProject>>, TError,EditProjectMutationVariables, TContext>, }
+ , queryClient?: QueryClient): UseMutationReturnType<
+        Awaited<ReturnType<typeof editProject>>,
+        TError,
+        EditProjectMutationVariables,
+        TContext
+      > => {
+      return useMutation(getEditProjectMutationOptions(options), queryClient);
+    }
+    /**
+ * The newest changes of the project and of its study areas, experiments and runs (the audit log).
+ * @summary Get Project Activity
+ */
+export const getProjectActivity = (
+    projectId: MaybeRefOrGetter<string>,
+    params?: MaybeRefOrGetter<GetProjectActivityParams>,
+ signal?: AbortSignal
+) => {
+      projectId = toValue(projectId);
+params = toValue(params);
+
+      return request<ProjectActivity[]>(
+      {url: `/api/v1/projects/${projectId}/activity`, method: 'GET',
+        params, signal
+    },
+      );
+    }
+
+
+
+
+export const getGetProjectActivityQueryKey = (projectId: MaybeRefOrGetter<string>,
+    params?: MaybeRefOrGetter<GetProjectActivityParams>,) => {
+    return [
+    'api','v1','projects',projectId,'activity', ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetProjectActivityQueryOptions = <TData = Awaited<ReturnType<typeof getProjectActivity>>, TError = HTTPValidationError>(projectId: MaybeRefOrGetter<string>,
+    params?: MaybeRefOrGetter<GetProjectActivityParams>, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProjectActivity>>, TError, TData>>, }
+) => {
+
+const {query: queryOptions} = options ?? {};
+
+  const queryKey =  getGetProjectActivityQueryKey(projectId,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getProjectActivity>>> = ({ signal }) => getProjectActivity(projectId,params, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: computed(() => toValue(projectId) !== null && toValue(projectId) !== undefined), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getProjectActivity>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetProjectActivityQueryResult = NonNullable<Awaited<ReturnType<typeof getProjectActivity>>>
+export type GetProjectActivityQueryError = HTTPValidationError
+
+
+/**
+ * The newest changes of the project and of its study areas, experiments and runs (the audit log).
+ * @summary Get Project Activity
+ */
+export function useGetProjectActivity<TData = Awaited<ReturnType<typeof getProjectActivity>>, TError = HTTPValidationError>(
+ projectId: MaybeRefOrGetter<string>,
+    params?: MaybeRefOrGetter<GetProjectActivityParams>, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProjectActivity>>, TError, TData>>, }
+ , queryClient?: QueryClient
+ ): UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetProjectActivityQueryOptions(projectId,params,options)
+
+  const query = useQuery(queryOptions as UseQueryOptions<Awaited<ReturnType<typeof getProjectActivity>>, TError, TData>, queryClient) as UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = unref(queryOptions).queryKey as DataTag<QueryKey, TData, TError>;
+
+  return query;
+}
+
+
+
+
+
+
+/**
+ * Archive: read-only and hidden from the register (state=archived lists it); nothing is removed.
+ * @summary Archive Project
+ */
+export const archiveProject = (
+    projectId: MaybeRefOrGetter<string>,
+ signal?: AbortSignal
+) => {
+      projectId = toValue(projectId);
+
+      return request<ProjectSummary>(
+      {url: `/api/v1/projects/${projectId}/archive`, method: 'POST', signal
+    },
+      );
+    }
+
+
+
+
+export const getArchiveProjectMutationKey = () => ['archiveProject'] as const;
+
+export const getArchiveProjectMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof archiveProject>>, TError,ArchiveProjectMutationVariables, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof archiveProject>>, TError,ArchiveProjectMutationVariables, TContext> => {
+
+const mutationKey = getArchiveProjectMutationKey();
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof archiveProject>>, ArchiveProjectMutationVariables> = (props) => {
+          const {projectId} = props ?? {};
+
+          return  archiveProject(projectId,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ArchiveProjectMutationResult = NonNullable<Awaited<ReturnType<typeof archiveProject>>>
+
+    export type ArchiveProjectMutationError = HTTPValidationError
+    export type ArchiveProjectMutationVariables = {projectId: string}
+
+    /**
+ * Archive: read-only and hidden from the register (state=archived lists it); nothing is removed.
+ * @summary Archive Project
+ */
+export const useArchiveProject = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof archiveProject>>, TError,ArchiveProjectMutationVariables, TContext>, }
+ , queryClient?: QueryClient): UseMutationReturnType<
+        Awaited<ReturnType<typeof archiveProject>>,
+        TError,
+        ArchiveProjectMutationVariables,
+        TContext
+      > => {
+      return useMutation(getArchiveProjectMutationOptions(options), queryClient);
+    }
+    /**
+ * What archiving, trashing or permanently deleting the project would do, before doing it (reads only).
+ * @summary Get Project Dependencies
+ */
+export const getProjectDependencies = (
+    projectId: MaybeRefOrGetter<string>,
+ signal?: AbortSignal
+) => {
+      projectId = toValue(projectId);
+
+      return request<ProjectDependencies>(
+      {url: `/api/v1/projects/${projectId}/dependencies`, method: 'GET', signal
+    },
+      );
+    }
+
+
+
+
+export const getGetProjectDependenciesQueryKey = (projectId: MaybeRefOrGetter<string>,) => {
+    return [
+    'api','v1','projects',projectId,'dependencies'
+    ] as const;
+    }
+
+
+export const getGetProjectDependenciesQueryOptions = <TData = Awaited<ReturnType<typeof getProjectDependencies>>, TError = HTTPValidationError>(projectId: MaybeRefOrGetter<string>, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProjectDependencies>>, TError, TData>>, }
+) => {
+
+const {query: queryOptions} = options ?? {};
+
+  const queryKey =  getGetProjectDependenciesQueryKey(projectId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getProjectDependencies>>> = ({ signal }) => getProjectDependencies(projectId, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: computed(() => toValue(projectId) !== null && toValue(projectId) !== undefined), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getProjectDependencies>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetProjectDependenciesQueryResult = NonNullable<Awaited<ReturnType<typeof getProjectDependencies>>>
+export type GetProjectDependenciesQueryError = HTTPValidationError
+
+
+/**
+ * What archiving, trashing or permanently deleting the project would do, before doing it (reads only).
+ * @summary Get Project Dependencies
+ */
+export function useGetProjectDependencies<TData = Awaited<ReturnType<typeof getProjectDependencies>>, TError = HTTPValidationError>(
+ projectId: MaybeRefOrGetter<string>, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProjectDependencies>>, TError, TData>>, }
+ , queryClient?: QueryClient
+ ): UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetProjectDependenciesQueryOptions(projectId,options)
+
+  const query = useQuery(queryOptions as UseQueryOptions<Awaited<ReturnType<typeof getProjectDependencies>>, TError, TData>, queryClient) as UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = unref(queryOptions).queryKey as DataTag<QueryKey, TData, TError>;
+
+  return query;
+}
+
+
+
+
+
+
+/**
+ * A new project with the source's configuration (description, study areas as references, copies of its saved
+ * experiments); its runs and datasets are referenced, not copied.
+ * @summary Duplicate Project
+ */
+export const duplicateProject = (
+    projectId: MaybeRefOrGetter<string>,
+    projectDuplicateIn: MaybeRefOrGetter<ProjectDuplicateIn>,
+ signal?: AbortSignal
+) => {
+      projectId = toValue(projectId);
+projectDuplicateIn = toValue(projectDuplicateIn);
+
+      return request<ProjectDuplicated>(
+      {url: `/api/v1/projects/${projectId}/duplicate`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: projectDuplicateIn, signal
+    },
+      );
+    }
+
+
+
+
+export const getDuplicateProjectMutationKey = () => ['duplicateProject'] as const;
+
+export const getDuplicateProjectMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof duplicateProject>>, TError,DuplicateProjectMutationVariables, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof duplicateProject>>, TError,DuplicateProjectMutationVariables, TContext> => {
+
+const mutationKey = getDuplicateProjectMutationKey();
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof duplicateProject>>, DuplicateProjectMutationVariables> = (props) => {
+          const {projectId,data} = props ?? {};
+
+          return  duplicateProject(projectId,data,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DuplicateProjectMutationResult = NonNullable<Awaited<ReturnType<typeof duplicateProject>>>
+    export type DuplicateProjectMutationBody = ProjectDuplicateIn
+    export type DuplicateProjectMutationError = HTTPValidationError
+    export type DuplicateProjectMutationVariables = {projectId: string;data: ProjectDuplicateIn}
+
+    /**
+ * A new project with the source's configuration (description, study areas as references, copies of its saved
+ * experiments); its runs and datasets are referenced, not copied.
+ * @summary Duplicate Project
+ */
+export const useDuplicateProject = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof duplicateProject>>, TError,DuplicateProjectMutationVariables, TContext>, }
+ , queryClient?: QueryClient): UseMutationReturnType<
+        Awaited<ReturnType<typeof duplicateProject>>,
+        TError,
+        DuplicateProjectMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDuplicateProjectMutationOptions(options), queryClient);
+    }
+    /**
+ * Record that the project was opened (the recent-projects order); returns it with its saved state.
+ * @summary Open Project
+ */
+export const openProject = (
+    projectId: MaybeRefOrGetter<string>,
+ signal?: AbortSignal
+) => {
+      projectId = toValue(projectId);
+
+      return request<ProjectSummary>(
+      {url: `/api/v1/projects/${projectId}/open`, method: 'POST', signal
+    },
+      );
+    }
+
+
+
+
+export const getOpenProjectMutationKey = () => ['openProject'] as const;
+
+export const getOpenProjectMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof openProject>>, TError,OpenProjectMutationVariables, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof openProject>>, TError,OpenProjectMutationVariables, TContext> => {
+
+const mutationKey = getOpenProjectMutationKey();
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof openProject>>, OpenProjectMutationVariables> = (props) => {
+          const {projectId} = props ?? {};
+
+          return  openProject(projectId,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type OpenProjectMutationResult = NonNullable<Awaited<ReturnType<typeof openProject>>>
+
+    export type OpenProjectMutationError = HTTPValidationError
+    export type OpenProjectMutationVariables = {projectId: string}
+
+    /**
+ * Record that the project was opened (the recent-projects order); returns it with its saved state.
+ * @summary Open Project
+ */
+export const useOpenProject = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof openProject>>, TError,OpenProjectMutationVariables, TContext>, }
+ , queryClient?: QueryClient): UseMutationReturnType<
+        Awaited<ReturnType<typeof openProject>>,
+        TError,
+        OpenProjectMutationVariables,
+        TContext
+      > => {
+      return useMutation(getOpenProjectMutationOptions(options), queryClient);
+    }
+    /**
+ * Back to active from the archive or the trash.
+ * @summary Restore Project
+ */
+export const restoreProject = (
+    projectId: MaybeRefOrGetter<string>,
+ signal?: AbortSignal
+) => {
+      projectId = toValue(projectId);
+
+      return request<ProjectSummary>(
+      {url: `/api/v1/projects/${projectId}/restore`, method: 'POST', signal
+    },
+      );
+    }
+
+
+
+
+export const getRestoreProjectMutationKey = () => ['restoreProject'] as const;
+
+export const getRestoreProjectMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof restoreProject>>, TError,RestoreProjectMutationVariables, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof restoreProject>>, TError,RestoreProjectMutationVariables, TContext> => {
+
+const mutationKey = getRestoreProjectMutationKey();
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof restoreProject>>, RestoreProjectMutationVariables> = (props) => {
+          const {projectId} = props ?? {};
+
+          return  restoreProject(projectId,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RestoreProjectMutationResult = NonNullable<Awaited<ReturnType<typeof restoreProject>>>
+
+    export type RestoreProjectMutationError = HTTPValidationError
+    export type RestoreProjectMutationVariables = {projectId: string}
+
+    /**
+ * Back to active from the archive or the trash.
+ * @summary Restore Project
+ */
+export const useRestoreProject = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof restoreProject>>, TError,RestoreProjectMutationVariables, TContext>, }
+ , queryClient?: QueryClient): UseMutationReturnType<
+        Awaited<ReturnType<typeof restoreProject>>,
+        TError,
+        RestoreProjectMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRestoreProjectMutationOptions(options), queryClient);
+    }
+    /**
+ * @summary Save Project State
+ */
+export const saveProjectState = (
+    projectId: MaybeRefOrGetter<string>,
+    projectStateIn: MaybeRefOrGetter<ProjectStateIn>,
+ signal?: AbortSignal
+) => {
+      projectId = toValue(projectId);
+projectStateIn = toValue(projectStateIn);
+
+      return request<ProjectStateOut>(
+      {url: `/api/v1/projects/${projectId}/state`, method: 'PUT',
+      headers: {'Content-Type': 'application/json', },
+      data: projectStateIn, signal
+    },
+      );
+    }
+
+
+
+
+export const getSaveProjectStateMutationKey = () => ['saveProjectState'] as const;
+
+export const getSaveProjectStateMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveProjectState>>, TError,SaveProjectStateMutationVariables, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof saveProjectState>>, TError,SaveProjectStateMutationVariables, TContext> => {
+
+const mutationKey = getSaveProjectStateMutationKey();
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof saveProjectState>>, SaveProjectStateMutationVariables> = (props) => {
+          const {projectId,data} = props ?? {};
+
+          return  saveProjectState(projectId,data,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SaveProjectStateMutationResult = NonNullable<Awaited<ReturnType<typeof saveProjectState>>>
+    export type SaveProjectStateMutationBody = ProjectStateIn
+    export type SaveProjectStateMutationError = HTTPValidationError
+    export type SaveProjectStateMutationVariables = {projectId: string;data: ProjectStateIn}
+
+    /** @summary Save Project State */
+export const useSaveProjectState = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveProjectState>>, TError,SaveProjectStateMutationVariables, TContext>, }
+ , queryClient?: QueryClient): UseMutationReturnType<
+        Awaited<ReturnType<typeof saveProjectState>>,
+        TError,
+        SaveProjectStateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSaveProjectStateMutationOptions(options), queryClient);
+    }
+    /**
+ * Move to the trash (soft deletion, restorable): 409 active_jobs while its jobs run. Nothing is removed.
+ * @summary Trash Project
+ */
+export const trashProject = (
+    projectId: MaybeRefOrGetter<string>,
+ signal?: AbortSignal
+) => {
+      projectId = toValue(projectId);
+
+      return request<ProjectSummary>(
+      {url: `/api/v1/projects/${projectId}/trash`, method: 'POST', signal
+    },
+      );
+    }
+
+
+
+
+export const getTrashProjectMutationKey = () => ['trashProject'] as const;
+
+export const getTrashProjectMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof trashProject>>, TError,TrashProjectMutationVariables, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof trashProject>>, TError,TrashProjectMutationVariables, TContext> => {
+
+const mutationKey = getTrashProjectMutationKey();
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof trashProject>>, TrashProjectMutationVariables> = (props) => {
+          const {projectId} = props ?? {};
+
+          return  trashProject(projectId,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type TrashProjectMutationResult = NonNullable<Awaited<ReturnType<typeof trashProject>>>
+
+    export type TrashProjectMutationError = HTTPValidationError
+    export type TrashProjectMutationVariables = {projectId: string}
+
+    /**
+ * Move to the trash (soft deletion, restorable): 409 active_jobs while its jobs run. Nothing is removed.
+ * @summary Trash Project
+ */
+export const useTrashProject = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof trashProject>>, TError,TrashProjectMutationVariables, TContext>, }
+ , queryClient?: QueryClient): UseMutationReturnType<
+        Awaited<ReturnType<typeof trashProject>>,
+        TError,
+        TrashProjectMutationVariables,
+        TContext
+      > => {
+      return useMutation(getTrashProjectMutationOptions(options), queryClient);
+    }

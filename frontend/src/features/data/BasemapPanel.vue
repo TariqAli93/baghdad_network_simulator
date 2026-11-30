@@ -8,14 +8,14 @@ import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { prepareBasemap, useGetBasemap } from '@/api/generated/data/data'
-import { useListStudyAreas } from '@/api/generated/study-areas/study-areas'
 import { ApiError } from '@/api/http'
 import ExplainedAction from '@/components/ExplainedAction.vue'
 import ToolbarSelect from '@/components/ToolbarSelect.vue'
+import { useProjectAreas } from '@/features/projects/scope'
 import { formatBytes } from '@/features/reports/exports'
 
 const { t } = useI18n()
-const areas = useListStudyAreas({ query: { staleTime: 60_000 } })
+const areas = useProjectAreas({ staleTime: 60_000 })
 const area = ref<string | null>(null)
 watch(
   () => areas.data.value,
