@@ -94,6 +94,49 @@ areas:
     snapshot: tahrir_bab_al_sharqi_v2
     primary_variant: osm
 
+  # created in the studio on 2026-11-28T22:58:07Z from a drawn circle (outline: outputs/studio/areas/ertretre.json)
+  ertretre:
+    role: provisional study area
+    approved: false
+    description: "Created in the studio on 2026-11-28 from a drawn circle; the simulated area is its enclosing rectangle 658.7 m x 658.7 m (the outline is shown only)."
+    center: {lat: 33.3285156, lon: 44.3991805}
+    receiver_area_m: [658.7, 658.7]
+    margin_m: 150.0
+    snapshot: ertretre
+
+  # created in the studio on 2026-11-29T02:43:24Z from a drawn rectangle (outline: outputs/studio/areas/zxczxczx.json)
+  zxczxczx:
+    role: provisional study area
+    approved: false
+    origin: studio
+    description: "Created in the studio on 2026-11-29 from a drawn rectangle; the simulated area is its enclosing rectangle 1000 m x 1000 m (the outline is shown only)."
+    center: {lat: 33.328, lon: 44.4085}
+    receiver_area_m: [1000.0, 1000.0]
+    margin_m: 150.0
+    snapshot: zxczxczx
+
+  # created in the studio on 2026-11-29T02:43:34Z from a drawn rectangle (outline: outputs/studio/areas/zxczxczxc.json)
+  zxczxczxc:
+    role: provisional study area
+    approved: false
+    origin: studio
+    description: "Created in the studio on 2026-11-29 from a drawn rectangle; the simulated area is its enclosing rectangle 1000 m x 1000 m (the outline is shown only)."
+    center: {lat: 33.328, lon: 44.4085}
+    receiver_area_m: [1000.0, 1000.0]
+    margin_m: 150.0
+    snapshot: zxczxczxc
+
+  # created in the studio on 2026-11-29T06:13:42Z from a drawn rectangle (outline: outputs/studio/areas/hdhdhdhd.json)
+  hdhdhdhd:
+    role: provisional study area
+    approved: false
+    origin: studio
+    description: "Created in the studio on 2026-11-29 from a drawn rectangle; the simulated area is its enclosing rectangle 1000 m x 1000 m (the outline is shown only)."
+    center: {lat: 33.328, lon: 44.4085}
+    receiver_area_m: [1000.0, 1000.0]
+    margin_m: 150.0
+    snapshot: hdhdhdhd
+
 # How OpenStreetMap tags and observations become heights (decision A2, configs/approvals.yaml).
 height_policy:
   # Decision A2 approved: this priority, storey height 3.0 m, no external dataset as the height

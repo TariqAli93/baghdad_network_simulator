@@ -1,0 +1,188 @@
+{
+  "area": {
+    "name": "tahrir_bab_al_sharqi_study",
+    "role": "study district",
+    "approved": true
+  },
+  "buildings": 1194,
+  "missing_height_buildings": 1180,
+  "conflicting_buildings": 0,
+  "buildings_with_alternative_sources": 1,
+  "height_categories": {
+    "by_count": {
+      "observed": 10,
+      "estimated": 4,
+      "placeholder": 1180
+    },
+    "by_count_percent": {
+      "observed": 0.8375209380234506,
+      "estimated": 0.33500837520938026,
+      "placeholder": 98.82747068676717
+    },
+    "by_area_percent": {
+      "observed": 1.7982160163061074,
+      "estimated": 2.627440989055374,
+      "placeholder": 95.57434299463851
+    }
+  },
+  "height_sources": {
+    "by_count": {
+      "placeholder": 1180,
+      "osm:height": 10,
+      "osm:building:levels": 4
+    },
+    "by_area_percent": {
+      "osm:building:levels": 2.627440989055374,
+      "osm:height": 1.7982160163061074,
+      "placeholder": 95.57434299463851
+    }
+  },
+  "height_statistics": {
+    "observed": {
+      "min_m": 1.0,
+      "median_m": 10.75,
+      "max_m": 60.0
+    },
+    "estimated": {
+      "min_m": 3.0,
+      "median_m": 13.5,
+      "max_m": 21.0
+    },
+    "placeholder": {
+      "min_m": 9.0,
+      "median_m": 9.0,
+      "max_m": 9.0
+    }
+  },
+  "height_model": null,
+  "height_warnings": [
+    {
+      "building_id": "way/645196998",
+      "warning": "implausible building:levels='0' ignored"
+    }
+  ],
+  "footprint_area_m2": 318272.1773695322,
+  "built_share_of_receiver_area_percent": 23.237487947364297,
+  "parse": {
+    "buildings_read": 1228,
+    "relations_read": 8,
+    "relations_with_missing_members": 0,
+    "skipped": {},
+    "duplicate_pairs": 2
+  },
+  "cleaning": {
+    "buildings_split_into_pieces": 1,
+    "dropped_small": 2,
+    "overlaps_resolved": 319,
+    "buildings_outside_area_or_too_small": 34,
+    "footprints_before_merge": 1194,
+    "solids_after_merge": 454,
+    "different_height_contacts": 52
+  },
+  "mesh": {
+    "vertices": 7286,
+    "triangles": 10046,
+    "degenerate_triangles": 0,
+    "rim_edges": 3672,
+    "wedges": 7261,
+    "flat_shared_edges": 5972,
+    "non_manifold_edges": 0,
+    "roof_triangles_facing_down": 0
+  },
+  "fit_for_research": false,
+  "not_fit_reasons": [
+    "98.8 % of buildings have placeholder heights",
+    "observation worklist incomplete: 0 of 81 buildings observed, 0 rows matching no building"
+  ],
+  "fitness_notes": [],
+  "observation_worklist": {
+    "listed": 81,
+    "observed": 0,
+    "unmatched": 0,
+    "missing": [
+      "way/919688856",
+      "way/414264304",
+      "way/82967076",
+      "way/645196998",
+      "way/1537439360",
+      "way/763390915",
+      "way/1537432810",
+      "way/901843544",
+      "way/901843541",
+      "way/901843543",
+      "3d_globfp/rec/698817",
+      "way/1537432793",
+      "way/901843553",
+      "way/763390921",
+      "way/1176968520",
+      "way/901843552",
+      "way/1537432806",
+      "way/1537432803",
+      "way/1537439362",
+      "way/1537439406",
+      "way/901843563",
+      "way/901843540",
+      "way/1537439359",
+      "way/901843539",
+      "way/901843538",
+      "way/901843542",
+      "way/1537439358",
+      "way/1537439385",
+      "way/1176968508",
+      "3d_globfp/rec/698836",
+      "way/1177380411",
+      "way/1176968512",
+      "way/1537439403",
+      "way/1537439402",
+      "way/1537432795",
+      "way/1537439364",
+      "3d_globfp/rec/698820",
+      "way/1537439407",
+      "way/901843512",
+      "way/839130754",
+      "way/1177380354",
+      "way/763390923",
+      "relation/12758059",
+      "way/1177122281",
+      "3d_globfp/rec/696323",
+      "3d_globfp/rec/696408",
+      "way/863860517",
+      "way/1177122278",
+      "way/863860515",
+      "3d_globfp/rec/696272",
+      "3d_globfp/rec/696361",
+      "way/901843548",
+      "3d_globfp/rec/696395",
+      "3d_globfp/rec/696485",
+      "way/763390920",
+      "3d_globfp/rec/696394",
+      "3d_globfp/rec/696429",
+      "3d_globfp/rec/940842",
+      "way/901843571",
+      "way/901843567",
+      "way/1180699969",
+      "relation/15920193",
+      "way/901843502",
+      "way/82995031",
+      "3d_globfp/rec/696414",
+      "3d_globfp/rec/696526",
+      "3d_globfp/rec/696146",
+      "3d_globfp/rec/696535",
+      "3d_globfp/rec/941396",
+      "way/1239352072",
+      "3d_globfp/rec/696125",
+      "way/903940623",
+      "3d_globfp/rec/696332",
+      "3d_globfp/rec/940828",
+      "way/901843501",
+      "way/903940593",
+      "way/901843555",
+      "3d_globfp/rec/940830",
+      "way/901843497",
+      "way/903940609",
+      "way/947082879"
+    ],
+    "insufficient": []
+  },
+  "osm_snapshot_sha256": "85268384878918d3ee4cf724c4f9829c9ee02deacc9980b6f0cafa9201897312"
+}

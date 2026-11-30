@@ -1,0 +1,163 @@
+{
+  "dataset": "tahrir_bab_al_sharqi_study/flat_9m-seed42+fp_3d_globfp",
+  "created_utc": "2026-11-28T22:46:52+00:00",
+  "software_commit": "53365eb",
+  "inputs": {
+    "osm_snapshot": "tahrir_bab_al_sharqi_v2",
+    "osm_snapshot_sha256": "85268384878918d3ee4cf724c4f9829c9ee02deacc9980b6f0cafa9201897312",
+    "observations": null,
+    "required_observations": {
+      "worklist": "outputs/datasets/tahrir_bab_al_sharqi_study/fieldwork/observation_priorities.csv",
+      "sha256": "28af275c5a7a67063eaf0f4c3258f0ee7d0cde59159a0107c8295be6ade2ba78",
+      "required_priorities": [
+        "P0",
+        "P1",
+        "P2",
+        "S"
+      ],
+      "method_requirements": {
+        "P0": [
+          "measured",
+          "documented"
+        ],
+        "P1": [
+          "measured",
+          "documented"
+        ],
+        "P2": [
+          "measured",
+          "documented",
+          "storey_count"
+        ],
+        "S": [
+          "storey_count",
+          "measured",
+          "documented"
+        ]
+      },
+      "count": 81
+    },
+    "footprint_datasets": [
+      {
+        "name": "3d_globfp",
+        "extract": "data\\raw\\heights\\3d_globfp\\tahrir_bab_al_sharqi_v2.geojson",
+        "sha256": "52608146d89807f1e61b9018ea4aa55323277563228a0b7d28743dd18a4af0b4"
+      }
+    ],
+    "height_datasets": []
+  },
+  "outputs": {
+    "scene_fingerprint": "7230170d9314929c06a789f90c0c35ada68d3f0c1656fb0c3be88044ac7a9263",
+    "buildings_geojson_sha256": "53fb3a4dff3f939d4a272eb8cbc076e0a7daaf04fdd0f8eb8a2551557ea87dda",
+    "quality_report_sha256": "817d69ce06af4a573e552b8b4755ed7754e99e5418bbaa255e25b7423e648e3c"
+  },
+  "height_categories": {
+    "observed": 10,
+    "estimated": 4,
+    "placeholder": 2507
+  },
+  "height_model": {
+    "name": "flat_9m",
+    "kind": "constant",
+    "params": {
+      "height_m": 9.0
+    },
+    "approved": false,
+    "seed": 42
+  },
+  "observation_worklist": {
+    "listed": 81,
+    "observed": 0,
+    "unmatched": 0,
+    "missing": [
+      "way/919688856",
+      "way/414264304",
+      "way/82967076",
+      "way/645196998",
+      "way/1537439360",
+      "way/763390915",
+      "way/1537432810",
+      "way/901843544",
+      "way/901843541",
+      "way/901843543",
+      "3d_globfp/rec/698817",
+      "way/1537432793",
+      "way/901843553",
+      "way/763390921",
+      "way/1176968520",
+      "way/901843552",
+      "way/1537432806",
+      "way/1537432803",
+      "way/1537439362",
+      "way/1537439406",
+      "way/901843563",
+      "way/901843540",
+      "way/1537439359",
+      "way/901843539",
+      "way/901843538",
+      "way/901843542",
+      "way/1537439358",
+      "way/1537439385",
+      "way/1176968508",
+      "3d_globfp/rec/698836",
+      "way/1177380411",
+      "way/1176968512",
+      "way/1537439403",
+      "way/1537439402",
+      "way/1537432795",
+      "way/1537439364",
+      "3d_globfp/rec/698820",
+      "way/1537439407",
+      "way/901843512",
+      "way/839130754",
+      "way/1177380354",
+      "way/763390923",
+      "relation/12758059",
+      "way/1177122281",
+      "3d_globfp/rec/696323",
+      "3d_globfp/rec/696408",
+      "way/863860517",
+      "way/1177122278",
+      "way/863860515",
+      "3d_globfp/rec/696272",
+      "3d_globfp/rec/696361",
+      "way/901843548",
+      "3d_globfp/rec/696395",
+      "3d_globfp/rec/696485",
+      "way/763390920",
+      "3d_globfp/rec/696394",
+      "3d_globfp/rec/696429",
+      "3d_globfp/rec/940842",
+      "way/901843571",
+      "way/901843567",
+      "way/1180699969",
+      "relation/15920193",
+      "way/901843502",
+      "way/82995031",
+      "3d_globfp/rec/696414",
+      "3d_globfp/rec/696526",
+      "3d_globfp/rec/696146",
+      "3d_globfp/rec/696535",
+      "3d_globfp/rec/941396",
+      "way/1239352072",
+      "3d_globfp/rec/696125",
+      "way/903940623",
+      "3d_globfp/rec/696332",
+      "3d_globfp/rec/940828",
+      "way/901843501",
+      "way/903940593",
+      "way/901843555",
+      "3d_globfp/rec/940830",
+      "way/901843497",
+      "way/903940609",
+      "way/947082879"
+    ],
+    "insufficient": []
+  },
+  "fit_for_research": false,
+  "not_fit_reasons": [
+    "99.4 % of buildings have placeholder heights",
+    "observation worklist incomplete: 0 of 81 buildings observed, 0 rows matching no building"
+  ],
+  "fitness_notes": []
+}
