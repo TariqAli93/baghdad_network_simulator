@@ -88,15 +88,18 @@ def test_a_user_area_cannot_reuse_a_research_area_name(app_root, workspace):
     assert r.status_code in (409, 422) and not workspace.user_area_config.exists()
 
 
-def test_without_a_workspace_the_legacy_layout_is_unchanged(app_root):
+def test_without_a_workspace_the_legacy_paths_are_unchanged_and_configs_stays_untouched(app_root):
     settings, client = _client(app_root)
     assert settings.data_dir == app_root / "outputs" / "studio"
     assert settings.tiles_dir == app_root / "data" / "tiles"
+    research = (app_root / "configs" / "study_area.yaml").read_bytes()
     with client as c:
         assert c.post("/api/v1/study-areas", json=tiny_area_body("legacy_area"), headers=H).status_code == 201
-    research = yaml.safe_load((app_root / "configs" / "study_area.yaml").read_text(encoding="utf-8"))
-    assert "legacy_area" in research["areas"]
+    assert (app_root / "configs" / "study_area.yaml").read_bytes() == research       # Task 06: never written
+    user = yaml.safe_load((app_root / "outputs" / "studio" / "areas" / "study_area.yaml").read_text(encoding="utf-8"))
+    assert list(user["areas"]) == ["legacy_area"]
     assert (app_root / "outputs" / "studio" / "areas" / "legacy_area.json").is_file()
+    assert "legacy_area" in load_area_configs(app_root)
 
 
 def test_an_invalid_workspace_stops_the_settings_with_a_clear_error(app_root, monkeypatch):

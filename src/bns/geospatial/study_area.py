@@ -2,7 +2,7 @@
 
 The research configuration (configs/study_area.yaml) is read together with the study areas a user created in a
 workspace outside the repository (bns.storage: Workspace.area_configs); `load_area_configs` and `area_entries` are
-the one way to read both. In the repository's own (legacy) layout the user areas are in the research file itself.
+the one way to read both (areas that earlier versions appended to the research file are read from there).
 
 An area is a rectangle of receivers around a centre point plus a margin of
 surrounding buildings. Coordinates inside the project are metres in a local

@@ -11,7 +11,7 @@ import yaml
 from area_tree import TINY_CENTRE, H, tiny_area_body
 from sqlalchemy import select
 
-from bns.geospatial.study_area import load_study_areas, local_transformer
+from bns.geospatial.study_area import load_area_configs, local_transformer
 from bns_studio.database import models as m
 from bns_studio.services import areas as svc
 
@@ -19,6 +19,12 @@ P = "/api/v1/study-areas"
 
 
 def config(root):
+    """The file a new study area is written to: the workspace's user-area file (never configs/, Task 06)."""
+    path = svc.config_path(root)
+    return path.read_bytes() if path.is_file() else b""
+
+
+def research(root):
     return (root / "configs" / "study_area.yaml").read_bytes()
 
 
@@ -112,6 +118,9 @@ def test_a_small_drawn_outline_warns_that_the_whole_rectangle_is_simulated(studi
 
 # ------------------------------------------------------------------ creation
 def test_creating_appends_the_area_and_keeps_every_earlier_entry_and_comment(studio, area_root):
+    tracked = research(area_root)
+    assert studio.post(P, json={**tiny_area_body("first_area"), "shape": {**tiny_area_body("x")["shape"], "center": [
+        TINY_CENTRE[0] + 0.03, TINY_CENTRE[1]]}}, headers=H).status_code == 201       # the user file starts here
     before = config(area_root)
     r = studio.post(P, json=tiny_area_body("drawn_area"), headers=H)
     out = r.json()
@@ -119,7 +128,7 @@ def test_creating_appends_the_area_and_keeps_every_earlier_entry_and_comment(stu
     after = config(area_root)
     old, new = yaml.safe_load(before), yaml.safe_load(after)
     assert {k: v for k, v in new["areas"].items() if k != "drawn_area"} == old["areas"]
-    assert new["height_policy"] == old["height_policy"]
+    assert research(area_root) == tracked                     # the tracked research configuration is never written
     entry = new["areas"]["drawn_area"]
     assert entry["role"] == "provisional study area" and entry["approved"] is False
     assert entry["snapshot"] == "drawn_area" and entry["receiver_area_m"] == [600.0, 500.0]
@@ -134,7 +143,7 @@ def test_creating_appends_the_area_and_keeps_every_earlier_entry_and_comment(stu
         1 for ln in old_lines if ln.lstrip().startswith("#")) + 1
     assert ("\r\n" in after.decode()) == ("\r\n" in before.decode())
     # the core loads it unchanged for the CLI scripts
-    area = load_study_areas(area_root / "configs" / "study_area.yaml")["drawn_area"]
+    area = load_area_configs(area_root)["drawn_area"]
     assert (area.receiver_size_m, area.margin_m, area.snapshot) == ((600.0, 500.0), 150.0, "drawn_area")
     # backup of the previous file, the outline record, the API's view
     backup = area_root / out["config"]["backup"]
@@ -188,7 +197,7 @@ def test_a_drawn_polygon_is_saved_as_its_enclosing_rectangle(studio, area_root):
     r = studio.post(P, json={"name": "drawn_polygon", "shape": {"type": "Polygon", "coordinates": [ring]},
                              "margin_m": 150}, headers=H)
     assert r.status_code == 201, r.json()
-    area = load_study_areas(area_root / "configs" / "study_area.yaml")["drawn_polygon"]
+    area = load_area_configs(area_root)["drawn_polygon"]
     # four corners joined by straight lines in degrees: the edges along parallels bow a few mm, rounded up to 0.1 m
     assert area.receiver_size_m[0] == pytest.approx(700.0, abs=0.11)
     assert area.receiver_size_m[1] == pytest.approx(400.0, abs=0.11)
@@ -254,7 +263,9 @@ def test_the_new_file_is_parsed_and_verified_in_memory_before_anything_is_writte
 
 
 def test_a_file_changed_by_someone_else_meanwhile_is_not_replaced(studio, area_root, monkeypatch):
-    path = area_root / "configs" / "study_area.yaml"
+    assert studio.post(P, json={**tiny_area_body("earlier_area"), "shape": {**tiny_area_body("x")["shape"], "center": [
+        TINY_CENTRE[0] + 0.03, TINY_CENTRE[1]]}}, headers=H).status_code == 201
+    path = svc.config_path(area_root)
     real_verify = svc.verify_text
 
     def edit_meanwhile(*a, **k):

@@ -480,7 +480,7 @@ class ConfigChanged(RuntimeError):
     """The file no longer holds the bytes it was read with."""
 
 
-def atomic_write(path: Path, raw: bytes, *, unchanged_from: bytes | None = None) -> None:
+def atomic_write(path: Path, raw: bytes, *, unchanged_from: bytes | None = None, must_not_exist: bool = False) -> None:
     """Write a file atomically: a temporary file in the same folder, then os.replace (retried on a Windows sharing
     violation). With `unchanged_from`, the file must still hold those bytes just before it is replaced
     (ConfigChanged otherwise; nothing is replaced)."""
@@ -489,6 +489,8 @@ def atomic_write(path: Path, raw: bytes, *, unchanged_from: bytes | None = None)
     try:
         if unchanged_from is not None and retrying_io(path.read_bytes) != unchanged_from:
             raise ConfigChanged(f"{path.name} changed since it was read")
+        if must_not_exist and path.exists():
+            raise ConfigChanged(f"{path.name} was created meanwhile")
         retrying_io(lambda: os.replace(tmp, path))
     finally:
         tmp.unlink(missing_ok=True)
@@ -584,14 +586,10 @@ def create_area(root: Path, shape: dict, *, name: str, margin_m: float, descript
         created = utc_now()
         text_desc = creation_description(created, method, p["kind"], copied_from, rect, user_text)
         path = config_path(root)
-        if not path.exists():                    # a workspace's first user area: its own file, never configs/
-            path.parent.mkdir(parents=True, exist_ok=True)
-            try:
-                with open(path, "xb") as handle:
-                    handle.write(USER_AREAS_HEADER)
-            except FileExistsError:
-                pass
-        before = retrying_io(path.read_bytes)
+        # the workspace's first user area starts its own file (never configs/, Task 06): nothing is written before the
+        # new text is verified, and the file must still not exist when it is written
+        existed = path.exists()
+        before = retrying_io(path.read_bytes) if existed else USER_AREAS_HEADER
         text = before.decode("utf-8")
         newline = "\r\n" if "\r\n" in text else "\n"
         try:
@@ -603,10 +601,12 @@ def create_area(root: Path, shape: dict, *, name: str, margin_m: float, descript
                            "nothing was written", {"reason": scrub_paths(f"{type(exc).__name__}: {exc}", root)}
                            ) from exc
         stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ")
-        backup = _exclusive_copy(before, studio_dir(root) / "backups", f"study_area-{stamp}", ".yaml")
+        backup = _exclusive_copy(before, studio_dir(root) / "backups", f"study_area-{stamp}", ".yaml") \
+            if existed else None
         after = new_text.encode("utf-8")
         try:
-            atomic_write(path, after, unchanged_from=before)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            atomic_write(path, after, unchanged_from=before if existed else None, must_not_exist=not existed)
         except ConfigChanged as exc:
             raise ApiError(409, "config_changed", "configs/study_area.yaml changed while the area was being added "
                            "(edited elsewhere); nothing was written, try again", {"backup": _rel(root, backup)}

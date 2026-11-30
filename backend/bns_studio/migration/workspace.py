@@ -43,7 +43,7 @@ from urllib.parse import quote
 
 import yaml
 
-from bns.geospatial.study_area import created_in_studio
+from bns.geospatial.study_area import area_entries, created_in_studio
 from bns.storage import _LAYOUT, LEGACY, WORKSPACE, Workspace, validate_root
 from bns_studio.backup import _alive
 from bns_studio.jobs.supervisor import LOCK_KEY
@@ -145,8 +145,9 @@ def workspaces(source_root: Path, target: Path) -> tuple[Workspace, Workspace]:
 
 # ------------------------------------------------------------------ discovery
 def _user_areas(src: Workspace) -> dict[str, dict]:
-    path = src.research_config("study_area.yaml")
-    entries = ((yaml.safe_load(path.read_text(encoding="utf-8")) or {}).get("areas") or {}) if path.is_file() else {}
+    """Study areas created in the studio: in the installation's own user file and, from earlier versions, appended
+    to configs/study_area.yaml (area_entries reads both; an identical entry in both counts once)."""
+    entries = area_entries(src.area_configs)
     return {n: e for n, e in entries.items() if created_in_studio(e, n, src.root)}
 
 
@@ -183,6 +184,8 @@ def discover(source_root: Path, target: Path) -> tuple[Plan, Workspace, Workspac
             rel = p.relative_to(base)
             if kind == "studio_dir" and rel.parts[0] in STUDIO_SKIP:
                 continue
+            if kind == "study_areas" and rel.as_posix() == "study_area.yaml":
+                continue                                  # the user-area file is merged by _write_areas
             pairs.append((p, dest / rel, kind))
     for part in CACHE_PARTS:
         for p in _walk(src.cache / part):

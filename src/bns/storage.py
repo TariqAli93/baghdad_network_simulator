@@ -8,8 +8,9 @@ Two layouts:
 
 - ``legacy`` (default, nothing configured): the workspace is the repository itself, with the paths every component
   used before this module existed (outputs/studio, data/scenes, outputs/runs, ...). Existing installations keep
-  working unchanged; this is the compatibility layer. Study areas created in the studio are appended to
-  configs/study_area.yaml, as before.
+  working unchanged; this is the compatibility layer. Study areas created in the studio are written to
+  outputs/studio/areas/study_area.yaml (git-ignored; Task 06), never to the tracked configs/study_area.yaml; areas
+  earlier versions appended there are still read.
 - ``workspace`` (``BNS_WORKSPACE`` = an absolute folder, anywhere, spaces and Arabic allowed): one folder per kind
   directly under it. Nothing is written into the repository; user study areas go to the workspace's own
   ``study_areas/study_area.yaml`` (same schema), read together with the research configuration by
@@ -190,9 +191,9 @@ class Workspace:
 
     @property
     def user_area_config(self) -> Path:
-        """Where a study area created by a user is written (the legacy layout appends to the research file)."""
-        if self.layout == LEGACY:
-            return self.research_config("study_area.yaml")
+        """Where a study area created by a user is written: study_areas/study_area.yaml of the workspace, in both
+        layouts (outputs/studio/areas/study_area.yaml in the repository's, git-ignored). The tracked research
+        configuration is never written (Task 06); areas appended to it by earlier versions are still read."""
         return self.study_areas / "study_area.yaml"
 
     @property

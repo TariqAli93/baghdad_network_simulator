@@ -1,0 +1,81 @@
+{
+  "area": {
+    "name": "karrada",
+    "role": "provisional study area",
+    "approved": false
+  },
+  "buildings": 436,
+  "missing_height_buildings": 436,
+  "conflicting_buildings": 0,
+  "buildings_with_alternative_sources": 0,
+  "height_categories": {
+    "by_count": {
+      "observed": 0,
+      "estimated": 0,
+      "placeholder": 436
+    },
+    "by_count_percent": {
+      "observed": 0.0,
+      "estimated": 0.0,
+      "placeholder": 100.0
+    },
+    "by_area_percent": {
+      "observed": 0.0,
+      "estimated": 0.0,
+      "placeholder": 100.0
+    }
+  },
+  "height_sources": {
+    "by_count": {
+      "placeholder": 436
+    },
+    "by_area_percent": {
+      "placeholder": 100.0
+    }
+  },
+  "height_statistics": {
+    "placeholder": {
+      "min_m": 9.0,
+      "median_m": 9.0,
+      "max_m": 9.0
+    }
+  },
+  "height_model": null,
+  "height_warnings": [],
+  "footprint_area_m2": 75809.97724436606,
+  "built_share_of_receiver_area_percent": 3.9576436642798796,
+  "parse": {
+    "buildings_read": 496,
+    "relations_read": 7,
+    "relations_with_missing_members": 0,
+    "skipped": {},
+    "duplicate_pairs": 0
+  },
+  "cleaning": {
+    "buildings_split_into_pieces": 1,
+    "dropped_small": 3,
+    "overlaps_resolved": 139,
+    "buildings_outside_area_or_too_small": 60,
+    "footprints_before_merge": 436,
+    "solids_after_merge": 170,
+    "different_height_contacts": 13
+  },
+  "mesh": {
+    "vertices": 3584,
+    "triangles": 5070,
+    "degenerate_triangles": 1,
+    "rim_edges": 1812,
+    "wedges": 3572,
+    "flat_shared_edges": 3127,
+    "non_manifold_edges": 0,
+    "roof_triangles_facing_down": 0
+  },
+  "fit_for_research": false,
+  "not_fit_reasons": [
+    "the area is a provisional study area, not the study district",
+    "100.0 % of buildings have placeholder heights"
+  ],
+  "fitness_notes": [],
+  "observation_worklist": null,
+  "osm_snapshot_sha256": "0820f0e7da9106b958766b64586f669c6d03640350466cdd308d0ed4b8e8dcf9"
+}

@@ -40,8 +40,9 @@ def test_without_configuration_the_existing_repository_layout_is_used():
     assert ws.app_runs == APP_ROOT / "outputs" / "app_runs"
     assert ws.validation == APP_ROOT / "outputs" / "validation"
     # user areas were always appended to the research configuration in this layout
-    assert ws.area_configs == (APP_ROOT / "configs" / "study_area.yaml",)
-    assert ws.user_area_config == APP_ROOT / "configs" / "study_area.yaml"
+    # user areas go to the git-ignored studio folder; the tracked research file is only read (Task 06)
+    assert ws.user_area_config == APP_ROOT / "outputs" / "studio" / "areas" / "study_area.yaml"
+    assert ws.area_configs == (APP_ROOT / "configs" / "study_area.yaml", ws.user_area_config)
 
 
 def test_a_tree_given_as_root_keeps_its_own_legacy_layout(tmp_path):
