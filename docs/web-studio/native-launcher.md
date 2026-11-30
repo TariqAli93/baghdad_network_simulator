@@ -50,7 +50,8 @@ a fully locked and signed delivery bundle is a later release task.
   server running with explicit confirmation.
 - Optional maps and GPU never trigger unattended downloads.
 - Installer subprocess output is shown in the activity log; server output is written locally under
-  outputs/launcher/. Indeterminate progress is used because installer percentage is not known.
+  outputs/launcher/. Indeterminate progress is shown only while an operation is running, then hidden
+  on completion; installer percentage is not known.
 
 The current interface is dark and English-only. Bilingual RTL/LTR and a light theme need a separate
 visual acceptance pass. The full GUI cannot be accepted until built and exercised on Windows.

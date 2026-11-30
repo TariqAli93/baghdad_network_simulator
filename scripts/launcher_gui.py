@@ -9,11 +9,13 @@ import sys
 import threading
 import time
 import webbrowser
+from contextvars import ContextVar
 from datetime import datetime
 from pathlib import Path
 from tkinter import filedialog, messagebox
+from typing import Callable, cast
 
-import customtkinter as ctk
+import customtkinter as ctk  # type: ignore[reportMissingImports]
 
 import launcher as core
 
@@ -85,6 +87,7 @@ class Launcher(ctk.CTk):
         self.progress = ctk.CTkProgressBar(statusbar, mode="indeterminate", progress_color=ACCENT, height=5)
         self.progress.grid(row=1, column=0, sticky="ew", pady=7)
         self.progress.set(0)
+        self.progress.grid_remove()
         self.tabs = ctk.CTkTabview(self, fg_color=PANEL, segmented_button_selected_color="#414A33",
                                   segmented_button_selected_hover_color="#4D583B", corner_radius=12)
         self.tabs.grid(row=3, column=0, padx=28, pady=4, sticky="nsew")
@@ -165,19 +168,21 @@ class Launcher(ctk.CTk):
             return
         self.busy = True
         self.status.set(label)
+        self.progress.grid()
         self.progress.start()
         self.update_buttons()
         if show_log:
             self.tabs.set("Activity log")
 
         def work():
-            token = core.OUTPUT.set(lambda line: self.events.put(("log", line)))
+            output = cast(ContextVar[Callable[[str], None]], core.OUTPUT)
+            token = output.set(lambda line: self.events.put(("log", line)))
             try:
                 task()
             except Exception as exc:
                 self.events.put(("error", str(exc)))
             finally:
-                core.OUTPUT.reset(token)
+                output.reset(token)
                 self.events.put(("done", None))
 
         threading.Thread(target=work, daemon=True).start()
@@ -338,8 +343,10 @@ class Launcher(ctk.CTk):
                 messagebox.showerror("Launcher", value, parent=self)
             elif kind == "done":
                 self.busy = False
-                self.progress.stop()
+                self.progress.configure(mode="indeterminate")
                 self.progress.set(0)
+                self.progress.stop()
+                self.progress.grid_remove()
             self.update_buttons()
         if self.owned is not None and self.owned.poll() is not None and not self.busy:
             self.running, self.owned, self.server_port = False, None, None
