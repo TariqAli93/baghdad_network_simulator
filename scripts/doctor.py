@@ -5,7 +5,7 @@
 Checks Python and package versions, LLVM, memory, CPU, disk, the CPU ray-tracing variant (in
 a separate process), the optional GPU, the datasets setup builds and the raw-data checksums,
 the package files against SHA256SUMS.txt (delivery packages only), the kernel and path-gain
-caches, the radio-configuration approval state and the app port.
+caches, the radio-configuration approval state, and studio frontend, port, database and offline maps.
 Each line is PASS, WARN or FAIL. --quick skips the engine smoke test. --save writes the
 result to outputs/acceptance/doctor-<UTC time>.json (local only).
 """
@@ -56,6 +56,9 @@ def check_studio(*, quick: bool = False) -> None:
         from bns_studio.tiles.archive import read_header, read_metadata
 
         settings = Settings.from_env()
+        head = head_revision()
+        if head is None:
+            raise RuntimeError("the studio migration revisions are missing")
         for package in ("fastapi", "sqlalchemy", "alembic", "uvicorn"):
             check(f"studio package {package}", "PASS", version(package))
     except Exception as exc:
@@ -85,7 +88,6 @@ def check_studio(*, quick: bool = False) -> None:
                 check("studio database foreign keys", "PASS" if not fk else "FAIL", str(fk))
                 row = conn.execute("SELECT version_num FROM alembic_version").fetchone()
                 current = row[0] if row else None
-                head = head_revision()
                 check("studio database schema", "PASS" if current == head else "WARN",
                       f"{current} (expected {head}); normal startup handles supported upgrades with backup")
         except (OSError, sqlite3.Error) as exc:

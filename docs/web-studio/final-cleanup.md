@@ -13,6 +13,7 @@ Base: 1a052e5d98c9c920e97907cdf3bf67cbfa0a6961. This change makes the Atlas web 
 - Diagnostics inspect the production frontend, package availability, port, database (read-only), schema and tile headers.
   They do not create or migrate a database. Existing research/engine checks remain.
 - The distribution manifest requires the web build sources, backend, migration and launch scripts.
+- The CMD wrappers preserve their exit codes. Added focused regression tests for launcher delegation and read-only diagnostics in `backend/tests/test_installation.py` (not run here).
 - The canonical bilingual guides describe the new application. Historical Streamlit guides are marked separately.
 
 ## Retirement and release gate
