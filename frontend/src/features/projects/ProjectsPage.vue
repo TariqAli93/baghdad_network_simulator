@@ -14,6 +14,9 @@ import {
   CircleCheck,
   DatabaseZap,
   Download,
+  Archive,
+  ArchiveRestore,
+  Copy,
   ExternalLink,
   FileWarning,
   FolderInput,
@@ -27,6 +30,7 @@ import {
   RadioTower,
   Search,
   ShieldCheck,
+  Trash2,
   X,
 } from '@lucide/vue'
 import { keepPreviousData } from '@tanstack/vue-query'
@@ -39,7 +43,8 @@ import { useGetPresentation } from '@/api/generated/catalog/catalog'
 import { useListExperiments } from '@/api/generated/experiments/experiments'
 import { useListJobs } from '@/api/generated/jobs/jobs'
 import type { ExperimentSummary, RunListItem } from '@/api/generated/model'
-import { createProject, editProject, useGetProject, useGetProjectActivity, useListProjects } from '@/api/generated/projects/projects'
+import { archiveProject, createProject, deleteProject, duplicateProject, editProject, restoreProject, trashProject, useGetProject, useGetProjectActivity, useListProjects } from '@/api/generated/projects/projects'
+import Segmented from '@/components/Segmented.vue'
 import { useListIncompleteRuns, useListRuns } from '@/api/generated/runs/runs'
 import ExplainedAction from '@/components/ExplainedAction.vue'
 import Folio from '@/components/Folio.vue'
@@ -55,11 +60,12 @@ import ProcessList from '@/features/projects/ProcessList.vue'
 import ProjectArchiveDialog from '@/features/projects/ProjectArchiveDialog.vue'
 import ProjectFormDialog from '@/features/projects/ProjectFormDialog.vue'
 import ProjectList from '@/features/projects/ProjectList.vue'
+import ProjectRemoveDialog from '@/features/projects/ProjectRemoveDialog.vue'
 import QueryState from '@/features/projects/QueryState.vue'
 import { compareReason } from '@/features/projects/reasons'
 import ResearchStatus from '@/features/projects/ResearchStatus.vue'
 import RunTable from '@/features/projects/RunTable.vue'
-import { ofScope, scopeNames } from '@/features/projects/scope'
+import { ofProject, ofScope, scopeNames } from '@/features/projects/scope'
 import { useProjectSession } from '@/features/projects/session'
 import { activeJobs, errorInfo, roleLabel, rowsFromProjects, viewOf, type ProjectsView, type StudioView } from '@/features/projects/util'
 import NameDialog from '@/features/studio/NameDialog.vue'
@@ -85,12 +91,15 @@ const jobs = useListJobs({ limit: 20 }, { query: { refetchInterval: (q) => (q.st
 type Sort = 'recent' | 'created' | 'name'
 const search = ref('')
 const sort = ref<Sort>('recent')
-const params = computed(() => ({ q: search.value.trim() || undefined, sort: sort.value }))
+// the register shows the active projects, the archive or the trash (Task 05)
+type ListState = 'active' | 'archived' | 'trash'
+const listState = ref<ListState>('active')
+const params = computed(() => ({ q: search.value.trim() || undefined, sort: sort.value, state: listState.value }))
 const projects = useListProjects(params, { query: { staleTime: 15_000, placeholderData: keepPreviousData } })
 const rows = computed(() => rowsFromProjects(projects.data.value ?? []))
 const searching = computed(() => !!search.value.trim())
 /** no project at all (not a search without a match): the first-launch state */
-const firstLaunch = computed(() => !searching.value && projects.isSuccess.value && !rows.value.length)
+const firstLaunch = computed(() => !searching.value && listState.value === 'active' && projects.isSuccess.value && !rows.value.length)
 // the page shows the project the user chose in the register, else the open one; never a default
 const selectedId = ref<string | null>(ui.projectId)
 watch(
@@ -136,8 +145,16 @@ const detail = useGetProject(detailId, { query: { enabled: computed(() => !!sele
 const project = computed(() => (selectedId.value && detail.data.value?.id === selectedId.value ? detail.data.value : null))
 const activity = useGetProjectActivity(detailId, { limit: 12 }, { query: { enabled: computed(() => !!selectedId.value), staleTime: 15_000 } })
 const names = computed(() => scopeNames(project.value))
-const projectExperiments = computed(() => ofScope(experiments.data.value, names.value))
+const projectExperiments = computed(() => ofProject(experiments.data.value, names.value, project.value?.id ?? null))
 const projectRuns = computed(() => ofScope(runs.data.value, names.value))
+// a duplicated project shows the source's runs of the shared areas: referenced, not copied (marked in the table)
+const referencedRuns = computed(() => {
+  const p = project.value
+  if (!p?.duplicated_from) return new Set<string>()
+  const own = new Set(p.runs.map((r) => r.run_key))
+  return new Set(projectRuns.value.filter((r) => !own.has(r.run_id)).map((r) => r.run_id))
+})
+const readOnly = computed(() => !!project.value && project.value.lifecycle !== 'active')
 const invalidRuns = computed(() => projectRuns.value.filter((r) => r.invalid).length)
 const colors = computed(() => presentation.data.value?.scenario_colors as Record<string, string> | undefined)
 const isOpen = computed(() => !!project.value && ui.projectId === project.value.id)
@@ -227,6 +244,81 @@ async function submitForm(value: { name: string; description: string }): Promise
     formError.value = info.code && te(`projects.form.errors.${info.code}`) ? t(`projects.form.errors.${info.code}`) : info.message
   } finally {
     formBusy.value = false
+  }
+}
+
+// ------------------------------------------------------------------ lifecycle: archive, restore, duplicate, trash, delete
+const removing = ref<'trash' | 'purge' | null>(null)
+const lifeBusy = ref(false)
+const lifeError = ref<string | null>(null)
+const duplicating = ref(false)
+watch(removing, () => (lifeError.value = null))
+function lifecycleError(e: unknown): string {
+  const info = errorInfo(e)
+  return info.code && te(`projects.lifecycle.errors.${info.code}`) ? t(`projects.lifecycle.errors.${info.code}`) : info.message
+}
+async function refreshProjects(): Promise<void> {
+  await qc.invalidateQueries({ queryKey: ['api', 'v1', 'projects'] })
+  // the page's own project is read again explicitly: closing the open project moves the shell's query off it, and the
+  // page must show the new state (archived, in the trash) at once
+  if (selectedId.value) await Promise.all([detail.refetch(), activity.refetch()])
+}
+async function lifecycleAction(action: 'archive' | 'restore', id: string): Promise<void> {
+  lifeBusy.value = true
+  try {
+    if (action === 'archive') {
+      await archiveProject(id)
+      if (ui.projectId === id) session.close()               // an archived project is read-only
+      history.message.value = { text: t('projects.lifecycle.archived') }
+    } else {
+      await restoreProject(id)
+      history.message.value = { text: t('projects.lifecycle.restored') }
+    }
+    await refreshProjects()
+  } catch (e) {
+    history.message.value = { text: lifecycleError(e), error: true }
+  } finally {
+    lifeBusy.value = false
+  }
+}
+async function confirmRemove(typed: string): Promise<void> {
+  const p = project.value
+  if (!p || !removing.value) return
+  lifeBusy.value = true
+  lifeError.value = null
+  try {
+    if (removing.value === 'trash') {
+      await trashProject(p.id)
+      if (ui.projectId === p.id) session.close()
+      history.message.value = { text: t('projects.lifecycle.trashed') }
+    } else {
+      await deleteProject(p.id, { confirm: typed })
+      selectedId.value = null
+      history.message.value = { text: t('projects.lifecycle.purged') }
+    }
+    removing.value = null
+    await refreshProjects()
+  } catch (e) {
+    lifeError.value = lifecycleError(e)
+  } finally {
+    lifeBusy.value = false
+  }
+}
+async function submitDuplicate(name: string): Promise<void> {
+  const p = project.value
+  if (!p) return
+  lifeBusy.value = true
+  try {
+    const out = await duplicateProject(p.id, { name })
+    duplicating.value = false
+    listState.value = 'active'
+    await refreshProjects()
+    selectedId.value = out.project.id
+    history.message.value = { text: t('projects.lifecycle.duplicated', { experiments: out.copied.experiments?.length ?? 0, runs: out.referenced.runs ?? 0 }) }
+  } catch (e) {
+    history.message.value = { text: lifecycleError(e), error: true }
+  } finally {
+    lifeBusy.value = false
   }
 }
 
@@ -327,10 +419,14 @@ provideCommands(commands)
               <option value="name">{{ t('projects.search.name') }}</option>
             </select>
           </div>
+          <div class="ix__states">
+            <Segmented v-model="listState" :options="[{ value: 'active', label: t('projects.lifecycle.listActive') }, { value: 'archived', label: t('projects.lifecycle.listArchived') }, { value: 'trash', label: t('projects.lifecycle.listTrash') }]" :label="t('projects.lifecycle.listLabel')" size="sm" block testid="project-states" />
+          </div>
           <div class="ix__list">
             <QueryState v-if="projects.isLoading.value" :loading="true" :error="null" compact />
             <ProjectList v-else-if="rows.length" :rows="rows" :selected="view === 'project' ? selectedId : null" :active="ui.projectId" @select="pick" />
             <p v-else-if="searching" class="ix__note" data-testid="project-no-match">{{ t('projects.search.none', { q: search.trim() }) }}</p>
+            <p v-else-if="listState !== 'active'" class="ix__note" data-testid="project-state-empty">{{ t(`projects.lifecycle.empty.${listState}`) }}</p>
             <p v-if="rows.length" class="ix__note">{{ t('projects.registerNote') }}</p>
           </div>
           <nav class="ix__studio" :aria-label="t('projects.studioWide')">
@@ -369,7 +465,17 @@ provideCommands(commands)
             </h2>
             <p v-if="project.description" class="ph__desc" dir="auto" data-testid="project-description">{{ project.description }}</p>
             <p v-else class="ph__desc ph__desc--quiet">{{ t('projects.noDescription') }}</p>
-            <div class="ph__acts">
+            <p v-if="project.duplicated_from" class="ph__desc ph__desc--quiet" data-testid="project-duplicated">{{ t('projects.lifecycle.duplicateOf') }}</p>
+            <div v-if="readOnly" class="at-callout at-callout--warn" role="status" data-testid="project-readonly">
+              {{ project.lifecycle === 'trash' ? t('projects.lifecycle.inTrash') : t('projects.lifecycle.inArchive') }}
+            </div>
+            <div v-if="readOnly" class="ph__acts">
+              <button type="button" class="at-btn at-btn--primary at-btn--sm" :disabled="lifeBusy" data-testid="project-restore" @click="lifecycleAction('restore', project.id)"><ArchiveRestore :size="15" aria-hidden="true" />{{ t('projects.lifecycle.restore') }}</button>
+              <button v-if="project.lifecycle === 'archived'" type="button" class="at-btn at-btn--quiet at-btn--sm" :disabled="lifeBusy" data-testid="project-duplicate" @click="duplicating = true"><Copy :size="15" aria-hidden="true" />{{ t('projects.lifecycle.duplicate') }}</button>
+              <button v-if="project.lifecycle === 'archived'" type="button" class="at-btn at-btn--quiet at-btn--sm" data-testid="project-trash" @click="removing = 'trash'"><Trash2 :size="15" aria-hidden="true" />{{ t('projects.lifecycle.trash') }}</button>
+              <button v-if="project.lifecycle === 'trash'" type="button" class="at-btn at-btn--danger at-btn--sm" data-testid="project-purge" @click="removing = 'purge'"><Trash2 :size="15" aria-hidden="true" />{{ t('projects.lifecycle.purge') }}</button>
+            </div>
+            <div v-else class="ph__acts">
               <button v-if="!isOpen" type="button" class="at-btn at-btn--primary at-btn--sm" :disabled="opening" :aria-busy="opening" data-testid="project-open" @click="open(project.id)">
                 <FolderOpen :size="15" aria-hidden="true" />{{ t('projects.open') }}
               </button>
@@ -380,6 +486,10 @@ provideCommands(commands)
               <span class="ph__sep" aria-hidden="true" />
               <button type="button" class="at-btn at-btn--quiet at-btn--sm" data-testid="project-edit" @click="form = 'edit'"><Pencil :size="15" aria-hidden="true" />{{ t('projects.edit') }}</button>
               <button v-if="isOpen" type="button" class="at-btn at-btn--quiet at-btn--sm" data-testid="project-close" @click="closeProject"><X :size="15" aria-hidden="true" />{{ t('projects.close') }}</button>
+              <span class="ph__sep" aria-hidden="true" />
+              <button type="button" class="at-btn at-btn--quiet at-btn--sm" :disabled="lifeBusy" :title="t('projects.lifecycle.duplicateHint')" data-testid="project-duplicate" @click="duplicating = true"><Copy :size="15" aria-hidden="true" />{{ t('projects.lifecycle.duplicate') }}</button>
+              <button type="button" class="at-btn at-btn--quiet at-btn--sm" :disabled="lifeBusy" :title="t('projects.lifecycle.archiveHint')" data-testid="project-archive" @click="lifecycleAction('archive', project.id)"><Archive :size="15" aria-hidden="true" />{{ t('projects.lifecycle.archive') }}</button>
+              <button type="button" class="at-btn at-btn--quiet at-btn--sm" :title="t('projects.lifecycle.trashHint')" data-testid="project-trash" @click="removing = 'trash'"><Trash2 :size="15" aria-hidden="true" />{{ t('projects.lifecycle.trash') }}</button>
             </div>
           </template>
           <h2 v-else class="ph__title ph__title--quiet">{{ t('nav.projects') }}</h2>
@@ -410,7 +520,7 @@ provideCommands(commands)
               <span class="sec__count num">{{ project.study_areas.length }}</span>
             </div>
             <StateBlock v-if="!project.study_areas.length" kind="empty" :title="t('projects.areas.emptyTitle')" :text="t('projects.areas.emptyText')" compact data-testid="project-no-areas">
-              <button type="button" class="at-btn at-btn--secondary at-btn--sm" data-testid="project-add-area" @click="openStudyArea()"><MapPinned :size="15" aria-hidden="true" />{{ t('projects.areas.create') }}</button>
+              <button v-if="!readOnly" type="button" class="at-btn at-btn--secondary at-btn--sm" data-testid="project-add-area" @click="openStudyArea()"><MapPinned :size="15" aria-hidden="true" />{{ t('projects.areas.create') }}</button>
             </StateBlock>
             <ul v-else class="areas" data-testid="project-areas">
               <li v-for="a in project.study_areas" :key="a.id" class="areas__row">
@@ -465,7 +575,8 @@ provideCommands(commands)
               </ExplainedAction>
             </div>
             <QueryState :loading="runs.isLoading.value" :error="runs.error.value" :empty="!projectRuns.length" :empty-text="t('projects.runs.empty')" compact @retry="runs.refetch()">
-              <RunTable v-model:selected="selectedRuns" :runs="projectRuns" :colors="colors" :experiments="experiments.data.value ?? []" :lang="ui.lang" :busy="history.busy.value" @view="viewRun" @reopen="reopenRun" />
+              <p v-if="referencedRuns.size" class="at-note" data-testid="runs-referenced-note">{{ t('projects.runs.referencedNote', { n: referencedRuns.size }) }}</p>
+              <RunTable v-model:selected="selectedRuns" :runs="projectRuns" :colors="colors" :experiments="experiments.data.value ?? []" :lang="ui.lang" :busy="history.busy.value" :referenced="referencedRuns" @view="viewRun" @reopen="reopenRun" />
             </QueryState>
           </section>
 
@@ -500,6 +611,17 @@ provideCommands(commands)
       :error="formError"
       @update:open="(v) => !v && (form = null)"
       @submit="submitForm"
+    />
+    <ProjectRemoveDialog :project="removing && project ? { id: project.id, name: project.name } : null" :mode="removing ?? 'trash'" :busy="lifeBusy" :error="lifeError" @close="removing = null" @confirm="confirmRemove" />
+    <NameDialog
+      :open="duplicating"
+      :title="t('projects.lifecycle.duplicateTitle')"
+      :note="t('projects.lifecycle.duplicateNote')"
+      :initial="project ? t('projects.lifecycle.copyName', { name: project.name }) : ''"
+      :action="t('projects.lifecycle.duplicate')"
+      :busy="lifeBusy"
+      @update:open="(v) => (duplicating = v)"
+      @submit="submitDuplicate"
     />
     <v-dialog :model-value="!!switching" max-width="460" :aria-label="t('projects.switch.title')" @update:model-value="(v) => !v && (switching = null)">
       <div class="at-dialog" data-testid="project-switch-dialog">
@@ -892,5 +1014,8 @@ html[lang='ar'] .ph__desc:not(.ph__desc--en) {
   padding-block: 18px 4px;
   font-size: 0.75rem;
   color: rgb(var(--v-theme-ink-3));
+}
+.ix__states {
+  padding: 0 12px 10px 20px;
 }
 </style>

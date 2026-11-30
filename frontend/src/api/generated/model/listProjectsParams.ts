@@ -5,9 +5,11 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { ListProjectsSort } from './listProjectsSort';
+import type { ListProjectsState } from './listProjectsState';
 
 export type ListProjectsParams = {
   /** case-insensitive text in the name, the description or a study area's name */
   q?: string | null;
   sort?: ListProjectsSort;
+  state?: ListProjectsState;
 };

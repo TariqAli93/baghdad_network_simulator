@@ -6,13 +6,19 @@
  */
 import type { ProjectCounts } from './projectCounts';
 import type { ProjectStudyArea } from './projectStudyArea';
+import type { ProjectSummaryLifecycle } from './projectSummaryLifecycle';
 import type { ProjectSummaryState } from './projectSummaryState';
 import type { ProjectSummaryStatus } from './projectSummaryStatus';
 
 export interface ProjectSummary {
+  archived_at?: string | null;
   counts: ProjectCounts;
   created_at: string;
+  /** moved to the trash (restorable) */
+  deleted_at?: string | null;
   description: string;
+  /** the project this one was duplicated from */
+  duplicated_from?: string | null;
   id: string;
   /** newest experiment modification or run creation (recorded times) */
   last_activity: string | null;
@@ -20,6 +26,8 @@ export interface ProjectSummary {
   last_opened_at?: string | null;
   /** the study area the project was imported from */
   legacy_area: string | null;
+  /** archived and trashed projects are read-only (restore first) */
+  lifecycle?: ProjectSummaryLifecycle;
   name: string;
   revision: number;
   /** what was open (screen, area, ...) */

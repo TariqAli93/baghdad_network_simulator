@@ -34,6 +34,13 @@ export function ofScope<T extends InArea>(list: readonly T[] | undefined, names:
   return names ? (list ?? []).filter((x) => !!x.area && names.has(x.area)) : []
 }
 
+/** experiments of the project: those the database records in it (project_id), else (not mirrored yet) those of its
+ * areas; a duplicated project shares its areas with the source, so ownership decides (Task 05) */
+export function ofProject<T extends InArea & { project_id?: string | null }>(list: readonly T[] | undefined, names: Set<string> | null, projectId: string | null): T[] {
+  if (!names || !projectId) return []
+  return (list ?? []).filter((x) => (x.project_id ? x.project_id === projectId : !!x.area && names.has(x.area)))
+}
+
 /** the area the user chose in the project, only while it belongs to it (never a default) */
 export function chosenArea<T extends Named>(areas: readonly T[], active: string | null): T | null {
   return active ? (areas.find((a) => a.name === active) ?? null) : null
@@ -56,9 +63,10 @@ export function useProjectAreas(options?: { staleTime?: number }) {
 }
 
 export function useProjectExperiments() {
+  const ui = useUiStore()
   const { names } = useActiveProject()
   const q = useListExperiments()
-  return { ...q, data: computed(() => ofScope(q.data.value, names.value)) } as Scoped<typeof q, NonNullable<typeof q.data.value>[number]>
+  return { ...q, data: computed(() => ofProject(q.data.value, names.value, ui.projectId)) } as Scoped<typeof q, NonNullable<typeof q.data.value>[number]>
 }
 
 export function useProjectRuns(options?: { staleTime?: number }) {

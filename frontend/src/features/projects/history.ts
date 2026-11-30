@@ -114,7 +114,7 @@ export function useHistoryActions() {
   }
 
   async function duplicate(e: ExperimentSummary, name: string): Promise<boolean> {
-    const ok = await act(`duplicate:${e.experiment_id}`, () => createExperiment({ name, duplicate_of: e.experiment_id }))
+    const ok = await act(`duplicate:${e.experiment_id}`, () => createExperiment({ name, duplicate_of: e.experiment_id, project_id: ui.projectId }))
     if (ok) refresh()
     return !!ok
   }

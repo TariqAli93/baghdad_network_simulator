@@ -1506,8 +1506,31 @@ def glob_escape(text_: str) -> str:
     return re.sub(r"([*?\[])", r"[\1]", text_)
 
 
+def project_for_area(s: Session, area: str, *, experiment_id: str | None = None,
+                     prefer: str | None = None) -> tuple[str, str] | None:
+    """(project id, study-area row id) an experiment of `area` belongs to: the project that already holds this
+    experiment, else the `prefer`red project (the project open in the studio) when it has the area, else the project
+    imported for the area (legacy_area), else the oldest project that has it. None when no project has the area."""
+    rows = s.execute(select(m.StudyArea.project_id, m.StudyArea.id, m.Project.legacy_area, m.Project.created_at)
+                     .join(m.Project, m.Project.id == m.StudyArea.project_id)
+                     .where(m.StudyArea.name == area)).all()
+    if not rows:
+        return None
+    by_project = {pid: (pid, sa_id) for pid, sa_id, _, _ in rows}
+    if experiment_id is not None:
+        owner = s.scalar(select(m.Experiment.project_id).where(m.Experiment.legacy_id == experiment_id))
+        if owner in by_project:
+            return by_project[owner]
+    if prefer in by_project:
+        return by_project[prefer]
+    legacy = [r for r in rows if r[2] == area]
+    first = legacy[0] if legacy else min(rows, key=lambda r: (r[3] or "", r[0]))
+    return first[0], first[1]
+
+
 def import_experiment(db: Database, root: Path, experiment_id: str, *,
-                      within: Callable[[Session, m.Experiment | None, str], None] | None = None) -> dict:
+                      within: Callable[[Session, m.Experiment | None, str], None] | None = None,
+                      project_id: str | None = None) -> dict:
     """Mirror one experiment file into the database after the studio wrote it through bns.app.experiments (the file
     stays the authoritative store): its active file, else its newest copy in .deleted/ (imported as deleted). The
     rules of the full import (Importer._experiment): skipped when exactly that file was imported, re-imported when it
@@ -1533,11 +1556,12 @@ def import_experiment(db: Database, root: Path, experiment_id: str, *,
         imp.areas = load_area_configs(root)
 
         def area_rows() -> dict:
+            # the experiment's own area: the project it belongs to (project_for_area), also a user's project
+            # (Task 05: before, only an imported project's area was found and a user project's experiment failed)
             with db.session() as s:
-                return {name: (pid, sa_id) for name, pid, sa_id in s.execute(
-                    select(m.Project.legacy_area, m.Project.id, m.StudyArea.id)
-                    .join(m.StudyArea, m.StudyArea.project_id == m.Project.id)
-                    .where(m.StudyArea.name == m.Project.legacy_area))}
+                found = project_for_area(s, str(data.get("area")), experiment_id=data.get("experiment_id"),
+                                         prefer=project_id)
+            return {data.get("area"): found} if found else {}
 
         imp.area_rows = area_rows()
         if data.get("area") not in imp.area_rows and data.get("area") in imp.areas:

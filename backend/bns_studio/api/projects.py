@@ -78,6 +78,11 @@ class ProjectSummary(BaseModel):
     state: dict[str, str | None] = Field(default_factory=dict, description="what was open (screen, area, ...)")
     status: Literal["empty", "areas", "scenes", "results"] = Field(
         "empty", description="empty: no study area yet; areas: no scene; scenes: no run; results: runs exist")
+    lifecycle: Literal["active", "archived", "trash"] = Field("active", description="archived and trashed projects "
+                                                                                     "are read-only (restore first)")
+    archived_at: str | None = None
+    deleted_at: str | None = Field(None, description="moved to the trash (restorable)")
+    duplicated_from: str | None = Field(None, description="the project this one was duplicated from")
 
 
 class ProjectSceneBuild(BaseModel):
@@ -137,6 +142,10 @@ class ProjectDetail(BaseModel):
     last_opened_at: str | None = None
     state: dict[str, str | None] = Field(default_factory=dict)
     status: Literal["empty", "areas", "scenes", "results"] = "empty"
+    lifecycle: Literal["active", "archived", "trash"] = "active"
+    archived_at: str | None = None
+    deleted_at: str | None = None
+    duplicated_from: str | None = None
 
 
 def _area(a: StudyArea) -> dict:
@@ -188,7 +197,8 @@ def _summary(p: Project, areas: list[StudyArea], counts: ProjectCounts, last: st
                           created_at=p.created_at, updated_at=p.updated_at, revision=p.revision,
                           study_areas=[ProjectStudyArea(**_area(a)) for a in areas], counts=counts,
                           last_activity=last, last_opened_at=p.last_opened_at, state=p.state or {},
-                          status=svc.status(areas, counts.scene_builds, counts.runs))
+                          status=svc.status(areas, counts.scene_builds, counts.runs), lifecycle=svc.lifecycle(p),
+                          archived_at=p.archived_at, deleted_at=p.deleted_at, duplicated_from=p.duplicated_from)
 
 
 def _one(request: Request, project_id: str) -> ProjectSummary:
@@ -203,11 +213,13 @@ def _one(request: Request, project_id: str) -> ProjectSummary:
 @router.get("", response_model=list[ProjectSummary])
 def list_projects(request: Request, q: str | None = Query(None, max_length=200, description=(
         "case-insensitive text in the name, the description or a study area's name")),
-        sort: Literal["created", "recent", "name"] = "created") -> list[ProjectSummary]:
+        sort: Literal["created", "recent", "name"] = "created",
+        state: Literal["active", "archived", "trash", "all"] = "active") -> list[ProjectSummary]:
     """The projects of the database: in the order they were created, most recently opened first (`recent`), or by
-    name; `q` filters."""
+    name; `q` filters; `state` shows the active ones (default), the archive, the trash or all."""
     with request.app.state.db.session() as s:
-        projects = list(s.scalars(select(Project).order_by(Project.created_at, Project.id)))
+        projects = [p for p in s.scalars(select(Project).order_by(Project.created_at, Project.id))
+                    if state == "all" or svc.lifecycle(p) == state]
         rows = [r for r in _summaries(s, projects) if svc.matches(r[0], [a.name for a in r[1]], q or "")]
         if sort == "recent":
             rows.sort(key=lambda r: r[0].last_opened_at or "", reverse=True)
@@ -266,6 +278,85 @@ def open_project(project_id: str, request: Request) -> ProjectSummary:
 @router.put("/{project_id}/state", response_model=ProjectStateOut)
 def save_project_state(project_id: str, body: ProjectStateIn, request: Request) -> ProjectStateOut:
     return ProjectStateOut(state=svc.save_state(request.app.state.db, project_id, body.state))
+
+
+class ProjectDependencies(BaseModel):
+    project: dict[str, str]
+    removed_records: dict[str, int] = Field(description="database records a permanent deletion removes")
+    kept_records: dict[str, int] = Field(description="records never deleted (runs and their results: project link "
+                                                     "cleared)")
+    files_untouched: dict[str, Any] = Field(description="files are never deleted by removing a project")
+    shared_areas: list[dict[str, str]] = Field(description="its study areas that other projects also use")
+    observations: int = Field(description="field observations of its areas (only in the database)")
+    blockers: list[dict[str, Any]] = Field(description="what prevents moving it to the trash")
+    purge_blockers: list[dict[str, Any]] = Field(description="what prevents a permanent deletion")
+    can_trash: bool
+    can_delete_permanently: bool
+
+
+class ProjectDeleteIn(BaseModel):
+    confirm: str = Field(description="the project's exact name")
+
+
+class ProjectDuplicateIn(BaseModel):
+    name: str | None = Field(None, max_length=400, description="default: '<name> (copy)'")
+
+
+class ProjectDuplicated(BaseModel):
+    project: ProjectSummary
+    copied: dict[str, list[Any]] = Field(description="study_areas (references) and experiments ({from, to, name})")
+    referenced: dict[str, int] = Field(description="results of the source referenced, not copied (runs, scene builds)")
+    skipped: list[dict[str, str]]
+
+
+def _running_build(request: Request) -> dict | None:
+    builds = getattr(request.app.state, "dataset_builds", None)
+    return builds.running() if builds is not None else None
+
+
+@router.get("/{project_id}/dependencies", response_model=ProjectDependencies)
+def get_project_dependencies(project_id: str, request: Request) -> ProjectDependencies:
+    """What archiving, trashing or permanently deleting the project would do, before doing it (reads only)."""
+    return ProjectDependencies(**svc.dependencies(request.app.state.db, root(request), project_id,
+                                                  _running_build(request)))
+
+
+@router.post("/{project_id}/archive", response_model=ProjectSummary)
+def archive_project(project_id: str, request: Request) -> ProjectSummary:
+    """Archive: read-only and hidden from the register (state=archived lists it); nothing is removed."""
+    svc.archive(request.app.state.db, project_id)
+    return _one(request, project_id)
+
+
+@router.post("/{project_id}/restore", response_model=ProjectSummary)
+def restore_project(project_id: str, request: Request) -> ProjectSummary:
+    """Back to active from the archive or the trash."""
+    svc.restore(request.app.state.db, project_id)
+    return _one(request, project_id)
+
+
+@router.post("/{project_id}/trash", response_model=ProjectSummary)
+def trash_project(project_id: str, request: Request) -> ProjectSummary:
+    """Move to the trash (soft deletion, restorable): 409 active_jobs while its jobs run. Nothing is removed."""
+    svc.trash(request.app.state.db, project_id, _running_build(request))
+    return _one(request, project_id)
+
+
+@router.delete("/{project_id}", response_model=ProjectDependencies)
+def delete_project(project_id: str, body: ProjectDeleteIn, request: Request) -> ProjectDependencies:
+    """Permanently remove the project's database records, from the trash, with its exact name as confirmation;
+    refused while jobs run or field observations exist. Run records and every file stay. Returns what was removed."""
+    return ProjectDependencies(**svc.delete_permanently(request.app.state.db, root(request), project_id,
+                                                        body.confirm, _running_build(request)))
+
+
+@router.post("/{project_id}/duplicate", status_code=201, response_model=ProjectDuplicated)
+def duplicate_project(project_id: str, body: ProjectDuplicateIn, request: Request) -> ProjectDuplicated:
+    """A new project with the source's configuration (description, study areas as references, copies of its saved
+    experiments); its runs and datasets are referenced, not copied."""
+    out = svc.duplicate(request.app.state.db, root(request), project_id, body.name)
+    return ProjectDuplicated(project=_one(request, out["project_id"]), copied=out["copied"],
+                             referenced=out["referenced"], skipped=out["skipped"])
 
 
 @router.get("/{project_id}/activity", response_model=list[ProjectActivity])
@@ -411,4 +502,6 @@ def get_project(project_id: str, request: Request) -> ProjectDetail:
                              created_at=p.created_at, updated_at=p.updated_at, revision=p.revision,
                              study_areas=detail_areas, counts=counts, last_activity=last, scene_builds=scenes,
                              experiments=experiments, runs=runs, last_opened_at=p.last_opened_at,
-                             state=p.state or {}, status=svc.status(areas, counts.scene_builds, counts.runs))
+                             state=p.state or {}, status=svc.status(areas, counts.scene_builds, counts.runs),
+                             lifecycle=svc.lifecycle(p), archived_at=p.archived_at, deleted_at=p.deleted_at,
+                             duplicated_from=p.duplicated_from)

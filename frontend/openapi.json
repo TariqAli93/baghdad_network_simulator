@@ -4806,6 +4806,19 @@
             "title": "Name",
             "type": "string"
           },
+          "project_id": {
+            "anyOf": [
+              {
+                "maxLength": 36,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "the project the experiment belongs to (the open project); its area must be one of the project's",
+            "title": "Project Id"
+          },
           "template": {
             "anyOf": [
               {
@@ -5107,6 +5120,19 @@
             "minLength": 1,
             "title": "Name",
             "type": "string"
+          },
+          "project_id": {
+            "anyOf": [
+              {
+                "maxLength": 36,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "the project the copy belongs to",
+            "title": "Project Id"
           }
         },
         "required": [
@@ -5168,6 +5194,18 @@
           "profile": {
             "title": "Profile",
             "type": "string"
+          },
+          "project_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "the project the database records it in (null: not mirrored)",
+            "title": "Project Id"
           },
           "run_ids": {
             "description": "runs made from it, newest first (from the runs' own manifests)",
@@ -10894,8 +10932,122 @@
         "title": "ProjectCreateIn",
         "type": "object"
       },
+      "ProjectDeleteIn": {
+        "properties": {
+          "confirm": {
+            "description": "the project's exact name",
+            "title": "Confirm",
+            "type": "string"
+          }
+        },
+        "required": [
+          "confirm"
+        ],
+        "title": "ProjectDeleteIn",
+        "type": "object"
+      },
+      "ProjectDependencies": {
+        "properties": {
+          "blockers": {
+            "description": "what prevents moving it to the trash",
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Blockers",
+            "type": "array"
+          },
+          "can_delete_permanently": {
+            "title": "Can Delete Permanently",
+            "type": "boolean"
+          },
+          "can_trash": {
+            "title": "Can Trash",
+            "type": "boolean"
+          },
+          "files_untouched": {
+            "additionalProperties": true,
+            "description": "files are never deleted by removing a project",
+            "title": "Files Untouched",
+            "type": "object"
+          },
+          "kept_records": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "records never deleted (runs and their results: project link cleared)",
+            "title": "Kept Records",
+            "type": "object"
+          },
+          "observations": {
+            "description": "field observations of its areas (only in the database)",
+            "title": "Observations",
+            "type": "integer"
+          },
+          "project": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Project",
+            "type": "object"
+          },
+          "purge_blockers": {
+            "description": "what prevents a permanent deletion",
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Purge Blockers",
+            "type": "array"
+          },
+          "removed_records": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "database records a permanent deletion removes",
+            "title": "Removed Records",
+            "type": "object"
+          },
+          "shared_areas": {
+            "description": "its study areas that other projects also use",
+            "items": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "title": "Shared Areas",
+            "type": "array"
+          }
+        },
+        "required": [
+          "project",
+          "removed_records",
+          "kept_records",
+          "files_untouched",
+          "shared_areas",
+          "observations",
+          "blockers",
+          "purge_blockers",
+          "can_trash",
+          "can_delete_permanently"
+        ],
+        "title": "ProjectDependencies",
+        "type": "object"
+      },
       "ProjectDetail": {
         "properties": {
+          "archived_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Archived At"
+          },
           "counts": {
             "$ref": "#/components/schemas/ProjectCounts"
           },
@@ -10903,9 +11055,31 @@
             "title": "Created At",
             "type": "string"
           },
+          "deleted_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deleted At"
+          },
           "description": {
             "title": "Description",
             "type": "string"
+          },
+          "duplicated_from": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duplicated From"
           },
           "experiments": {
             "items": {
@@ -10950,6 +11124,16 @@
               }
             ],
             "title": "Legacy Area"
+          },
+          "lifecycle": {
+            "default": "active",
+            "enum": [
+              "active",
+              "archived",
+              "trash"
+            ],
+            "title": "Lifecycle",
+            "type": "string"
           },
           "name": {
             "title": "Name",
@@ -11027,6 +11211,67 @@
           "runs"
         ],
         "title": "ProjectDetail",
+        "type": "object"
+      },
+      "ProjectDuplicateIn": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 400,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "default: '<name> (copy)'",
+            "title": "Name"
+          }
+        },
+        "title": "ProjectDuplicateIn",
+        "type": "object"
+      },
+      "ProjectDuplicated": {
+        "properties": {
+          "copied": {
+            "additionalProperties": {
+              "items": {},
+              "type": "array"
+            },
+            "description": "study_areas (references) and experiments ({from, to, name})",
+            "title": "Copied",
+            "type": "object"
+          },
+          "project": {
+            "$ref": "#/components/schemas/ProjectSummary"
+          },
+          "referenced": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "results of the source referenced, not copied (runs, scene builds)",
+            "title": "Referenced",
+            "type": "object"
+          },
+          "skipped": {
+            "items": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "title": "Skipped",
+            "type": "array"
+          }
+        },
+        "required": [
+          "project",
+          "copied",
+          "referenced",
+          "skipped"
+        ],
+        "title": "ProjectDuplicated",
         "type": "object"
       },
       "ProjectEditIn": {
@@ -11582,6 +11827,17 @@
       },
       "ProjectSummary": {
         "properties": {
+          "archived_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Archived At"
+          },
           "counts": {
             "$ref": "#/components/schemas/ProjectCounts"
           },
@@ -11589,9 +11845,33 @@
             "title": "Created At",
             "type": "string"
           },
+          "deleted_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "moved to the trash (restorable)",
+            "title": "Deleted At"
+          },
           "description": {
             "title": "Description",
             "type": "string"
+          },
+          "duplicated_from": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "the project this one was duplicated from",
+            "title": "Duplicated From"
           },
           "id": {
             "title": "Id",
@@ -11632,6 +11912,17 @@
             ],
             "description": "the study area the project was imported from",
             "title": "Legacy Area"
+          },
+          "lifecycle": {
+            "default": "active",
+            "description": "archived and trashed projects are read-only (restore first)",
+            "enum": [
+              "active",
+              "archived",
+              "trash"
+            ],
+            "title": "Lifecycle",
+            "type": "string"
           },
           "name": {
             "title": "Name",
@@ -22077,7 +22368,7 @@
     },
     "/api/v1/projects": {
       "get": {
-        "description": "The projects of the database: in the order they were created, most recently opened first (`recent`), or by\nname; `q` filters.",
+        "description": "The projects of the database: in the order they were created, most recently opened first (`recent`), or by\nname; `q` filters; `state` shows the active ones (default), the archive, the trash or all.",
         "operationId": "list_projects",
         "parameters": [
           {
@@ -22111,6 +22402,22 @@
                 "name"
               ],
               "title": "Sort",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "state",
+            "required": false,
+            "schema": {
+              "default": "active",
+              "enum": [
+                "active",
+                "archived",
+                "trash",
+                "all"
+              ],
+              "title": "State",
               "type": "string"
             }
           }
@@ -22305,6 +22612,57 @@
       }
     },
     "/api/v1/projects/{project_id}": {
+      "delete": {
+        "description": "Permanently remove the project's database records, from the trash, with its exact name as confirmation;\nrefused while jobs run or field observations exist. Run records and every file stay. Returns what was removed.",
+        "operationId": "delete_project",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectDeleteIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectDependencies"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Project",
+        "tags": [
+          "projects"
+        ]
+      },
       "get": {
         "operationId": "get_project",
         "parameters": [
@@ -22455,6 +22813,145 @@
         ]
       }
     },
+    "/api/v1/projects/{project_id}/archive": {
+      "post": {
+        "description": "Archive: read-only and hidden from the register (state=archived lists it); nothing is removed.",
+        "operationId": "archive_project",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectSummary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Archive Project",
+        "tags": [
+          "projects"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/dependencies": {
+      "get": {
+        "description": "What archiving, trashing or permanently deleting the project would do, before doing it (reads only).",
+        "operationId": "get_project_dependencies",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectDependencies"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Project Dependencies",
+        "tags": [
+          "projects"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/duplicate": {
+      "post": {
+        "description": "A new project with the source's configuration (description, study areas as references, copies of its saved\nexperiments); its runs and datasets are referenced, not copied.",
+        "operationId": "duplicate_project",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectDuplicateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectDuplicated"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Duplicate Project",
+        "tags": [
+          "projects"
+        ]
+      }
+    },
     "/api/v1/projects/{project_id}/open": {
       "post": {
         "description": "Record that the project was opened (the recent-projects order); returns it with its saved state.",
@@ -22493,6 +22990,49 @@
           }
         },
         "summary": "Open Project",
+        "tags": [
+          "projects"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/restore": {
+      "post": {
+        "description": "Back to active from the archive or the trash.",
+        "operationId": "restore_project",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectSummary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Restore Project",
         "tags": [
           "projects"
         ]
@@ -22545,6 +23085,49 @@
           }
         },
         "summary": "Save Project State",
+        "tags": [
+          "projects"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/trash": {
+      "post": {
+        "description": "Move to the trash (soft deletion, restorable): 409 active_jobs while its jobs run. Nothing is removed.",
+        "operationId": "trash_project",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectSummary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Trash Project",
         "tags": [
           "projects"
         ]

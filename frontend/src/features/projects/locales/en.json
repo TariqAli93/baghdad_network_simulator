@@ -86,7 +86,10 @@
     "compare": "Compare ({n})",
     "compareHint": "Select two or more runs to compare them in Analysis",
     "selectAll": "Select every run",
-    "clear": "Clear"
+    "clear": "Clear",
+    "referenced": "Referenced",
+    "referencedHint": "A run of the project this one was duplicated from: referenced, not copied",
+    "referencedNote": "{n} run(s) belong to the project this one was duplicated from: they are referenced here, not copied."
   },
   "incomplete": {
     "title": "Incomplete run folders",
@@ -260,5 +263,61 @@
     "title": "Unsaved changes in the Studio",
     "text": "Switching project closes the experiment open in the Studio and discards its unsaved changes. Save them first, or switch anyway.",
     "confirm": "Switch anyway"
+  },
+  "lifecycle": {
+    "listLabel": "Show",
+    "listActive": "Active",
+    "listArchived": "Archive",
+    "listTrash": "Trash",
+    "empty": {
+      "archived": "No archived project.",
+      "trash": "The trash is empty."
+    },
+    "archive": "Archive",
+    "archiveHint": "Read-only and hidden from the register; nothing is removed",
+    "restore": "Restore",
+    "duplicate": "Duplicate",
+    "duplicateHint": "A new project with this one's configuration; its results are referenced, not copied",
+    "duplicateTitle": "Duplicate project",
+    "duplicateNote": "The copy gets this project's description, its study areas (the same datasets and scenes, shared) and a copy of each saved experiment. Runs are not copied: the copy shows them as referenced.",
+    "copyName": "{name} (copy)",
+    "duplicateOf": "Duplicated from another project: its results are referenced, not copied.",
+    "duplicated": "Project duplicated: {experiments} experiment(s) copied, {runs} run(s) referenced.",
+    "trash": "Move to trash",
+    "trashHint": "Hidden and read-only; restore it from the trash at any time",
+    "trashTitle": "Move the project to the trash",
+    "trashText": "the project is hidden and read-only until you restore it. Nothing is removed.",
+    "purge": "Delete permanently",
+    "purgeTitle": "Delete the project's records permanently",
+    "purgeText": "this removes the project's records from the studio database. It cannot be undone. Files on disk are never deleted.",
+    "typeName": "Type the project's name to confirm",
+    "recordsHidden": "Records hidden (restorable)",
+    "recordsRemoved": "Database records removed",
+    "records": "the project, {areas} study area(s), {scenes} scene build(s), {experiments} experiment(s)",
+    "recordsKept": "Records kept",
+    "runsKept": "{n} run record(s) and their results: never deleted (their project link is cleared)",
+    "filesKept": "Files kept on disk",
+    "filesKeptText": "{scenes} scene folder(s), {runs} run folder(s), {experiments} experiment file(s), snapshots, caches and artifacts: removing a project never deletes a file",
+    "shared": "Study areas shared with other projects (they keep theirs)",
+    "blockers": {
+      "active_jobs": "A simulation or dataset build of this project is running or queued ({n}): wait for it or cancel it first.",
+      "observations": "Its study areas hold {n} field observation(s) that exist only in the database: apply or export them first.",
+      "not_in_trash": "Move the project to the trash first."
+    },
+    "inArchive": "This project is archived: it is read-only. Restore it to work in it again.",
+    "inTrash": "This project is in the trash: it is read-only. Restore it, or delete its records permanently.",
+    "archived": "Project archived. It is listed under Archive.",
+    "restored": "Project restored.",
+    "trashed": "Project moved to the trash. Restore it from the trash at any time.",
+    "purged": "The project's records were deleted. No file was deleted.",
+    "errors": {
+      "active_jobs": "A simulation or dataset build of this project is running or queued: wait for it or cancel it first.",
+      "confirmation_mismatch": "The name does not match.",
+      "observations": "Its study areas hold field observations that exist only in the database: apply or export them first.",
+      "not_in_trash": "Move the project to the trash first.",
+      "project_in_trash": "The project is in the trash: restore it first.",
+      "project_archived": "The project is archived: restore it first.",
+      "name_taken": "Another project already has this name."
+    }
   }
 }

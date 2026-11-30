@@ -63,6 +63,9 @@ class Project(Base):
     legacy_area: Mapped[str | None] = mapped_column(String(64), unique=True)   # the study area it was imported from
     state: Mapped[dict[str, Any] | None] = mapped_column(JSON)                  # what was open (screen, area, ...)
     last_opened_at: Mapped[str | None] = mapped_column(String(40))
+    archived_at: Mapped[str | None] = mapped_column(String(40))                # archived (read-only)
+    deleted_at: Mapped[str | None] = mapped_column(String(40))                 # in the trash (restorable)
+    duplicated_from: Mapped[str | None] = mapped_column(String(36))            # the project it was copied from
     created_at: Mapped[str] = _created()
     updated_at: Mapped[str] = mapped_column(String(40), default=utcnow, onupdate=utcnow)
     revision: Mapped[int] = mapped_column(Integer, default=1)

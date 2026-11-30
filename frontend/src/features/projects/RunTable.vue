@@ -20,7 +20,8 @@ import SortButton from '@/features/projects/SortButton.vue'
 import { carrierColor, sortRows, type SortDir } from '@/features/projects/util'
 import { stamp } from '@/lib/format'
 
-const props = defineProps<{ runs: RunListItem[]; colors: Record<string, string> | undefined; experiments: ExperimentSummary[]; lang: string; busy?: string | null }>()
+// `referenced`: runs shown in the project that belong to another one (a duplicated project's source; Task 05)
+const props = defineProps<{ runs: RunListItem[]; colors: Record<string, string> | undefined; experiments: ExperimentSummary[]; lang: string; busy?: string | null; referenced?: ReadonlySet<string> }>()
 const emit = defineEmits<{ view: [run: RunListItem]; reopen: [run: RunListItem] }>()
 const selected = defineModel<string[]>('selected', { default: () => [] })
 const { t, te } = useI18n()
@@ -122,6 +123,7 @@ function kind(k: string): string {
                 </template>
               </v-tooltip>
               <bdi dir="ltr" class="num" :title="r.run_id">{{ stamp(r.created_utc) }}</bdi>
+              <span v-if="referenced?.has(r.run_id)" class="at-tag" :title="t('projects.runs.referencedHint')" data-testid="run-referenced">{{ t('projects.runs.referenced') }}</span>
             </span>
           </td>
           <td class="rt__exp">

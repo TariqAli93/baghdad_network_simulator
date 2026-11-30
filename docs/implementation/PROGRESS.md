@@ -10,8 +10,8 @@ file after an interruption.
 | 01 | Startup without existing research data | Done | 00 | `4ab6881` |
 | 02 | Separate application code from workspace storage | Done | 01 | `e7547c6` (+ record keys in Task 03) |
 | 03 | Safe legacy workspace migration | Done | 02 | `7b7e2fa` |
-| 04 | Project-first creation and editing | Done | 03 | see git log (`feat(projects): project-first …`) |
-| 05 | Safe project lifecycle (archive, restore, duplicate, delete) | Not started | 04 | — |
+| 04 | Project-first creation and editing | Done | 03 | `e3f23fe` |
+| 05 | Safe project lifecycle (archive, restore, duplicate, delete) | Done | 04 | see git log (`feat(projects): safe lifecycle …`) |
 | 06 | Project experiments | Not started (brief pending) | 04 | — |
 | 07 | Project runs | Not started (brief pending) | 06 | — |
 | 08 | Results and analysis per project | Not started (brief pending) | 07 | — |
@@ -341,4 +341,111 @@ Not done / limitations:
   `phase4-projects-history`, `phase4-reports-study-area`, `phase7-functional-completion`,
   `phase7-projects-register` (and the prototype shot scripts). They need updating to open a project; not run here.
 - Project archive, restore, duplication and deletion are Task 05.
+
+## Task 05 — Safe project lifecycle management (Done, 2026-12-01)
+
+Rules:
+- **Archive** and **trash** are the reversible defaults. Both make the project read-only (open, edit, saved state,
+  attaching an area answer 409 `project_archived` / `project_in_trash`) and hide it from the default register;
+  nothing is removed. **Restore** returns it to active.
+- **Permanent deletion** removes database records only. It needs:
+  - the project to be in the trash;
+  - its exact name typed as confirmation;
+  - no simulation job (queued, running or cancelling) of its experiments and no running dataset build of its areas;
+  - no field observation of its areas (they exist only in the database).
+
+  It removes the project row and the rows that cascade from it (study areas, scene builds, building index,
+  experiment index). Run records and their results are never deleted: the database's own triggers forbid it, and
+  only their project link is cleared. **No file is ever deleted**: scenes, run folders, snapshots, experiment
+  files, caches and artifacts stay where they are.
+- **Moving to the trash** is refused while a job of the project runs. **Archiving** is allowed then, because it
+  removes nothing and the job's run still arrives in the project.
+- A **dependency preview** (`GET /projects/{id}/dependencies`) is shown before trash or deletion. It lists:
+  - the records removed and the records kept;
+  - the files left untouched;
+  - the study areas shared with other projects;
+  - the blockers.
+- **Duplicate** creates a new project, `<name> (copy)` with a unique numbered suffix. It contains:
+  - the same description and `duplicated_from`;
+  - its own study-area rows that reference the same configured areas, so their snapshots and scenes are shared
+    immutable datasets, not copied;
+  - an independent copy of each saved experiment: new files and ids, owned by the new project.
+
+  Runs are not copied: the duplicate lists them as **referenced** (a tag per run and a note in the runs section).
+
+Backend:
+- Migration `0008_project_lifecycle` (additive, reversible): `projects.archived_at`, `deleted_at`,
+  `duplicated_from`.
+- `services/projects.py`: `lifecycle`, `require_active`, `active_jobs`, `dependencies`, `archive`, `restore`,
+  `trash`, `delete_permanently`, `duplicate`. Every action is an event and an audit-log entry; the permanent deletion
+  records what was removed and how many runs were kept.
+- API: `GET /{id}/dependencies`; `POST /{id}/archive`, `/restore`, `/trash`, `/duplicate`; `DELETE /{id}` with
+  `{confirm}`; `GET /projects?state=active|archived|trash|all`; summaries carry `lifecycle`, `archived_at`,
+  `deleted_at`, `duplicated_from`.
+- **Experiment ownership (fixes a Task 04 gap):** the experiment mirror found a project only through `legacy_area`,
+  so an experiment saved in a user-created project was not mirrored (the file was saved; the database copy was
+  missing). `importer.project_for_area` now picks, in this order:
+  1. the project that already holds the experiment;
+  2. the project named by the client;
+  3. the area's imported project;
+  4. the oldest project with the area.
+
+  Create and save-as accept `project_id`, and the Studio (new, save as, duplicate, as candidate 6G) and the
+  Projects history pass the open project. `GET /experiments` carries each experiment's `project_id`.
+
+Frontend:
+- Register: Active / Archive / Trash selector (with empty states). Project page actions: Duplicate, Archive, Move
+  to trash. An archived or trashed project shows a read-only callout with Restore, plus Delete permanently from the
+  trash.
+- `ProjectRemoveDialog`: the dependency preview in plain words, with "records hidden / removed", "records kept"
+  and "files kept on disk — removing a project never deletes a file". It lists the blockers, and a permanent
+  deletion is enabled only once the exact name is typed.
+- Archiving or trashing the open project closes it.
+- Experiments are scoped by their database project (`ofProject`; a not-yet-mirrored experiment still by area), so a
+  duplicate and its source each list their own experiments.
+- New English and Arabic texts (`projects.lifecycle.*`, `projects.runs.referenced*`).
+
+Tests:
+- `backend/tests/test_projects_lifecycle.py` (17):
+  - archive, restore and trash: archive hides and freezes and restore brings it back; an archived project keeps
+    every record; trash is reversible;
+  - the preview's counts;
+  - permanent deletion: refused outside the trash and on a wrong name; then it removes records only (the run row is
+    kept with its link cleared, the experiment and area rows are gone, the audit records it, the config and area
+    files are untouched); field observations block it;
+  - active jobs: a running simulation blocks trash and deletion but not archiving; a running dataset build of the
+    project's area blocks trash, and another project's does not;
+  - duplication and isolation: duplication copies configuration and references results (numbered names, the source
+    unaffected by edits to the copy, shared areas named, deleting the copy keeps the source's area and run);
+    duplicating from the trash is refused; experiment ownership (`project_for_area`); the active, archive and trash
+    lists stay separate; unknown project 404s.
+- `backend/tests/test_database.py`: head revision 0008.
+- `frontend/tests/unit/projects-scope.spec.ts` (+2): a duplicate and its source each keep their own experiments; none
+  without a project.
+- `frontend/tests/e2e/project-lifecycle.spec.ts` (new, 2; own server on 8662, temporary `BNS_WORKSPACE`, own build):
+  archive, then read-only and listed under Archive; restore; duplicate, marked and listed; trash with the preview
+  ("never deletes a file"); permanent deletion disabled until the exact name; the lists stay apart; Arabic RTL.
+  Run with `project-first.spec.ts`: **7 passed**. A screenshot of the trash dialog in Arabic (dark) was checked.
+  An e2e run found the page not refreshing after Archive (the shell's query of the closed project moved off the
+  shared cache entry); fixed with an explicit refetch of the page's project.
+- Results:
+  - `uv run pytest` (9 min 36 s): **1571 passed, 46 failed, 48 skipped** (1555 + 17 new; one previously passing
+    test now fails, see below). 45 failures are the known ones of Tasks 03/04 (the same test ids). The 46th,
+    `test_phase4_analysis_api.py::test_the_difference_layer_is_the_cores_and_refused_when_the_grids_differ`, reads
+    the owner's real `outputs/runs`. During this task the owner made two new runs in the live studio, on a new area
+    `vbcbcv`:
+    `outputs/runs/development/multi_site-vbcbcv-…-20261130T215929Z` and `…-20261130T221317Z`. The test's pair of
+    runs with different grids now spans two areas, and the core refuses that pair as `areas_differ` before
+    `grids_differ`. The analysis code and the test are unchanged since Task 04 (`git diff e3f23fe` empty), so this
+    is the data, not a regression. The test should choose its pair within one area.
+  - `pnpm test`: **48 files, 324 tests passed**; `vue-tsc -b`, `pnpm lint`, `ruff check backend`: clean.
+  - Playwright: `project-first` + `project-lifecycle`: 7 passed (above).
+- Owner's data observed (not touched, not staged): a further study area `vbcbcv` (`data/raw/osm/vbcbcv.*`,
+  `outputs/datasets/vbcbcv/`, two run folders) and `outputs/datasets/karrada/`, besides the Task 04 items.
+
+Not done / limitations:
+- "Open run as experiment" (`create-from-run`) does not send the open project yet; in a project that shares its
+  areas with another, that experiment goes to the area's imported or oldest project (`project_for_area`).
+- A later explicit legacy import may create a project again for the data of a permanently deleted user project's
+  area (the importer's existing rule only remembers deleted *imported* projects).
 

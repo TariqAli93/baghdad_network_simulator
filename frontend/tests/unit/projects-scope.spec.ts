@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { ProjectSummary } from '@/api/generated/model'
-import { chosenArea, inScope, ofScope, scopeNames } from '@/features/projects/scope'
+import { chosenArea, inScope, ofProject, ofScope, scopeNames } from '@/features/projects/scope'
 import { restorable, stateOf } from '@/features/projects/session'
 import { defaultArea } from '@/features/projects/util'
 
@@ -57,3 +57,24 @@ describe('project session state', () => {
     expect(restorable(project({}))).toEqual({ area: null, screen: null })
   })
 })
+
+describe('experiments of a project (Task 05: duplicates share areas)', () => {
+  const names = scopeNames(one)
+  const list = [
+    { id: 'mine', area: 'karrada', project_id: 'p-copy' },
+    { id: 'source', area: 'karrada', project_id: 'p-source' },
+    { id: 'unmirrored', area: 'karrada', project_id: null },
+    { id: 'elsewhere', area: 'mansour', project_id: null },
+  ]
+
+  it('keeps the project’s own experiments and those of its areas not yet mirrored', () => {
+    expect(ofProject(list, names, 'p-copy').map((e) => e.id)).toEqual(['mine', 'unmirrored'])
+    expect(ofProject(list, names, 'p-source').map((e) => e.id)).toEqual(['source', 'unmirrored'])
+  })
+
+  it('shows nothing without an open project', () => {
+    expect(ofProject(list, null, 'p-copy')).toEqual([])
+    expect(ofProject(list, names, null)).toEqual([])
+  })
+})
+

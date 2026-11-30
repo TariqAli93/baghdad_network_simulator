@@ -81,6 +81,7 @@ def edit(db: Database, project_id: str, *, revision: int, name: str | None = Non
     """Rename or describe; `revision` is the one the client read (409 `changed_elsewhere` when it moved on)."""
     with db.session() as s:
         p = _get(s, project_id)
+        require_active(p)
         if p.revision != revision:
             raise ApiError(409, "changed_elsewhere", "The project was changed elsewhere; reload it and try again",
                            {"revision": p.revision})
@@ -122,7 +123,7 @@ def clean_state(state: dict | None) -> dict:
 def save_state(db: Database, project_id: str, state: dict | None) -> dict:
     clean = clean_state(state)
     with db.session() as s:
-        _get(s, project_id)
+        require_active(_get(s, project_id))
         s.execute(update(m.Project).where(m.Project.id == project_id).values(state=clean)
                   .execution_options(synchronize_session=False))
     return clean
@@ -131,7 +132,7 @@ def save_state(db: Database, project_id: str, state: dict | None) -> dict:
 def mark_opened(db: Database, project_id: str) -> str:
     now = utcnow()
     with db.session() as s:
-        _get(s, project_id)
+        require_active(_get(s, project_id))
         s.execute(update(m.Project).where(m.Project.id == project_id).values(last_opened_at=now)
                   .execution_options(synchronize_session=False))
         publish(s, "project", "project.opened", project_id, payload={})
@@ -186,7 +187,7 @@ def attach_area(db: Database, root: Path, project_id: str, area_name: str) -> st
     if configured is None:
         raise ApiError(404, "not_found", f"No study area {area_name!r}")
     with db.session() as s:
-        _get(s, project_id)
+        require_active(_get(s, project_id))
         existing = s.scalar(select(m.StudyArea).where(m.StudyArea.name == area_name).limit(1))
         if existing is not None:
             if existing.project_id == project_id:
@@ -200,3 +201,226 @@ def attach_area(db: Database, root: Path, project_id: str, area_name: str) -> st
         publish(s, "project", "project.area.attached", row.id, payload={"area": area_name, "project_id": project_id},
                 journal="study_area", audit={"area": area_name, "project_id": project_id}, action="create")
         return row.id
+
+
+# ------------------------------------------------------------------ lifecycle (project-driven Task 05)
+# archive (read-only, hidden), trash (soft deletion, the default), restore, duplicate, and permanent deletion of the
+# database records after the trash and a typed confirmation. Files are never deleted: run folders, scenes,
+# snapshots, experiment files, caches and artifacts stay where they are. Runs are protected by the database itself
+# (rows never deleted; a removed project only clears their project link).
+
+ACTIVE_JOB_STATES = ("queued", "running", "cancelling")
+
+
+def lifecycle(p: m.Project) -> str:
+    return "trash" if p.deleted_at else "archived" if p.archived_at else "active"
+
+
+def require_active(p: m.Project) -> None:
+    """Opening, editing and saving state need an active project (archived and trashed ones are read-only)."""
+    if p.deleted_at:
+        raise ApiError(409, "project_in_trash", "The project is in the trash: restore it first", {"id": p.id})
+    if p.archived_at:
+        raise ApiError(409, "project_archived", "The project is archived: restore it first", {"id": p.id})
+
+
+def _area_names(s, project_id: str) -> list[str]:
+    return list(s.scalars(select(m.StudyArea.name).where(m.StudyArea.project_id == project_id)
+                          .order_by(m.StudyArea.name)))
+
+
+def active_jobs(s, project_id: str, running_build: dict | None = None) -> list[dict]:
+    """Simulation jobs of the project's experiments that are queued or running, and a dataset build of one of its
+    study areas that is running: while any exists the project cannot be trashed or deleted."""
+    exp_ids = list(s.scalars(select(m.Experiment.id).where(m.Experiment.project_id == project_id)))
+    legacy = [x for x in s.scalars(select(m.Experiment.legacy_id).where(m.Experiment.project_id == project_id)) if x]
+    out = []
+    cond = []
+    if exp_ids:
+        cond.append(m.Job.experiment_id.in_(exp_ids))
+    if legacy:
+        cond.append(m.Job.legacy_experiment_id.in_(legacy))
+    if cond:
+        for j in s.scalars(select(m.Job).where(m.Job.state.in_(ACTIVE_JOB_STATES), or_(*cond))):
+            out.append({"kind": "simulation", "id": j.id, "state": j.state, "experiment": j.legacy_experiment_id})
+    if running_build and running_build.get("area") in set(_area_names(s, project_id)):
+        out.append({"kind": "dataset_build", "id": running_build.get("id"), "state": "running",
+                    "area": running_build.get("area")})
+    return out
+
+
+def dependencies(db: Database, root: Path, project_id: str, running_build: dict | None = None) -> dict:
+    """What removing the project would do: the database records removed, the records kept (runs and their results,
+    never deleted), the files left untouched, the study areas shared with other projects, and what blocks it."""
+    from bns.storage import for_root
+
+    ws = for_root(root)
+    with db.session() as s:
+        p = _get(s, project_id)
+        areas = list(s.scalars(select(m.StudyArea).where(m.StudyArea.project_id == project_id)))
+        area_ids = [a.id for a in areas]
+        names = sorted({a.name for a in areas})
+        scene_builds = list(s.scalars(select(m.SceneBuild).where(m.SceneBuild.study_area_id.in_(area_ids)))) \
+            if area_ids else []
+        buildings = s.scalar(select(func.count(m.Building.id)).where(
+            m.Building.scene_build_id.in_([b.id for b in scene_builds]))) if scene_builds else 0
+        observations = s.scalar(select(func.count(m.BuildingObservation.id)).where(
+            m.BuildingObservation.study_area_id.in_(area_ids))) if area_ids else 0
+        experiments = list(s.scalars(select(m.Experiment).where(m.Experiment.project_id == project_id)))
+        runs = list(s.scalars(select(m.Run).where(m.Run.project_id == project_id)))
+        shared = []
+        if names:
+            for other_id, other_name, area in s.execute(
+                    select(m.Project.id, m.Project.name, m.StudyArea.name)
+                    .join(m.StudyArea, m.StudyArea.project_id == m.Project.id)
+                    .where(m.StudyArea.name.in_(names), m.Project.id != project_id)):
+                shared.append({"project_id": other_id, "project": other_name, "area": area})
+        jobs = active_jobs(s, project_id, running_build)
+        blockers = [{"code": "active_jobs", "count": len(jobs), "jobs": jobs}] if jobs else []
+        purge_blockers = list(blockers)
+        if observations:
+            purge_blockers.append({"code": "observations", "count": int(observations)})
+        if not p.deleted_at:
+            purge_blockers.append({"code": "not_in_trash", "count": 0})
+        return {
+            "project": {"id": p.id, "name": p.name, "state": lifecycle(p)},
+            "removed_records": {"project": 1, "study_areas": len(areas), "scene_builds": len(scene_builds),
+                                "buildings": int(buildings or 0), "experiments": len(experiments)},
+            "kept_records": {"runs": len(runs)},
+            "files_untouched": {"scene_folders": sorted({ws.rel(ws.recorded(b.scene_path)) for b in scene_builds}),
+                                "experiment_files": sum(1 for e in experiments if e.source_path),
+                                "run_folders": len(runs)},
+            "shared_areas": shared,
+            "observations": int(observations or 0),
+            "blockers": blockers,
+            "purge_blockers": purge_blockers,
+            "can_trash": not blockers and not p.deleted_at,
+            "can_delete_permanently": not purge_blockers,
+        }
+
+
+def _set(db: Database, project_id: str, action: str, **values) -> None:
+    with db.session() as s:
+        p = _get(s, project_id)
+        s.execute(update(m.Project).where(m.Project.id == project_id).values(**values)
+                  .execution_options(synchronize_session=False))
+        publish(s, "project", f"project.{action}", p.id, payload={"name": p.name}, journal="project",
+                audit={"name": p.name, **values}, action=action)
+
+
+def archive(db: Database, project_id: str) -> None:
+    """Archive: read-only and hidden from the register; nothing is removed. Allowed while jobs run (their runs still
+    arrive in the project)."""
+    with db.session() as s:
+        p = _get(s, project_id)
+        if p.deleted_at:
+            raise ApiError(409, "project_in_trash", "The project is in the trash: restore it first")
+        if p.archived_at:
+            return
+    _set(db, project_id, "archive", archived_at=utcnow())
+
+
+def restore(db: Database, project_id: str) -> None:
+    """Back to active, from the archive or the trash."""
+    with db.session() as s:
+        p = _get(s, project_id)
+        if not p.archived_at and not p.deleted_at:
+            return
+    _set(db, project_id, "restore", archived_at=None, deleted_at=None)
+
+
+def trash(db: Database, project_id: str, running_build: dict | None = None) -> None:
+    """Move to the trash (soft deletion, reversible); refused while its simulation or dataset-build jobs run."""
+    with db.session() as s:
+        p = _get(s, project_id)
+        if p.deleted_at:
+            return
+        jobs = active_jobs(s, project_id, running_build)
+        if jobs:
+            raise ApiError(409, "active_jobs", "A simulation or dataset build of this project is running or queued: "
+                           "wait for it or cancel it first", {"jobs": jobs})
+    _set(db, project_id, "trash", deleted_at=utcnow())
+
+
+def delete_permanently(db: Database, root: Path, project_id: str, confirm: str,
+                       running_build: dict | None = None) -> dict:
+    """Remove the project's database records (the project, its study-area, scene-build, building and experiment
+    rows). Only from the trash, with the project's exact name typed as confirmation, with no running job and no field
+    observation of its areas (they exist only in the database). Run records and their results stay (their project
+    link is cleared); no file is deleted."""
+    deps = dependencies(db, root, project_id, running_build)
+    with db.session() as s:
+        p = _get(s, project_id)
+        if confirm != p.name:
+            raise ApiError(422, "confirmation_mismatch", "Type the project's name exactly to delete it permanently")
+        for b in deps["purge_blockers"]:
+            if b["code"] == "not_in_trash":
+                raise ApiError(409, "not_in_trash", "Move the project to the trash first")
+            if b["code"] == "active_jobs":
+                raise ApiError(409, "active_jobs", "A job of this project is running or queued", {"jobs": b["jobs"]})
+            if b["code"] == "observations":
+                raise ApiError(409, "observations", f"Its study areas hold {b['count']} field observation(s) that "
+                               "exist only in the database: apply or export them first", {"count": b["count"]})
+        publish(s, "project", "project.deleted", p.id, payload={"name": p.name}, journal="project",
+                audit={"name": p.name, "removed_records": deps["removed_records"],
+                       "kept_runs": deps["kept_records"]["runs"]}, action="delete")
+        s.delete(p)
+    return deps
+
+
+def _copy_name(s, name: str) -> str:
+    candidate, n = f"{name} (copy)", 2
+    while _name_taken(s, candidate[:NAME_MAX]):
+        candidate = f"{name} (copy {n})"
+        n += 1
+    return clean_name(candidate[:NAME_MAX])
+
+
+AREA_FIELDS = ("name", "role", "approved", "geometry_geojson", "clip_geojson", "shape_kind", "shape_params",
+               "local_crs", "center_lat", "center_lon", "area_m2", "margin_m", "snapshot", "primary_variant", "source",
+               "config_sha256")
+
+
+def duplicate(db: Database, root: Path, project_id: str, name: str | None = None) -> dict:
+    """A new project with the source's configuration: its name and description, its study areas as references (the
+    configured areas, their snapshots and scenes are shared immutable datasets, not copied) and a copy of each of its
+    saved experiments (new experiment files and ids, owned by the new project). Runs are not copied: they are listed
+    as referenced results of the source."""
+    from bns_studio.services import experiments as store
+
+    with db.session() as s:
+        src = _get(s, project_id)
+        if src.deleted_at:
+            raise ApiError(409, "project_in_trash", "Restore the project before duplicating it")
+        new_name = clean_name(name) if name else _copy_name(s, src.name)
+        if _name_taken(s, new_name):
+            raise ApiError(409, "name_taken", f"A project named {new_name!r} exists; choose another name",
+                           {"name": new_name})
+        copy = m.Project(name=new_name, description=src.description, duplicated_from=src.id)
+        s.add(copy)
+        s.flush()
+        areas = list(s.scalars(select(m.StudyArea).where(m.StudyArea.project_id == src.id)))
+        for a in areas:
+            s.add(m.StudyArea(project_id=copy.id, **{k: getattr(a, k) for k in AREA_FIELDS}))
+        experiments = [(e.legacy_id, e.name) for e in s.scalars(
+            select(m.Experiment).where(m.Experiment.project_id == src.id, m.Experiment.deleted.is_(False))
+            .order_by(m.Experiment.name)) if e.legacy_id]
+        runs = s.scalar(select(func.count(m.Run.id)).where(m.Run.project_id == src.id)) or 0
+        scenes = s.scalar(select(func.count(m.SceneBuild.id)).where(
+            m.SceneBuild.study_area_id.in_([a.id for a in areas]))) if areas else 0
+        area_names = sorted(a.name for a in areas)
+        copy_id = copy.id
+        publish(s, "project", "project.created", copy.id, revision=copy.revision,
+                payload={"name": new_name, "duplicated_from": src.id}, journal="project",
+                audit={"name": new_name, "duplicated_from": src.id}, action="create")
+    copied, skipped = [], []
+    for legacy_id, exp_name in experiments:
+        try:
+            out = store.create(root, db, name=exp_name, duplicate_of=legacy_id, project_id=copy_id)
+            copied.append({"from": legacy_id, "to": out["experiment_id"], "name": exp_name})
+        except ApiError as exc:
+            skipped.append({"experiment": legacy_id, "reason": exc.code})
+    return {"project_id": copy_id, "name": new_name, "duplicated_from": project_id,
+            "copied": {"study_areas": area_names, "experiments": copied},
+            "referenced": {"runs": int(runs), "scene_builds": int(scenes or 0)},
+            "skipped": skipped}

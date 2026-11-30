@@ -19,6 +19,7 @@ from typing import Any, Literal
 import numpy as np
 from fastapi import APIRouter, Query, Request, Response
 from pydantic import BaseModel, Field
+from sqlalchemy import select
 
 from bns.app import design_actions as da
 from bns.app import experiments as xp
@@ -43,6 +44,7 @@ from bns_studio.api.common import (
     study_area,
     to_wgs84,
 )
+from bns_studio.database.models import Experiment
 from bns_studio.errors import ApiError
 from bns_studio.services import design as dz
 from bns_studio.services import experiments as store
@@ -79,6 +81,7 @@ class ExperimentSummary(BaseModel):
     coverage_target: float | None = Field(None, description="the coverage target a run of it records "
                                                             "(bns.app.design_actions.coverage_target): what Simulate "
                                                             "and Run again pass to the job")
+    project_id: str | None = Field(None, description="the project the database records it in (null: not mirrored)")
 
 
 class StationOnCarrier(BaseModel):
@@ -134,6 +137,8 @@ def list_experiments(request: Request) -> list[ExperimentSummary]:
     base = root(request)
     out = []
     stamps = dz.manifests(base)                     # the runs of every experiment: read once per manifest state
+    with _db(request).session() as s:                # which project each experiment belongs to (Task 05)
+        owners = dict(s.execute(select(Experiment.legacy_id, Experiment.project_id)).all())
     for e in _settled(xp.list_all, base):
         stations = [s for s in e.stations if isinstance(s, dict)]
         runs = dz.runs_of(base, e.experiment_id, stamps)
@@ -142,7 +147,7 @@ def list_experiments(request: Request) -> list[ExperimentSummary]:
             backend=e.backend, created_utc=e.created_utc, modified_utc=e.modified_utc, stations=len(stations),
             enabled_stations=sum(1 for s in stations if s.get("enabled", True)),
             carriers=[_brief(c) for c in dz.carriers_of(base, e)], runs=len(runs), run_ids=runs,
-            coverage_target=dz.coverage_target(base, e)))
+            coverage_target=dz.coverage_target(base, e), project_id=owners.get(e.experiment_id)))
     return out
 
 
@@ -371,6 +376,8 @@ class ExperimentCreate(BaseModel):
                                                                    "/experiments/templates): the baseline, one value")
     as_candidate_6g: bool = Field(False, description="with duplicate_of: the copy keeps the stations on the two "
                                                      "candidate 6G presets (bns.app.design_actions.as_candidate_6g)")
+    project_id: str | None = Field(None, max_length=36, description="the project the experiment belongs to (the open "
+                                                                     "project); its area must be one of the project's")
 
 
 class ExperimentSave(BaseModel):
@@ -384,6 +391,7 @@ class ExperimentSave(BaseModel):
 class ExperimentSaveAs(BaseModel):
     config: dict[str, Any]
     name: str = Field(..., min_length=1, max_length=300)
+    project_id: str | None = Field(None, max_length=36, description="the project the copy belongs to")
 
 
 class ExperimentRename(BaseModel):
@@ -429,7 +437,7 @@ def create_experiment(body: ExperimentCreate, request: Request) -> ExperimentWri
         checked(body.duplicate_of, EXPERIMENT_ID, "experiment")
     return ExperimentWritten(**store.create(base, _db(request), name=body.name, area=body.area, variant=body.variant,
                                             duplicate_of=body.duplicate_of, as_candidate_6g=body.as_candidate_6g,
-                                            template=body.template))
+                                            template=body.template, project_id=body.project_id))
 
 
 @router.put("/{experiment_id}", response_model=ExperimentWritten)
@@ -445,7 +453,8 @@ def save_experiment(experiment_id: str, body: ExperimentSave, request: Request) 
 @router.post("/{experiment_id}/save-as", status_code=201, response_model=ExperimentWritten)
 def save_experiment_as(experiment_id: str, body: ExperimentSaveAs, request: Request) -> ExperimentWritten:
     """The working configuration as a new experiment (bns.app.experiments.save_as; origin saved_as_from)."""
-    return ExperimentWritten(**store.save_as(root(request), _db(request), experiment_id, body.config, body.name))
+    return ExperimentWritten(**store.save_as(root(request), _db(request), experiment_id, body.config, body.name,
+                                             project_id=body.project_id))
 
 
 @router.post("/{experiment_id}/rename", response_model=ExperimentWritten)
