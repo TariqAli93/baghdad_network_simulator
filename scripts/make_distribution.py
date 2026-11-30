@@ -84,7 +84,7 @@ def main() -> int:
                 "Start with START-HERE.txt. Every result carries its scientific classification (configuration, "
                 "dataset, validation); none is a validated research result yet, and none is a measurement.",
                 "Data licences and attribution: docs/licensing.md.",
-                f"File checksums: {integrity.NAME} (checked by 'Diagnose problems.cmd').", "",
+                f"File checksums: {integrity.NAME} (checked by the BAT launcher --doctor).", "",
                 "Excluded (configs/distribution.yaml):"]
         note += [f"  {path}  -- {reason}" for path, reason in excluded] or ["  nothing"]
         z.writestr(PREFIX + "DISTRIBUTION.txt", "\n".join(note) + "\n")

@@ -1,7 +1,7 @@
 <#
 .SYNOPSIS
   Start the application and open it in the default browser.
-  Students: double-click "2 - Start Baghdad Network Simulator.cmd" instead.
+  Legacy Streamlit fallback for parity review only. Normal startup uses Baghdad Network Simulator.bat in the repository root.
 
 .DESCRIPTION
   Uses the project's own Python environment (.venv, created by setup.ps1), so it works offline
@@ -10,15 +10,16 @@
   application is already running, it only opens the browser; if the port is taken by another
   program, the next free port is used. Closing this window stops the application.
 .EXAMPLE
-  .\run.ps1               # http://localhost:8501
-  .\run.ps1 -Port 8502
-  .\run.ps1 -NoBrowser
+  .\scripts\legacy\run-legacy.ps1               # http://localhost:8501
+  .\scripts\legacy\run-legacy.ps1 -Port 8502
+  .\scripts\legacy\run-legacy.ps1 -NoBrowser
 #>
 param([int]$Port = 8501, [switch]$NoBrowser)
-Set-Location -Path $PSScriptRoot
-$python = Join-Path $PSScriptRoot ".venv\Scripts\python.exe"
+$repoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+Set-Location -Path $repoRoot
+$python = Join-Path $repoRoot ".venv\Scripts\python.exe"
 if (-not (Test-Path $python)) {
-    Write-Host "The application is not installed yet. Double-click '1 - Install.cmd' first." -ForegroundColor Red
+    Write-Host "The application is not installed yet. Run the root BAT launcher first." -ForegroundColor Red
     exit 1
 }
 

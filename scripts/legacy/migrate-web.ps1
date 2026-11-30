@@ -11,13 +11,14 @@
   database the import refuses to run (exit code 2): start it from the Projects screen instead, or stop the server.
   A dry run imports into a temporary copy and keeps only the report.
 .EXAMPLE
-  .\migrate-web.ps1
-  .\migrate-web.ps1 -DryRun
-  .\migrate-web.ps1 -Database outputs\studio\phase2\migration-check.sqlite
+  .\scripts\legacy\migrate-web.ps1
+  .\scripts\legacy\migrate-web.ps1 -DryRun
+  .\scripts\legacy\migrate-web.ps1 -Database outputs\studio\phase2\migration-check.sqlite
 #>
 param([switch]$DryRun, [string]$Database = "")
-Set-Location -Path $PSScriptRoot
-$python = Join-Path $PSScriptRoot ".venv\Scripts\python.exe"
+$repoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+Set-Location -Path $repoRoot
+$python = Join-Path $repoRoot ".venv\Scripts\python.exe"
 if (-not (Test-Path $python)) {
     Write-Host "The Python environment is missing. Run setup.ps1 (or '1 - Install.cmd') first." -ForegroundColor Red
     exit 1
@@ -29,7 +30,7 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 if ($Database) {
-    if (-not [System.IO.Path]::IsPathRooted($Database)) { $Database = Join-Path $PSScriptRoot $Database }
+    if (-not [System.IO.Path]::IsPathRooted($Database)) { $Database = Join-Path $repoRoot $Database }
     $db = [System.IO.Path]::GetFullPath($Database)
 } else {
     $db = (& $python -c "from bns_studio.settings import Settings; print(Settings.from_env().database_path)").Trim()

@@ -1,0 +1,53 @@
+{
+  "archive": "tahrir_bab_al_sharqi_study.pmtiles",
+  "bytes": 3168014,
+  "sha256": "ca16325a9ff926d06391b8f6b351495dd7b398990431e7ffeddf9893ddde3936",
+  "source": {
+    "url": "https://build.protomaps.com/20261129.pmtiles",
+    "build": "20261129",
+    "build_date": "2026-11-29",
+    "schema_version": "4.15.2",
+    "name": "Protomaps Basemap",
+    "osm_replication_time": "2026-11-29T04:00:00Z",
+    "etag": "\"400bc556ee2244640e4450c0c698a4b2-522\"",
+    "bytes": 139901272595,
+    "index_record": {
+      "key": "20261129.pmtiles",
+      "size": 139901272595,
+      "md5sum": "ZBTXJSxekHkbKTlebp8pjg==",
+      "b3sum": "733cc94a2c7a1c07f3d9a359671f3a36ec6344fd504d728158192284ff857919",
+      "uploaded": "2026-11-29T09:06:44.481Z",
+      "version": "4.15.2"
+    }
+  },
+  "bbox": [
+    44.369312,
+    33.295084,
+    44.447717,
+    33.360903
+  ],
+  "bbox_basis": "tahrir_bab_al_sharqi_study clip box (receiver area + margin, configs/study_area.yaml) + 3000 m",
+  "min_zoom": 0,
+  "max_zoom": 15,
+  "requested_max_zoom": 15,
+  "tile_type": "mvt",
+  "tile_compression": "gzip",
+  "tiles": {
+    "addressed": 109,
+    "entries": 109,
+    "contents": 109,
+    "missing_in_source": 0,
+    "leaf_directories": 0
+  },
+  "schema": "protomaps-basemap",
+  "licence": "Open Database License 1.0 (ODbL): a Produced Work of OpenStreetMap data; Protomaps basemap schema",
+  "attribution": "Basemap: Protomaps · © OpenStreetMap contributors (ODbL)",
+  "prepared": {
+    "at": "2026-11-30T04:43:10Z",
+    "tool": "bns_studio.tiles.prepare",
+    "requests": 32,
+    "downloaded_bytes": 4508912,
+    "extract_seconds": 12.19,
+    "total_seconds": 12.27
+  }
+}

@@ -17,6 +17,14 @@ restricted:
 # Repository files the student package does not need (development tools and records). Left out
 # of the archive like the restricted paths, but for delivery reasons rather than licences.
 not_delivered:
+  - pattern: "scripts/legacy/*"
+    reason: archived launchers retained only for source review and rollback
+  - pattern: ".vscode/*"
+    reason: developer editor configuration
+  - pattern: "*.ps1"
+    reason: old PowerShell launchers retained in source for review only
+  - pattern: "*.cmd"
+    reason: old CMD launchers retained in source for review only
   - pattern: "CLAUDE.md"
     reason: instructions for the development assistant
   - pattern: ".gitignore"
@@ -32,15 +40,20 @@ not_delivered:
 # needs to install, start, diagnose, read the guides and reproduce the demonstration.
 required:
   - "START-HERE.txt"
-  - "1 - Install.cmd"
-  - "2 - Start Baghdad Network Simulator.cmd"
-  - "Diagnose problems.cmd"
-  - "Research console.cmd"
-  - "Laptop benchmark.cmd"
-  - "setup.ps1"
-  - "run.ps1"
-  - "doctor.ps1"
-  - "benchmark.ps1"
+  - "Baghdad Network Simulator.bat"
+  - "scripts/launcher.py"
+  - "scripts/launcher_tasks.py"
+  - "scripts/launcher_gui.py"
+  - "scripts/launcher_server.py"
+  - "scripts/launcher-gui-requirements.txt"
+  - "scripts/build_launcher.py"
+  - "docs/web-studio/native-launcher.md"
+  - "frontend/package.json"
+  - "frontend/pnpm-lock.yaml"
+  - "frontend/src/main.ts"
+  - "backend/bns_studio/__main__.py"
+  - "backend/bns_studio/main.py"
+  - "backend/migrations/versions/*.py"
   - "pyproject.toml"
   - "uv.lock"
   - ".python-version"

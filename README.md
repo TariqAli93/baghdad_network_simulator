@@ -4,7 +4,7 @@ Research tool for the graduation project *Coverage and Data Rate of 4G, 5G and C
 in Baghdad — ray-tracing study and 6G roadmap for Iraq*. Ray-traced (Sionna RT) coverage,
 SINR and Shannon rate of five scenarios (1.8, 3.5, 28 GHz and candidate 6G at 8 and 15 GHz),
 multi-site networks, site planning, validation against 3GPP TR 38.901, and a roadmap
-workspace, in a local Streamlit application.
+workspace, in the local Atlas Web Studio (Vue / FastAPI).
 
 > **Status.** Software: delivery candidate after release candidate **v1.0.0-rc.1** (feature
 > freeze). Methodology: the research baseline is approved by the supervisor
@@ -25,54 +25,73 @@ workspace, in a local Streamlit application.
   `winget install --id LLVM.LLVM -e --version 18.1.8`
 - Optional: an NVIDIA GPU with a current driver for the GPU backend. Nothing extra is
   installed for it; without a GPU everything runs on the CPU.
-- No internet connection is needed after installation (maps use local scene coordinates).
+- Node.js 22.12+ and pnpm 10.x are required to build the interface, not for normal startup.
+- Internet is needed for first installation and explicitly requested map/data downloads; the prepared application works offline.
 
-## Install (Windows PowerShell)
+## Graphical Windows launcher (review candidate)
 
-Unpack the delivery archive into a path without Arabic letters and double-click
-**`1 - Install.cmd`** (or, in PowerShell: `powershell -ExecutionPolicy Bypass -File .\setup.ps1`).
+The small CustomTkinter launcher manages installation, revalidation and local server startup.
+It is not a desktop rewrite of the simulator. The browser still serves the existing Atlas interface.
+The EXE bundle is not checked into Git; build it on Windows as described in
+[Native launcher build and acceptance](docs/web-studio/native-launcher.md).
+Until the bundle passes Windows acceptance, the BAT entry point remains the supported fallback.
 
-`setup.ps1` checks for uv and LLVM (if one is missing and winget exists it asks whether to install
-it, otherwise it prints the command), creates the environment exactly from `uv.lock`
-(`uv sync --frozen`), builds the datasets from the committed OpenStreetMap snapshot and
-3D-GloBFP extract (development area; study district with footprints and the Synthetic Urban
-Model baseline, low and high) and runs the diagnostics. **Internet** is needed the first time
-(Python 3.13 and about 1 GB of packages); afterwards everything runs offline. **Administrator
-approval** may be needed only for installing LLVM through winget.
+## Installation and startup (Windows)
 
-| Double-click | Script | What it does |
-|---|---|---|
-| `1 - Install.cmd` | `setup.ps1` | first-time installation (safe to repeat) |
-| `2 - Start Baghdad Network Simulator.cmd` | `run.ps1` | start the application and open the browser |
-| `Diagnose problems.cmd` | `doctor.ps1 -Save` | diagnostics (PASS / WARN / FAIL), package checksums |
-| `Laptop benchmark.cmd` | `benchmark.ps1` | target-laptop acceptance measurements (`docs/laptop-acceptance.md`) |
-| `Research console.cmd` | — | a PowerShell window with the project's Python, for the research commands |
+Extract the delivery archive to a short local path, then double-click **Baghdad Network Simulator.bat**.
+The same file is used on the first and every subsequent launch.
 
-Tests: `uv run pytest` (unit, about 10 s), `uv run pytest -m engine` (real ray tracer, about a
-minute), `uv run pytest -m app` (every page headless on the saved development data).
+1. Inspect the Windows/Python environment, locked dependencies, LLVM, production frontend and initial scenes.
+2. Show missing or stale requirements and ask permission to install or repair them.
+3. Recheck the environment; refuse startup if anything mandatory is still missing.
+4. Start or reuse the existing local FastAPI server and open the browser after health readiness.
 
-(`git` must not convert line endings in `data/raw/`; `.gitattributes` takes care of it.
-If a snapshot reports a SHA-256 mismatch, check out `data/raw` again.)
+Normal startup is offline and never installs or rebuilds a ready environment. The first launcher-managed
+build may be requested once to record its source fingerprint. Node.js/pnpm are build-only. Missing optional
+offline basemaps are reported; prepare them explicitly from the Studio while online. Database upgrades and
+legacy import remain guarded by the server. The Windows Package Manager may prompt for administrator approval;
+if it is absent, install the named tools manually and reopen the BAT file.
 
-## Run the application
+From Command Prompt (or prefix with `&` in PowerShell):
 
+```bat
+"Baghdad Network Simulator.bat"
+"Baghdad Network Simulator.bat" --check
+"Baghdad Network Simulator.bat" --setup
+"Baghdad Network Simulator.bat" --build
+"Baghdad Network Simulator.bat" --doctor --quick
+"Baghdad Network Simulator.bat" --migrate --dry-run
+"Baghdad Network Simulator.bat" --benchmark
+"Baghdad Network Simulator.bat" --research
+"Baghdad Network Simulator.bat" --menu
+"Baghdad Network Simulator.bat" --port 8610 --no-browser
 ```
-.\run.ps1                        # or: uv run streamlit run app/main.py
-```
 
-Open http://localhost:8501. Arabic (default, right-to-left) or English; the choice is kept on
-the computer. Pages:
+`--check` does not install or start; `--setup` and `--build` ask for approval and do not start.
+`--doctor` checks the installed environment, including database integrity and scientific runtime;
+`--benchmark` creates research benchmark outputs only after confirmation. Stop the server and active
+simulation workers before maintenance or dependency repairs.
 
-| Page | What it does |
+Open http://127.0.0.1:8600. Keep the server console open and use Ctrl+C for graceful shutdown.
+Closing the browser does not stop simulations.
+
+Tests: `uv run pytest`, `uv run pytest -m engine`, and in `frontend/`, `pnpm typecheck`, `pnpm lint`,
+`pnpm test`, `pnpm e2e`. Legacy parity tests remain available until retirement is approved.
+
+Git must not convert line endings in `data/raw/`; `.gitattributes` takes care of it.
+
+| Screen | Purpose |
 |---|---|
-| Simulation Workspace (start page) | place and edit stations on the map, choose 4G/5G/candidate 6G or custom carriers, run (cancel/resume, progress), result layers, saved experiments (`docs/simulation-workspace.md`) |
-| Scenario Comparison | scenarios, runs (with comparability warnings, two runs side by side), site counts, 3GPP check, sensitivity, limitations |
-| Automatic Site Planning | saved site plans; re-evaluate any selection and rerun the SINR greedy from the cache |
-| Experiment History | experiments and runs: open, rerun, rename, duplicate, delete, compare, background simulations |
-| Reports | printable report (Arabic or English), configuration, provenance, statistics, figures, CSV/JSON/ZIP downloads |
-| Settings and Research Details | research status, study area (height provenance), radio scenarios and parameters, validation, 6G roadmap |
+| Projects | Manage projects, experiments, data import/export and saved runs |
+| Study Area | Draw an area, inspect building data, edit heights and build scenes |
+| Simulation Studio | Edit stations and carriers, run simulations, view result maps and metrics |
+| Network Planning | Automatic placement and site planning |
+| Analysis | Run comparison, CDFs and scientific validation |
+| 6G Roadmap | Research evidence, stages and recommendations |
+| Reports | Printable reports and scientific exports |
 
-Only one simulation runs at a time from the app. Showing saved results never re-traces.
+Use `--build` after frontend changes. Legacy scripts are archived under `scripts/legacy/` for review/rollback only;
+they are not student-facing launchers. See [cleanup review](docs/web-studio/final-cleanup.md).
 
 ## Command line
 

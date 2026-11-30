@@ -5,7 +5,7 @@
 Checks Python and package versions, LLVM, memory, CPU, disk, the CPU ray-tracing variant (in
 a separate process), the optional GPU, the datasets setup builds and the raw-data checksums,
 the package files against SHA256SUMS.txt (delivery packages only), the kernel and path-gain
-caches, the radio-configuration approval state and the app port.
+caches, the radio-configuration approval state, and studio frontend, port, database and offline maps.
 Each line is PASS, WARN or FAIL. --quick skips the engine smoke test. --save writes the
 result to outputs/acceptance/doctor-<UTC time>.json (local only).
 """
@@ -18,7 +18,7 @@ import json
 import os
 import platform
 import shutil
-import socket
+import sqlite3
 import subprocess
 import sys
 from datetime import datetime, timezone
@@ -45,6 +45,66 @@ def check(name: str, status: str, detail: str) -> None:
     print(f"{status:4}  {name}: {detail}", flush=True)
 
 
+def check_studio(*, quick: bool = False) -> None:
+    """Readiness checks for the production web application; never create or migrate a database."""
+    from contextlib import closing
+
+    try:
+        from bns_studio.__main__ import _port_available, _studio_running
+        from bns_studio.database.engine import head_revision
+        from bns_studio.settings import Settings
+        from bns_studio.tiles.archive import read_header, read_metadata
+
+        settings = Settings.from_env()
+        head = head_revision()
+        if head is None:
+            raise RuntimeError("the studio migration revisions are missing")
+        for package in ("fastapi", "sqlalchemy", "alembic", "uvicorn"):
+            check(f"studio package {package}", "PASS", version(package))
+    except Exception as exc:
+        check("studio backend", "FAIL", str(exc))
+        return
+
+    index = settings.static_dir / "index.html"
+    check("studio frontend", "PASS" if index.is_file() else "FAIL",
+          str(index) if index.is_file() else "not built: run the BAT launcher --build")
+    if _port_available(settings.port):
+        check(f"studio port {settings.port}", "PASS", "free")
+    elif _studio_running(settings.port):
+        check(f"studio port {settings.port}", "PASS", "studio is already answering")
+    else:
+        check(f"studio port {settings.port}", "WARN", "occupied by another process; close it or use -Port")
+
+    path = settings.database_path
+    if not path.is_file():
+        check("studio database", "WARN", "not initialized; the first startup creates and imports it safely")
+    else:
+        try:
+            with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True, timeout=5)) as conn:
+                conn.execute("PRAGMA query_only=ON")
+                result = conn.execute("PRAGMA quick_check" if quick else "PRAGMA integrity_check").fetchall()
+                check("studio database integrity", "PASS" if result == [("ok",)] else "FAIL", str(result[:5]))
+                fk = conn.execute("PRAGMA foreign_key_check").fetchmany(5)
+                check("studio database foreign keys", "PASS" if not fk else "FAIL", str(fk))
+                row = conn.execute("SELECT version_num FROM alembic_version").fetchone()
+                current = row[0] if row else None
+                check("studio database schema", "PASS" if current == head else "WARN",
+                      f"{current} (expected {head}); normal startup handles supported upgrades with backup")
+        except (OSError, sqlite3.Error) as exc:
+            check("studio database", "FAIL", str(exc))
+
+    archives = sorted(settings.tiles_dir.glob("*.pmtiles"))
+    if not archives:
+        check("offline basemap", "WARN", "no PMTiles archive; prepare it from the Studio's basemap panel while online")
+    for archive in archives:
+        try:
+            header = read_header(archive)
+            read_metadata(archive, header)
+            check("offline basemap", "PASS", f"{archive.name}: readable header and metadata")
+        except (OSError, ValueError) as exc:
+            check("offline basemap", "WARN", f"{archive.name}: {exc}")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--quick", action="store_true")
@@ -61,7 +121,7 @@ def main() -> int:
             got = version(pkg)
             check(f"package {pkg}", "PASS" if got == pin else "FAIL", f"{got} (required {pin})")
         except PackageNotFoundError:
-            check(f"package {pkg}", "FAIL", "not installed: run setup.ps1 (uv sync --frozen)")
+            check(f"package {pkg}", "FAIL", "not installed: run the BAT launcher --setup")
     try:
         check("LLVM", "PASS", str(runtime.find_llvm()))
     except FileNotFoundError as exc:
@@ -104,7 +164,7 @@ def main() -> int:
     for area, variant in DATASETS:
         scene = ROOT / "data" / "scenes" / area / variant / "scene.xml"
         check(f"dataset {area}/{variant}", "PASS" if scene.exists() else "WARN",
-              "built" if scene.exists() else "not built: setup.ps1 builds it (scripts/build_dataset.py)")
+              "built" if scene.exists() else "not built: the BAT launcher prepares it (scripts/build_dataset.py)")
     from bns import integrity
     files = integrity.verify(ROOT)
     if files is not None:                           # a delivery package (make_distribution.py) lists its files
@@ -126,9 +186,7 @@ def main() -> int:
               "values run as custom experiments")
     except Exception as exc:                        # noqa: BLE001 - report, do not crash
         check("radio configuration", "FAIL", str(exc))
-    with socket.socket() as s:
-        free_port = s.connect_ex(("127.0.0.1", 8501)) != 0
-    check("app port 8501", "PASS" if free_port else "WARN", "free" if free_port else "in use (app already running?)")
+    check_studio(quick=args.quick)
 
     failed = [r for r in results if r["status"] == "FAIL"]
     print(f"\n{len(failed)} failure(s), {sum(r['status'] == 'WARN' for r in results)} warning(s).")

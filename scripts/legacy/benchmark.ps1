@@ -13,13 +13,14 @@
   -Full adds the Phase 0 gate benchmark (scripts/poc_benchmark.py gate stability sustained;
   about an hour on the development PC). Cancellation is checked by hand in the app.
 .EXAMPLE
-  powershell -ExecutionPolicy Bypass -File .\benchmark.ps1
+  powershell -ExecutionPolicy Bypass -File .\scripts\legacy\benchmark.ps1
 #>
 param([switch]$Full)
-Set-Location -Path $PSScriptRoot
+$repoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+Set-Location -Path $repoRoot
 $env:PYTHONIOENCODING = "utf-8"
 $stamp = (Get-Date).ToUniversalTime().ToString("yyyyMMddTHHmmssZ")
-$out = Join-Path $PSScriptRoot "outputs\acceptance\$stamp"
+$out = Join-Path $repoRoot "outputs\acceptance\$stamp"
 New-Item -ItemType Directory -Force $out | Out-Null
 $summary = [ordered]@{ started_utc = $stamp; steps = [ordered]@{} }
 
