@@ -450,7 +450,9 @@ const toastStyle = computed(() => ({ insetBlockStart: px(g.value.top + 52), inse
 
 // the floating card sits beside its station (physical left/top: it follows the map, which is never mirrored)
 const cardEl = ref<HTMLElement | null>(null)
-const cardAt = ref<{ x: number; y: number } | null>(null)
+const cardAt = ref<{ x: number; y: number; maxH: number } | null>(null)
+/** the free map's bottom end corner holds the scale bar and the attribution (StudioMap): the floating card stays above it */
+const CORNER = { w: 140, h: 64 }
 function placeCard(): void {
   const id = studio.primary
   const s = id ? studio.stations.find((x) => x.station_id === id) : null
@@ -468,9 +470,13 @@ function placeCard(): void {
   let x = scr.x + 64
   if (x > maxX) x = scr.x - 64 - CARD
   x = Math.max(minX, Math.min(maxX, x))
-  // below the status row at the top of the free map (it names what the map shows: never covered)
-  const y = Math.max(i.top + 48, Math.min(box.value.h - i.bottom - h, scr.y - 72))
-  cardAt.value = { x, y }
+  // below the status row at the top of the free map (it names what the map shows: never covered), and above the
+  // scale bar when the card reaches the corner that holds it
+  const cornerLeft = rtl.value ? i.left : box.value.w - i.right - CORNER.w
+  const corner = x < cornerLeft + CORNER.w && x + CARD > cornerLeft ? CORNER.h : 0
+  const maxH = Math.max(220, box.value.h - i.top - 48 - i.bottom - corner)
+  const y = Math.max(i.top + 48, Math.min(box.value.h - i.bottom - corner - Math.min(h, maxH), scr.y - 72))
+  cardAt.value = { x, y, maxH }
 }
 watch(() => [studio.primary, studio.selected.length, insets.value, layout.cardPinned, box.value], () => requestAnimationFrame(placeCard), { deep: true })
 let cardObserver: ResizeObserver | null = null
@@ -483,7 +489,7 @@ watch(cardEl, (el) => {
 })
 onBeforeUnmount(() => cardObserver?.disconnect())
 const cardFloatStyle = computed(() =>
-  cardAt.value ? { left: px(cardAt.value.x), top: px(cardAt.value.y), inlineSize: px(CARD), maxBlockSize: px(Math.max(220, box.value.h - insets.value.top - 48 - insets.value.bottom)) } : { display: 'none' },
+  cardAt.value ? { left: px(cardAt.value.x), top: px(cardAt.value.y), inlineSize: px(CARD), maxBlockSize: px(cardAt.value.maxH) } : { display: 'none' },
 )
 const cardPinnedNow = computed(() => layout.cardPinned)
 function setPinned(v: boolean): void {

@@ -12,8 +12,10 @@ import { useI18n } from 'vue-i18n'
 import QueryState from '@/features/projects/QueryState.vue'
 import { categoryLabel } from '@/features/projects/util'
 import { useStudyAreaData } from '@/features/study-area/data'
-import { categoryRows } from '@/features/study-area/report'
+import { isolateRuns } from '@/features/roadmap/isolate'
+import { categoryRows, reasonText } from '@/features/study-area/report'
 import { pct } from '@/lib/format'
+import { useUiStore } from '@/stores/ui'
 
 const emit = defineEmits<{ focusBuilding: [id: string] }>()
 const { t, te } = useI18n()
@@ -29,6 +31,14 @@ const worklistShare = computed(() => {
 })
 const label = (c: string) => categoryLabel(c, t, te)
 const note = (c: string) => (te(`studyArea.categoryNote.${c}`) ? t(`studyArea.categoryNote.${c}`) : '')
+const ui = useUiStore()
+/** the recorded reasons, translated at display time when known (their numbers isolated in Arabic), else as recorded */
+const reasons = computed(() =>
+  facts.value.notFitReasons.map((r) => {
+    const x = reasonText(r, t, ui.lang)
+    return { key: r, text: x.translated && ui.lang === 'ar' ? isolateRuns(x.text) : x.text, recorded: !x.translated }
+  }),
+)
 </script>
 
 <template>
@@ -43,7 +53,7 @@ const note = (c: string) => (te(`studyArea.categoryNote.${c}`) ? t(`studyArea.ca
       <template v-if="facts.notFitReasons.length">
         <p class="at-note">{{ t('studyArea.fit.reasons') }}</p>
         <ul class="qr__rec">
-          <li v-for="r in facts.notFitReasons" :key="r" dir="ltr" lang="en">{{ r }}</li>
+          <li v-for="r in reasons" :key="r.key" :dir="r.recorded ? 'ltr' : undefined" :lang="r.recorded ? 'en' : undefined">{{ r.text }}</li>
         </ul>
       </template>
       <ul v-if="facts.fitnessNotes.length" class="qr__rec qr__rec--quiet">
@@ -184,8 +194,15 @@ const note = (c: string) => (te(`studyArea.categoryNote.${c}`) ? t(`studyArea.ca
   padding: 0;
   list-style: none;
 }
-.qr__cat--none {
-  opacity: 0.6;
+/* a category with no buildings: quieter text in tokens that keep >= 4.5:1 (design-system.md 1.1), a regular-weight
+   share and an empty bar, never dimmed by opacity */
+.qr__cat--none .qr__name {
+  color: rgb(var(--v-theme-ink-2));
+}
+.qr__cat--none .qr__n,
+.qr__cat--none .qr__pc {
+  color: rgb(var(--v-theme-ink-3));
+  font-weight: 400;
 }
 .qr__cat {
   display: flex;

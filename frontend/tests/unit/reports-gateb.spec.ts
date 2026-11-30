@@ -123,3 +123,13 @@ describe('the sections every report holds (F12)', () => {
     expect(w.emitted('go')?.[0]).toEqual([0])
   })
 })
+
+describe('identifiers in the Reports side panel', () => {
+  it('break only after an underscore, a hyphen or a plus, never inside a word', async () => {
+    const { identParts } = await import('@/features/reports/runText')
+    expect(identParts('tahrir_bab_al_sharqi_study')).toEqual(['tahrir_', 'bab_', 'al_', 'sharqi_', 'study'])
+    expect(identParts('synthetic_urban_low-seed42+fp_3d_globfp').join('')).toBe('synthetic_urban_low-seed42+fp_3d_globfp')
+    expect(identParts('synthetic_urban_low-seed42+fp_3d_globfp')).toContain('seed42+')
+    expect(identParts('osm')).toEqual(['osm'])
+  })
+})

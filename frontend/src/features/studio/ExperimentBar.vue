@@ -171,7 +171,7 @@ async function remove(): Promise<void> {
 
     <v-tooltip :text="studio.dirty ? t('studio.editedNote') : t('studio.lifecycle.savedState')" max-width="360" location="bottom">
       <template #activator="{ props: tip }">
-        <span v-bind="tip" class="xb__state" :class="{ 'xb__state--dirty': studio.dirty }" tabindex="0" data-testid="dirty-state" :data-dirty="studio.dirty">
+        <span v-bind="tip" class="xb__state" :class="{ 'xb__state--dirty': studio.dirty }" role="status" data-testid="dirty-state" :data-dirty="studio.dirty">
           <span class="xb__dot" aria-hidden="true" /><span class="xb__state-text">{{ studio.dirty ? t('studio.lifecycle.unsaved') : t('studio.lifecycle.savedState') }}</span>
         </span>
       </template>

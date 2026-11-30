@@ -106,6 +106,14 @@ export const useStudyAreaStore = defineStore('studyArea', () => {
   function removeShapes(ids: string[]): void {
     shapes.value = shapes.value.filter((s) => !ids.includes(s.id))
     if (selectedShape.value && ids.includes(selectedShape.value)) selectedShape.value = null
+    // no outline is left to create from: the form shows the entered centre and size again
+    if (createFrom.value === 'outline' && !shapes.value.length) createFrom.value = 'numeric'
+  }
+
+  /** an outline was just finished (pointer or keyboard drawing): it is selected and becomes the new area's source */
+  function outlineFinished(id: string): void {
+    selectedShape.value = id
+    createFrom.value = 'outline'
   }
 
   return {
@@ -128,5 +136,6 @@ export const useStudyAreaStore = defineStore('studyArea', () => {
     kbd,
     upsertShape,
     removeShapes,
+    outlineFinished,
   }
 })

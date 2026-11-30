@@ -41,3 +41,8 @@ export function evidenceRunOption(r: RunListItem, t: T): RunOption {
     ltr: true,
   }
 }
+
+/** an identifier ("tahrir_bab_al_sharqi_study") in parts that may break only after _, - or +, never inside a word */
+export function identParts(id: string | null | undefined): string[] {
+  return (id ?? '—').split(/(?<=[_+-])/)
+}

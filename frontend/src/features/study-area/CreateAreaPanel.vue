@@ -187,6 +187,7 @@ function failureText(e: unknown): string {
     <p v-if="store.copySource" class="at-callout" :class="{ 'at-callout--warn': !copyOf }" data-testid="copy-source">
       {{ copyOf ? t('studyArea.create.copying', { area: store.copySource.name }) : t('studyArea.create.copyEdited', { area: store.copySource.name }) }}
     </p>
+    <p class="ca__source" data-testid="create-source">{{ store.createFrom === 'outline' ? t('studyArea.create.sourceOutline') : t('studyArea.create.sourceNumeric') }}</p>
     <div class="ca__act">
       <ExplainedAction :reason="createReason">
         <button type="button" class="at-btn at-btn--primary at-btn--sm" :disabled="!canCreate" :aria-busy="saving" data-testid="create-area" @click="create">
@@ -245,6 +246,12 @@ function failureText(e: unknown): string {
   font-size: 1.375rem;
   font-weight: 600;
   line-height: 1.15;
+  color: rgb(var(--v-theme-ink));
+}
+.ca__source {
+  margin: 0;
+  font-size: 0.8125rem;
+  font-weight: 600;
   color: rgb(var(--v-theme-ink));
 }
 .ca__sub {

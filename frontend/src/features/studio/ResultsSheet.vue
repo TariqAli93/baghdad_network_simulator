@@ -10,7 +10,7 @@
  */
 import { useQueries } from '@tanstack/vue-query'
 import { BarChart3 } from '@lucide/vue'
-import { computed, ref } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { useListJobEvents } from '@/api/generated/jobs/jobs'
@@ -278,6 +278,13 @@ const views = computed(() => [
   { value: 'log' as ResultsView, label: t('studio.results.log') },
 ])
 const resultView = computed(() => ['carriers', 'cdf', 'generations', 'notes'].includes(layout.resultsView))
+/** the views row scrolls when the sheet is narrow: the chosen view is always scrolled into sight */
+const viewsEl = ref<HTMLElement | null>(null)
+function revealView(): void {
+  void nextTick(() => viewsEl.value?.querySelector('[aria-checked="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }))
+}
+watch(() => layout.resultsView, revealView)
+onMounted(revealView)
 const stateLine = computed(() => {
   switch (props.kind) {
     case 'stale':
@@ -314,7 +321,7 @@ const noResult = computed(() => (studio.view === 'run' ? !d.runId.value : !desig
       <span v-if="source" class="rs__source" :title="scopeNote ?? source">{{ source }}<template v-if="studio.view === 'run' && runTime">{{ ' ' }}<bdi dir="ltr" class="num">{{ runTime }}</bdi></template></span>
     </template>
     <template #toolbar>
-      <div class="rs__views">
+      <div ref="viewsEl" class="rs__views">
         <Segmented v-model="layout.resultsView" :options="views" :label="t('studio.results.view')" size="sm" testid="results-view" />
       </div>
     </template>
@@ -574,6 +581,14 @@ const noResult = computed(() => (studio.view === 'run' ? !d.runId.value : !desig
   overflow-y: hidden;
   scrollbar-width: thin;
   padding-block: 2px;
+}
+/* every view keeps its full label: the control keeps its own width and the row scrolls when the sheet is narrow */
+.rs__views :deep(.seg) {
+  inline-size: max-content;
+  max-inline-size: none;
+}
+.rs__views :deep(.seg__opt) {
+  flex: none;
 }
 .rs__lead {
   display: grid;

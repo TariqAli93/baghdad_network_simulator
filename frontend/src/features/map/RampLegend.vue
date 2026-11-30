@@ -43,6 +43,7 @@ const unit = computed(() => props.scale?.unit ?? '')
     <span class="lg-pill__title">{{ title }}</span>
     <bdi v-if="unit" dir="ltr" class="lg__unit">{{ unit }}</bdi>
     <span v-if="scale?.kind === 'seq'" class="lg-pill__ramp" :style="{ background: gradient }" aria-hidden="true" />
+    <span v-if="approximate" class="lg-pill__approx" :data-testid="`${testid}-pill-approx`">{{ t('shell.legend.approximateShort') }}</span>
   </button>
   <section v-else class="lg" :aria-label="`${t('shell.legend.title')}: ${title}`" :data-testid="testid">
     <header class="lg__head">
@@ -206,6 +207,15 @@ const unit = computed(() => props.scale?.unit ?? '')
 }
 .lg-pill__title {
   font-weight: 600;
+}
+.lg-pill__approx {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: rgb(var(--v-theme-ink));
+  background: rgba(var(--v-theme-warning), 0.08);
+  box-shadow: inset 0 0 0 1px rgb(var(--v-theme-warning));
 }
 .lg-pill__ramp {
   inline-size: 56px;

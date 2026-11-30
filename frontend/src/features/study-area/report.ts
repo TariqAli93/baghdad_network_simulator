@@ -92,3 +92,29 @@ export function categoryRows(counts: Record<string, number> | undefined, total: 
     return { category, count, share: total > 0 ? count / total : null }
   })
 }
+
+type Translate = (key: string, values?: Record<string, unknown>) => string
+/** the recorded English sentences of bns.geospatial.quality (not_fit_reasons) that have a translation */
+const RECORDED: [RegExp, (m: RegExpMatchArray, t: Translate) => string][] = [
+  [/^(\d+(?:\.\d+)?) % of buildings have placeholder heights$/, (m, t) => t('analysis.validation.tr.placeholder', { pct: m[1] })],
+  [
+    /^observation worklist incomplete: (\d+) of (\d+) buildings observed, (\d+) rows matching no building, (\d+) observed with a method class their priority does not accept$/,
+    (m, t) => t('studyArea.fit.recorded.worklistInsufficient', { observed: m[1], listed: m[2], unmatched: m[3], insufficient: m[4] }),
+  ],
+  [/^observation worklist incomplete: (\d+) of (\d+) buildings observed, (\d+) rows matching no building$/, (m, t) => t('studyArea.fit.recorded.worklist', { observed: m[1], listed: m[2], unmatched: m[3] })],
+  [/^no building-height methodology is configured \(configs\/study_area\.yaml, height_policy\)$/, (_m, t) => t('studyArea.fit.recorded.noMethod')],
+]
+
+/**
+ * A reason recorded by the data pipeline in the interface language: the known sentences are translated at display time
+ * (the recorded text is never rewritten); an unknown sentence, and every sentence in English, is shown as recorded.
+ */
+export function reasonText(recorded: string, t: Translate, lang: 'ar' | 'en'): { text: string; translated: boolean } {
+  if (lang !== 'en') {
+    for (const [re, tr] of RECORDED) {
+      const m = recorded.match(re)
+      if (m) return { text: tr(m, t), translated: true }
+    }
+  }
+  return { text: recorded, translated: false }
+}

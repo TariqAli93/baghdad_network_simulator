@@ -53,6 +53,7 @@
   "legend": {
     "title": "Legend",
     "approximate": "Approximate preview (TR 38.901 + footprint blockage): not ray-traced, never a result",
+    "approximateShort": "Approximate, not ray-traced",
     "stale": "Dimmed: the result of the configuration before the last edit",
     "noLayer": "No result layer shown"
   },

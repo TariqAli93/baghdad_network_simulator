@@ -113,6 +113,7 @@ function onReady(m: MlMap): void {
         store.tool = 'select'
         draw?.setTool('select')
         draw?.select(id)
+        store.outlineFinished(id)
       })
     },
     select: (id) => (store.selectedShape = id),
@@ -196,7 +197,7 @@ function kbdFinish(): void {
   if (f) void measure(added.id, f)
   record('draw')
   draw?.select(added.id)
-  store.selectedShape = added.id
+  store.outlineFinished(added.id)
   k.points = []
   k.note = { text: t('studyArea.kbd.added', { n: store.shapes.find((s) => s.id === added.id)?.n ?? store.shapes.length }), bad: false }
 }

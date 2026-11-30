@@ -53,7 +53,12 @@
   },
   "fit": {
     "title": "Fit for research",
-    "reasons": "Reasons recorded by the data pipeline:"
+    "reasons": "Reasons recorded by the data pipeline:",
+    "recorded": {
+      "worklist": "observation worklist incomplete: {observed} of {listed} buildings observed, {unmatched} rows matching no building",
+      "worklistInsufficient": "observation worklist incomplete: {observed} of {listed} buildings observed, {unmatched} rows matching no building, {insufficient} observed with a method class their priority does not accept",
+      "noMethod": "no building-height methodology is configured (configs/study_area.yaml, height_policy)"
+    }
   },
   "quality": {
     "title": "Building heights",
@@ -217,7 +222,9 @@
     "copying": "The boundary of {area} (centre, receiver area, building margin): the new area records that it was copied from it.",
     "copyEdited": "Changed after copying the boundary of {area}: the new area is recorded as an entered centre and size.",
     "marginNeeded": "Enter the building margin in metres.",
-    "noProposal": "Enter a centre and size, or choose an outline, to see the simulated rectangle."
+    "noProposal": "Enter a centre and size, or choose an outline, to see the simulated rectangle.",
+    "sourceOutline": "Creates the area from the selected outline drawn on the map.",
+    "sourceNumeric": "Creates the area from the entered centre and size."
   },
   "dataset": {
     "snapshot": "OpenStreetMap snapshot",

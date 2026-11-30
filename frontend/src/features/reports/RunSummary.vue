@@ -11,6 +11,7 @@ import { useI18n } from 'vue-i18n'
 import type { RunListItem } from '@/api/generated/model'
 import ClassificationBadge from '@/components/ClassificationBadge.vue'
 import type { ReportOutline } from '@/features/reports/outline'
+import { identParts } from '@/features/reports/runText'
 import { useIsolatedText } from '@/features/roadmap/useText'
 import { stamp } from '@/lib/format'
 
@@ -44,7 +45,9 @@ const ti = useIsolatedText()
         </div>
         <div>
           <dt>{{ t('reports.facts.dataset') }}</dt>
-          <dd><bdi dir="ltr">{{ item.area }} / {{ item.variant }}</bdi></dd>
+          <dd>
+            <bdi dir="ltr" class="rs__ident"><template v-for="(p, i) in identParts(item.area)" :key="`a${i}`">{{ p }}<wbr /></template> / <template v-for="(p, i) in identParts(item.variant)" :key="`v${i}`">{{ p }}<wbr /></template></bdi>
+          </dd>
         </div>
         <div>
           <dt>{{ t('reports.facts.profile') }}</dt>
@@ -89,6 +92,10 @@ const ti = useIsolatedText()
 .rs__glyph {
   flex: none;
   margin-block-start: 2px;
+}
+/* identifiers wrap only at their separators (<wbr> after _, - and +), never mid-word */
+.rs__ident {
+  overflow-wrap: normal;
 }
 .rs__num {
   font-variant-numeric: tabular-nums;
