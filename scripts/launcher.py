@@ -6,6 +6,7 @@ Normal startup never downloads packages, rebuilds the UI or deletes research dat
 from __future__ import annotations
 
 import argparse
+from contextvars import ContextVar
 import hashlib
 import os
 import re
@@ -16,11 +17,29 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-FRONTEND = ROOT / "frontend"
-PYTHON = ROOT / ".venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
-DIST = FRONTEND / "dist"
-STAMP = DIST / ".bns-build"
+def project_root(path: Path) -> Path:
+    """Find a project beside the executable or one directory above its bundle."""
+    path = path.resolve()
+    for candidate in (path, path.parent):
+        if (candidate / "pyproject.toml").is_file() and (candidate / "frontend/package.json").is_file() and (
+                candidate / "scripts/launcher.py").is_file():
+            return candidate
+    raise ValueError("Choose the extracted Baghdad Network Simulator project folder.")
+
+
+def configure_root(path: Path) -> None:
+    global ROOT, FRONTEND, PYTHON, DIST, STAMP
+    ROOT = path.resolve()
+    FRONTEND = ROOT / "frontend"
+    PYTHON = ROOT / ".venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+    DIST = FRONTEND / "dist"
+    STAMP = DIST / ".bns-build"
+
+
+configure_root(Path(sys.executable).resolve().parent if getattr(sys, "frozen", False)
+               else Path(__file__).resolve().parents[1])
+# A GUI worker can stream subprocess output without changing the console CLI.
+OUTPUT = ContextVar("launcher_output", default=None)
 DATASETS = (
     ("tahrir_bab_al_sharqi_v2", "osm", ()),
     ("tahrir_bab_al_sharqi_study", "osm+fp_3d_globfp", ("--add-footprints", "3d_globfp")),
@@ -64,6 +83,20 @@ def env() -> dict[str, str]:
         result.pop(key, None)
     result["UV_PROJECT_ENVIRONMENT"] = str(PYTHON.parent.parent)
     result["PYTHONUTF8"] = "1"
+    result["UV_PYTHON_DOWNLOADS"] = "never"
+    if getattr(sys, "frozen", False):
+        # Never let the bundled GUI interpreter or Tcl/Tk environment leak into project tools.
+        for key in ("PYTHONHOME", "PYTHONPATH", "TCL_LIBRARY", "TK_LIBRARY"):
+            result.pop(key, None)
+        bundled = Path(getattr(sys, "_MEIPASS", sys.executable)).resolve()
+        entries = []
+        for part in result.get("PATH", "").split(os.pathsep):
+            try:
+                if part and not Path(part).resolve().is_relative_to(bundled):
+                    entries.append(part)
+            except (OSError, ValueError):
+                continue
+        result["PATH"] = os.pathsep.join(entries)
     return result
 
 
@@ -74,22 +107,33 @@ def tool(name: str) -> str | None:
     return shutil.which(name)
 
 
-def run(argv, *, cwd=ROOT, capture=False, timeout=None, allow_python_download=False):
+def run(argv, *, cwd=None, capture=False, timeout=None, allow_python_download=False):
     command = [str(part) for part in argv]
     child_env = env()
+    cwd = ROOT if cwd is None else cwd
     if allow_python_download:
         child_env.pop("UV_PYTHON_DOWNLOADS", None)
+    output = OUTPUT.get()
+    options = {"cwd": cwd, "env": child_env, "text": True, "encoding": "utf-8", "errors": "replace"}
+    if output is not None and os.name == "nt":
+        options["creationflags"] = subprocess.CREATE_NO_WINDOW
     try:
-        return subprocess.run(command, cwd=cwd, env=child_env, check=False,
-                              capture_output=capture, text=True, encoding="utf-8",
-                              errors="replace", timeout=timeout)
+        if output is not None and not capture:
+            output("Running: " + subprocess.list2cmdline(command))
+            with subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                  stderr=subprocess.STDOUT, **options) as process:
+                assert process.stdout is not None
+                for line in process.stdout:
+                    output(line.rstrip())
+                return subprocess.CompletedProcess(command, process.wait())
+        return subprocess.run(command, check=False, capture_output=capture, timeout=timeout, **options)
     except (OSError, subprocess.TimeoutExpired) as exc:
         if capture:
             return subprocess.CompletedProcess(command, 1, "", str(exc))
         raise LaunchError(f"Cannot run {command[0]}: {exc}") from exc
 
 
-def require(argv, *, cwd=ROOT, allow_python_download=False):
+def require(argv, *, cwd=None, allow_python_download=False):
     result = run(argv, cwd=cwd, allow_python_download=allow_python_download)
     if result.returncode:
         raise LaunchError(f"{argv[0]} failed (exit {result.returncode}). No application was started.")
@@ -228,7 +272,8 @@ def install_winget(package, *arguments):
     winget = tool("winget")
     if not winget:
         raise LaunchError(f"Windows Package Manager is unavailable. Install {package} manually, then rerun.")
-    require([winget, "install", "--id", package, "--exact", *arguments])
+    options = ["--disable-interactivity"] if OUTPUT.get() is not None else []
+    require([winget, "install", "--id", package, "--exact", *arguments, *options])
     refresh_path()
 
 
