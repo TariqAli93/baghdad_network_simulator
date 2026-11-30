@@ -1,4 +1,6 @@
-# Cleanup and unified launcher — review candidate
+# Cleanup and unified launcher — historical record
+
+**Historical record:** the subsequent [legacy retirement](legacy-retirement.md) removes the archived launchers and legacy UI. This record describes the earlier cleanup before retirement.
 
 Base: 1a052e5d98c9c920e97907cdf3bf67cbfa0a6961. This change makes the Atlas web application the normal installation and startup path.
 

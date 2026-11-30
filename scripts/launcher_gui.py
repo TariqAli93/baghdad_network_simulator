@@ -189,8 +189,8 @@ class Launcher(ctk.CTk):
 
     def selected_port(self):
         port = int(self.port.get())
-        if not 1024 <= port <= 65535 or port == 8501:
-            raise ValueError("Choose a port from 1024 to 65535, except 8501.")
+        if not 1024 <= port <= 65535:
+            raise ValueError("Choose a port from 1024 to 65535.")
         return port
 
     def inspect(self, port):

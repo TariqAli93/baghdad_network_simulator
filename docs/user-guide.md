@@ -1,8 +1,7 @@
 # Atlas Web Studio — User guide
 
 Read `START-HERE.txt` first. Arabic: [دليل الاستخدام](user-guide.ar.md).
-The [research guide](research-guide.md) covers the methodology; the [historical Streamlit guide](user-guide.legacy.md)
-is retained only for parity review. All results are simulations, not measurements. Shannon rates are theoretical
+The [research guide](research-guide.md) covers the methodology. All results are simulations, not measurements. Shannon rates are theoretical
 upper bounds; candidate 6G bands are research assumptions.
 
 ## Installation and startup

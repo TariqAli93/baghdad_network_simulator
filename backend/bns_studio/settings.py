@@ -1,8 +1,7 @@
 """Settings of the local web studio, from the environment (no settings file is required).
 
 The server binds to the loopback interface only: the studio is a local application, and its API
-starts processes and writes files. Port 8501 stays reserved for the legacy Streamlit application
-during the migration.
+starts processes and writes files.
 """
 
 from __future__ import annotations
@@ -14,7 +13,6 @@ from pathlib import Path
 from bns.runtime import PROJECT_ROOT
 
 DEFAULT_PORT = 8600
-STREAMLIT_PORT = 8501
 LOOPBACK_HOSTS = ("127.0.0.1", "localhost", "::1")
 
 
@@ -40,8 +38,6 @@ class Settings:
             raise SettingsError(f"The studio binds to the loopback interface only, not {self.host!r}")
         if not 1024 <= int(self.port) <= 65535:
             raise SettingsError(f"Not a usable port: {self.port}")
-        if int(self.port) == STREAMLIT_PORT:
-            raise SettingsError(f"Port {STREAMLIT_PORT} is reserved for the Streamlit application")
 
     @property
     def allowed_hosts(self) -> set[str]:

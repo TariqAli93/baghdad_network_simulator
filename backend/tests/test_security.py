@@ -7,11 +7,14 @@ import pytest
 from bns_studio.settings import Settings, SettingsError
 
 
-def test_the_server_refuses_a_non_loopback_bind_and_the_streamlit_port():
+def test_the_server_refuses_a_non_loopback_bind_and_invalid_ports():
     with pytest.raises(SettingsError):
         Settings(host="0.0.0.0")
     with pytest.raises(SettingsError):
-        Settings(port=8501)
+        Settings(port=1023)
+    with pytest.raises(SettingsError):
+        Settings(port=65536)
+    assert Settings(port=8501).port == 8501
     assert Settings().port == 8600 and Settings().host == "127.0.0.1"
 
 

@@ -9,7 +9,6 @@
     ".claude-flow": true,
     ".impeccable": true,
     ".swarm": true,
-    ".streamlit": true,
     "frontend/node_modules": true
   },
   "search.exclude": {

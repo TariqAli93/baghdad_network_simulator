@@ -4,8 +4,18 @@
     {
       "name": "bns-app",
       "runtimeExecutable": "uv",
-      "runtimeArgs": ["run", "streamlit", "run", "app/main.py", "--server.port", "8501"],
-      "port": 8501
+      "runtimeArgs": [
+        "run",
+        "--frozen",
+        "--offline",
+        "python",
+        "-m",
+        "bns_studio",
+        "--port",
+        "8600",
+        "--no-browser"
+      ],
+      "port": 8600
     }
   ]
 }

@@ -31,7 +31,6 @@ uv run python scripts/evaluate_gba.py --area NAME       # GlobalBuildingAtlas he
 uv run python scripts/diagnose_near_site.py RUN_DIR     # pattern vs own-roof shadow near a site
 "Baghdad Network Simulator.bat"                    # canonical Atlas web launcher (8600)
 "Baghdad Network Simulator.bat" --build             # developer frontend build
-.\scripts\legacy\run-legacy.ps1                            # Streamlit fallback for parity review only
 uv run python scripts/run_workspace.py --request RUN.json   # a workspace run (started by the app; docs/simulation-workspace.md)
 uv run python scripts/plan_sites.py --area NAME --mode development [--backend gpu] [--threshold DB --load X]
 uv run python scripts/run_sensitivity.py RUN_DIR        # threshold x load sweep from cached maps
@@ -40,7 +39,6 @@ uv run python scripts/export_matlab_case.py VALIDATION_DIR   # MATLAB cross-chec
 uv run python scripts/compare_backends.py CPU_RUN GPU_RUN    # CPU/GPU agreement at radio level
 uv run python scripts/experiment_antenna_placement.py SINGLE_SITE_RUN   # interior vs roof-edge sectors
 "Baghdad Network Simulator.bat" --menu              # setup, diagnose, start, laptop acceptance
-uv run pytest -m app                                   # every page headless (AppTest)
 uv run python scripts/diagnose_trace_time.py           # one job timed repeatedly: compile vs trace, busy cores
 uv run python scripts/make_distribution.py             # clean archive: current commit, restricted paths removed
 uv run python scripts/fieldwork_package.py --area NAME --variant V   # prioritised observation worklist, map, template
@@ -174,8 +172,8 @@ uv run python scripts/poc_benchmark.py          # time and memory -> outputs/run
 - Distribute `scripts/make_distribution.py` archives, never the repository (GBA values in history).
 - Validation categories stay separate: analytical, model-to-model (TR 38.901), MATLAB (prepared,
   not executed), field measurements (none).
-- The app (`app/`) holds UI code only; anything computed lives in `bns` (`bns.app` for run
-  discovery, run control and re-evaluation from the cache). The app never re-traces to show a run.
+- Atlas UI lives in `frontend/`; the local API lives in `backend/`. Scientific and shared application logic
+  stays in `bns` (`bns.app` for run discovery, run control and re-evaluation from the cache). The app never re-traces to show a run.
 - Multi-site: sectors are traced transmitters, sites group them; every non-serving sector
   interferes (reuse 1, activity from the radio configuration); never assume an added site helps.
 - Simulation workspace (`docs/simulation-workspace.md`; merged into `master` on 2026-11-27):
@@ -224,9 +222,8 @@ src/bns/simulation/network.py   multi-site network: serving sector/site, interfe
 src/bns/simulation/experiment.py  shared experiment set-up (scripts and app)
 src/bns/app/                    saved runs, run control, re-evaluation, dashboard data (no UI code)
 src/bns/i18n/                   Arabic/English catalogues, plurals, dates, validation
-app/                            Streamlit application (main.py: top navigation; views/: workspace (landing),
-                                comparison, planning, history, reports, coverage (run viewer), research_status,
-                                study_area, radio, validation, roadmap; components/: the network map)
+frontend/                       Vue Atlas interface
+backend/                        FastAPI local API, persistence, and orchestration
 src/bns/validation/tr38901.py   3GPP UMa/UMi path loss, LOS probability, applicability
 src/bns/validation/matlab_case.py  STL export and receiver sampling for the MATLAB package
 src/bns/reporting/report.py     printable HTML report of a run
