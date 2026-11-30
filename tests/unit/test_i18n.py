@@ -24,7 +24,7 @@ def test_both_languages_have_the_same_keys_and_placeholders():
 
 def test_every_literal_key_used_by_the_app_exists():
     used = set()
-    for path in [*(ROOT / "app").rglob("*.py"), *(ROOT / "src" / "bns").rglob("*.py")]:
+    for path in [*(ROOT / "src" / "bns").rglob("*.py"), *(ROOT / "backend" / "bns_studio").rglob("*.py")]:
         used |= set(i18n.KEY_PATTERN.findall(path.read_text(encoding="utf-8")))
     assert used, "the scan finds the t() calls"
     for lang in i18n.LANGUAGES:

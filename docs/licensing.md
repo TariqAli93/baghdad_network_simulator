@@ -28,8 +28,8 @@ instead (§3). Rewriting history needs explicit approval and was not done.
 | Sionna RT 2.2.0 | Apache-2.0 |
 | Mitsuba 3.9.1, Dr.Jit 1.5.0 | BSD-3-Clause |
 | LLVM 18.1.8 (system install) | Apache-2.0 with LLVM exceptions |
-| Streamlit, NumPy, SciPy, Matplotlib, Shapely, pyproj, PyYAML, psutil, pyshp, mapbox-earcut | Apache-2.0 / BSD / MIT family |
-| Plotly | MIT |
+| NumPy, SciPy, Matplotlib, Shapely, pyproj, PyYAML, psutil, pyshp, mapbox-earcut | Apache-2.0 / BSD / MIT family |
+| python-multipart | Apache-2.0 |
 | ITU-Rpy 0.4.0 (`itur`, gas attenuation at custom carriers) | MIT |
 | astropy 8.0.3, pyerfa 2.0.1.5, astropy-iers-data (pulled in by ITU-Rpy) | BSD-3-Clause |
 

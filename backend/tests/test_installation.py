@@ -71,18 +71,15 @@ def test_corrupt_database_is_reported_without_replacing_it(doctor):
     assert settings.database_path.read_bytes() == b"not a sqlite database"
 
 
-def test_archived_cmd_and_compatibility_alias_use_one_web_launcher():
-    legacy = ROOT / "scripts" / "legacy"
-    start = (legacy / "2 - Start Baghdad Network Simulator.cmd").read_text(encoding="utf-8")
-    run = (legacy / "run.ps1").read_text(encoding="utf-8")
-    alias = (legacy / "run-web.ps1").read_text(encoding="utf-8")
-    setup = (legacy / "setup.ps1").read_text(encoding="utf-8")
-    assert "run.ps1" in start
-    assert '"bns_studio"' in run and "$Port = 8600" in run
-    assert "-m streamlit" not in run
-    assert '"run.ps1"' in alias and '"bns_studio"' not in alias
-    assert setup.count("\nuv sync --frozen\n") == 1
-    assert '"build-web.ps1"' in setup
+def test_single_supported_launcher_and_removed_legacy_ui():
+    bat = ROOT / "Baghdad Network Simulator.bat"
+    source = (ROOT / "scripts" / "launcher.py").read_text(encoding="utf-8")
+    gui = (ROOT / "scripts" / "launcher_gui.py").read_text(encoding="utf-8")
+    assert bat.is_file()
+    assert "scripts\\launcher.py" in bat.read_text(encoding="utf-8")
+    assert 'python_command("-m", "bns_studio"' in source
+    assert "import launcher as core" in gui
     assert not list(ROOT.glob("*.ps1"))
     assert not list(ROOT.glob("*.cmd"))
-    assert (ROOT / "Baghdad Network Simulator.bat").is_file()
+    for retired in ("app", ".streamlit", "scripts/legacy", "tests/app", "requirements.lock"):
+        assert not (ROOT / retired).exists(), retired

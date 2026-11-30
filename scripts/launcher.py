@@ -376,8 +376,8 @@ def main(argv=None) -> int:
     parser.add_argument("--database", help="explicit legacy import destination")
     parser.add_argument("--full", action="store_true", help="include the Phase 0 benchmark")
     args = parser.parse_args(argv)
-    if not 1024 <= args.port <= 65535 or args.port == 8501:
-        parser.error("port must be 1024–65535 and cannot be the retained legacy port 8501")
+    if not 1024 <= args.port <= 65535:
+        parser.error("port must be 1024–65535")
     if args.menu:
         print("\n1 Start  2 Check  3 Setup  4 Build  5 Diagnose  6 Import  7 Benchmark  8 Research console  0 Exit")
         try:

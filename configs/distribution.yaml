@@ -17,14 +17,8 @@ restricted:
 # Repository files the student package does not need (development tools and records). Left out
 # of the archive like the restricted paths, but for delivery reasons rather than licences.
 not_delivered:
-  - pattern: "scripts/legacy/*"
-    reason: archived launchers retained only for source review and rollback
   - pattern: ".vscode/*"
     reason: developer editor configuration
-  - pattern: "*.ps1"
-    reason: old PowerShell launchers retained in source for review only
-  - pattern: "*.cmd"
-    reason: old CMD launchers retained in source for review only
   - pattern: "CLAUDE.md"
     reason: instructions for the development assistant
   - pattern: ".gitignore"
@@ -57,8 +51,6 @@ required:
   - "pyproject.toml"
   - "uv.lock"
   - ".python-version"
-  - ".streamlit/config.toml"
-  - "app/main.py"
   - "src/bns/i18n/locales/ar/*.yaml"
   - "src/bns/i18n/locales/en/*.yaml"
   - "configs/research_baseline.yaml"
@@ -67,7 +59,6 @@ required:
   - "data/raw/heights/3d_globfp/*.geojson"
   - "outputs/runs/development/*/manifest.json"
   - "outputs/experiments/demo-*.json"
-  - "app/components/network_map.js"
   - "validation/matlab/*/run_case.m"
   - "docs/user-guide.md"
   - "docs/user-guide.ar.md"

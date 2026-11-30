@@ -76,7 +76,7 @@ Open http://127.0.0.1:8600. Keep the server console open and use Ctrl+C for grac
 Closing the browser does not stop simulations.
 
 Tests: `uv run pytest`, `uv run pytest -m engine`, and in `frontend/`, `pnpm typecheck`, `pnpm lint`,
-`pnpm test`, `pnpm e2e`. Legacy parity tests remain available until retirement is approved.
+`pnpm test`, `pnpm e2e`.
 
 Git must not convert line endings in `data/raw/`; `.gitattributes` takes care of it.
 
@@ -90,8 +90,7 @@ Git must not convert line endings in `data/raw/`; `.gitattributes` takes care of
 | 6G Roadmap | Research evidence, stages and recommendations |
 | Reports | Printable reports and scientific exports |
 
-Use `--build` after frontend changes. Legacy scripts are archived under `scripts/legacy/` for review/rollback only;
-they are not student-facing launchers. See [cleanup review](docs/web-studio/final-cleanup.md).
+Use `--build` after frontend changes. Atlas is the sole application; the previous Streamlit UI and PowerShell/CMD launchers are retired. Historical source remains available in Git. See [retirement review](docs/web-studio/legacy-retirement.md).
 
 ## Command line
 
