@@ -7,7 +7,7 @@
  * recorded English texts (identifiers and file paths are never translated).
  */
 import { useQueryClient } from '@tanstack/vue-query'
-import { DatabaseZap, FileWarning, TriangleAlert } from '@lucide/vue'
+import { ChevronRight, DatabaseZap, FileWarning, LoaderCircle, TriangleAlert } from '@lucide/vue'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -15,6 +15,7 @@ import { getGetImportQueryKey, getListImportsQueryKey, useGetImport, useListImpo
 import type { MigrationReport } from '@/api/generated/model'
 import { getListProjectsQueryKey } from '@/api/generated/projects/projects'
 import { ApiError } from '@/api/http'
+import StateBlock from '@/components/StateBlock.vue'
 import { entityOutcomes, migrationTotals, type MigrationTotals } from '@/features/projects/util'
 import { stamp } from '@/lib/format'
 
@@ -84,122 +85,193 @@ const lists = computed(() =>
       ].filter((l) => l.items.length)
     : [],
 )
+const stateTag = computed(() => {
+  const s = current.value?.state
+  return s === 'completed' ? 'at-tag--ok' : s === 'running' ? 'at-tag--info' : s === 'failed' || s === 'interrupted' ? 'at-tag--bad' : ''
+})
 </script>
 
 <template>
-  <div class="tw:px-4">
-    <div class="tw:flex tw:flex-wrap tw:items-center tw:gap-x-3 tw:gap-y-2">
-      <p v-if="!imports.isLoading.value && !latestId" class="tw:min-w-0 tw:flex-1 tw:basis-[24rem] tw:text-xs tw:text-ink-2">{{ t('projects.migration.none') }}</p>
-      <div v-else-if="current" class="tw:flex tw:min-w-0 tw:flex-1 tw:flex-wrap tw:items-center tw:gap-x-2 tw:gap-y-1 tw:text-2xs tw:text-ink-2">
-        <span class="state" :class="`state--${current.state}`">{{ t(`projects.migration.state.${current.state}`) }}</span>
-        <span v-if="current.dry_run" class="state">{{ t('projects.migration.dryRun') }}</span>
-        <span>{{ t('projects.migration.started') }}: <bdi dir="ltr" class="num">{{ stamp(current.started_at) }}</bdi></span>
-        <span v-if="current.seconds !== null">· <bdi dir="ltr" class="num">{{ t('projects.migration.seconds', { s: current.seconds.toFixed(1) }) }}</bdi></span>
-        <span v-if="running && current.phase">· {{ t('projects.migration.phase') }}: <bdi dir="ltr" class="mono">{{ current.phase }}</bdi></span>
-      </div>
-      <p v-else class="tw:flex-1 tw:text-xs tw:text-ink-3" role="status">{{ t('common.loading') }}</p>
-      <v-btn variant="outlined" :prepend-icon="DatabaseZap" :loading="start.isPending.value" :disabled="running" @click="run">
-        {{ running ? t('projects.migration.running') : t('projects.migration.run') }}
-      </v-btn>
+  <div class="mg">
+    <StateBlock v-if="!imports.isLoading.value && !latestId" kind="empty" :title="t('projects.migration.none')" plain />
+    <div v-else-if="current" class="mg__state">
+      <span class="at-tag" :class="stateTag">{{ t(`projects.migration.state.${current.state}`) }}</span>
+      <span v-if="current.dry_run" class="at-tag">{{ t('projects.migration.dryRun') }}</span>
+      <span>{{ t('projects.migration.started') }} <bdi dir="ltr" class="num">{{ stamp(current.started_at) }}</bdi></span>
+      <span v-if="current.seconds !== null"><bdi dir="ltr" class="num">{{ t('projects.migration.seconds', { s: current.seconds.toFixed(1) }) }}</bdi></span>
+      <span v-if="running && current.phase">{{ t('projects.migration.phase') }} <bdi dir="ltr">{{ current.phase }}</bdi></span>
     </div>
-    <v-progress-linear v-if="running" indeterminate color="primary" class="tw:mt-2" :aria-label="t('projects.migration.running')" />
-    <p v-if="problem" role="alert" class="tw:mt-2 tw:flex tw:items-center tw:gap-1.5 tw:text-2xs tw:text-warn">
-      <TriangleAlert :size="13" aria-hidden="true" />{{ problem }}
-    </p>
-    <p v-if="current?.error" role="alert" class="tw:mt-2 tw:text-2xs tw:text-bad">
-      <bdi dir="ltr" lang="en" class="mono">{{ current.error }}</bdi>
-    </p>
+    <StateBlock v-else kind="loading" :title="t('common.loading')" compact plain />
+
+    <div class="mg__act">
+      <button type="button" class="at-btn at-btn--secondary at-btn--sm" :disabled="running || start.isPending.value" :aria-busy="start.isPending.value || running" @click="run">
+        <LoaderCircle v-if="running || start.isPending.value" :size="14" class="at-spin" aria-hidden="true" />
+        <DatabaseZap v-else :size="14" aria-hidden="true" />
+        {{ running ? t('projects.migration.running') : t('projects.migration.run') }}
+      </button>
+    </div>
+    <p v-if="problem" role="alert" class="at-note at-note--warn mg__line"><TriangleAlert :size="14" aria-hidden="true" />{{ problem }}</p>
+    <p v-if="current?.error" role="alert" class="at-note at-note--bad"><bdi dir="ltr" lang="en">{{ current.error }}</bdi></p>
 
     <template v-if="current && totals">
-      <dl class="counts tw:mt-3 tw:grid tw:gap-x-6 tw:gap-y-2">
-        <div v-for="k in COUNTS" :key="k" class="tw:min-w-0">
-          <dt class="tw:truncate tw:text-2xs tw:text-ink-3">{{ t(`projects.migration.counts.${k}`) }}</dt>
-          <dd class="num tw:text-sm tw:font-semibold" :class="ATTENTION.has(k) && totals[k] ? 'tw:text-warn' : 'tw:text-ink'">
-            <bdi dir="ltr">{{ totals[k] }}</bdi>
-          </dd>
+      <dl class="mg__counts">
+        <div v-for="k in COUNTS" :key="k" class="mg__count" :class="{ 'mg__count--warn': ATTENTION.has(k) && totals[k] }">
+          <dt>{{ t(`projects.migration.counts.${k}`) }}</dt>
+          <dd class="num"><bdi dir="ltr">{{ totals[k] }}</bdi></dd>
         </div>
       </dl>
 
-      <details v-if="entities.length" class="tw:mt-3">
-        <summary class="tw:cursor-pointer tw:text-2xs tw:font-medium tw:text-ink-2">{{ t('projects.migration.entities') }}</summary>
-        <div class="tw:mt-1 tw:overflow-x-auto">
-          <table class="tbl tw:w-full tw:text-2xs">
-            <thead class="tw:bg-surface-variant tw:text-ink-2">
+      <details v-if="entities.length" class="mg__det">
+        <summary><ChevronRight :size="14" class="mg__chev" aria-hidden="true" />{{ t('projects.migration.entities') }}</summary>
+        <div class="tbl-wrap">
+          <table class="at-table at-table--compact">
+            <thead>
               <tr>
-                <th class="tw:ps-2 tw:pe-2 tw:py-1 tw:text-start tw:font-medium">{{ t('projects.migration.entity') }}</th>
-                <th class="tw:px-2 tw:text-end tw:font-medium">{{ t('projects.migration.counts.imported') }}</th>
-                <th class="tw:px-2 tw:text-end tw:font-medium">{{ t('projects.migration.counts.updated') }}</th>
-                <th class="tw:pe-2 tw:ps-2 tw:text-end tw:font-medium">{{ t('projects.migration.counts.skipped') }}</th>
+                <th>{{ t('projects.migration.entity') }}</th>
+                <th class="num">{{ t('projects.migration.counts.imported') }}</th>
+                <th class="num">{{ t('projects.migration.counts.updated') }}</th>
+                <th class="num">{{ t('projects.migration.counts.skipped') }}</th>
               </tr>
             </thead>
             <tbody>
               <tr v-for="e in entities" :key="e.entity">
-                <td class="tw:ps-2 tw:pe-2 tw:py-0.5"><bdi dir="ltr" class="mono">{{ e.entity }}</bdi></td>
-                <td class="num tw:px-2 tw:text-end">{{ e.imported }}</td>
-                <td class="num tw:px-2 tw:text-end">{{ e.updated }}</td>
-                <td class="num tw:pe-2 tw:ps-2 tw:text-end">{{ e.skipped }}</td>
+                <td><bdi dir="ltr">{{ e.entity }}</bdi></td>
+                <td class="num">{{ e.imported }}</td>
+                <td class="num">{{ e.updated }}</td>
+                <td class="num">{{ e.skipped }}</td>
               </tr>
             </tbody>
           </table>
         </div>
       </details>
 
-      <details v-for="l in lists" :key="l.id" class="tw:mt-2" :open="l.id === 'conflicts' || l.id === 'errors'">
-        <summary class="tw:cursor-pointer tw:text-2xs tw:font-medium tw:text-ink-2">
-          <FileWarning v-if="l.id !== 'notes'" :size="12" class="tw:me-1 tw:inline tw:text-warn" aria-hidden="true" />{{ l.title }}
-          <span class="num tw:text-ink-3">({{ l.items.length }})</span>
+      <details v-for="l in lists" :key="l.id" class="mg__det" :open="l.id === 'conflicts' || l.id === 'errors'">
+        <summary>
+          <ChevronRight :size="14" class="mg__chev" aria-hidden="true" />
+          <FileWarning v-if="l.id !== 'notes'" :size="14" class="mg__warn" aria-hidden="true" />{{ l.title }}
+          <span class="num mg__n">{{ l.items.length }}</span>
         </summary>
-        <ul class="tw:mt-1 tw:grid tw:list-none tw:gap-1 tw:ps-4 tw:text-2xs tw:text-ink-2" dir="ltr" lang="en">
-          <li v-for="(item, i) in l.items" :key="i" class="msg">
-            <bdi v-if="item.path" class="mono tw:text-ink-3">{{ item.path }}</bdi><span v-if="item.path">: </span>{{ item.text }}
+        <ul class="mg__msgs" dir="ltr" lang="en">
+          <li v-for="(item, i) in l.items" :key="i">
+            <bdi v-if="item.path" class="mg__path">{{ item.path }}</bdi><span v-if="item.path">: </span>{{ item.text }}
           </li>
         </ul>
       </details>
 
-      <p v-if="current.report_files.length" class="tw:mt-2 tw:text-2xs tw:text-ink-3">
-        {{ t('projects.migration.report') }}: <bdi dir="ltr" class="mono tw:break-all">{{ current.report_files[0] }}</bdi>
+      <p v-if="current.report_files.length" class="at-note">
+        {{ t('projects.migration.report') }} <bdi dir="ltr" class="mg__path">{{ current.report_files[0] }}</bdi>
       </p>
-      <p class="tw:mt-1 tw:text-2xs tw:text-ink-3">{{ t('projects.migration.recordedEnglish') }}</p>
+      <p class="at-note">{{ t('projects.migration.recordedEnglish') }}</p>
     </template>
   </div>
 </template>
 
 <style scoped>
-dd {
+.mg {
+  display: grid;
+  gap: 12px;
+}
+.mg__state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  font-size: 0.8125rem;
+  color: rgb(var(--v-theme-ink-2));
+}
+.mg__act {
+  display: flex;
+}
+.mg__line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.mg__counts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+  max-inline-size: 48rem;
   margin: 0;
+  border-block-start: 1px solid rgb(var(--v-theme-border));
 }
-.counts {
-  grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr));
-  max-inline-size: 44rem;
+.mg__count {
+  display: grid;
+  gap: 2px;
+  padding-block: 10px;
+  padding-inline-end: 12px;
+  border-block-end: 1px solid rgb(var(--v-theme-border));
 }
-.state {
+.mg__count dt {
+  font-size: 0.75rem;
+  color: rgb(var(--v-theme-ink-3));
+}
+.mg__count dd {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.375rem;
+  font-weight: 600;
+  line-height: 1.15;
+  color: rgb(var(--v-theme-ink));
+}
+.mg__count--warn dd {
+  color: rgb(var(--v-theme-warning));
+}
+.mg__det summary {
   display: inline-flex;
   align-items: center;
-  border-radius: 3px;
-  padding: 0 6px;
-  line-height: 1.125rem;
-  border: 1px solid rgb(var(--v-theme-border));
+  gap: 6px;
+  padding: 2px 4px;
+  margin-inline-start: -4px;
+  border-radius: 6px;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: rgb(var(--v-theme-ink-2));
+  cursor: pointer;
+  list-style: none;
 }
-.state--completed {
-  color: rgb(var(--v-theme-success));
-  border-color: rgba(var(--v-theme-success), 0.4);
+.mg__det summary::-webkit-details-marker {
+  display: none;
 }
-.state--running {
-  color: rgb(var(--v-theme-primary));
-  border-color: rgba(var(--v-theme-primary), 0.45);
+.mg__det summary:hover {
+  color: rgb(var(--v-theme-ink));
+  background: rgba(var(--v-theme-ink), 0.06);
 }
-.state--failed,
-.state--interrupted {
-  color: rgb(var(--v-theme-error));
-  border-color: rgba(var(--v-theme-error), 0.45);
+.mg__chev {
+  transition: rotate 120ms ease-out;
 }
-.tbl td,
-.tbl th {
-  border-block-end: 1px solid rgb(var(--v-theme-border));
-  white-space: nowrap;
+[dir='rtl'] .mg__chev {
+  rotate: 180deg;
 }
-.msg {
-  overflow-wrap: anywhere;
+.mg__det[open] .mg__chev {
+  rotate: 90deg;
+}
+.mg__warn {
+  color: rgb(var(--v-theme-warning));
+}
+.mg__n {
+  color: rgb(var(--v-theme-ink-3));
+}
+.tbl-wrap {
+  overflow-x: auto;
+  margin-block-start: 6px;
+}
+.mg__msgs {
+  display: grid;
+  gap: 4px;
+  margin: 6px 0 0;
+  padding-inline-start: 22px;
+  font-size: 0.75rem;
+  color: rgb(var(--v-theme-ink-2));
   text-align: start;
+  overflow-wrap: anywhere;
+}
+.mg__path {
+  color: rgb(var(--v-theme-ink-3));
+  overflow-wrap: anywhere;
+}
+@media (prefers-reduced-motion: reduce) {
+  .mg__chev {
+    transition: none;
+  }
 }
 </style>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-/** A sortable column header's button; the <th> carries aria-sort. */
+/** A sortable column head's button (Atlas's table heads: caption size, ink-3, ink when sorted); the <th> carries aria-sort. */
 import { ArrowDown, ArrowUp, ArrowUpDown } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 
@@ -13,20 +13,38 @@ const { t } = useI18n()
 <template>
   <button
     type="button"
-    class="sortbtn tw:inline-flex tw:items-center tw:gap-1 tw:rounded-sm tw:font-medium"
-    :class="{ 'tw:text-ink': active }"
+    class="sortbtn"
+    :class="{ 'sortbtn--on': active }"
     :title="active ? t(`projects.sort.${dir}`) : t('projects.sort.by', { column: label })"
     @click="emit('toggle')"
   >
-    {{ label }}
-    <ArrowUp v-if="active && dir === 'asc'" :size="12" aria-hidden="true" />
-    <ArrowDown v-else-if="active" :size="12" aria-hidden="true" />
-    <ArrowUpDown v-else :size="12" class="tw:opacity-50" aria-hidden="true" />
+    <span>{{ label }}</span>
+    <ArrowUp v-if="active && dir === 'asc'" :size="13" aria-hidden="true" />
+    <ArrowDown v-else-if="active" :size="13" aria-hidden="true" />
+    <ArrowUpDown v-else :size="13" class="sortbtn__idle" aria-hidden="true" />
   </button>
 </template>
 
 <style scoped>
-.sortbtn:hover {
+.sortbtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-inline: -4px;
+  padding: 2px 4px;
+  border-radius: 6px;
+  font: inherit;
+  color: inherit;
+  white-space: nowrap;
+}
+.sortbtn:hover,
+.sortbtn--on {
   color: rgb(var(--v-theme-ink));
+}
+.sortbtn:hover {
+  background: rgba(var(--v-theme-ink), 0.06);
+}
+.sortbtn__idle {
+  opacity: 0.45;
 }
 </style>

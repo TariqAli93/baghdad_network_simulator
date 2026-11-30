@@ -25,19 +25,37 @@ const areaOptions = computed(() => (areas.data.value ?? []).map((a) => ({ value:
 </script>
 
 <template>
-  <div class="tw:grid tw:gap-4 tw:text-xs" data-testid="archive-panel">
-    <section class="tw:grid tw:gap-2" aria-labelledby="ar-exp">
-      <h3 id="ar-exp" class="tw:font-semibold tw:text-ink">{{ t('data.archives.export') }}</h3>
+  <div class="ap" data-testid="archive-panel">
+    <section class="ap__sec" aria-labelledby="ar-exp">
+      <h3 id="ar-exp" class="ap__title">{{ t('data.archives.export') }}</h3>
       <ArchiveExport :area="area">
         <template #area>
           <ToolbarSelect v-if="areaOptions.length" v-model="area" :options="areaOptions" :label="t('data.archives.area')" mono max-width="100%" />
         </template>
       </ArchiveExport>
     </section>
-
-    <section class="tw:grid tw:gap-2" aria-labelledby="ar-imp">
-      <h3 id="ar-imp" class="tw:font-semibold tw:text-ink">{{ t('data.archives.import') }}</h3>
+    <section class="ap__sec" aria-labelledby="ar-imp">
+      <h3 id="ar-imp" class="ap__title">{{ t('data.archives.import') }}</h3>
       <ArchiveImport />
     </section>
   </div>
 </template>
+
+<style scoped>
+.ap {
+  display: grid;
+}
+.ap__sec {
+  display: grid;
+  gap: 12px;
+  padding-block: 4px 20px;
+}
+.ap__sec + .ap__sec {
+  padding-block-start: 18px;
+  border-block-start: 1px solid rgb(var(--v-theme-border));
+}
+.ap__title {
+  font-size: 1rem;
+  font-weight: 600;
+}
+</style>

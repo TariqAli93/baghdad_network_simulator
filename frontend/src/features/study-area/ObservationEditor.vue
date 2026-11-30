@@ -7,13 +7,16 @@
  * the building (JPEG or PNG, checked by the server; its EXIF location and other metadata are stripped) can be attached
  * to a saved observation; it is stored as an artifact and never deleted by the studio.
  */
-import { ImageMinus, ImagePlus, Save, Trash2 } from '@lucide/vue'
+import { ImageMinus, LoaderCircle, Save, Trash2 } from '@lucide/vue'
 import { useQueryClient } from '@tanstack/vue-query'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import ExplainedAction from '@/components/ExplainedAction.vue'
+import FileField from '@/features/data/FileField.vue'
 import { errorInfo } from '@/features/projects/util'
 import { areaApi, keys, METHOD_CLASSES, type MethodClass, type Observation, type ObservationValues } from '@/features/study-area/api'
+import LiveField from '@/features/study-area/LiveField.vue'
 import { useObservationStore } from '@/features/study-area/observations'
 
 const props = defineProps<{ buildingId: string; current: Observation | null; worklistPriority?: string | null; accepted?: string[] | null }>()
@@ -35,15 +38,16 @@ watch(
 
 const saving = ref(false)
 const failure = ref<unknown>(null)
-const category = computed(() => (form.value.method_class === 'measured' || form.value.method_class === 'documented' ? 'observed' : 'estimated'))
+const observedClass = (m: string) => m === 'measured' || m === 'documented'
+const category = computed(() => (observedClass(form.value.method_class) ? 'observed' : 'estimated'))
 const needsStoreys = computed(() => form.value.method_class === 'storey_count')
 const accepts = computed(() => !props.accepted || props.accepted.includes(form.value.method_class))
-const methodItems = computed(() => METHOD_CLASSES.map((m) => ({ value: m, title: t(`studyArea.observation.methods.${m}`) })))
 const valid = computed(() => {
   const f = form.value
   const h = f.height_m
   return (typeof h === 'number' && h > 0) || (needsStoreys.value && typeof f.storeys === 'number' && f.storeys >= 1)
 })
+const saveReason = computed(() => (valid.value ? null : needsStoreys.value ? t('studyArea.observation.needHeightOrStoreys') : t('studyArea.observation.needHeight')))
 
 function clean(v: unknown): number | null {
   return typeof v === 'number' && Number.isFinite(v) ? v : null
@@ -90,10 +94,7 @@ async function photoChange(fn: (c: Observation) => Promise<Observation>): Promis
     photoBusy.value = false
   }
 }
-function onPhoto(e: Event): void {
-  const input = e.target as HTMLInputElement
-  const f = input.files?.[0]
-  input.value = ''
+function onPhoto(f: File | null): void {
   if (f) void photoChange((c) => areaApi.attachPhoto(c.area, c.id, c.revision, f))
 }
 const removePhoto = () => photoChange((c) => areaApi.detachPhoto(c.area, c.id, c.revision))
@@ -105,56 +106,146 @@ function failureText(e: unknown): string {
 </script>
 
 <template>
-  <section class="tw:mt-4 tw:grid tw:gap-2" :aria-label="t('studyArea.observation.title')" data-testid="observation-editor">
-    <h3 class="tw:text-xs tw:font-semibold tw:text-ink-2">{{ t('studyArea.observation.title') }}</h3>
-    <p v-if="current" class="tw:text-2xs tw:text-ink-3">
-      {{ t('studyArea.observation.recorded', { status: t(`studyArea.observation.status.${current.status}`, current.status), rev: current.revision }) }}
+  <section class="oe" aria-labelledby="oe-title" data-testid="observation-editor">
+    <h3 id="oe-title" class="oe__title">{{ t('studyArea.observation.title') }}</h3>
+    <p v-if="current" class="at-note">{{ t('studyArea.observation.recorded', { status: t(`studyArea.observation.status.${current.status}`, current.status), rev: current.revision }) }}</p>
+    <p v-if="worklistPriority" class="at-callout at-callout--warn">
+      {{ t('studyArea.observation.listed', { p: worklistPriority, methods: (accepted ?? []).map((m) => t(`studyArea.observation.methods.${m}`)).join(', ') }) }}
     </p>
-    <p v-if="worklistPriority" class="tw:text-2xs tw:text-warn">{{ t('studyArea.observation.listed', { p: worklistPriority, methods: (accepted ?? []).map((m) => t(`studyArea.observation.methods.${m}`)).join(', ') }) }}</p>
-    <v-select v-model="form.method_class" :items="methodItems" :label="t('studyArea.observation.method')" density="compact" hide-details data-testid="obs-method" />
-    <p class="tw:text-2xs tw:text-ink-3">{{ t(`studyArea.observation.recordedAs.${category}`) }}</p>
-    <p v-if="!accepts" class="tw:text-2xs tw:text-warn">{{ t('studyArea.observation.notAccepted') }}</p>
-    <div class="tw:grid tw:grid-cols-2 tw:gap-2">
-      <v-text-field v-model.number="form.height_m" type="number" step="0.1" min="0" :label="t('studyArea.observation.height')" suffix="m" density="compact" hide-details data-testid="obs-height" />
-      <v-text-field v-model.number="form.storeys" type="number" step="1" min="1" :label="t('studyArea.observation.storeys')" density="compact" hide-details data-testid="obs-storeys" />
-      <v-text-field v-model.number="form.uncertainty_m" type="number" step="0.1" min="0" :label="t('studyArea.observation.uncertainty')" suffix="m" density="compact" hide-details />
-      <v-text-field v-model="form.observed_at" type="date" :label="t('studyArea.observation.date')" density="compact" hide-details />
+
+    <fieldset class="oe__methods" data-testid="obs-method">
+      <legend class="oe__label">{{ t('studyArea.observation.method') }}</legend>
+      <label v-for="m in METHOD_CLASSES" :key="m" class="oe__method" :class="{ 'oe__method--on': form.method_class === m }">
+        <input type="radio" name="obs-method" :value="m" :checked="form.method_class === m" class="oe__radio" @change="form.method_class = m" />
+        <span class="oe__mname">{{ t(`studyArea.observation.methods.${m}`) }}</span>
+        <span class="oe__mclass">{{ observedClass(m) ? t('studyArea.category.observed') : t('studyArea.category.estimated') }}</span>
+      </label>
+    </fieldset>
+    <p class="at-note">{{ t(`studyArea.observation.recordedAs.${category}`) }}</p>
+    <p v-if="!accepts" class="at-note at-note--warn">{{ t('studyArea.observation.notAccepted') }}</p>
+
+    <div class="oe__pair">
+      <LiveField v-model="form.height_m" :label="t('studyArea.observation.height')" unit="m" testid="obs-height" />
+      <LiveField v-model="form.storeys" kind="integer" :label="t('studyArea.observation.storeys')" testid="obs-storeys" />
+      <LiveField v-model="form.uncertainty_m" :label="t('studyArea.observation.uncertainty')" unit="m" testid="obs-uncertainty" />
+      <LiveField v-model="form.observed_at" kind="date" :label="t('studyArea.observation.date')" testid="obs-date" />
     </div>
-    <v-text-field v-model="form.method" :label="t('studyArea.observation.howMeasured')" :hint="t('studyArea.observation.howMeasuredHint')" persistent-hint density="compact" data-testid="obs-how" />
-    <v-text-field v-model="form.source" :label="t('studyArea.observation.source')" :hint="t('studyArea.observation.sourceHint')" persistent-hint density="compact" data-testid="obs-source" />
-    <v-text-field v-model="form.observer" :label="t('studyArea.observation.observer')" density="compact" hide-details />
-    <v-textarea v-model="form.note" :label="t('studyArea.observation.note')" rows="2" auto-grow density="compact" hide-details />
-    <div class="tw:grid tw:gap-1" data-testid="obs-photo">
-      <span class="tw:text-2xs tw:text-ink-3">{{ t('studyArea.observation.photo') }}</span>
-      <img v-if="photoUrl" :src="photoUrl" :alt="t('studyArea.observation.photoAlt', { building: buildingId })" class="photo" data-testid="obs-photo-img" />
-      <p v-if="!current" class="tw:text-2xs tw:text-ink-3">{{ t('studyArea.observation.photoAfterSave') }}</p>
-      <div v-else class="tw:flex tw:flex-wrap tw:items-center tw:gap-2">
-        <label class="tw:inline-flex tw:cursor-pointer tw:items-center tw:gap-1 tw:text-2xs tw:text-primary">
-          <ImagePlus :size="14" />{{ photoUrl ? t('studyArea.observation.photoReplace') : t('studyArea.observation.photoAdd') }}
-          <input type="file" accept="image/jpeg,image/png" class="tw:sr-only" :disabled="photoBusy" data-testid="obs-photo-file" @change="onPhoto" />
-        </label>
-        <v-btn v-if="photoUrl" size="x-small" variant="text" :prepend-icon="ImageMinus" :disabled="photoBusy" data-testid="obs-photo-remove" @click="removePhoto">{{ t('studyArea.observation.photoRemove') }}</v-btn>
-        <v-progress-circular v-if="photoBusy" indeterminate size="14" width="2" />
-      </div>
-      <p class="tw:text-2xs tw:text-ink-3">{{ t('studyArea.observation.photoNote') }}</p>
+    <LiveField v-model="form.method" kind="text" :label="t('studyArea.observation.howMeasured')" :hint="t('studyArea.observation.howMeasuredHint')" testid="obs-how" />
+    <LiveField v-model="form.source" kind="text" :label="t('studyArea.observation.source')" :hint="t('studyArea.observation.sourceHint')" testid="obs-source" />
+    <LiveField v-model="form.observer" kind="text" :label="t('studyArea.observation.observer')" autocomplete="name" testid="obs-observer" />
+    <LiveField v-model="form.note" kind="multiline" :label="t('studyArea.observation.note')" testid="obs-note" />
+
+    <div class="oe__photo" data-testid="obs-photo">
+      <img v-if="photoUrl" :src="photoUrl" :alt="t('studyArea.observation.photoAlt', { building: buildingId })" class="oe__img" data-testid="obs-photo-img" />
+      <p v-if="!current" class="at-note">{{ t('studyArea.observation.photo') }}: {{ t('studyArea.observation.photoAfterSave') }}</p>
+      <template v-else>
+        <FileField :label="photoUrl ? t('studyArea.observation.photoReplace') : t('studyArea.observation.photoAdd')" accept="image/jpeg,image/png" :disabled="photoBusy" clear-after testid="obs-photo-file" @change="onPhoto" />
+        <div class="oe__btns">
+          <button v-if="photoUrl" type="button" class="at-btn at-btn--quiet at-btn--sm" :disabled="photoBusy" data-testid="obs-photo-remove" @click="removePhoto"><ImageMinus :size="15" aria-hidden="true" />{{ t('studyArea.observation.photoRemove') }}</button>
+          <span v-if="photoBusy" class="oe__busy" role="status"><LoaderCircle :size="14" class="at-spin" aria-hidden="true" />{{ t('common.loading') }}</span>
+        </div>
+      </template>
+      <p class="at-note">{{ t('studyArea.observation.photoNote') }}</p>
     </div>
-    <div class="tw:flex tw:items-center tw:gap-2">
-      <v-btn color="primary" size="small" :disabled="!valid || saving" :loading="saving" data-testid="obs-save" @click="save">
-        <Save :size="14" class="tw:me-1" />{{ current ? t('studyArea.observation.update') : t('studyArea.observation.save') }}
-      </v-btn>
-      <v-btn v-if="current" size="small" variant="text" :disabled="saving" data-testid="obs-remove" @click="remove"><Trash2 :size="14" class="tw:me-1" />{{ t('studyArea.observation.remove') }}</v-btn>
+
+    <div class="oe__btns">
+      <ExplainedAction :reason="saveReason">
+        <button type="button" class="at-btn at-btn--primary at-btn--sm" :disabled="!valid || saving" :aria-busy="saving" data-testid="obs-save" @click="save">
+          <LoaderCircle v-if="saving" :size="15" class="at-spin" aria-hidden="true" />
+          <Save v-else :size="15" aria-hidden="true" />{{ current ? t('studyArea.observation.update') : t('studyArea.observation.save') }}
+        </button>
+      </ExplainedAction>
+      <button v-if="current" type="button" class="at-btn at-btn--danger at-btn--sm" :disabled="saving" data-testid="obs-remove" @click="remove"><Trash2 :size="15" aria-hidden="true" />{{ t('studyArea.observation.remove') }}</button>
     </div>
-    <p class="tw:text-2xs tw:text-ink-3">{{ t('studyArea.observation.sceneUnchanged') }}</p>
-    <p v-if="failure" role="alert" class="tw:text-2xs tw:text-bad"><bdi dir="ltr" class="mono">{{ failureText(failure) }}</bdi></p>
+    <p class="at-note">{{ t('studyArea.observation.sceneUnchanged') }}</p>
+    <p v-if="failure" role="alert" class="at-note at-note--bad"><bdi dir="ltr">{{ failureText(failure) }}</bdi></p>
   </section>
 </template>
 
 <style scoped>
-.photo {
+.oe {
+  display: grid;
+  gap: 10px;
+}
+.oe__title {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.oe__methods {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.oe__label {
+  padding: 0 0 4px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: rgb(var(--v-theme-ink-2));
+}
+.oe__method {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-block-size: 32px;
+  padding-inline: 8px;
+  border-radius: 8px;
+  font-size: 0.8125rem;
+  cursor: pointer;
+}
+.oe__method:hover {
+  background: rgba(var(--v-theme-ink), 0.06);
+}
+.oe__method--on {
+  background: rgb(var(--v-theme-selected-bg));
+}
+.oe__radio {
+  inline-size: 16px;
+  block-size: 16px;
+  margin: 0;
+  accent-color: rgb(var(--v-theme-primary));
+}
+.oe__mname {
+  flex: 1;
+  color: rgb(var(--v-theme-ink));
+}
+.oe__method--on .oe__mname {
+  font-weight: 600;
+}
+.oe__mclass {
+  font-size: 0.75rem;
+  color: rgb(var(--v-theme-ink-3));
+}
+.oe__pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.oe__photo {
+  display: grid;
+  gap: 8px;
+}
+.oe__img {
   max-inline-size: 100%;
   max-block-size: 12rem;
   object-fit: contain;
-  border: 1px solid rgb(var(--v-theme-border));
-  border-radius: 4px;
+  justify-self: start;
+  border-radius: 8px;
+  outline: 1px solid rgba(var(--v-theme-ink), 0.1);
+  outline-offset: -1px;
+}
+.oe__btns {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.oe__busy {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.75rem;
+  color: rgb(var(--v-theme-ink-3));
 }
 </style>

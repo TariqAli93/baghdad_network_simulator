@@ -178,6 +178,25 @@ export function defaultRow(rows: readonly ProjectRow[], active: string | null): 
   return rows.find((r) => r.key === active) ?? rows.find((r) => r.role === 'study district') ?? rows[0] ?? null
 }
 
+/**
+ * What the Projects page shows: the selected project (its experiments and runs), or one of the studio-wide pages its
+ * index lists under the register (they are the same for every project). Kept in the address (?view=), so a page can be
+ * linked and reloaded.
+ */
+export const STUDIO_VIEWS = ['processes', 'status', 'import', 'incomplete'] as const
+export type StudioView = (typeof STUDIO_VIEWS)[number]
+export type ProjectsView = 'project' | StudioView
+
+export function viewOf(query: unknown): ProjectsView {
+  const v = Array.isArray(query) ? query[0] : query
+  return (STUDIO_VIEWS as readonly unknown[]).includes(v) ? (v as StudioView) : 'project'
+}
+
+/** the jobs still to finish (queued, running or cancelling), as the index counts them */
+export function activeJobs(jobs: readonly { state: string }[]): number {
+  return jobs.filter((j) => j.state === 'queued' || j.state === 'running' || j.state === 'cancelling').length
+}
+
 export interface MigrationTotals {
   imported: number
   updated: number

@@ -1,20 +1,28 @@
 <script setup lang="ts">
 /**
  * The area's data: its OpenStreetMap snapshot (import a local file, or download from the Overpass API after an
- * explicit confirmation; a snapshot is never overwritten), scene builds (scripts/build_dataset.py in the
- * background, one at a time, followed on the event stream with its log tail) and the built variants.
+ * explicit confirmation; a snapshot is never overwritten), scene builds (scripts/build_dataset.py in the background,
+ * one at a time, followed on the event stream with its real state and log tail) and the built variants.
  */
 import { useQuery, useQueryClient } from '@tanstack/vue-query'
-import { Box, CloudDownload, FileUp } from '@lucide/vue'
+import { Box, CloudDownload, FileUp, LoaderCircle } from '@lucide/vue'
 import { computed, ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { ApiError } from '@/api/http'
+import ExplainedAction from '@/components/ExplainedAction.vue'
+import Segmented from '@/components/Segmented.vue'
+import StateBlock from '@/components/StateBlock.vue'
+import Toggle from '@/components/Toggle.vue'
+import ToolbarSelect from '@/components/ToolbarSelect.vue'
+import FileField from '@/features/data/FileField.vue'
+import QueryState from '@/features/projects/QueryState.vue'
 import { errorInfo } from '@/features/projects/util'
 import { areaApi, isActive, keys, type Build, type OsmFormat } from '@/features/study-area/api'
 import BuildCard from '@/features/study-area/BuildCard.vue'
 import { useStudyAreaData } from '@/features/study-area/data'
 import IssueList from '@/features/study-area/IssueList.vue'
+import LiveField from '@/features/study-area/LiveField.vue'
 import { useStudyAreaStore } from '@/features/study-area/store'
 import { stamp } from '@/lib/format'
 
@@ -47,14 +55,14 @@ const followed = useQuery({
 
 // ------------------------------------------------------------------ snapshot
 const format = ref<OsmFormat>('overpass_json')
+const formats = computed(() => (['overpass_json', 'osm_xml'] as const).map((f) => ({ value: f, label: t(`studyArea.dataset.formats.${f}`) })))
 const file = shallowRef<File | null>(null)
 const busy = ref<'upload' | 'fetch' | 'build' | null>(null)
 const failure = shallowRef<unknown>(null)
 const confirmFetch = ref(false)
 const lastWarnings = shallowRef<{ code: string; message: string; details: Record<string, unknown> }[]>([])
 
-function picked(e: Event): void {
-  const f = (e.target as HTMLInputElement).files?.[0] ?? null
+function picked(f: File | null): void {
   file.value = f
   if (f && /\.osm$/i.test(f.name)) format.value = 'osm_xml'
   if (f && /\.json$/i.test(f.name)) format.value = 'overpass_json'
@@ -87,9 +95,19 @@ async function fetchOnline(): Promise<void> {
 const heightModel = ref<string | null>(null)
 const seed = ref<number | null>(null)
 const footprints = ref<string[]>([])
-const modelOptions = computed(() => [{ value: null, title: t('studyArea.dataset.noModel') }, ...(options.data.value?.height_models ?? []).map((m) => ({ value: m.name, title: m.name }))])
+const modelOptions = computed(() => [{ value: null, title: t('studyArea.dataset.noModel') }, ...(options.data.value?.height_models ?? []).map((m) => ({ value: m.name, title: m.name, ltr: true }))])
 const footprintOptions = computed(() => (options.data.value?.footprint_datasets ?? []).filter((f) => f.available))
 const running = computed(() => (builds.data.value ?? []).find((b) => isActive(b.state)) ?? null)
+function setFootprint(key: string, on: boolean): void {
+  footprints.value = on ? [...new Set([...footprints.value, key])] : footprints.value.filter((k) => k !== key)
+}
+/** why a build cannot start: no snapshot yet, a build running, another write of this panel */
+const buildReason = computed(() => {
+  if (!snapshot.data.value) return t('studyArea.dataset.needSnapshot')
+  if (running.value) return t('studyArea.dataset.buildRunning')
+  if (busy.value && busy.value !== 'build') return t('data.common.busy')
+  return null
+})
 
 async function build(): Promise<void> {
   busy.value = 'build'
@@ -120,87 +138,157 @@ function openVariant(v: string): void {
 </script>
 
 <template>
-  <div class="tw:grid tw:gap-0 tw:text-xs">
-    <section class="tw:grid tw:gap-1.5 tw:border-b tw:border-line tw:px-3 tw:py-2.5" :aria-label="t('studyArea.dataset.snapshot')">
-      <h3 class="tw:text-xs tw:font-semibold tw:text-ink-2">{{ t('studyArea.dataset.snapshot') }}</h3>
+  <div class="ds">
+    <section class="at-sec" aria-labelledby="ds-snap">
+      <h3 id="ds-snap" class="at-sec__title">{{ t('studyArea.dataset.snapshot') }}</h3>
+      <QueryState :loading="snapshot.isLoading.value" :error="snapshot.error.value" compact @retry="snapshot.refetch()" />
       <template v-if="snapshot.data.value">
-        <p data-testid="snapshot-present">{{ source }} · <bdi dir="ltr" class="mono tw:text-2xs!">{{ snapshot.data.value.name }} · SHA-256 {{ (snapshot.data.value.sha256 ?? '').slice(0, 12) }}</bdi></p>
-        <p class="tw:text-2xs tw:text-ink-3">{{ t('studyArea.dataset.recorded', { when: stamp(snapshot.data.value.fetched_utc ?? snapshot.data.value.imported_utc) }) }} · {{ snapshot.data.value.licence }}</p>
-        <p class="tw:text-2xs tw:text-ink-3">{{ t('studyArea.dataset.immutable') }}</p>
+        <p class="ds__fact" data-testid="snapshot-present">{{ source }} · <bdi dir="ltr">{{ snapshot.data.value.name }}</bdi></p>
+        <dl class="at-rows">
+          <div>
+            <dt>SHA-256</dt>
+            <dd><bdi dir="ltr" class="num">{{ (snapshot.data.value.sha256 ?? '').slice(0, 16) }}…</bdi></dd>
+          </div>
+          <div>
+            <dt>{{ t('studyArea.dataset.recordedAt') }}</dt>
+            <dd><bdi dir="ltr" class="num">{{ stamp(snapshot.data.value.fetched_utc ?? snapshot.data.value.imported_utc) }}</bdi></dd>
+          </div>
+          <div v-if="snapshot.data.value.licence">
+            <dt>{{ t('studyArea.dataset.licence') }}</dt>
+            <dd><bdi dir="ltr">{{ snapshot.data.value.licence }}</bdi></dd>
+          </div>
+        </dl>
+        <p class="at-note">{{ t('studyArea.dataset.immutable') }}</p>
       </template>
       <template v-else-if="snapshot.isSuccess.value">
-        <p class="tw:text-2xs tw:text-ink-3">{{ t('studyArea.dataset.noSnapshot') }}</p>
-        <div class="tw:flex tw:flex-wrap tw:items-center tw:gap-2">
-          <label class="tw:inline-flex tw:items-center tw:gap-1">
-            <span class="tw:sr-only">{{ t('studyArea.dataset.file') }}</span>
-            <input type="file" accept=".json,.osm,application/json,application/xml" data-testid="snapshot-file" class="tw:max-w-48 tw:text-2xs" @change="picked" />
-          </label>
-          <select v-model="format" class="fmt tw:text-2xs" :aria-label="t('studyArea.dataset.format')" data-testid="snapshot-format">
-            <option value="overpass_json">{{ t('studyArea.dataset.formats.overpass_json') }}</option>
-            <option value="osm_xml">{{ t('studyArea.dataset.formats.osm_xml') }}</option>
-          </select>
-          <v-btn size="small" variant="outlined" :disabled="!file || !!busy" :loading="busy === 'upload'" data-testid="snapshot-upload" @click="upload">
-            <FileUp :size="14" class="tw:me-1" />{{ t('studyArea.dataset.import') }}
-          </v-btn>
+        <StateBlock kind="empty" :title="t('studyArea.dataset.noSnapshotTitle')" :text="t('studyArea.dataset.noSnapshot')" compact plain />
+        <FileField :label="t('studyArea.dataset.file')" accept=".json,.osm,application/json,application/xml" testid="snapshot-file" @change="picked" />
+        <Segmented v-model="format" :options="formats" :label="t('studyArea.dataset.format')" size="sm" block testid="snapshot-format" />
+        <div class="ds__btns">
+          <ExplainedAction :reason="file ? null : t('data.common.chooseFirst')">
+            <button type="button" class="at-btn at-btn--secondary at-btn--sm" :disabled="!file || !!busy" :aria-busy="busy === 'upload'" data-testid="snapshot-upload" @click="upload">
+              <LoaderCircle v-if="busy === 'upload'" :size="15" class="at-spin" aria-hidden="true" />
+              <FileUp v-else :size="15" aria-hidden="true" />{{ t('studyArea.dataset.import') }}
+            </button>
+          </ExplainedAction>
+          <button type="button" class="at-btn at-btn--quiet at-btn--sm" :disabled="!!busy" :aria-busy="busy === 'fetch'" data-testid="snapshot-fetch" @click="confirmFetch = true">
+            <LoaderCircle v-if="busy === 'fetch'" :size="15" class="at-spin" aria-hidden="true" />
+            <CloudDownload v-else :size="15" aria-hidden="true" />{{ t('studyArea.dataset.fetch') }}
+          </button>
         </div>
-        <v-btn size="small" variant="text" class="tw:self-start" :disabled="!!busy" :loading="busy === 'fetch'" data-testid="snapshot-fetch" @click="confirmFetch = true">
-          <CloudDownload :size="14" class="tw:me-1" />{{ t('studyArea.dataset.fetch') }}
-        </v-btn>
       </template>
       <IssueList :issues="lastWarnings" kind="warning" />
     </section>
 
-    <section class="tw:grid tw:gap-1.5 tw:border-b tw:border-line tw:px-3 tw:py-2.5" :aria-label="t('studyArea.dataset.build')">
-      <h3 class="tw:text-xs tw:font-semibold tw:text-ink-2">{{ t('studyArea.dataset.build') }}</h3>
-      <div class="tw:grid tw:grid-cols-2 tw:gap-2">
-        <v-select v-model="heightModel" :items="modelOptions" :label="t('studyArea.dataset.heightModel')" density="compact" hide-details data-testid="build-model" />
-        <v-text-field v-model.number="seed" type="number" :disabled="!heightModel" :label="t('studyArea.dataset.seed')" :placeholder="String(options.data.value?.default_seed ?? 42)" density="compact" hide-details />
+    <section class="at-sec" aria-labelledby="ds-build">
+      <h3 id="ds-build" class="at-sec__title">{{ t('studyArea.dataset.build') }}</h3>
+      <div class="ds__field">
+        <span class="ds__label">{{ t('studyArea.dataset.heightModel') }}</span>
+        <ToolbarSelect v-model="heightModel" :options="modelOptions" :label="t('studyArea.dataset.heightModel')" compact max-width="100%" />
       </div>
-      <p v-if="heightModel" class="tw:text-2xs tw:text-warn">{{ t('studyArea.dataset.modelNote') }}</p>
-      <div v-if="footprintOptions.length" class="tw:flex tw:flex-wrap tw:gap-2">
-        <v-checkbox v-for="f in footprintOptions" :key="f.key" v-model="footprints" :value="f.key" :label="t('studyArea.dataset.addFootprints', { name: f.name })" density="compact" hide-details />
+      <LiveField v-if="heightModel" v-model="seed" kind="integer" :label="t('studyArea.dataset.seed')" :placeholder="String(options.data.value?.default_seed ?? 42)" testid="build-seed" />
+      <p v-if="heightModel" class="at-callout at-callout--warn">{{ t('studyArea.dataset.modelNote') }}</p>
+      <div v-if="footprintOptions.length" class="ds__opts">
+        <Toggle v-for="f in footprintOptions" :key="f.key" :model-value="footprints.includes(f.key)" :label="t('studyArea.dataset.addFootprints', { name: f.name })" show-label @update:model-value="(on: boolean) => setFootprint(f.key, on)" />
       </div>
-      <div class="tw:flex tw:items-center tw:gap-2">
-        <v-btn color="primary" size="small" :disabled="!snapshot.data.value || !!running || !!busy" :loading="busy === 'build'" data-testid="build-start" @click="build">
-          <Box :size="14" class="tw:me-1" />{{ t('studyArea.dataset.startBuild') }}
-        </v-btn>
-        <span v-if="!snapshot.data.value" class="tw:text-2xs tw:text-ink-3">{{ t('studyArea.dataset.needSnapshot') }}</span>
+      <div class="ds__btns">
+        <ExplainedAction :reason="buildReason">
+          <button type="button" class="at-btn at-btn--primary at-btn--sm" :disabled="!!buildReason || busy === 'build'" :aria-busy="busy === 'build'" data-testid="build-start" @click="build">
+            <LoaderCircle v-if="busy === 'build'" :size="15" class="at-spin" aria-hidden="true" />
+            <Box v-else :size="15" aria-hidden="true" />{{ t('studyArea.dataset.startBuild') }}
+          </button>
+        </ExplainedAction>
       </div>
-      <p v-if="failure" role="alert" class="tw:text-2xs tw:text-bad" data-testid="dataset-error"><bdi dir="ltr" class="mono">{{ failureText(failure) }}</bdi></p>
+      <p v-if="failure" role="alert" class="at-note at-note--bad" data-testid="dataset-error"><bdi dir="ltr">{{ failureText(failure) }}</bdi></p>
       <BuildCard v-if="followed.data.value ?? latest" :build="(followed.data.value ?? latest)!" />
     </section>
 
-    <section class="tw:grid tw:gap-1 tw:px-3 tw:py-2.5" :aria-label="t('studyArea.dataset.variants')">
-      <h3 class="tw:text-xs tw:font-semibold tw:text-ink-2">{{ t('studyArea.dataset.variants') }}</h3>
-      <p v-if="!variants.length" class="tw:text-2xs tw:text-ink-3">{{ t('studyArea.dataset.noVariants') }}</p>
-      <ul v-else class="tw:list-none tw:grid tw:gap-0.5 tw:ps-0" data-testid="variants">
+    <section class="at-sec" aria-labelledby="ds-var">
+      <h3 id="ds-var" class="at-sec__title">{{ t('studyArea.dataset.variants') }}</h3>
+      <StateBlock v-if="!variants.length" kind="empty" :title="t('studyArea.dataset.noVariants')" compact plain />
+      <ul v-else class="ds__vars" data-testid="variants">
         <li v-for="v in variants" :key="v">
-          <button type="button" class="tw:text-start tw:underline-offset-2 hover:tw:underline" :aria-pressed="d.variant.value === v" @click="openVariant(v)">
-            <bdi dir="ltr" class="mono tw:text-2xs!" :class="d.variant.value === v ? 'tw:text-accent' : 'tw:text-ink'">{{ v }}</bdi>
+          <button type="button" class="ds__var" :aria-pressed="d.variant.value === v" @click="openVariant(v)">
+            <bdi dir="ltr">{{ v }}</bdi>
+            <span v-if="v === d.area.value?.primary_variant" class="at-tag">{{ t('studyArea.defaultVariant') }}</span>
           </button>
         </li>
       </ul>
     </section>
 
-    <v-dialog v-model="confirmFetch" max-width="440">
-      <v-card :title="t('studyArea.dataset.fetchTitle')">
-        <v-card-text class="tw:text-xs">{{ t('studyArea.dataset.fetchText') }}</v-card-text>
-        <v-card-actions>
-          <v-spacer />
-          <v-btn variant="text" @click="confirmFetch = false">{{ t('common.cancel') }}</v-btn>
-          <v-btn color="primary" variant="flat" data-testid="fetch-confirm" @click="fetchOnline">{{ t('studyArea.dataset.fetchConfirm') }}</v-btn>
-        </v-card-actions>
-      </v-card>
+    <v-dialog v-model="confirmFetch" max-width="460" :aria-label="t('studyArea.dataset.fetchTitle')">
+      <div class="at-dialog">
+        <div class="at-dialog__head"><CloudDownload :size="18" aria-hidden="true" /><h2 class="at-dialog__title">{{ t('studyArea.dataset.fetchTitle') }}</h2></div>
+        <p class="at-dialog__text">{{ t('studyArea.dataset.fetchText') }}</p>
+        <div class="at-dialog__actions">
+          <button type="button" class="at-btn at-btn--quiet" @click="confirmFetch = false">{{ t('common.cancel') }}</button>
+          <button type="button" class="at-btn at-btn--primary" data-testid="fetch-confirm" @click="fetchOnline">{{ t('studyArea.dataset.fetchConfirm') }}</button>
+        </div>
+      </div>
     </v-dialog>
   </div>
 </template>
 
 <style scoped>
-.fmt {
-  border: 1px solid rgb(var(--v-theme-border));
-  border-radius: 4px;
-  padding: 2px 4px;
-  background: rgb(var(--v-theme-surface));
+.ds {
+  display: grid;
+}
+.ds__fact {
+  font-size: 0.8125rem;
   color: rgb(var(--v-theme-ink));
+}
+.ds__btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ds__field {
+  display: grid;
+  gap: 4px;
+}
+.ds__label {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: rgb(var(--v-theme-ink-2));
+}
+.ds__opts {
+  display: grid;
+  gap: 4px;
+}
+.ds__vars {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ds__var {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  inline-size: 100%;
+  min-block-size: 32px;
+  padding-inline: 10px;
+  border-radius: 8px;
+  font-size: 0.8125rem;
+  color: rgb(var(--v-theme-ink-2));
+  text-align: start;
+}
+.ds__var bdi {
+  flex: 1;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: start;
+}
+.ds__var:hover {
+  color: rgb(var(--v-theme-ink));
+  background: rgba(var(--v-theme-ink), 0.06);
+}
+.ds__var[aria-pressed='true'] {
+  font-weight: 600;
+  color: rgb(var(--v-theme-ink));
+  background: rgb(var(--v-theme-selected-bg));
 }
 </style>

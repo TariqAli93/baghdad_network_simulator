@@ -124,6 +124,21 @@ export function createAreaDraw(map: MlMap, colors: DrawColors, on: DrawEvents) {
         return copy
       })
     },
+    /**
+     * an outline drawn with the keyboard (keyboardDraw.ts) added as if drawn: Terra Draw validates it by its mode's
+     * rules; the id, or Terra Draw's reason when it refuses the shape
+     */
+    add(feature: { type: 'Feature'; geometry: { type: 'Polygon'; coordinates: [number, number][][] }; properties: Record<string, unknown> }): { id: string } | { reason: string } {
+      if (draw.enabled && draw.getMode() !== 'select') draw.setMode('select')
+      const id = draw.getFeatureId()
+      const [result] = draw.addFeatures([{ ...feature, id } as unknown as GeoJSONStoreFeatures])
+      return result?.valid ? { id: String(id) } : { reason: result?.reason ?? 'refused' }
+    },
+    /** the stored feature of an id (to measure an outline added with the keyboard) */
+    feature(id: string): DrawnFeature | null {
+      const f = draw.getSnapshotFeature(id)
+      return f ? toDrawn(f) : null
+    },
     /** replace the drawn outlines by a snapshot (undo/redo); Terra Draw reports the removals as deletions */
     restore(features: GeoJSONStoreFeatures[]): void {
       if (draw.enabled && draw.getMode() !== 'select') draw.setMode('select') // ends a shape being drawn

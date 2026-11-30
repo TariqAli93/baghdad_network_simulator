@@ -1,19 +1,19 @@
 <script setup lang="ts">
 /**
- * The project list on the screen's start side: the studio database's projects (one per study area with data,
- * created by the legacy import) and the configured study areas it does not hold yet (marked as pending), or the
- * configured study areas while no import has run.
+ * The project register in the Projects page's index: the studio database's projects (one per study area with data)
+ * and the configured study areas it does not hold yet (pending, with the reason that fits their origin), or the
+ * configured study areas while no import has run. A listbox with one tab stop: arrows, Home and End move and choose.
  */
 import { useI18n } from 'vue-i18n'
 
-import Qty from '@/components/Qty.vue'
 import type { ProjectRow } from '@/features/projects/util'
 import { pendingNote, roleLabel } from '@/features/projects/util'
 import { stamp } from '@/lib/format'
+import { counted } from '@/lib/plural'
 
 const props = defineProps<{ rows: ProjectRow[]; selected: string | null; active: string | null }>()
 const emit = defineEmits<{ select: [key: string] }>()
-const { t, te } = useI18n()
+const { t, te, locale } = useI18n()
 
 const role = (r: string | null) => roleLabel(r, t, te)
 
@@ -30,7 +30,7 @@ function onKey(e: KeyboardEvent, i: number): void {
 </script>
 
 <template>
-  <ul role="listbox" :aria-label="t('nav.projects')" class="tw:list-none tw:grid tw:gap-0.5 tw:p-1.5">
+  <ul role="listbox" :aria-label="t('nav.projects')" class="reg">
     <li
       v-for="(r, i) in rows"
       :key="r.key"
@@ -38,52 +38,115 @@ function onKey(e: KeyboardEvent, i: number): void {
       :aria-selected="selected === r.key"
       :data-project="r.key"
       :tabindex="selected === r.key || (!selected && i === 0) ? 0 : -1"
-      class="prj tw:cursor-pointer tw:rounded-control tw:px-2.5 tw:py-2"
-      :class="{ 'prj--on': selected === r.key }"
+      class="reg__row"
       @click="emit('select', r.key)"
       @keydown.enter.prevent="emit('select', r.key)"
       @keydown.space.prevent="emit('select', r.key)"
       @keydown="onKey($event, i)"
     >
-      <div class="tw:flex tw:min-w-0 tw:items-center tw:gap-2">
-        <bdi dir="ltr" class="mono tw:min-w-0 tw:truncate tw:text-xs! tw:font-semibold tw:text-ink" :title="r.name">{{ r.name }}</bdi>
-        <span v-if="active === r.key" class="prj__active tw:shrink-0 tw:rounded-sm tw:px-1 tw:text-2xs tw:font-medium">{{ t('projects.active') }}</span>
+      <div class="reg__line">
+        <bdi dir="ltr" class="reg__name" :title="r.name">{{ r.name }}</bdi>
+        <span v-if="active === r.key" class="at-tag reg__active">{{ t('projects.active') }}</span>
       </div>
-      <div class="tw:mt-0.5 tw:flex tw:flex-wrap tw:items-center tw:gap-x-1.5 tw:text-2xs tw:text-ink-2">
+      <div class="reg__meta">
         <span>{{ role(r.role) }}</span>
         <template v-if="r.approved !== null">
-          <span aria-hidden="true" class="tw:text-ink-3">·</span>
-          <span :class="r.approved ? 'tw:text-ok' : 'tw:text-ink-3'">{{ r.approved ? t('projects.approved') : t('projects.notApproved') }}</span>
+          <span aria-hidden="true">·</span>
+          <span :class="{ 'reg__ok': r.approved }">{{ r.approved ? t('projects.approved') : t('projects.notApproved') }}</span>
         </template>
+        <span v-if="pendingNote(r)" class="at-tag at-tag--warn reg__pending" :title="t(pendingNote(r)!)" data-testid="project-pending" :data-origin="r.createdInStudio ? 'studio' : 'config'">{{ t('projects.pendingTag') }}</span>
       </div>
-      <div class="tw:mt-1 tw:flex tw:flex-wrap tw:gap-x-3 tw:gap-y-0.5 tw:text-2xs tw:text-ink-3">
-        <Qty :value="r.km2?.toFixed(2)" unit="km²" />
-        <span>{{ t('projects.experimentsCount', { n: r.experiments }) }}</span>
-        <span>{{ t('projects.runsCount', { n: r.runs }) }}</span>
-        <span v-if="r.variants !== null">{{ t('projects.variantsCount', { n: r.variants }) }}</span>
+      <div class="reg__counts">
+        <span v-if="r.km2 !== null"><bdi dir="ltr" class="num">{{ r.km2.toFixed(2) }} km²</bdi></span>
+        <span>{{ counted(t, locale, 'data.counts.experiments', r.experiments) }}</span>
+        <span>{{ counted(t, locale, 'data.counts.runs', r.runs) }}</span>
       </div>
-      <div v-if="pendingNote(r)" class="tw:mt-0.5 tw:text-2xs tw:text-ink-3" data-testid="project-pending" :data-origin="r.createdInStudio ? 'studio' : 'config'">{{ t(pendingNote(r)!) }}</div>
-      <div v-if="r.lastActivity" class="tw:mt-0.5 tw:text-2xs tw:text-ink-3">
-        {{ t('projects.lastActivity') }}: <bdi dir="ltr" class="num">{{ stamp(r.lastActivity) }}</bdi>
-      </div>
+      <!-- why it is not a database project yet: in full for the chosen row, as the tag's title for the others -->
+      <p v-if="pendingNote(r) && selected === r.key" class="reg__note">{{ t(pendingNote(r)!) }}</p>
+      <p v-if="r.lastActivity" class="reg__note">
+        {{ t('projects.lastActivity') }} <bdi dir="ltr" class="num">{{ stamp(r.lastActivity) }}</bdi>
+      </p>
     </li>
   </ul>
 </template>
 
 <style scoped>
-.prj {
-  border: 1px solid transparent;
+.reg {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0 8px 8px;
+  list-style: none;
 }
-.prj:hover {
-  background: rgb(var(--v-theme-surface-variant));
+.reg__row {
+  display: grid;
+  gap: 3px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background-color 120ms ease-out;
 }
-.prj--on,
-.prj--on:hover {
-  background: rgba(var(--v-theme-primary), 0.08);
-  border-color: rgba(var(--v-theme-primary), 0.35);
+.reg__row:hover {
+  background: rgba(var(--v-theme-ink), 0.05);
 }
-.prj__active {
-  color: rgb(var(--v-theme-primary));
-  border: 1px solid rgba(var(--v-theme-primary), 0.45);
+.reg__row[aria-selected='true'] {
+  background: rgb(var(--v-theme-selected-bg));
+  box-shadow: inset 3px 0 0 rgb(var(--v-theme-ink));
+}
+[dir='rtl'] .reg__row[aria-selected='true'] {
+  box-shadow: inset -3px 0 0 rgb(var(--v-theme-ink));
+}
+.reg__row:focus-visible {
+  outline-offset: -2px;
+}
+.reg__line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-inline-size: 0;
+}
+.reg__name {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: rgb(var(--v-theme-ink));
+}
+.reg__active {
+  margin-inline-start: auto;
+}
+.reg__meta,
+.reg__counts {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 6px;
+  font-size: 0.75rem;
+  line-height: 1.45;
+}
+.reg__meta {
+  color: rgb(var(--v-theme-ink-2));
+}
+.reg__ok {
+  color: rgb(var(--v-theme-success));
+}
+.reg__pending {
+  margin-inline-start: 4px;
+}
+.reg__counts {
+  column-gap: 10px;
+  color: rgb(var(--v-theme-ink-3));
+}
+.reg__note {
+  font-size: 0.75rem;
+  line-height: 1.45;
+  color: rgb(var(--v-theme-ink-3));
+  text-wrap: pretty;
+}
+html[lang='ar'] .reg__meta,
+html[lang='ar'] .reg__counts,
+html[lang='ar'] .reg__note {
+  line-height: 1.6;
 }
 </style>

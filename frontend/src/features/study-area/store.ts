@@ -9,10 +9,13 @@ import { defineStore } from 'pinia'
 import { markRaw, ref } from 'vue'
 
 import type { GeometryValidation } from '@/api/generated/model'
-import type { DrawKind, ValidationInput } from '@/features/study-area/geometry'
+import type { DrawKind, LonLat, ValidationInput } from '@/features/study-area/geometry'
 import { createUndoStack } from '@/features/study-area/history'
 
 export type DrawTool = 'select' | DrawKind
+
+/** the stage sheet's width (px): the four stage names in either language fit side by side from 360 */
+export const STAGE_SHEET = { min: 360, max: 520 } as const
 
 /** the study area whose boundary the new-area form was filled with (Projects › New project with this boundary) */
 export interface CopySource {
@@ -26,11 +29,29 @@ export interface CopySource {
 
 /** the form still holds the copied boundary exactly (centre and size typed in, margin unchanged): then the new area
  * is recorded as copied from that area; any edit makes it an entered centre and size */
-export function copiedFrom(source: CopySource | null, form: { createFrom: string; numeric: { lat: number; lon: number; width_m: number; height_m: number }; margin: number }): string | null {
+export function copiedFrom(source: CopySource | null, form: { createFrom: string; numeric: NumericArea; margin: number | null }): string | null {
   if (!source || form.createFrom !== 'numeric') return null
   const n = form.numeric
   const same = n.lat === source.lat && n.lon === source.lon && n.width_m === source.width_m && n.height_m === source.height_m && Number(form.margin) === source.margin_m
   return same ? source.name : null
+}
+
+/** the new-area form's centre and size as typed (a cleared field is null: nothing is proposed until it holds a number) */
+export interface NumericArea {
+  lat: number | null
+  lon: number | null
+  width_m: number | null
+  height_m: number | null
+}
+
+/** drawing with the keyboard (issue 12): points placed at the map's centre, the circle's typed radius */
+export interface KeyboardDrawing {
+  on: boolean
+  kind: DrawKind
+  points: LonLat[]
+  radius_m: number | null
+  /** what the last key or button did, announced in the panel (a placed point, an added outline, a refusal) */
+  note: { text: string; bad: boolean } | null
 }
 
 export interface DrawnShape {
@@ -60,8 +81,9 @@ export const useStudyAreaStore = defineStore('studyArea', () => {
   const history = markRaw(createUndoStack()) // raw: its refs stay refs (a reactive store would unwrap them)
   /** the new-area form: from the selected outline, or a centre and size typed in (keyboard alternative) */
   const createFrom = ref<'outline' | 'numeric'>('numeric')
-  const numeric = ref({ lat: 33.328, lon: 44.4085, width_m: 1000, height_m: 1000 })
-  const margin = ref(150)
+  const numeric = ref<NumericArea>({ lat: 33.328, lon: 44.4085, width_m: 1000, height_m: 1000 })
+  const margin = ref<number | null>(150)
+  const kbd = ref<KeyboardDrawing>({ on: false, kind: 'polygon', points: [], radius_m: 300, note: null })
   const newName = ref('')
   const newDescription = ref('')
   /** set when another screen opens the new-area form (Projects › New project); the form scrolls in, focuses its name
@@ -103,6 +125,7 @@ export const useStudyAreaStore = defineStore('studyArea', () => {
     newDescription,
     createPending,
     copySource,
+    kbd,
     upsertShape,
     removeShapes,
   }

@@ -11,10 +11,12 @@
     "size": "Size",
     "files": "Files",
     "cancel": "Cancel",
-    "confirm": "Confirm",
     "refresh": "Refresh",
     "failed": "Failed: {message}",
-    "none": "None"
+    "chooseFile": "Choose a file…",
+    "noFile": "No file chosen",
+    "chooseFirst": "Choose a file first.",
+    "busy": "Another data action is running: wait until it ends."
   },
   "storage": {
     "categories": {
@@ -33,7 +35,8 @@
       "experiments": "Experiments",
       "raw_data": "Raw data (snapshots, observations)",
       "tiles": "Offline basemaps",
-      "recycle": "Recycle folder"
+      "recycle": "Recycle folder",
+      "exports": "Exports (reports, tables, archives)"
     },
     "cleanable": "regenerable",
     "kept": "kept",
@@ -58,7 +61,12 @@
     "integrity": "Artifact integrity",
     "verify": "Verify every artifact",
     "verified": "{checked} checked: {ok} intact, {damaged} damaged, {missing} missing (nothing is deleted).",
-    "disk": "Disk: {free} free of {total}"
+    "disk": "Disk: {free} free of {total}",
+    "nothingToClean": "Nothing regenerable to move in this category now.",
+    "category": "Category",
+    "share": "Share of the largest category",
+    "damaged": "damaged",
+    "missing": "missing"
   },
   "archives": {
     "export": "Export a project",
@@ -128,7 +136,9 @@
     "bad": "damaged: {problems}",
     "verifiedTag": "verified",
     "experiments": "{n} experiment file(s)",
-    "procedure": "Restore"
+    "procedure": "Restore",
+    "none": "No backup yet. Back up now writes the database and every experiment file.",
+    "restoreThis": "Restore command (run it with the studio stopped)"
   },
   "basemap": {
     "intro": "The offline basemap of an area is downloaded once from a public map build (OpenStreetMap data, ODbL) on your explicit request; the studio never goes online otherwise.",
@@ -141,7 +151,8 @@
       "completed": "Prepared",
       "failed": "Failed"
     },
-    "archives": "Prepared basemaps"
+    "archives": "Prepared basemaps",
+    "download": "Download"
   },
   "stations": {
     "title": "Import stations",
@@ -169,7 +180,8 @@
       "bad_height": "height_m must be positive",
       "duplicate": "a station already stands there"
     },
-    "invalid": "The answer could not be checked: {message}"
+    "invalid": "The answer could not be checked: {message}",
+    "noneAccepted": "No row of the file could be placed: nothing to add."
   },
   "counts": {
     "runs": {

@@ -1,7 +1,6 @@
 {
   "configNote": "A project is a study area with its data. The list shows the study areas of configs/study_area.yaml until the legacy import has filled the studio database.",
   "count": "Projects: {n}",
-  "noProjects": "No study area is configured. Create one with New project, or import a project archive.",
   "chooseProject": "Choose a project in the list.",
   "new": "New project",
   "newHint": "Opens the Study Area's new-area form: a centre and size typed in, or an outline drawn on the map; then an OpenStreetMap snapshot and a scene build there.",
@@ -21,8 +20,6 @@
   "approved": "Approved",
   "notApproved": "Not approved",
   "variantsCount": "Height variants: {n}",
-  "experimentsCount": "Experiments: {n}",
-  "runsCount": "Runs: {n}",
   "developmentData": "Development dataset: never report Baghdad results from it.",
   "carriersGhz": "Carriers (GHz)",
   "profileBackend": "Profile · backend",
@@ -52,9 +49,7 @@
     "stations": "Stations",
     "stationsHint": "Enabled stations / all stations",
     "runs": "Runs",
-    "job": "Simulation",
     "lastJob": "Last: {state}",
-    "open": "Open",
     "state": "State",
     "states": {
       "running": "Running",
@@ -69,7 +64,6 @@
     "title": "Runs",
     "empty": "No run of this project has a manifest yet.",
     "created": "Created (UTC)",
-    "kind": "Kind",
     "experiment": "Experiment",
     "stations": "Stations",
     "classification": "Classification",
@@ -90,7 +84,9 @@
     "report": "Printable report",
     "selected": "{n} selected",
     "compare": "Compare ({n})",
-    "compareHint": "Select two or more runs to compare them in Analysis"
+    "compareHint": "Select two or more runs to compare them in Analysis",
+    "selectAll": "Select every run",
+    "clear": "Clear"
   },
   "incomplete": {
     "title": "Incomplete run folders",
@@ -188,5 +184,10 @@
     "noMap": "An antenna-placement experiment records tables, not a result map: open its report.",
     "notNetwork": "Only network runs (multi-site runs and site plans) can be rebuilt as an experiment; this one is a {kind} run.",
     "areaMissing": "This project's study area is not configured here."
-  }
+  },
+  "studioWide": "For every project",
+  "factsTitle": "The project's study area",
+  "pendingTag": "Pending import",
+  "noProjectsTitle": "No study area is configured yet.",
+  "noProjectsText": "Create one with New project (a centre and size, or an outline drawn on the map), or import a project archive."
 }

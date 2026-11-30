@@ -22,8 +22,9 @@ async function token(request: APIRequestContext): Promise<string> {
 async function projects(page: Page, area = STUDY): Promise<void> {
   await page.addInitScript((a) => localStorage.setItem('bns-studio.ui.v1', JSON.stringify({ lang: 'en', activeProject: a })), area)
   await page.goto('/projects')
-  // either one shows the page has loaded; both are usually there at once (first(): strict mode refuses two matches)
-  await expect(page.locator(`[data-experiment="${DEMO}"]`).or(page.getByTestId('research-status')).first()).toBeVisible({ timeout: 20_000 })
+  // the project's experiments or runs show the page has loaded (Phase 7 gate B: the research status and the background
+  // processes are studio-wide pages of the Projects index, opened by the tests that check them)
+  await expect(page.locator(`[data-experiment="${DEMO}"], [data-run]`).first()).toBeVisible({ timeout: 20_000 })
 }
 
 function job(state: string) {
@@ -146,6 +147,7 @@ test('background processes: live jobs with cancel and log tail; the research sta
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(job('cancelling')) })
   })
   await projects(page)
+  await page.getByTestId('projects-view-processes').click()
   const proc = page.getByTestId('processes').locator('[data-state="running"]')
   await expect(proc).toBeVisible()
   await proc.locator('summary').click()
@@ -154,6 +156,7 @@ test('background processes: live jobs with cancel and log tail; the research sta
   await expect.poll(() => cancelled.length).toBe(1)
 
   const status = (await (await request.get('/api/v1/projects/research-status', { params: { lang: 'en' } })).json()) as { indicators: { id: string }[]; limitations: unknown[] }
+  await page.getByTestId('projects-view-status').click()
   const panel = page.getByTestId('research-status')
   await expect(panel.getByTestId('readiness-table').locator('[data-indicator]')).toHaveCount(status.indicators.length)
   await expect(panel.getByTestId('status-limitations').locator('li')).toHaveCount(status.limitations.length)

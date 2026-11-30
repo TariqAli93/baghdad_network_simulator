@@ -9,7 +9,7 @@
   "tabs": {
     "data": "Data quality",
     "draw": "Drawing",
-    "dataset": "Data and builds",
+    "dataset": "Data & builds",
     "observations": "Observations"
   },
   "fill": {
@@ -90,11 +90,14 @@
     },
     "findBuilding": "Building id",
     "findHint": "select a building without the map (for example way/123)",
-    "findGo": "Select"
+    "findGo": "Select",
+    "applyNone": "No observation is recorded for this area yet: record one first.",
+    "applyNoVariant": "This area has no built variant to start from.",
+    "findNeedId": "Type a building id first (for example way/123)."
   },
   "draw": {
     "note": "Outlines are measured by the local server and stay in this browser. A study area is created from one (or from a typed centre and size) as its enclosing rectangle.",
-    "empty": "Draw a polygon (P), rectangle (R) or circle (C) on the map. The local server measures each finished outline.",
+    "empty": "Draw a polygon (P), rectangle (R) or circle (C) on the map, or with the keyboard below. The local server measures each finished outline.",
     "shape": "Area {n}",
     "kinds": {
       "polygon": "Polygon",
@@ -116,10 +119,10 @@
     "remove": "Remove outline",
     "clear": "Remove all outlines",
     "failed": "The local server could not measure this outline:",
-    "unsupported": "This shape cannot be sent for measurement"
+    "unsupported": "This shape cannot be sent for measurement",
+    "emptyTitle": "No outline drawn yet."
   },
   "inspector": {
-    "title": "Inspector",
     "empty": "Click a building to see where its height comes from.",
     "notFound": "This building is not in the selected height variant.",
     "building": "Building",
@@ -137,7 +140,10 @@
     "warnings": "Warnings",
     "synthetic": "Synthetic height (Synthetic Urban Model): an estimate for simulation experiments, not a measurement of this building.",
     "placeholder": "Placeholder height: there is no height information for this building.",
-    "worklist": "On the field-observation worklist: not yet observed"
+    "worklist": "On the field-observation worklist: not yet observed",
+    "close": "Clear the selection",
+    "height": "Recorded height",
+    "provenance": "Height provenance"
   },
   "legend": {
     "category": "Height source",
@@ -190,8 +196,8 @@
     "from": "Create from",
     "fromNumeric": "Centre and size",
     "fromOutline": "Selected outline",
-    "lat": "Centre latitude (°N)",
-    "lon": "Centre longitude (°E)",
+    "lat": "Centre latitude",
+    "lon": "Centre longitude",
     "width": "Width (east-west)",
     "height": "Height (north-south)",
     "selectOutline": "Draw an outline on the map, or select one in the list above.",
@@ -209,11 +215,12 @@
     "submit": "Create study area",
     "writes": "Adds a provisional study area to configs/study_area.yaml (a backup is kept).",
     "copying": "The boundary of {area} (centre, receiver area, building margin): the new area records that it was copied from it.",
-    "copyEdited": "Changed after copying the boundary of {area}: the new area is recorded as an entered centre and size."
+    "copyEdited": "Changed after copying the boundary of {area}: the new area is recorded as an entered centre and size.",
+    "marginNeeded": "Enter the building margin in metres.",
+    "noProposal": "Enter a centre and size, or choose an outline, to see the simulated rectangle."
   },
   "dataset": {
     "snapshot": "OpenStreetMap snapshot",
-    "recorded": "Recorded {when}",
     "immutable": "A snapshot is never overwritten: other data needs a new study area.",
     "noSnapshot": "This area has no snapshot yet. Import a local OpenStreetMap file, or download the buildings.",
     "file": "OpenStreetMap file",
@@ -238,7 +245,11 @@
     "startBuild": "Build scene",
     "needSnapshot": "A snapshot is needed first.",
     "variants": "Built variants",
-    "noVariants": "No scene has been built for this area."
+    "noVariants": "No scene has been built for this area.",
+    "recordedAt": "Recorded (UTC)",
+    "licence": "Licence",
+    "noSnapshotTitle": "No OpenStreetMap snapshot yet.",
+    "buildRunning": "A scene build of this area is running: builds run one at a time."
   },
   "build": {
     "states": {
@@ -301,7 +312,9 @@
     "photoReplace": "Replace the photograph",
     "photoRemove": "Remove",
     "photoAfterSave": "Save the observation first, then add a photograph.",
-    "photoNote": "JPEG or PNG, at most 15 MiB. Its location (EXIF GPS) and other metadata are removed; the image itself is unchanged."
+    "photoNote": "JPEG or PNG, at most 15 MiB. Its location (EXIF GPS) and other metadata are removed; the image itself is unchanged.",
+    "needHeight": "Enter the height in metres.",
+    "needHeightOrStoreys": "Enter the height, or the number of storeys."
   },
   "stats": {
     "title": "Dataset statistics",
@@ -380,12 +393,41 @@
       "external_unmatched": "Dataset footprints without a match",
       "duplicates": "Duplicates"
     },
-    "tallestLicence": "GlobalBuildingAtlas heights (CC BY-NC 4.0): shown on this computer only, never exported."
+    "tallestLicence": "GlobalBuildingAtlas heights (CC BY-NC 4.0): shown on this computer only, never exported.",
+    "building": "Building"
   },
   "reasons": {
     "noShape": "Type a centre and size, or select an outline drawn on the map.",
     "noName": "Enter a name for the new study area.",
     "checking": "The local server is checking the area.",
-    "invalid": "Correct the errors listed above first."
+    "invalid": "Correct the errors listed above first.",
+    "noSelection": "Select an outline drawn on the map first.",
+    "nothingToUndo": "Nothing to undo: no drawing or observation edit yet.",
+    "nothingToRedo": "Nothing to redo."
+  },
+  "noBuildings": "No buildings to show yet.",
+  "noBuildingsText": "This area has no built scene: import or download its OpenStreetMap snapshot and build it under Data & builds.",
+  "kbd": {
+    "title": "Draw with the keyboard",
+    "help": "Focus the map with Tab and move it with the arrow keys (+ and − zoom); the cross marks its centre. Enter places a point there, Backspace removes the last one.",
+    "kind": "Shape",
+    "place": "Point at the map centre",
+    "placeCircle": "Circle at the map centre",
+    "removeLast": "Remove the last point",
+    "finish": "Finish the outline",
+    "points": "Points placed: {n}",
+    "placed": "Point {n} at {at}",
+    "added": "Area {n} added and sent for measurement.",
+    "refused": "The drawing tool refused this outline: {reason}",
+    "mapHint": "Keyboard drawing: Enter places a point at the centre cross",
+    "needThree": "Place at least three different points for a polygon.",
+    "needCorners": "Place two opposite corners that differ in latitude and longitude.",
+    "needCentre": "Place the centre first.",
+    "needRadius": "Enter a radius in metres above zero.",
+    "steps": {
+      "polygon": "A point for each corner, then Finish.",
+      "rectangle": "Two points: opposite corners. The second completes it.",
+      "circle": "One point, the centre; the radius is typed above."
+    }
   }
 }

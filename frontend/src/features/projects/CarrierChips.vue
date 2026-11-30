@@ -1,5 +1,5 @@
 <script setup lang="ts">
-/** Carriers as compact frequency chips in their scenario colour (colours come from the backend's plot style). */
+/** Carriers as compact frequency chips with their scenario colour (colours come from the backend's plot style). */
 import { ghz } from '@/lib/format'
 
 export interface ChipCarrier {
@@ -14,13 +14,8 @@ defineProps<{ carriers: ChipCarrier[] }>()
 </script>
 
 <template>
-  <span class="tw:inline-flex tw:flex-wrap tw:items-center tw:gap-1">
-    <span
-      v-for="c in carriers"
-      :key="c.id"
-      class="chip tw:inline-flex tw:items-center tw:gap-1 tw:rounded-sm tw:px-1 tw:text-2xs"
-      :title="`${c.label ?? c.id} · ${ghz(c.frequency_hz)} GHz · ${(c.bandwidth_hz / 1e6).toFixed(0)} MHz`"
-    >
+  <span class="chips">
+    <span v-for="c in carriers" :key="c.id" class="chip" :title="`${c.label ?? c.id} · ${ghz(c.frequency_hz)} GHz · ${(c.bandwidth_hz / 1e6).toFixed(0)} MHz`">
       <span class="chip__sw" :style="{ background: c.color ?? 'transparent' }" aria-hidden="true" />
       <bdi dir="ltr" class="num">{{ ghz(c.frequency_hz) }}</bdi>
     </span>
@@ -28,15 +23,28 @@ defineProps<{ carriers: ChipCarrier[] }>()
 </template>
 
 <style scoped>
+.chips {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px;
+  max-inline-size: 13rem;
+}
 .chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  block-size: 20px;
+  padding-inline: 5px;
+  border-radius: 6px;
+  font-size: 0.75rem;
   color: rgb(var(--v-theme-ink-2));
-  border: 1px solid rgb(var(--v-theme-border));
-  line-height: 1rem;
+  background: rgb(var(--v-theme-surface-variant));
 }
 .chip__sw {
-  inline-size: 7px;
-  block-size: 7px;
-  border-radius: 1px;
-  border: 1px solid rgb(var(--v-theme-border-strong));
+  inline-size: 8px;
+  block-size: 8px;
+  border-radius: 50%;
+  flex: none;
 }
 </style>

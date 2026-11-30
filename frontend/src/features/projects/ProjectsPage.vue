@@ -1,16 +1,35 @@
 <script setup lang="ts">
 /**
- * Projects (spec v2.1 §2, screen 1). The list comes from the studio database (GET /api/v1/projects: one project
- * per study area with data, created by the legacy import); while the database holds none, from the configured
- * study areas. Experiments and runs are still read from their own files through the API; the legacy import panel
- * shows the last import's report and runs it again. The project register: New project and "New project with this
- * boundary" open the Study Area's new-area form (projectActions.ts); Import and Export are the .bnsproj archive (A3).
- * Nothing here is computed or restored.
+ * Projects (spec v2.1 §2, screen 1), in Atlas's content layout (Folio): the project register is the index at the
+ * reading start, the page is the chosen project — its facts, experiments and runs — or one of the studio-wide pages the
+ * index lists under the register (background processes, research status, the legacy import, incomplete run folders;
+ * the same for every project). The register comes from the studio database (GET /api/v1/projects: one project per study
+ * area with data) with the configured areas it does not hold yet, or from the configured areas before any import.
+ * Experiments and runs are read from their own files through the API. The project register's actions: New project and
+ * "New project with this boundary" open the Study Area's new-area form (projectActions.ts); Import and Export are the
+ * .bnsproj archive (A3). Nothing here is computed or restored.
  */
-import { CircleCheck, Download, ExternalLink, FolderInput, FolderPlus, GitCompare, MapPinned, Plus, RadioTower } from '@lucide/vue'
-import { computed, ref, watch } from 'vue'
+import {
+  Activity,
+  CircleCheck,
+  DatabaseZap,
+  Download,
+  ExternalLink,
+  FileWarning,
+  FolderInput,
+  FolderPlus,
+  GitCompare,
+  MapPinned,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Plus,
+  RadioTower,
+  ShieldCheck,
+  X,
+} from '@lucide/vue'
+import { computed, ref, watch, type Component } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 
 import { useGetPresentation } from '@/api/generated/catalog/catalog'
 import { useListExperiments } from '@/api/generated/experiments/experiments'
@@ -20,8 +39,8 @@ import { useListProjects } from '@/api/generated/projects/projects'
 import { useListIncompleteRuns, useListRuns } from '@/api/generated/runs/runs'
 import { useListStudyAreas } from '@/api/generated/study-areas/study-areas'
 import ExplainedAction from '@/components/ExplainedAction.vue'
-import Qty from '@/components/Qty.vue'
-import WorkspaceLayout from '@/components/WorkspaceLayout.vue'
+import Folio from '@/components/Folio.vue'
+import StateBlock from '@/components/StateBlock.vue'
 import { provideCommands } from '@/composables/commands'
 import { useScreenActive } from '@/composables/screen'
 import { useShortcuts, type Shortcut } from '@/composables/shortcuts'
@@ -37,7 +56,7 @@ import QueryState from '@/features/projects/QueryState.vue'
 import { compareReason } from '@/features/projects/reasons'
 import ResearchStatus from '@/features/projects/ResearchStatus.vue'
 import RunTable from '@/features/projects/RunTable.vue'
-import { countsByArea, defaultRow, receiverKm2, roleLabel, rowsFromAreas, rowsWithPending } from '@/features/projects/util'
+import { activeJobs, countsByArea, defaultRow, receiverKm2, roleLabel, rowsFromAreas, rowsWithPending, viewOf, type ProjectsView, type StudioView } from '@/features/projects/util'
 import NameDialog from '@/features/studio/NameDialog.vue'
 import { creationText } from '@/features/study-area/creation'
 import { useStudioStore } from '@/features/studio/store'
@@ -47,6 +66,7 @@ const { t, te } = useI18n()
 const ui = useUiStore()
 const studio = useStudioStore()
 const router = useRouter()
+const route = useRoute()
 
 const FIVE_MIN = { staleTime: 5 * 60_000 }
 const areas = useListStudyAreas({ query: FIVE_MIN })
@@ -58,6 +78,7 @@ const jobs = useListJobs({ limit: 20 }, { query: { refetchInterval: (q) => (q.st
 
 const projects = useListProjects({ query: { staleTime: 15_000 } })
 
+// ------------------------------------------------------------------ the register (the index)
 const areaList = computed(() => areas.data.value ?? [])
 const counts = computed(() => countsByArea(areaList.value, experiments.data.value ?? [], runs.data.value ?? []))
 // the database's projects once a legacy import created them; the configured study areas before
@@ -65,15 +86,10 @@ const fromDatabase = computed(() => (projects.data.value?.length ?? 0) > 0)
 // a study area created since the last data import is listed at once (pending), not only after its first scene build
 const rows = computed(() => (fromDatabase.value ? rowsWithPending(projects.data.value ?? [], areaList.value, counts.value) : rowsFromAreas(areaList.value, counts.value)))
 const listLoading = computed(() => projects.isLoading.value || (!fromDatabase.value && areas.isLoading.value))
-const listError = computed(() => (fromDatabase.value ? null : (areas.error.value ?? null)))
 const selectedName = ref<string | null>(null)
 // a selection the screen made itself follows the active project when its row arrives later (the database's projects
 // load before the configured areas a pending row comes from); a project the user picked stays picked
 const pickedByUser = ref(false)
-function pick(name: string): void {
-  selectedName.value = name
-  pickedByUser.value = true
-}
 watch(
   rows,
   (list) => {
@@ -83,6 +99,37 @@ watch(
   },
   { immediate: true },
 )
+const indexPanel = computed(() => ui.panel('projects', 'left'))
+
+// ------------------------------------------------------------------ what the page shows (?view=)
+const view = computed<ProjectsView>(() => viewOf(route.query.view))
+function show(v: ProjectsView): void {
+  if (v === view.value) return
+  const query = { ...route.query }
+  if (v === 'project') delete query.view
+  else query.view = v
+  void router.replace({ query })
+}
+function pick(name: string): void {
+  selectedName.value = name
+  pickedByUser.value = true
+  show('project')
+}
+const STUDIO_PAGES: { id: StudioView; icon: Component; title: string; scope: string }[] = [
+  { id: 'processes', icon: Activity, title: 'projects.processes.title', scope: 'projects.processes.scope' },
+  { id: 'status', icon: ShieldCheck, title: 'projects.status.title', scope: 'projects.status.scope' },
+  { id: 'import', icon: DatabaseZap, title: 'projects.migration.title', scope: 'projects.migration.scope' },
+  { id: 'incomplete', icon: FileWarning, title: 'projects.incomplete.title', scope: 'projects.incomplete.scope' },
+]
+const studioPage = computed(() => STUDIO_PAGES.find((p) => p.id === view.value) ?? null)
+const liveJobs = computed(() => activeJobs(jobs.data.value ?? []))
+function badge(id: StudioView): number | null {
+  if (id === 'processes') return liveJobs.value || null
+  if (id === 'incomplete') return incomplete.data.value?.length || null
+  return null
+}
+
+// ------------------------------------------------------------------ the selected project
 const selectedRow = computed(() => rows.value.find((r) => r.key === selectedName.value) ?? null)
 const area = computed(() => areaList.value.find((a) => a.name === selectedName.value) ?? null)
 const areaExperiments = computed(() => (experiments.data.value ?? []).filter((e) => e.area === area.value?.name))
@@ -90,11 +137,25 @@ const areaRuns = computed(() => (runs.data.value ?? []).filter((r) => r.area ===
 const invalidRuns = computed(() => areaRuns.value.filter((r) => r.invalid).length)
 const colors = computed(() => presentation.data.value?.scenario_colors as Record<string, string> | undefined)
 const isActive = computed(() => !!area.value && ui.activeProject === area.value.name)
-
-const role = (r: string) => roleLabel(r, t, te)
+/** what the page says when it shows no project: loading, the server's failure, a database project whose area is not
+ * configured here, an empty register (with its next steps), or nothing chosen yet */
+const pageState = computed(() => {
+  if (area.value) return 'project'
+  if (listLoading.value || areas.isLoading.value) return 'loading'
+  if (areas.error.value) return 'error'
+  if (selectedRow.value) return 'missing'
+  return rows.value.length ? 'choose' : 'empty'
+})
+const role = (r: string | null | undefined) => roleLabel(r, t, te)
 // an area created in the studio: how it was made, translated from its creation record (the configured description
 // stays English as recorded); an area configured by hand: its own description as written
 const creation = computed(() => (area.value ? creationText(area.value, t) : null))
+const kicker = computed(() => {
+  if (view.value !== 'project') return t('projects.studioWide')
+  const a = area.value
+  if (!a) return selectedRow.value ? role(selectedRow.value.role) : null
+  return `${role(a.role)} · ${a.approved ? t('projects.approved') : t('projects.notApproved')}`
+})
 
 function setActive(): void {
   if (area.value) ui.activeProject = area.value.name
@@ -108,6 +169,12 @@ function openStudio(experimentId?: string, runId?: string | null): void {
   }
   void router.push('/studio')
 }
+function openStudyArea(): void {
+  if (!area.value) return
+  ui.activeProject = area.value.name
+  void router.push('/study-area')
+}
+
 // ------------------------------------------------------------------ history (legacy History page)
 const history = useHistoryActions()
 const selectedRuns = ref<string[]>([])
@@ -134,11 +201,11 @@ function viewRun(r: RunListItem): void {
 function reopenRun(r: RunListItem): void {
   if (area.value) void history.openAsExperiment(r, area.value.name)
 }
-function openStudyArea(): void {
-  if (!area.value) return
-  ui.activeProject = area.value.name
-  void router.push('/study-area')
-}
+// a selection names only runs still listed (a run removed by another tab leaves it)
+watch(areaRuns, (list) => {
+  const ids = new Set(list.map((r) => r.run_id))
+  if (selectedRuns.value.some((id) => !ids.has(id))) selectedRuns.value = selectedRuns.value.filter((id) => ids.has(id))
+})
 
 // ------------------------------------------------------------------ the project register
 const register = useProjectActions()
@@ -162,107 +229,154 @@ const commands = () => [
         { id: 'projects-export', label: t('projects.exportTitle'), icon: Download, run: () => (archive.value = 'export') },
       ]
     : []),
+  ...STUDIO_PAGES.map((p) => ({ id: `projects-view-${p.id}`, label: t(p.title), icon: p.icon, run: () => show(p.id) })),
 ]
 useShortcuts(shortcuts)
 provideCommands(commands)
 </script>
 
 <template>
-  <div class="tw:h-full">
+  <div class="prj">
     <Teleport v-if="shown" to="#screen-toolbar" defer>
-      <div class="tw:flex tw:min-w-0 tw:flex-1 tw:items-center tw:gap-2">
-        <v-btn variant="outlined" :prepend-icon="Plus" class="tw:shrink-0" :title="t('projects.newHint')" data-testid="project-new" @click="register.newProject()">{{ t('projects.new') }}</v-btn>
-        <v-btn variant="text" :prepend-icon="FolderInput" class="tw:shrink-0" :title="t('projects.importHint')" data-testid="project-import" @click="archive = 'import'">{{ t('projects.import') }}</v-btn>
+      <div class="prj__tools">
+        <button type="button" class="at-btn at-btn--secondary at-btn--sm" :title="t('projects.newHint')" data-testid="project-new" @click="register.newProject()">
+          <Plus :size="15" aria-hidden="true" />{{ t('projects.new') }}
+        </button>
+        <button type="button" class="at-tool" :title="t('projects.importHint')" data-testid="project-import" @click="archive = 'import'">
+          <FolderInput :size="15" aria-hidden="true" />{{ t('projects.import') }}
+        </button>
       </div>
     </Teleport>
 
     <Teleport v-if="shown" to="#status-slot" defer>
       <span>{{ t('projects.count', { n: rows.length }) }}</span>
-      <span v-if="ui.activeProject" class="tw:truncate">
-        {{ t('projects.isActive') }}: <bdi dir="ltr" class="mono">{{ ui.activeProject }}</bdi>
-      </span>
     </Teleport>
 
-    <WorkspaceLayout screen="projects" :end="false" :bottom="false">
-      <template #start>
-        <div class="tw:flex tw:h-full tw:min-h-0 tw:flex-col">
-          <div class="tw:flex tw:h-[34px] tw:shrink-0 tw:items-center tw:justify-between tw:border-b tw:border-line tw:px-3">
-            <h2 class="tw:text-xs tw:font-semibold tw:text-ink-2">{{ t('nav.projects') }}</h2>
-            <span class="num tw:text-2xs tw:text-ink-3">{{ rows.length }}</span>
+    <Folio :title="view === 'project' ? (area?.name ?? selectedRow?.name ?? null) : studioPage ? t(studioPage.title) : null" :kicker="kicker" :index="280" :measure="view === 'project' ? 1480 : 1040" testid="projects-folio">
+      <template v-if="!indexPanel.collapsed" #index>
+        <div class="ix">
+          <div class="ix__head">
+            <h2 class="ix__title">{{ t('nav.projects') }}</h2>
+            <span class="ix__count num">{{ rows.length }}</span>
+            <button type="button" class="at-icon at-icon--sm" :aria-label="t('shell.sheet.collapse', { name: t('nav.projects') })" :title="`${t('shell.sheet.collapse', { name: t('nav.projects') })} ([)`" @click="indexPanel.collapsed = true">
+              <PanelLeftClose :size="16" class="ix__flip" />
+            </button>
           </div>
-          <div class="tw:min-h-0 tw:flex-1 tw:overflow-auto">
-            <QueryState :loading="listLoading" :error="listError" :empty="!rows.length" :empty-text="t('projects.noProjects')" compact @retry="areas.refetch()">
-              <ProjectList :rows="rows" :selected="selectedName" :active="ui.activeProject" @select="pick" />
-            </QueryState>
+          <div class="ix__list">
+            <!-- loading here; a failure or an empty register is the page's state (said once, with its next step) -->
+            <QueryState v-if="listLoading" :loading="true" :error="null" compact />
+            <ProjectList v-else-if="rows.length" :rows="rows" :selected="view === 'project' ? selectedName : null" :active="ui.activeProject" @select="pick" />
+            <p class="ix__note">{{ fromDatabase ? t('projects.databaseNote') : t('projects.configNote') }}</p>
           </div>
-          <p class="tw:shrink-0 tw:border-t tw:border-line tw:px-3 tw:py-2 tw:text-2xs tw:text-ink-3">
-            {{ fromDatabase ? t('projects.databaseNote') : t('projects.configNote') }}
-          </p>
+          <nav class="ix__studio" :aria-label="t('projects.studioWide')">
+            <p class="ix__eyebrow">{{ t('projects.studioWide') }}</p>
+            <button
+              v-for="p in STUDIO_PAGES"
+              :key="p.id"
+              type="button"
+              class="ix__page"
+              :aria-current="view === p.id ? 'page' : undefined"
+              :data-testid="`projects-view-${p.id}`"
+              @click="show(p.id)"
+            >
+              <component :is="p.icon" :size="16" aria-hidden="true" />
+              <span class="ix__label">{{ t(p.title) }}</span>
+              <span v-if="badge(p.id)" class="at-tag" :class="p.id === 'processes' ? 'at-tag--info' : 'at-tag--warn'">{{ badge(p.id) }}</span>
+            </button>
+          </nav>
         </div>
       </template>
 
-      <div class="tw:absolute tw:inset-0 tw:overflow-auto tw:bg-surface">
-        <header v-if="!area && selectedRow && !areas.isLoading.value" class="tw:border-b tw:border-line tw:px-4 tw:pt-3 tw:pb-3">
-          <h2 class="tw:text-sm tw:font-semibold tw:text-ink"><bdi dir="ltr" class="mono">{{ selectedRow.name }}</bdi></h2>
-          <p class="tw:mt-1.5 tw:text-2xs tw:text-warn">{{ t('projects.areaNotConfigured') }}</p>
-        </header>
-        <QueryState v-else-if="!area" :loading="areas.isLoading.value" :error="areas.error.value" :empty="true" :empty-text="t('projects.chooseProject')" @retry="areas.refetch()" />
-        <template v-else>
-          <header class="tw:border-b tw:border-line tw:px-4 tw:pt-3 tw:pb-3">
-            <div class="tw:flex tw:flex-wrap tw:items-start tw:gap-x-6 tw:gap-y-3">
-              <div class="tw:min-w-0 tw:flex-1 tw:basis-[28rem]">
-                <div class="tw:flex tw:flex-wrap tw:items-center tw:gap-2">
-                  <h2 class="tw:min-w-0 tw:truncate tw:text-sm tw:font-semibold tw:text-ink"><bdi dir="ltr" class="mono">{{ area.name }}</bdi></h2>
-                  <span class="tag">{{ role(area.role) }}</span>
-                  <span class="tag" :class="area.approved ? 'tag--ok' : ''">{{ area.approved ? t('projects.approved') : t('projects.notApproved') }}</span>
-                  <span v-if="isActive" class="tag tag--accent">{{ t('projects.isActive') }}</span>
-                </div>
-                <template v-if="creation">
-                  <p class="desc tw:mt-1.5 tw:text-xs tw:text-ink-2 tw:text-start" data-testid="project-creation">{{ creation.how }}</p>
-                  <p v-if="creation.note" class="desc tw:mt-1 tw:text-xs tw:text-ink-2 tw:text-start" dir="auto" data-testid="project-note">{{ creation.note }}</p>
-                </template>
-                <p v-else class="desc tw:mt-1.5 tw:text-xs tw:text-ink-2 tw:text-start" dir="ltr" lang="en">{{ area.description }}</p>
-                <dl class="tw:mt-2 tw:flex tw:flex-wrap tw:gap-x-6 tw:gap-y-1 tw:text-2xs">
-                  <div class="tw:flex tw:gap-1.5">
-                    <dt class="tw:text-ink-3">{{ t('projects.facts.receiver') }}</dt>
-                    <dd><Qty :value="receiverKm2(area)?.toFixed(2)" unit="km²" /> <bdi dir="ltr" class="num tw:text-ink-3">({{ area.receiver_area_m.join(' × ') }} m)</bdi></dd>
-                  </div>
-                  <div class="tw:flex tw:gap-1.5">
-                    <dt class="tw:text-ink-3">{{ t('projects.facts.margin') }}</dt>
-                    <dd><Qty :value="area.margin_m" unit="m" /></dd>
-                  </div>
-                  <div class="tw:flex tw:gap-1.5">
-                    <dt class="tw:text-ink-3">{{ t('projects.facts.centre') }}</dt>
-                    <dd><bdi dir="ltr" class="num mono">{{ area.center_lat.toFixed(4) }}°N {{ area.center_lon.toFixed(4) }}°E</bdi></dd>
-                  </div>
-                  <div class="tw:flex tw:gap-1.5">
-                    <dt class="tw:text-ink-3">{{ t('projects.facts.snapshot') }}</dt>
-                    <dd><bdi dir="ltr" class="mono">{{ area.snapshot }}</bdi></dd>
-                  </div>
-                  <div class="tw:flex tw:min-w-0 tw:gap-1.5">
-                    <dt class="tw:shrink-0 tw:text-ink-3">{{ t('projects.facts.primaryVariant') }}</dt>
-                    <dd class="tw:min-w-0 tw:truncate" :title="area.variants.join('\n')">
-                      <bdi dir="ltr" class="mono">{{ area.primary_variant ?? '—' }}</bdi>
-                      <span class="tw:text-ink-3"> · {{ t('projects.variantsCount', { n: area.variants.length }) }}</span>
-                    </dd>
-                  </div>
-                </dl>
-                <p v-if="!area.research_dataset" class="tw:mt-2 tw:flex tw:items-center tw:gap-1.5 tw:text-2xs tw:text-warn">{{ t('projects.developmentData') }}</p>
+      <template #head>
+        <div class="ph">
+          <button v-if="indexPanel.collapsed" type="button" class="at-icon at-icon--sm ph__unfold" :aria-label="t('shell.sheet.reopen', { name: t('nav.projects') })" :title="`${t('shell.sheet.reopen', { name: t('nav.projects') })} ([)`" @click="indexPanel.collapsed = false">
+            <PanelLeftOpen :size="16" class="ix__flip" />
+          </button>
+          <template v-if="view !== 'project' && studioPage">
+            <h2 class="ph__title">{{ t(studioPage.title) }}</h2>
+            <p class="ph__desc">{{ t(studioPage.scope) }}</p>
+          </template>
+          <template v-else-if="selectedRow">
+            <h2 class="ph__title">
+              <bdi dir="ltr">{{ area?.name ?? selectedRow.name }}</bdi>
+              <span v-if="isActive" class="at-tag at-tag--ok">{{ t('projects.isActive') }}</span>
+            </h2>
+            <template v-if="area">
+              <template v-if="creation">
+                <p class="ph__desc" data-testid="project-creation">{{ creation.how }}</p>
+                <p v-if="creation.note" class="ph__desc" dir="auto" data-testid="project-note">{{ creation.note }}</p>
+              </template>
+              <p v-else-if="area.description" class="ph__desc ph__desc--en" dir="ltr" lang="en">{{ area.description }}</p>
+              <div class="ph__acts">
+                <button type="button" class="at-btn at-btn--primary at-btn--sm" @click="openStudio()"><ExternalLink :size="15" aria-hidden="true" />{{ t('projects.openStudio') }}</button>
+                <button type="button" class="at-btn at-btn--secondary at-btn--sm" @click="openStudyArea"><MapPinned :size="15" aria-hidden="true" />{{ t('projects.openStudyArea') }}</button>
+                <button v-if="!isActive" type="button" class="at-btn at-btn--secondary at-btn--sm" @click="setActive"><CircleCheck :size="15" aria-hidden="true" />{{ t('projects.setActive') }}</button>
+                <span class="ph__sep" aria-hidden="true" />
+                <button type="button" class="at-btn at-btn--quiet at-btn--sm" :title="t('projects.duplicateHint')" data-testid="project-same-boundary" @click="sameBoundary">
+                  <FolderPlus :size="15" aria-hidden="true" />{{ t('projects.duplicate') }}
+                </button>
+                <button type="button" class="at-btn at-btn--quiet at-btn--sm" :title="t('projects.exportHint')" data-testid="project-export" @click="archive = 'export'">
+                  <Download :size="15" aria-hidden="true" />{{ t('projects.export') }}
+                </button>
               </div>
-              <div class="tw:flex tw:flex-wrap tw:items-center tw:gap-2">
-                <v-btn v-if="!isActive" variant="outlined" :prepend-icon="CircleCheck" @click="setActive">{{ t('projects.setActive') }}</v-btn>
-                <v-btn variant="text" :prepend-icon="MapPinned" @click="openStudyArea">{{ t('projects.openStudyArea') }}</v-btn>
-                <v-btn color="primary" :prepend-icon="ExternalLink" @click="openStudio()">{{ t('projects.openStudio') }}</v-btn>
-                <v-btn variant="text" :prepend-icon="FolderPlus" :title="t('projects.duplicateHint')" data-testid="project-same-boundary" @click="sameBoundary">{{ t('projects.duplicate') }}</v-btn>
-                <v-btn variant="text" :prepend-icon="Download" :title="t('projects.exportHint')" data-testid="project-export" @click="archive = 'export'">{{ t('projects.export') }}</v-btn>
-              </div>
-            </div>
-          </header>
+            </template>
+          </template>
+          <h2 v-else class="ph__title ph__title--quiet">{{ t('nav.projects') }}</h2>
+        </div>
+      </template>
 
-          <section class="tw:pb-2" aria-labelledby="prj-exp">
-            <div class="tw:flex tw:items-baseline tw:gap-2 tw:px-4 tw:pt-4 tw:pb-1.5">
-              <h3 id="prj-exp" class="tw:text-xs tw:font-semibold tw:text-ink-2">{{ t('projects.experiments.title') }}</h3>
-              <span v-if="experiments.data.value" class="num tw:text-2xs tw:text-ink-3">{{ areaExperiments.length }}</span>
+      <!-- studio-wide pages -->
+      <ProcessList v-if="view === 'processes'" :jobs="jobs.data.value ?? []" />
+      <ResearchStatus v-else-if="view === 'status'" />
+      <MigrationPanel v-else-if="view === 'import'" />
+      <QueryState v-else-if="view === 'incomplete'" :loading="incomplete.isLoading.value" :error="incomplete.error.value" :empty="!incomplete.data.value?.length" :empty-text="t('projects.incomplete.empty')" @retry="incomplete.refetch()">
+        <IncompleteRuns :folders="incomplete.data.value ?? []" />
+      </QueryState>
+
+      <!-- the project -->
+      <template v-else>
+        <QueryState v-if="pageState === 'loading' || pageState === 'error'" :loading="pageState === 'loading'" :error="areas.error.value" @retry="areas.refetch()" />
+        <StateBlock v-else-if="pageState === 'missing'" kind="blocked" :title="t('projects.reasons.areaMissing')" :text="t('projects.areaNotConfigured')" />
+        <StateBlock v-else-if="pageState === 'empty'" kind="empty" :title="t('projects.noProjectsTitle')" :text="t('projects.noProjectsText')">
+          <button type="button" class="at-btn at-btn--primary at-btn--sm" @click="register.newProject()"><Plus :size="15" aria-hidden="true" />{{ t('projects.new') }}</button>
+          <button type="button" class="at-btn at-btn--secondary at-btn--sm" @click="archive = 'import'"><FolderInput :size="15" aria-hidden="true" />{{ t('projects.import') }}</button>
+        </StateBlock>
+        <StateBlock v-else-if="pageState === 'choose'" kind="empty" :title="t('projects.chooseProject')" plain />
+        <template v-else-if="area">
+          <dl class="facts" :aria-label="t('projects.factsTitle')">
+            <div>
+              <dt>{{ t('projects.facts.receiver') }}</dt>
+              <dd>
+                <bdi dir="ltr" class="facts__big num">{{ receiverKm2(area)?.toFixed(2) ?? '—' }} <span class="facts__unit">km²</span></bdi>
+                <bdi dir="ltr" class="facts__sub num">{{ area.receiver_area_m.join(' × ') }} m</bdi>
+              </dd>
+            </div>
+            <div>
+              <dt>{{ t('projects.facts.margin') }}</dt>
+              <dd><bdi dir="ltr" class="facts__big num">{{ area.margin_m }} <span class="facts__unit">m</span></bdi></dd>
+            </div>
+            <div>
+              <dt>{{ t('projects.facts.centre') }}</dt>
+              <dd><bdi dir="ltr" class="num">{{ area.center_lat.toFixed(4) }}°N {{ area.center_lon.toFixed(4) }}°E</bdi></dd>
+            </div>
+            <div>
+              <dt>{{ t('projects.facts.snapshot') }}</dt>
+              <dd><bdi dir="ltr" class="facts__id">{{ area.snapshot }}</bdi></dd>
+            </div>
+            <div class="facts__wide">
+              <dt>{{ t('projects.facts.primaryVariant') }}</dt>
+              <dd>
+                <bdi dir="ltr" class="facts__id" :title="area.variants.join('\n')">{{ area.primary_variant ?? '—' }}</bdi>
+                <span class="facts__sub">{{ t('projects.variantsCount', { n: area.variants.length }) }}</span>
+              </dd>
+            </div>
+          </dl>
+          <p v-if="!area.research_dataset" class="at-callout at-callout--warn prj__dev">{{ t('projects.developmentData') }}</p>
+
+          <section class="sec" aria-labelledby="prj-exp">
+            <div class="sec__head">
+              <h3 id="prj-exp" class="sec__title">{{ t('projects.experiments.title') }}</h3>
+              <span v-if="experiments.data.value" class="sec__count num">{{ areaExperiments.length }}</span>
             </div>
             <QueryState :loading="experiments.isLoading.value" :error="experiments.error.value" :empty="!areaExperiments.length" :empty-text="t('projects.experiments.empty')" compact @retry="experiments.refetch()">
               <ExperimentTable
@@ -279,17 +393,20 @@ provideCommands(commands)
             </QueryState>
           </section>
 
-          <section class="tw:pb-2" aria-labelledby="prj-runs">
-            <div class="tw:flex tw:items-baseline tw:gap-2 tw:px-4 tw:pt-4 tw:pb-1.5">
-              <h3 id="prj-runs" class="tw:text-xs tw:font-semibold tw:text-ink-2">{{ t('projects.runs.title') }}</h3>
-              <span v-if="runs.data.value" class="num tw:text-2xs tw:text-ink-3">{{ areaRuns.length }}</span>
-              <span v-if="invalidRuns" class="tw:text-2xs tw:text-warn">{{ t('projects.runs.invalidCount', { n: invalidRuns }) }}</span>
-              <div class="tw:flex-1" />
-              <span v-if="selectedRuns.length" class="num tw:text-2xs tw:text-ink-3">{{ t('projects.runs.selected', { n: selectedRuns.length }) }}</span>
+          <section class="sec" aria-labelledby="prj-runs">
+            <div class="sec__head">
+              <h3 id="prj-runs" class="sec__title">{{ t('projects.runs.title') }}</h3>
+              <span v-if="runs.data.value" class="sec__count num">{{ areaRuns.length }}</span>
+              <span v-if="invalidRuns" class="at-tag at-tag--warn">{{ t('projects.runs.invalidCount', { n: invalidRuns }) }}</span>
+              <span class="sec__fill" />
+              <template v-if="selectedRuns.length">
+                <span class="sec__sel num" aria-live="polite">{{ t('projects.runs.selected', { n: selectedRuns.length }) }}</span>
+                <button type="button" class="at-btn at-btn--quiet at-btn--sm" data-testid="runs-clear" @click="selectedRuns = []"><X :size="14" aria-hidden="true" />{{ t('projects.runs.clear') }}</button>
+              </template>
               <ExplainedAction :reason="compareReason(selectedRuns.length, t)">
-                <v-btn size="x-small" variant="outlined" :prepend-icon="GitCompare" :disabled="selectedRuns.length < 2" :title="t('projects.runs.compareHint')" data-testid="runs-compare" @click="history.compare(selectedRuns)">
-                  {{ t('projects.runs.compare', { n: selectedRuns.length }) }}
-                </v-btn>
+                <button type="button" class="at-btn at-btn--secondary at-btn--sm" :disabled="selectedRuns.length < 2" :title="selectedRuns.length < 2 ? undefined : t('projects.runs.compareHint')" data-testid="runs-compare" @click="history.compare(selectedRuns)">
+                  <GitCompare :size="15" aria-hidden="true" />{{ t('projects.runs.compare', { n: selectedRuns.length }) }}
+                </button>
               </ExplainedAction>
             </div>
             <QueryState :loading="runs.isLoading.value" :error="runs.error.value" :empty="!areaRuns.length" :empty-text="t('projects.runs.empty')" compact @retry="runs.refetch()">
@@ -297,43 +414,8 @@ provideCommands(commands)
             </QueryState>
           </section>
         </template>
-
-        <section class="tw:pb-2" aria-labelledby="prj-processes">
-          <div class="tw:flex tw:flex-wrap tw:items-baseline tw:gap-x-2 tw:px-4 tw:pt-4 tw:pb-1.5">
-            <h3 id="prj-processes" class="tw:text-xs tw:font-semibold tw:text-ink-2">{{ t('projects.processes.title') }}</h3>
-            <span class="tw:text-2xs tw:text-ink-3">{{ t('projects.processes.scope') }}</span>
-          </div>
-          <ProcessList :jobs="jobs.data.value ?? []" />
-        </section>
-
-        <section class="tw:pb-2" aria-labelledby="prj-status">
-          <div class="tw:flex tw:flex-wrap tw:items-baseline tw:gap-x-2 tw:px-4 tw:pt-4 tw:pb-1.5">
-            <h3 id="prj-status" class="tw:text-xs tw:font-semibold tw:text-ink-2">{{ t('projects.status.title') }}</h3>
-            <span class="tw:text-2xs tw:text-ink-3">{{ t('projects.status.scope') }}</span>
-          </div>
-          <ResearchStatus />
-        </section>
-
-        <section class="tw:pb-2" aria-labelledby="prj-migration">
-          <div class="tw:flex tw:flex-wrap tw:items-baseline tw:gap-x-2 tw:px-4 tw:pt-4 tw:pb-1.5">
-            <h3 id="prj-migration" class="tw:text-xs tw:font-semibold tw:text-ink-2">{{ t('projects.migration.title') }}</h3>
-            <span class="tw:text-2xs tw:text-ink-3">{{ t('projects.migration.scope') }}</span>
-          </div>
-          <MigrationPanel />
-        </section>
-
-        <section class="tw:pb-6" aria-labelledby="prj-incomplete">
-          <div class="tw:flex tw:flex-wrap tw:items-baseline tw:gap-x-2 tw:px-4 tw:pt-4 tw:pb-1.5">
-            <h3 id="prj-incomplete" class="tw:text-xs tw:font-semibold tw:text-ink-2">{{ t('projects.incomplete.title') }}</h3>
-            <span v-if="incomplete.data.value" class="num tw:text-2xs tw:text-ink-3">{{ incomplete.data.value.length }}</span>
-            <span class="tw:text-2xs tw:text-ink-3">{{ t('projects.incomplete.scope') }}</span>
-          </div>
-          <QueryState :loading="incomplete.isLoading.value" :error="incomplete.error.value" :empty="!incomplete.data.value?.length" :empty-text="t('projects.incomplete.empty')" compact @retry="incomplete.refetch()">
-            <IncompleteRuns :folders="incomplete.data.value ?? []" />
-          </QueryState>
-        </section>
-      </div>
-    </WorkspaceLayout>
+      </template>
+    </Folio>
 
     <NameDialog
       :open="ask !== null"
@@ -345,15 +427,17 @@ provideCommands(commands)
       @update:open="(v) => !v && (ask = null)"
       @submit="submitName"
     />
-    <v-dialog :model-value="!!deleting" max-width="440" @update:model-value="(v) => !v && (deleting = null)">
-      <v-card class="tw:border tw:border-line" data-testid="history-delete-dialog">
-        <div class="tw:border-b tw:border-line tw:px-4 tw:py-2.5 tw:text-sm tw:font-semibold">{{ t('studio.lifecycle.deleteTitle') }}</div>
-        <v-card-text class="tw:text-xs">{{ t('projects.history.deleteText', { name: deleting?.name ?? '', runs: deleting?.runs ?? 0 }) }}</v-card-text>
-        <v-card-actions class="tw:justify-end tw:gap-2 tw:px-4 tw:pb-3">
-          <v-btn variant="text" @click="deleting = null">{{ t('common.cancel') }}</v-btn>
-          <v-btn color="error" :loading="!!history.busy.value" data-testid="history-delete-confirm" @click="confirmDelete">{{ t('studio.lifecycle.deleteConfirm') }}</v-btn>
-        </v-card-actions>
-      </v-card>
+    <v-dialog :model-value="!!deleting" max-width="460" :aria-label="t('studio.lifecycle.deleteTitle')" @update:model-value="(v) => !v && (deleting = null)">
+      <div class="at-dialog" data-testid="history-delete-dialog">
+        <div class="at-dialog__head"><h2 class="at-dialog__title">{{ t('studio.lifecycle.deleteTitle') }}</h2></div>
+        <p class="at-dialog__text">{{ t('projects.history.deleteText', { name: deleting?.name ?? '', runs: deleting?.runs ?? 0 }) }}</p>
+        <div class="at-dialog__actions">
+          <button type="button" class="at-btn at-btn--quiet" @click="deleting = null">{{ t('common.cancel') }}</button>
+          <button type="button" class="at-btn at-btn--danger" :disabled="!!history.busy.value" :aria-busy="!!history.busy.value" data-testid="history-delete-confirm" @click="confirmDelete">
+            {{ t('studio.lifecycle.deleteConfirm') }}
+          </button>
+        </div>
+      </div>
     </v-dialog>
     <ProjectArchiveDialog :mode="archive" :area="area?.name ?? null" @close="archive = null" />
     <v-snackbar :model-value="!!history.message.value" :color="history.message.value?.error ? 'error' : undefined" data-testid="history-snack" @update:model-value="history.message.value = null">{{ history.message.value?.text }}</v-snackbar>
@@ -361,30 +445,243 @@ provideCommands(commands)
 </template>
 
 <style scoped>
-/* no Preflight: browsers indent <dd> by default */
-dd {
-  margin: 0;
+.prj {
+  block-size: 100%;
+  min-block-size: 0;
 }
-.tag {
-  display: inline-flex;
+.prj__tools {
+  display: flex;
+  flex: 1;
   align-items: center;
-  border-radius: 3px;
-  padding: 0 6px;
-  font-size: var(--text-2xs, 0.6875rem);
-  line-height: 1.125rem;
+  gap: 6px;
+  min-inline-size: 0;
+}
+
+/* ---------------------------------------------------------------- the index: the register, then the studio pages */
+.ix {
+  display: flex;
+  flex-direction: column;
+  min-block-size: 100%;
+}
+.ix__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-block: 14px 8px;
+  padding-inline: 20px 10px;
+}
+.ix__title {
+  font-size: 1rem;
+  font-weight: 600;
+}
+.ix__count {
+  flex: 1;
+  font-size: 0.8125rem;
+  color: rgb(var(--v-theme-ink-3));
+}
+/* the panel glyphs point to the reading start */
+[dir='rtl'] .ix__flip {
+  scale: -1 1;
+}
+.ix__list {
+  flex: 1;
+}
+.ix__note {
+  padding: 4px 20px 16px;
+  font-size: 0.75rem;
+  line-height: 1.45;
+  color: rgb(var(--v-theme-ink-3));
+  text-wrap: pretty;
+}
+html[lang='ar'] .ix__note {
+  line-height: 1.6;
+}
+.ix__studio {
+  display: grid;
+  gap: 2px;
+  padding: 12px 8px 12px;
+  border-block-start: 1px solid rgb(var(--v-theme-border));
+  background: rgb(var(--v-theme-surface-variant));
+}
+.ix__eyebrow {
+  padding: 2px 12px 6px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: rgb(var(--v-theme-ink-3));
+}
+.ix__page {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-block-size: 36px;
+  padding-inline: 12px 8px;
+  border-radius: 8px;
+  font-size: 0.8125rem;
+  font-weight: 500;
   color: rgb(var(--v-theme-ink-2));
-  border: 1px solid rgb(var(--v-theme-border));
-}
-.tag--ok {
-  color: rgb(var(--v-theme-success));
-  border-color: rgba(var(--v-theme-success), 0.4);
-}
-.tag--accent {
-  color: rgb(var(--v-theme-primary));
-  border-color: rgba(var(--v-theme-primary), 0.45);
-}
-.desc {
-  max-inline-size: 90ch;
   text-align: start;
+  transition: background-color 120ms ease-out, color 120ms ease-out;
+}
+.ix__page:hover {
+  color: rgb(var(--v-theme-ink));
+  background: rgba(var(--v-theme-ink), 0.06);
+}
+.ix__page[aria-current='page'] {
+  color: rgb(var(--v-theme-on-primary));
+  background: rgb(var(--v-theme-primary));
+  font-weight: 600;
+}
+.ix__page[aria-current='page'] .at-tag {
+  box-shadow: none;
+}
+.ix__label {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+/* ---------------------------------------------------------------- the page head */
+.ph {
+  display: grid;
+  gap: 6px;
+  min-inline-size: 0;
+}
+.ph__unfold {
+  justify-self: start;
+  margin-inline-start: -6px;
+}
+.ph__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  font-size: 1.25rem;
+  line-height: 1.3;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.ph__title--quiet {
+  color: rgb(var(--v-theme-ink-3));
+}
+.ph__desc {
+  max-inline-size: 80ch;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: rgb(var(--v-theme-ink-2));
+  text-align: start;
+  text-wrap: pretty;
+}
+html[lang='ar'] .ph__desc:not(.ph__desc--en) {
+  line-height: 1.6;
+}
+.ph__desc--en {
+  font-size: 0.8125rem;
+}
+.ph__acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-block-start: 8px;
+}
+.ph__sep {
+  inline-size: 1px;
+  block-size: 20px;
+  margin-inline: 4px;
+  background: rgb(var(--v-theme-border-strong));
+}
+
+/* ---------------------------------------------------------------- the project's facts (a margin note of the atlas page) */
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr));
+  margin: 0 0 8px;
+  border-block-end: 1px solid rgb(var(--v-theme-border));
+}
+.facts > div {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  padding-block: 4px 14px;
+  padding-inline-end: 16px;
+  min-inline-size: 0;
+}
+.facts__wide {
+  grid-column: span 2;
+}
+.facts dt {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: rgb(var(--v-theme-ink-3));
+}
+.facts dd {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  min-inline-size: 0;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: rgb(var(--v-theme-ink));
+}
+/* left-to-right runs sit at the reading start of their cell, not stretched across it */
+.facts dd > * {
+  justify-self: start;
+}
+.facts__big {
+  font-family: var(--font-display);
+  font-size: 1.375rem;
+  line-height: 1.15;
+  font-weight: 600;
+  justify-self: start;
+}
+.facts__unit {
+  font-family: inherit;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: rgb(var(--v-theme-ink-3));
+}
+.facts__sub {
+  font-size: 0.75rem;
+  font-weight: 400;
+  color: rgb(var(--v-theme-ink-3));
+  justify-self: start;
+}
+.facts__id {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  justify-self: start;
+  max-inline-size: 100%;
+}
+.prj__dev {
+  margin-block: 12px 4px;
+}
+
+/* ---------------------------------------------------------------- sections */
+.sec {
+  display: grid;
+  gap: 6px;
+  padding-block-start: 22px;
+}
+.sec__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-block-size: 32px;
+}
+.sec__title {
+  font-size: 1rem;
+  font-weight: 600;
+}
+.sec__count {
+  font-size: 0.8125rem;
+  color: rgb(var(--v-theme-ink-3));
+}
+.sec__fill {
+  flex: 1;
+}
+.sec__sel {
+  font-size: 0.8125rem;
+  color: rgb(var(--v-theme-ink-2));
 }
 </style>

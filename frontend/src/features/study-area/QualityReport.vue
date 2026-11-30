@@ -1,14 +1,14 @@
 <script setup lang="ts">
 /**
- * The data-quality report of the shown area and variant, as the data pipeline stored it: building counts by
- * display category, fitness for research with the recorded reasons, the height model, the field-observation
- * worklist and height warnings. Synthetic heights are Synthetic Urban Model estimates, never measurements.
+ * The data-quality report of the shown area and variant, as the data pipeline stored it: fitness for research with
+ * the recorded reasons, building counts by display category (the recorded share as a bar in the backend's category
+ * colour), the height model, the field-observation worklist and height warnings. Synthetic heights are Synthetic Urban
+ * Model estimates, never measurements.
  */
-import { ShieldAlert, ShieldCheck } from '@lucide/vue'
+import { ChevronRight, ShieldAlert, ShieldCheck } from '@lucide/vue'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import Qty from '@/components/Qty.vue'
 import QueryState from '@/features/projects/QueryState.vue'
 import { categoryLabel } from '@/features/projects/util'
 import { useStudyAreaData } from '@/features/study-area/data'
@@ -32,91 +32,90 @@ const note = (c: string) => (te(`studyArea.categoryNote.${c}`) ? t(`studyArea.ca
 </script>
 
 <template>
-  <QueryState
-    :loading="d.quality.isLoading.value"
-    :error="d.quality.error.value"
-    :empty="!d.quality.data.value"
-    :empty-text="t('studyArea.quality.none')"
-    compact
-    @retry="d.quality.refetch()"
-  >
+  <QueryState :loading="d.quality.isLoading.value" :error="d.quality.error.value" :empty="!d.quality.data.value" :empty-text="t('studyArea.quality.none')" compact @retry="d.quality.refetch()">
     <!-- fitness for research -->
-    <section class="sec" aria-labelledby="sa-fit">
-      <div class="tw:flex tw:items-center tw:gap-2">
-        <ShieldCheck v-if="facts.fitForResearch" :size="15" class="tw:shrink-0 tw:text-ok" />
-        <ShieldAlert v-else :size="15" class="tw:shrink-0 tw:text-warn" />
-        <h3 id="sa-fit" class="tw:text-xs tw:font-semibold tw:text-ink">{{ t('studyArea.fit.title') }}</h3>
-        <span class="tw:ms-auto tw:text-xs tw:font-medium" :class="facts.fitForResearch ? 'tw:text-ok' : 'tw:text-warn'">
-          {{ facts.fitForResearch === null ? t('common.unknown') : facts.fitForResearch ? t('common.yes') : t('common.no') }}
-        </span>
+    <section class="at-sec" aria-labelledby="sa-fit">
+      <div class="qr__fit" :class="facts.fitForResearch ? 'qr__fit--ok' : 'qr__fit--warn'">
+        <component :is="facts.fitForResearch ? ShieldCheck : ShieldAlert" :size="18" aria-hidden="true" />
+        <h3 id="sa-fit" class="qr__fit-title">{{ t('studyArea.fit.title') }}</h3>
+        <span class="qr__fit-val">{{ facts.fitForResearch === null ? t('common.unknown') : facts.fitForResearch ? t('common.yes') : t('common.no') }}</span>
       </div>
       <template v-if="facts.notFitReasons.length">
-        <p class="tw:mt-1.5 tw:text-2xs tw:text-ink-3">{{ t('studyArea.fit.reasons') }}</p>
-        <ul class="tw:list-none tw:mt-0.5 tw:grid tw:gap-0.5 tw:text-2xs tw:text-ink-2 tw:ps-0">
-          <li v-for="r in facts.notFitReasons" :key="r" class="reason tw:text-start" dir="ltr" lang="en">{{ r }}</li>
+        <p class="at-note">{{ t('studyArea.fit.reasons') }}</p>
+        <ul class="qr__rec">
+          <li v-for="r in facts.notFitReasons" :key="r" dir="ltr" lang="en">{{ r }}</li>
         </ul>
       </template>
-      <ul v-if="facts.fitnessNotes.length" class="tw:list-none tw:mt-1 tw:grid tw:gap-0.5 tw:text-2xs tw:text-ink-3 tw:ps-0">
-        <li v-for="n in facts.fitnessNotes" :key="n" dir="ltr" lang="en" class="tw:text-start">{{ n }}</li>
+      <ul v-if="facts.fitnessNotes.length" class="qr__rec qr__rec--quiet">
+        <li v-for="n in facts.fitnessNotes" :key="n" dir="ltr" lang="en">{{ n }}</li>
       </ul>
     </section>
 
     <!-- building heights by display category -->
-    <section class="sec" aria-labelledby="sa-heights">
-      <div class="tw:flex tw:items-baseline tw:justify-between tw:gap-2">
-        <h3 id="sa-heights" class="tw:text-xs tw:font-semibold tw:text-ink">{{ t('studyArea.quality.title') }}</h3>
-        <span class="tw:text-2xs tw:text-ink-3">{{ t('studyArea.quality.buildings', { n: total.toLocaleString('en') }) }}</span>
+    <section class="at-sec" aria-labelledby="sa-heights">
+      <div class="qr__head">
+        <h3 id="sa-heights" class="at-sec__title">{{ t('studyArea.quality.title') }}</h3>
+        <span class="at-note num">{{ t('studyArea.quality.buildings', { n: total.toLocaleString('en') }) }}</span>
       </div>
-      <ul class="tw:list-none tw:mt-2 tw:grid tw:gap-2 tw:ps-0">
-        <li v-for="r in rows" :key="r.category" :class="{ 'tw:opacity-60': !r.count }">
-          <div class="tw:flex tw:items-center tw:gap-2 tw:text-xs">
-            <span class="sw" :style="{ background: colors[r.category] ?? 'transparent' }" aria-hidden="true" />
-            <span class="tw:min-w-0 tw:flex-1 tw:truncate tw:text-ink">{{ label(r.category) }}</span>
-            <span class="num tw:text-ink-2">{{ r.count.toLocaleString('en') }}</span>
-            <span class="tw:w-14 tw:text-end"><Qty :value="pct(r.share)" unit="%" /></span>
+      <ul class="qr__cats">
+        <li v-for="r in rows" :key="r.category" :class="{ 'qr__cat--none': !r.count }">
+          <div class="qr__cat">
+            <span class="qr__sw" :style="{ background: colors[r.category] ?? 'transparent' }" aria-hidden="true" />
+            <span class="qr__name">{{ label(r.category) }}</span>
+            <bdi dir="ltr" class="qr__n num">{{ r.count.toLocaleString('en') }}</bdi>
+            <bdi dir="ltr" class="qr__pc num">{{ pct(r.share) ?? '—' }} %</bdi>
           </div>
-          <div class="bar tw:mt-1" aria-hidden="true"><span :style="{ inlineSize: `${(r.share ?? 0) * 100}%`, background: colors[r.category] ?? 'currentColor' }" /></div>
-          <p v-if="note(r.category)" class="tw:mt-0.5 tw:text-2xs tw:text-ink-3">{{ note(r.category) }}</p>
+          <div class="qr__bar" aria-hidden="true"><span :style="{ inlineSize: `${(r.share ?? 0) * 100}%`, background: colors[r.category] ?? 'currentColor' }" /></div>
+          <p v-if="note(r.category)" class="at-note">{{ note(r.category) }}</p>
         </li>
       </ul>
-      <div v-if="facts.heightModel" class="tw:mt-3 tw:text-2xs">
-        <div class="tw:text-ink-3">{{ t('studyArea.quality.heightModel') }}</div>
-        <div class="tw:mt-0.5 tw:text-ink-2">
-          <bdi dir="ltr" class="mono">{{ facts.heightModel.name }}<template v-if="facts.heightModel.scenario"> · {{ facts.heightModel.scenario }}</template></bdi>
-          <span v-if="facts.heightModel.seed !== null" class="tw:text-ink-3"> · {{ t('studyArea.quality.seed', { seed: facts.heightModel.seed }) }}</span>
+      <dl class="at-rows">
+        <div v-if="facts.heightModel">
+          <dt>{{ t('studyArea.quality.heightModel') }}</dt>
+          <dd>
+            <bdi dir="ltr">{{ facts.heightModel.name }}<template v-if="facts.heightModel.scenario"> · {{ facts.heightModel.scenario }}</template></bdi>
+            <span v-if="facts.heightModel.seed !== null" class="qr__quiet"> · {{ t('studyArea.quality.seed', { seed: facts.heightModel.seed }) }}</span>
+          </dd>
         </div>
-        <p v-if="facts.heightModel.approved === false" class="tw:mt-0.5 tw:text-warn">{{ t('studyArea.quality.modelNotApproved') }}</p>
-      </div>
-      <dl class="kv tw:mt-2 tw:text-2xs">
-        <dt>{{ t('studyArea.quality.footprint') }}</dt>
-        <dd><Qty :value="facts.footprintAreaM2 == null ? null : (facts.footprintAreaM2 / 1e6).toFixed(3)" unit="km²" /></dd>
-        <dt>{{ t('studyArea.quality.builtShare') }}</dt>
-        <dd><Qty :value="facts.builtSharePercent?.toFixed(1)" unit="%" /></dd>
+        <div>
+          <dt>{{ t('studyArea.quality.footprint') }}</dt>
+          <dd><bdi dir="ltr" class="num">{{ facts.footprintAreaM2 == null ? '—' : `${(facts.footprintAreaM2 / 1e6).toFixed(3)} km²` }}</bdi></dd>
+        </div>
+        <div>
+          <dt>{{ t('studyArea.quality.builtShare') }}</dt>
+          <dd><bdi dir="ltr" class="num">{{ facts.builtSharePercent == null ? '—' : `${facts.builtSharePercent.toFixed(1)} %` }}</bdi></dd>
+        </div>
       </dl>
+      <p v-if="facts.heightModel?.approved === false" class="at-callout at-callout--warn">{{ t('studyArea.quality.modelNotApproved') }}</p>
     </section>
 
     <!-- field observations -->
-    <section class="sec" aria-labelledby="sa-obs">
-      <h3 id="sa-obs" class="tw:text-xs tw:font-semibold tw:text-ink">{{ t('studyArea.observations.title') }}</h3>
-      <p v-if="!facts.worklist" class="tw:mt-1 tw:text-2xs tw:text-ink-3">{{ t('studyArea.observations.none') }}</p>
+    <section class="at-sec" aria-labelledby="sa-obs">
+      <h3 id="sa-obs" class="at-sec__title">{{ t('studyArea.observations.title') }}</h3>
+      <p v-if="!facts.worklist" class="at-note">{{ t('studyArea.observations.none') }}</p>
       <template v-else>
-        <div class="tw:mt-1.5 tw:flex tw:items-baseline tw:justify-between tw:gap-2 tw:text-xs">
-          <span class="tw:text-ink-2">{{ t('studyArea.observations.progress', { observed: facts.worklist.observed, listed: facts.worklist.listed }) }}</span>
-          <Qty :value="(worklistShare * 100).toFixed(0)" unit="%" />
+        <div class="qr__prog">
+          <span>{{ t('studyArea.observations.progress', { observed: facts.worklist.observed, listed: facts.worklist.listed, insufficient: facts.worklist.insufficient.length }) }}</span>
+          <bdi dir="ltr" class="qr__pc num">{{ (worklistShare * 100).toFixed(0) }} %</bdi>
         </div>
-        <v-progress-linear :model-value="worklistShare * 100" color="success" bg-color="border-strong" bg-opacity="0.5" class="tw:mt-1" rounded :aria-label="t('studyArea.observations.title')" />
-        <p class="tw:mt-1.5 tw:text-2xs tw:text-ink-3">{{ t('studyArea.observations.required') }}</p>
-        <dl class="kv tw:mt-1.5 tw:text-2xs">
-          <dt>{{ t('studyArea.observations.unmatched') }}</dt>
-          <dd class="num">{{ facts.worklist.unmatched }}</dd>
-          <dt>{{ t('studyArea.observations.insufficient') }}</dt>
-          <dd class="num">{{ facts.worklist.insufficient.length }}</dd>
+        <div class="qr__bar qr__bar--obs" role="progressbar" :aria-valuenow="facts.worklist.observed" aria-valuemin="0" :aria-valuemax="facts.worklist.listed" :aria-label="t('studyArea.observations.title')">
+          <span :style="{ inlineSize: `${worklistShare * 100}%` }" />
+        </div>
+        <dl class="at-rows">
+          <div>
+            <dt>{{ t('studyArea.observations.unmatched') }}</dt>
+            <dd class="num">{{ facts.worklist.unmatched }}</dd>
+          </div>
+          <div>
+            <dt>{{ t('studyArea.observations.insufficient') }}</dt>
+            <dd class="num">{{ facts.worklist.insufficient.length }}</dd>
+          </div>
         </dl>
-        <details v-if="facts.worklist.missing.length" class="det tw:mt-2">
-          <summary class="tw:text-2xs tw:text-ink-2">{{ t('studyArea.observations.missing', { n: facts.worklist.missing.length }) }}</summary>
-          <ul class="tw:list-none tw:mt-1 tw:grid tw:max-h-56 tw:gap-px tw:overflow-auto tw:ps-0">
+        <details v-if="facts.worklist.missing.length" class="qr__det">
+          <summary><ChevronRight :size="14" class="qr__chev" aria-hidden="true" />{{ t('studyArea.observations.missing', { n: facts.worklist.missing.length }) }}</summary>
+          <ul class="qr__ids">
             <li v-for="id in facts.worklist.missing" :key="id">
-              <button type="button" class="idbtn mono tw:w-full tw:rounded-sm tw:px-1.5 tw:py-0.5 tw:text-start tw:text-2xs!" dir="ltr" :title="t('studyArea.showOnMap')" @click="emit('focusBuilding', id)">{{ id }}</button>
+              <button type="button" class="qr__id" dir="ltr" :title="t('studyArea.showOnMap')" @click="emit('focusBuilding', id)">{{ id }}</button>
             </li>
           </ul>
         </details>
@@ -124,13 +123,13 @@ const note = (c: string) => (te(`studyArea.categoryNote.${c}`) ? t(`studyArea.ca
     </section>
 
     <!-- height warnings -->
-    <section v-if="facts.heightWarnings.length" class="sec" aria-labelledby="sa-warn">
-      <details class="det">
-        <summary id="sa-warn" class="tw:text-xs tw:font-semibold tw:text-ink">{{ t('studyArea.quality.warnings', { n: facts.heightWarnings.length }) }}</summary>
-        <ul class="tw:list-none tw:mt-1 tw:grid tw:gap-1 tw:ps-0">
-          <li v-for="w in facts.heightWarnings" :key="w.buildingId + w.warning" class="tw:text-2xs">
-            <button type="button" class="idbtn mono tw:rounded-sm tw:px-1 tw:text-2xs!" dir="ltr" @click="emit('focusBuilding', w.buildingId)">{{ w.buildingId }}</button>
-            <span class="tw:block tw:ps-1 tw:text-ink-2 tw:text-start" dir="ltr" lang="en">{{ w.warning }}</span>
+    <section v-if="facts.heightWarnings.length" class="at-sec" aria-labelledby="sa-warn">
+      <details class="qr__det">
+        <summary id="sa-warn"><ChevronRight :size="14" class="qr__chev" aria-hidden="true" />{{ t('studyArea.quality.warnings', { n: facts.heightWarnings.length }) }}</summary>
+        <ul class="qr__warns">
+          <li v-for="w in facts.heightWarnings" :key="w.buildingId + w.warning">
+            <button type="button" class="qr__id" dir="ltr" :title="t('studyArea.showOnMap')" @click="emit('focusBuilding', w.buildingId)">{{ w.buildingId }}</button>
+            <span dir="ltr" lang="en">{{ w.warning }}</span>
           </li>
         </ul>
       </details>
@@ -139,53 +138,174 @@ const note = (c: string) => (te(`studyArea.categoryNote.${c}`) ? t(`studyArea.ca
 </template>
 
 <style scoped>
-/* no Preflight: browsers indent <dd> by default */
-dd {
+.qr__fit {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.qr__fit--ok {
+  color: rgb(var(--v-theme-success));
+}
+.qr__fit--warn {
+  color: rgb(var(--v-theme-warning));
+}
+.qr__fit-title {
+  flex: 1;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: rgb(var(--v-theme-ink));
+}
+.qr__fit-val {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.qr__rec {
+  display: grid;
+  gap: 2px;
   margin: 0;
+  padding-inline-start: 16px;
+  font-size: 0.75rem;
+  color: rgb(var(--v-theme-ink-2));
+  text-align: start;
 }
-.sec {
-  padding: 10px 12px;
-  border-block-end: 1px solid rgb(var(--v-theme-border));
+.qr__rec--quiet {
+  color: rgb(var(--v-theme-ink-3));
 }
-.sw {
+.qr__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.qr__cats {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.qr__cat--none {
+  opacity: 0.6;
+}
+.qr__cat {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.8125rem;
+}
+.qr__sw {
   inline-size: 10px;
   block-size: 10px;
-  border-radius: 2px;
+  border-radius: 3px;
   flex: none;
-  border: 1px solid rgb(var(--v-theme-border-strong));
+  box-shadow: inset 0 0 0 1px rgba(var(--v-theme-ink), 0.2);
 }
-.bar {
-  block-size: 3px;
+.qr__name {
+  flex: 1;
+  min-inline-size: 0;
+  color: rgb(var(--v-theme-ink));
+}
+.qr__n {
+  color: rgb(var(--v-theme-ink-2));
+}
+.qr__pc {
+  min-inline-size: 3.5rem;
+  text-align: end;
+  font-weight: 600;
+  color: rgb(var(--v-theme-ink));
+}
+.qr__bar {
+  block-size: 4px;
+  margin-block-start: 4px;
   border-radius: 2px;
-  background: rgb(var(--v-theme-border));
   overflow: hidden;
+  background: rgb(var(--v-theme-surface-sunken));
 }
-.bar > span {
+.qr__bar > span {
   display: block;
   block-size: 100%;
 }
-.kv {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 4px 12px;
+.qr__bar--obs {
+  block-size: 6px;
 }
-.kv dt {
+.qr__bar--obs > span {
+  background: rgb(var(--v-theme-success));
+}
+.qr__quiet {
   color: rgb(var(--v-theme-ink-3));
+  font-weight: 400;
 }
-.kv dd {
+.qr__prog {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.8125rem;
   color: rgb(var(--v-theme-ink-2));
-  min-inline-size: 0;
 }
-.det summary {
+.qr__det summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 4px;
+  margin-inline-start: -4px;
+  border-radius: 6px;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: rgb(var(--v-theme-ink-2));
   cursor: pointer;
+  list-style: none;
 }
-.idbtn {
-  color: rgb(var(--v-theme-primary));
+.qr__det summary::-webkit-details-marker {
+  display: none;
 }
-.idbtn:hover {
+.qr__det summary:hover {
+  color: rgb(var(--v-theme-ink));
+  background: rgba(var(--v-theme-ink), 0.06);
+}
+[dir='rtl'] .qr__chev {
+  rotate: 180deg;
+}
+.qr__det[open] .qr__chev {
+  rotate: 90deg;
+}
+.qr__ids {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  max-block-size: 14rem;
+  overflow: auto;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.qr__id {
+  padding: 2px 6px;
+  border-radius: 6px;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  color: rgb(var(--v-theme-ink));
   background: rgb(var(--v-theme-surface-variant));
+  text-decoration: underline;
+  text-decoration-color: rgba(var(--v-theme-ink-3), 0.5);
+  text-underline-offset: 2px;
 }
-:global(html[dir='rtl']) .idbtn {
-  text-align: right;
+.qr__id:hover {
+  background: rgb(var(--v-theme-selected-bg));
+}
+.qr__warns {
+  display: grid;
+  gap: 6px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.75rem;
+  color: rgb(var(--v-theme-ink-2));
+  text-align: start;
+}
+.qr__warns li {
+  display: grid;
+  justify-items: start;
+  gap: 2px;
 }
 </style>

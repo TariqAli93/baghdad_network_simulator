@@ -3,12 +3,14 @@
  * Export one study area as a project archive (.bnsproj): built by the backend, published as an artifact, then
  * downloaded. GlobalBuildingAtlas per-building values never enter an archive. Logic: features/data/archive.ts.
  */
-import { Download, FileArchive } from '@lucide/vue'
+import { Download, FileArchive, LoaderCircle } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 
 import ExplainedAction from '@/components/ExplainedAction.vue'
+import Toggle from '@/components/Toggle.vue'
 import { builtText, useArchiveExport } from '@/features/data/archive'
 import ArchiveFailureNote from '@/features/data/ArchiveFailureNote.vue'
+import { ltr } from '@/features/data/text'
 import { downloadArtifact, formatBytes } from '@/features/reports/exports'
 
 const props = defineProps<{ area: string | null }>()
@@ -17,20 +19,59 @@ const ex = useArchiveExport()
 </script>
 
 <template>
-  <div class="tw:grid tw:gap-2 tw:text-xs" data-testid="archive-export-panel">
+  <div class="ax" data-testid="archive-export-panel">
     <slot name="area" />
-    <label class="tw:flex tw:items-center tw:gap-2"><input v-model="ex.includeCache.value" type="checkbox" />{{ t('data.archives.includeCache') }}</label>
-    <label class="tw:flex tw:items-center tw:gap-2"><input v-model="ex.includeScenes.value" type="checkbox" />{{ t('data.archives.includeScenes') }}</label>
-    <div>
+    <div class="ax__opts">
+      <Toggle v-model="ex.includeCache.value" :label="t('data.archives.includeCache')" show-label />
+      <Toggle v-model="ex.includeScenes.value" :label="t('data.archives.includeScenes')" show-label />
+    </div>
+    <div class="ax__act">
       <ExplainedAction :reason="props.area ? null : t('data.archives.chooseArea')">
-        <v-btn color="primary" size="small" :prepend-icon="FileArchive" :disabled="!props.area || !!ex.busy.value" :loading="ex.busy.value === 'export'" data-testid="archive-export" @click="props.area && ex.make(props.area)">{{ t('data.archives.make') }}</v-btn>
+        <button type="button" class="at-btn at-btn--primary at-btn--sm" :disabled="!props.area || !!ex.busy.value" :aria-busy="ex.busy.value === 'export'" data-testid="archive-export" @click="props.area && ex.make(props.area)">
+          <LoaderCircle v-if="ex.busy.value === 'export'" :size="15" class="at-spin" aria-hidden="true" />
+          <FileArchive v-else :size="15" aria-hidden="true" />{{ t('data.archives.make') }}
+        </button>
       </ExplainedAction>
     </div>
-    <div v-if="ex.built.value" class="tw:flex tw:flex-wrap tw:items-center tw:gap-2" data-testid="archive-built">
-      <span>{{ builtText(ex.built.value, formatBytes(ex.built.value.artifact.bytes), t, locale) }}</span>
-      <a :href="ex.built.value.artifact.url" class="tw:inline-flex tw:items-center tw:gap-1 tw:text-primary" data-testid="archive-download" @click.prevent="downloadArtifact(ex.built.value.artifact)"><Download :size="12" /><bdi dir="ltr" class="mono">{{ ex.built.value.artifact.filename }}</bdi></a>
+    <div v-if="ex.built.value" class="ax__built" role="status" data-testid="archive-built">
+      <span>{{ builtText(ex.built.value, ltr(formatBytes(ex.built.value.artifact.bytes)), t, locale) }}</span>
+      <a :href="ex.built.value.artifact.url" class="at-btn at-btn--secondary at-btn--sm" data-testid="archive-download" @click.prevent="downloadArtifact(ex.built.value.artifact)">
+        <Download :size="15" aria-hidden="true" /><bdi dir="ltr">{{ ex.built.value.artifact.filename }}</bdi>
+      </a>
     </div>
-    <p class="tw:text-2xs tw:text-ink-3">{{ t('data.archives.gba') }}</p>
+    <p class="at-note">{{ t('data.archives.gba') }}</p>
     <ArchiveFailureNote v-if="ex.failure.value" :failure="ex.failure.value" />
   </div>
 </template>
+
+<style scoped>
+.ax {
+  display: grid;
+  gap: 12px;
+}
+.ax__opts {
+  display: grid;
+  gap: 4px;
+}
+.ax__act {
+  display: flex;
+}
+.ax__built {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-size: 0.8125rem;
+  color: rgb(var(--v-theme-ink));
+  background: rgba(var(--v-theme-success), 0.07);
+  box-shadow: inset 0 0 0 1px rgba(var(--v-theme-success), 0.3);
+}
+.ax__built bdi {
+  max-inline-size: 22rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+</style>
