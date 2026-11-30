@@ -111,8 +111,9 @@ def load_study_areas(path: Path) -> dict[str, StudyArea]:
 
 
 def area_entries(paths) -> dict[str, dict]:
-    """The `areas` mappings of the given study-area files, merged in order; a missing file has none. A name defined
-    in two files is refused (a user area never replaces a research area)."""
+    """The `areas` mappings of the given study-area files, merged in order; a missing file has none. A name in two
+    files must hold the same entry (a user area copied by the workspace migration); a different one is refused (a
+    user area never replaces a research area)."""
     merged: dict[str, dict] = {}
     for path in paths:
         path = Path(path)
@@ -120,7 +121,7 @@ def area_entries(paths) -> dict[str, dict]:
             continue
         data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
         for name, entry in (data.get("areas") or {}).items():
-            if name in merged:
+            if name in merged and merged[name] != entry:
                 raise ValueError(f"study area {name!r} is defined twice (again in {path.name})")
             merged[name] = entry
     return merged

@@ -8,8 +8,8 @@ file after an interruption.
 |---|---|---|---|---|
 | 00 | Implementation baseline | Done | — | `88a7ae1` |
 | 01 | Startup without existing research data | Done | 00 | `4ab6881` |
-| 02 | Separate application code from workspace storage | Done | 01 | see git log (`feat(storage): …`) |
-| 03 | Safe legacy workspace migration | Not started | 02 | — |
+| 02 | Separate application code from workspace storage | Done | 01 | `e7547c6` (+ record keys in Task 03) |
+| 03 | Safe legacy workspace migration | Done | 02 | see git log (`feat(migration): …`) |
 | 04 | Scene management | Not started (brief pending) | 03 | — |
 | 05 | Building heights per project | Not started (brief pending) | 04 | — |
 | 06 | Project experiments | Not started (brief pending) | 04 | — |
@@ -34,6 +34,12 @@ file after an interruption.
   decision needed: remove or translate the four test areas in `configs/study_area.yaml`; update the `t()` scan.
 - `ruff check scripts` reports pre-existing findings in `scripts/launcher*.py` (import order, line length); the
   files are left as they were apart from the Task 01 change. `backend/` is ruff-clean.
+- **The owner moved 12 experiments to `outputs/experiments/.deleted/` on 2026-11-30 at 23:37–23:38** (the audit
+  log names actor `local`, via the live studio on 8600; recoverable, nothing destroyed; the tracked
+  `outputs/experiments/demo-research-baseline-network.json` therefore shows as deleted in `git status` and is
+  left uncommitted). Since then the tests built on `backend/tests/migration_tree.py` skip on this computer
+  (17 in the importer, migration API, recovery modules: they need those experiment files). The workspace migration
+  tests use their own fixture and run.
 - `GET /api/v1/runs` lists the run folders under the project's `outputs/runs` (file discovery, read-only). On a
   computer that already holds research runs they remain listed on an otherwise empty workspace; scoping runs to
   projects is Task 07/08 work.
@@ -182,3 +188,71 @@ Tests:
 - Not run: `uv run pytest -m engine` (real ray tracing). The scripts it drives only had their paths routed
   through `for_root`, which returns the identical paths in the legacy layout; no tracing in the workspace layout
   has been exercised yet.
+
+## Task 03 — Safe legacy workspace migration (Done, 2026-11-30)
+
+Verified first: Task 02 done (`e7547c6`, tests recorded above).
+
+Implementation: `backend/bns_studio/migration/workspace.py`, command
+`python -m bns_studio.migration.workspace plan|migrate|verify|status --target DIR [--source ROOT]`; user guide with
+rollback and recovery: `docs/implementation/workspace-migration.md`.
+- Discovery (dry run `plan`, reads only): every file of scenes, runs (incomplete folders flagged), datasets,
+  experiments (with `.deleted/`), run-control folders, preferences, validation, maps, study-area records, the
+  studio folder (database, its WAL files, locks and import reports excluded), the path-gain cache, and the user's
+  raw data (snapshots and height files of studio-created areas, observation CSVs); study areas created in the
+  studio; the database (row counts per table, integrity); what stays in place and why (research config and raw
+  data, compiled kernels, work folders, `outputs/` folders without a workspace location, e.g. roadmap notes).
+  Each file is `copy`, `identical` (already there) or `conflict`. A closed database is opened `immutable=1`, so the
+  dry run does not even create SQLite sidecar files.
+- `migrate` (needs `--confirm`; refuses while a live studio server or simulation job uses the database, checked
+  read-only; holds the import lock of both databases): verified backup (online copy, integrity and per-table counts
+  equal; copy of `configs/study_area.yaml`) → files (temporary name, SHA-256 check, rename; never over an existing
+  file) → user study areas to `study_areas/study_area.yaml` (read-back check) → database (online copy, unchanged)
+  → verification. State after every step in `<target>/studio/migrations/workspace-migration.json`: idempotent (a
+  second run changes nothing) and resumable (an interrupted run continues).
+- Verification: checksums of every copied file, every source file copied, integrity and foreign-key checks, equal
+  row counts, user study areas identical, every recorded path that resolves in the source resolves in the
+  workspace (already-missing ones reported as `missing_before`).
+- **Change of design during the task:** the first version translated recorded paths in the copied database;
+  the database refuses it (`runs are immutable`, trigger of revision 0005), and recorded paths are provenance.
+  Instead `bns.storage` gained `Workspace.record_key(path)` / `recorded(key)`: the database keeps layout-independent
+  keys in their legacy form (`data/scenes/...`), resolved per layout. The importer (keys, `_experiment_file`),
+  `migration.discover`, the job supervisor and manager (run-control folders) now use them, so imports in a
+  workspace recognise records made in the legacy layout. Identity in the legacy layout.
+- `bns.geospatial.study_area.area_entries`: a name in both the research file and the workspace file is accepted
+  when the entries are identical (studio areas the migration copied), refused otherwise.
+
+Tests (`backend/tests/test_workspace_migration.py`, 15; temporary installation built from copies of
+representative files: committed configs and snapshot, one scene, two run folders, a validation folder, the
+committed demonstration experiment, three path-gain cache entries, plus a studio-created area with its snapshot
+and observation file, an incomplete run folder and roadmap notes; database made by the real legacy import; target
+path with Arabic and spaces):
+- the plan reads only (installation hashes unchanged, target not created) and lists kinds, user raw files, user
+  areas, database state, warnings, items left in place; the CLI writes only the requested report;
+- migrate needs `--confirm`; a full migration verifies, leaves every installation file byte-identical, copies files
+  byte-identical into the workspace layout, keeps research raw data in place, copies the studio areas unchanged,
+  keeps every database row of six key tables identical, resolves every recorded path in the workspace, and keeps a
+  verified backup;
+- the migrated workspace opens in the studio (`BNS_WORKSPACE`): projects, all runs, all experiments, the user area;
+- a second migration changes no file (mtimes equal); an interrupted migration (failure at the 7th file) is
+  reported incomplete by `verify` and completes on the next run;
+- conflicts: a different target file (not overwritten, no database made, plan exit 1), a foreign target database
+  (never replaced), a different user area; a running studio blocks; a target inside the installation is refused;
+  a recorded path missing before the migration is reported, not failed; an installation without a database.
+- `tests/unit/test_storage_paths.py` (+2): record keys equal in both layouts and resolve back; research raw keys
+  resolve in the application.
+- Results:
+  - Focused (`test_workspace_migration`, `test_workspace_storage`, `test_storage_paths`, `test_migration_import`,
+    `test_jobs_manager`, `test_recovery`, `test_runs`): 132 passed, 17 skipped (the `migration_tree` tests, see
+    blockers). `uv run ruff check backend`: clean.
+  - Full `uv run pytest` (6 min 46 s): **1535 passed, 45 failed, 48 skipped, 10 deselected**. Failures: the 3
+    pre-existing ones, plus **42 caused by the owner's removal of the tracked demonstration experiment**
+    (`outputs/experiments/demo-research-baseline-network.json`, moved to `.deleted/` at 23:37). 39 fail with
+    `FileNotFoundError` on that file; the other 3 read it through the API or a copied experiments folder (404 →
+    `KeyError: 'stations'`, 404 instead of 422, `FileNotFoundError` in the copy). The same tests passed in the
+    Task 02 run that finished before the removal (1608 passed). Count check: 1535 + 45 + 48 = 1628 = 1611 + 17 new.
+  - To restore the suite: put the demonstration experiment back (`git restore
+    outputs/experiments/demo-research-baseline-network.json`, or move it back from `.deleted/`) and, for the 17
+    skips, the other experiments in `.deleted/`. Not done here: it reverses the owner's own action.
+- Not done: the owner's own installation was **not** migrated (needs separate explicit approval). Project archives
+  (`services/archive.py`) still use repository paths (Task 02 list).

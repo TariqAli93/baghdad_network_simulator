@@ -167,3 +167,29 @@ def test_rel_names_paths_outside_both_roots_absolutely(tmp_path):
     assert ws.rel(APP_ROOT / "configs" / "scenarios.yaml") == "configs/scenarios.yaml"
     outside = Path(tmp_path / "elsewhere" / "x.json")
     assert ws.rel(outside) == outside.as_posix()
+
+
+# ------------------------------------------------------------------ recorded paths (database provenance)
+def test_record_keys_are_the_same_in_both_layouts(tmp_path, monkeypatch):
+    legacy = wsp.resolve()
+    ws = wsp.open_workspace(tmp_path / "w")
+    cases = [("scenes", "area/osm/scene.xml", "data/scenes/area/osm/scene.xml"),
+             ("runs", "development/run-1", "outputs/runs/development/run-1"),
+             ("pathgain_cache", "00/abc.npz", "data/cache/pathgain/00/abc.npz"),
+             ("app_runs", "workspace/2026", "outputs/app_runs/workspace/2026"),
+             ("study_areas", "x.json", "outputs/studio/areas/x.json"),
+             ("raw", "osm/x.json", "data/raw/osm/x.json"),
+             ("experiments", "e.json", "outputs/experiments/e.json")]
+    for kind, rest, key in cases:
+        assert legacy.record_key(getattr(legacy, kind) / rest) == key, kind
+        assert ws.record_key(getattr(ws, kind) / rest) == key, kind
+        assert ws.recorded(key) == getattr(ws, kind) / rest, kind
+        assert legacy.recorded(key) == APP_ROOT / key, kind
+    assert ws.record_key(APP_ROOT / "configs" / "scenarios.yaml") == "configs/scenarios.yaml"
+    assert ws.recorded("configs/scenarios.yaml") == APP_ROOT / "configs" / "scenarios.yaml"
+
+
+def test_a_recorded_research_raw_file_is_found_in_the_application(tmp_path):
+    ws = wsp.open_workspace(tmp_path / "w")
+    key = "data/raw/osm/tahrir_bab_al_sharqi_v2.json"
+    assert ws.recorded(key) == APP_ROOT / key

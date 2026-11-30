@@ -89,7 +89,7 @@ class Inventory:
 
 
 def _record(root: Path, path: Path, checksums: bool = True) -> FileRecord:
-    return FileRecord(for_root(root).rel(path), path.stat().st_size, sha256(path) if checksums else None)
+    return FileRecord(for_root(root).record_key(path), path.stat().st_size, sha256(path) if checksums else None)
 
 
 def generation(manifest: dict) -> str:
@@ -103,7 +103,7 @@ def _run(root: Path, folder: Path, inv: Inventory, checksums: bool = True) -> Ru
     try:
         manifest = json.loads(mpath.read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
-        inv.warnings.append(f"{for_root(root).rel(folder)}: unreadable manifest ({exc})")
+        inv.warnings.append(f"{for_root(root).record_key(folder)}: unreadable manifest ({exc})")
         return None
     kind = manifest.get("kind") or "single_site"         # single-site manifests have no kind
     files = [p for p in folder.rglob("*") if p.is_file()]
@@ -113,7 +113,7 @@ def _run(root: Path, folder: Path, inv: Inventory, checksums: bool = True) -> Ru
     missing = [n for n in ("summary.json", arrays_name) if arrays_name and n and not (folder / n).exists()]
     cls = manifest.get("classification")
     return RunRecord(
-        path=for_root(root).rel(folder), kind=kind, generation=generation(manifest),
+        path=for_root(root).record_key(folder), kind=kind, generation=generation(manifest),
         experiment_id=manifest["experiment"].get("id") if isinstance(manifest.get("experiment"), dict) else None,
         created_utc=manifest.get("created_utc"),
         classification=(cls.get("result") if isinstance(cls, dict) else cls) if cls else None,
@@ -129,7 +129,7 @@ def incomplete(root: Path) -> tuple[list[dict], list[str], list[str]]:
     for folder in sorted((for_root(root).runs).glob("*/*")):
         if not folder.is_dir() or (folder / "manifest.json").exists():
             continue
-        rel = for_root(root).rel(folder)
+        rel = for_root(root).record_key(folder)
         if folder.parent.name in ("development", "research"):
             present = sorted(p.name for p in folder.iterdir() if p.is_file())
             runs.append({"path": rel, "files_present": present})

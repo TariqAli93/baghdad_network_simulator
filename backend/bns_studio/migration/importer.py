@@ -299,7 +299,7 @@ class Importer:
 
     # ------------------------------------------------------------------ helpers
     def rel(self, path: Path) -> str:
-        return for_root(self.root).rel(Path(path).resolve())   # workspace paths may lie outside the repository
+        return for_root(self.root).record_key(Path(path).resolve())    # layout-independent (bns.storage)
 
     def cancelled(self) -> bool:
         return bool(self.cancel and self.cancel.is_set())
@@ -1010,7 +1010,7 @@ class Importer:
                 self.fail("errors", rec.manifest.path, None, "run_manifest", "run", f"{type(exc).__name__}: {exc}")
 
     def _run(self, s: Session, rec, invalid: dict[str, str]) -> None:
-        folder = self.root / rec.path
+        folder = for_root(self.root).recorded(rec.path)
         mraw = (folder / "manifest.json").read_bytes()
         manifest = json.loads(mraw.decode("utf-8"))
         files = [(self.rel(folder / "manifest.json"), _sha(mraw), "run_manifest")]
@@ -1518,10 +1518,7 @@ def import_experiment(db: Database, root: Path, experiment_id: str, *,
     raw = path.read_bytes()
     sha = _sha(raw)
     data = json.loads(raw.decode("utf-8"))
-    try:
-        rel = path.resolve().relative_to(root).as_posix()
-    except ValueError:                                   # BNS_EXPERIMENTS_DIR outside the repository (tests)
-        rel = path.resolve().as_posix()
+    rel = for_root(root).record_key(path.resolve())     # absolute outside the storage (BNS_EXPERIMENTS_DIR in tests)
     with _LOCK:
         imp = Importer(root, db, Report(migration_id=uuid7(), root=str(root), database=str(db.path)))
         imp._load_prev()

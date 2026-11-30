@@ -227,6 +227,33 @@ class Workspace:
                 continue
         return p.as_posix()
 
+    def record_key(self, path: os.PathLike | str) -> str:
+        """The layout-independent name of a file in records (database rows, import keys): the name the legacy
+        layout gives it (data/scenes/..., outputs/runs/...), so records stay valid when a workspace moves.
+        Files of the application (configs/, research data/raw/) keep their application-relative name."""
+        p = Path(path)
+        for kind in sorted(_LAYOUT[self.layout], key=lambda k: -len(_LAYOUT[self.layout][k])):
+            try:
+                rest = p.relative_to(self._path(kind)).as_posix()
+            except ValueError:
+                continue
+            base = _LAYOUT[LEGACY][kind]
+            return f"{base}/{rest}" if rest != "." else base
+        return self.rel(p)
+
+    def recorded(self, key: str) -> Path:
+        """The file a record key names in this workspace (the inverse of record_key); raw data falls back to the
+        application's research data, anything else outside the storage kinds is application-relative."""
+        key = Path(key).as_posix()
+        for kind in sorted(_LAYOUT[LEGACY], key=lambda k: -len(_LAYOUT[LEGACY][k])):
+            base = _LAYOUT[LEGACY][kind]
+            if key == base or key.startswith(base + "/"):
+                rest = key[len(base) + 1:]
+                if kind == "raw":
+                    return self.find_raw(*rest.split("/")) if rest else self.raw
+                return self._path(kind).joinpath(*rest.split("/")) if rest else self._path(kind)
+        return self.app_root.joinpath(*key.split("/"))
+
     def ensure(self) -> Workspace:
         """Create the storage folders (never files; existing content is not touched)."""
         for kind in _LAYOUT[self.layout]:

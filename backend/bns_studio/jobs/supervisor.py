@@ -77,10 +77,8 @@ def _process_started_utc() -> str:
 
 
 def relative(root: Path, folder: Path) -> str:
-    try:
-        return Path(folder).resolve().relative_to(Path(root).resolve()).as_posix()
-    except ValueError:
-        return Path(folder).as_posix()
+    """The recorded name of a run-control folder: layout-independent (bns.storage.Workspace.record_key)."""
+    return for_root(root).record_key(Path(folder).resolve())
 
 
 def now_utc() -> str:
@@ -331,7 +329,7 @@ class Supervisor:
             pid, started, cancel_at = job.pid, job.process_started_utc, job.cancel_requested_at
         if not folder_rel:                          # claimed; the start is being recorded by this thread
             return None
-        folder = self.root / folder_rel
+        folder = for_root(self.root).recorded(folder_rel)
         try:
             run = wr.state(folder)
         except (OSError, ValueError, KeyError) as exc:

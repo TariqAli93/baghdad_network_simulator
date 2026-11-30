@@ -73,9 +73,11 @@ def test_a_second_area_appends_to_the_workspace_file(app_root, workspace):
     with client as c:
         for name in ("area_one", "area_two"):
             body = tiny_area_body(name)
-            body["shape"]["center"] = [body["shape"]["center"][0] + (0.02 if name == "area_two" else 0), body["shape"]["center"][1]]
+            lon, lat = body["shape"]["center"]
+            body["shape"]["center"] = [lon + (0.02 if name == "area_two" else 0), lat]
             assert c.post("/api/v1/study-areas", json=body, headers=H).status_code == 201
-    assert list(yaml.safe_load(workspace.user_area_config.read_text(encoding="utf-8"))["areas"]) == ["area_one", "area_two"]
+    written = yaml.safe_load(workspace.user_area_config.read_text(encoding="utf-8"))["areas"]
+    assert list(written) == ["area_one", "area_two"]
 
 
 def test_a_user_area_cannot_reuse_a_research_area_name(app_root, workspace):
@@ -92,7 +94,8 @@ def test_without_a_workspace_the_legacy_layout_is_unchanged(app_root):
     assert settings.tiles_dir == app_root / "data" / "tiles"
     with client as c:
         assert c.post("/api/v1/study-areas", json=tiny_area_body("legacy_area"), headers=H).status_code == 201
-    assert "legacy_area" in yaml.safe_load((app_root / "configs" / "study_area.yaml").read_text(encoding="utf-8"))["areas"]
+    research = yaml.safe_load((app_root / "configs" / "study_area.yaml").read_text(encoding="utf-8"))
+    assert "legacy_area" in research["areas"]
     assert (app_root / "outputs" / "studio" / "areas" / "legacy_area.json").is_file()
 
 
