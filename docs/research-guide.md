@@ -18,7 +18,7 @@ stated assumptions**; they do not describe measured coverage of Baghdad. A resul
 convergence check (step 9) and a MATLAB comparison that meets the agreed criterion (step 10).
 Candidate 6G (8 and 15 GHz) are research assumptions, and the 5G bands are assumed for Iraq.
 
-Steps 7, 9 and 10 use commands. Double-click **`Research console.cmd`**: it opens a window in
+Steps 7, 9 and 10 use commands. Double-click **`"Baghdad Network Simulator.bat" --research`**: it opens a window in
 the project folder where you type (or paste) the commands shown below and press Enter. Long runs:
 connect the charger and keep the laptop awake.
 
@@ -77,7 +77,7 @@ Every run computes **all five scenarios** at once: 4G 1.8 GHz, 5G 3.5 GHz, 5G 28
 
 Time on the development PC (CPU, standard profile): about 1 minute per trace, 15 traces per site
 (3 sectors × 5 bands), so about 20-25 minutes for one site. Your laptop's times are unknown until
-you run `Laptop benchmark.cmd`.
+you run `"Baghdad Network Simulator.bat" --benchmark`.
 
 ## 5. Interpret coverage, SINR and data rates
 

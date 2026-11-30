@@ -29,8 +29,8 @@ uv run python scripts/run_convergence.py --area NAME # ray-count check behind th
 uv run python scripts/run_multi_site.py --area NAME --mode development [--profile preview] [--sites N | --buildings ID...]
 uv run python scripts/evaluate_gba.py --area NAME       # GlobalBuildingAtlas heights vs OSM and 3D-GloBFP
 uv run python scripts/diagnose_near_site.py RUN_DIR     # pattern vs own-roof shadow near a site
-.\run.ps1                                           # canonical Atlas web launcher (8600)
-.\build-web.ps1                                     # developer frontend build
+"Baghdad Network Simulator.bat"                    # canonical Atlas web launcher (8600)
+"Baghdad Network Simulator.bat" --build             # developer frontend build
 .\scripts\run-legacy.ps1                            # Streamlit fallback for parity review only
 uv run python scripts/run_workspace.py --request RUN.json   # a workspace run (started by the app; docs/simulation-workspace.md)
 uv run python scripts/plan_sites.py --area NAME --mode development [--backend gpu] [--threshold DB --load X]
@@ -39,7 +39,7 @@ uv run python scripts/validate_tr38901.py --area NAME   # ray tracing vs 3GPP UM
 uv run python scripts/export_matlab_case.py VALIDATION_DIR   # MATLAB cross-check package (laptop)
 uv run python scripts/compare_backends.py CPU_RUN GPU_RUN    # CPU/GPU agreement at radio level
 uv run python scripts/experiment_antenna_placement.py SINGLE_SITE_RUN   # interior vs roof-edge sectors
-.\setup.ps1 / .\doctor.ps1 / .\run.ps1 / .\benchmark.ps1   # install, diagnose, start, laptop acceptance
+"Baghdad Network Simulator.bat" --menu              # setup, diagnose, start, laptop acceptance
 uv run pytest -m app                                   # every page headless (AppTest)
 uv run python scripts/diagnose_trace_time.py           # one job timed repeatedly: compile vs trace, busy cores
 uv run python scripts/make_distribution.py             # clean archive: current commit, restricted paths removed

@@ -3,6 +3,8 @@ setlocal DisableDelayedExpansion
 cd /d "%~dp0" || exit /b 1
 title Baghdad Network Simulator
 set "UV_PYTHON_DOWNLOADS=never"
+set "PYTHON_MANAGER_AUTOMATIC_INSTALL=false"
+set "PYLAUNCHER_ALLOW_INSTALL="
 
 rem Prefer the existing environment; do not install anything during a ready launch.
 if not exist ".venv\Scripts\python.exe" goto system_python
@@ -21,7 +23,7 @@ goto finish
 
 :path_python
 rem Skip Windows Store execution aliases (they can open the Store unexpectedly).
-for /f "delims=" %%P in ('where python.exe 2^>nul ^| findstr /v /i /l "\Microsoft\WindowsApps\"') do (
+for /f "delims=" %%P in ('where python.exe 2^>nul ^| findstr /v /i /l "WindowsApps"') do (
     "%%P" -c "import sys; raise SystemExit(sys.version_info[:2] != (3,13))" >nul 2>&1
     if not errorlevel 1 (
         "%%P" scripts\launcher.py %*

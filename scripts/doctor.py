@@ -67,7 +67,7 @@ def check_studio(*, quick: bool = False) -> None:
 
     index = settings.static_dir / "index.html"
     check("studio frontend", "PASS" if index.is_file() else "FAIL",
-          str(index) if index.is_file() else "not built: run setup.ps1 or build-web.ps1")
+          str(index) if index.is_file() else "not built: run the BAT launcher --build")
     if _port_available(settings.port):
         check(f"studio port {settings.port}", "PASS", "free")
     elif _studio_running(settings.port):
@@ -121,7 +121,7 @@ def main() -> int:
             got = version(pkg)
             check(f"package {pkg}", "PASS" if got == pin else "FAIL", f"{got} (required {pin})")
         except PackageNotFoundError:
-            check(f"package {pkg}", "FAIL", "not installed: run setup.ps1 (uv sync --frozen)")
+            check(f"package {pkg}", "FAIL", "not installed: run the BAT launcher --setup")
     try:
         check("LLVM", "PASS", str(runtime.find_llvm()))
     except FileNotFoundError as exc:
@@ -164,7 +164,7 @@ def main() -> int:
     for area, variant in DATASETS:
         scene = ROOT / "data" / "scenes" / area / variant / "scene.xml"
         check(f"dataset {area}/{variant}", "PASS" if scene.exists() else "WARN",
-              "built" if scene.exists() else "not built: setup.ps1 builds it (scripts/build_dataset.py)")
+              "built" if scene.exists() else "not built: the BAT launcher prepares it (scripts/build_dataset.py)")
     from bns import integrity
     files = integrity.verify(ROOT)
     if files is not None:                           # a delivery package (make_distribution.py) lists its files

@@ -2,9 +2,14 @@
 
 Base: 1a052e5d98c9c920e97907cdf3bf67cbfa0a6961. This change makes the Atlas web application the normal installation and startup path.
 
-- `1 - Install.cmd` → `setup.ps1` → locked Python and Vue build, existing dataset preparation, diagnostics.
-- `2 - Start Baghdad Network Simulator.cmd` → `run.ps1` → existing `bns_studio` launcher on 8600.
-- `run-web.ps1` is a compatibility alias, not a second implementation.
+- Canonical Windows entry: `Baghdad Network Simulator.bat` → standard-library `scripts/launcher.py`.
+- Check → list mandatory gaps and optional warnings → request consent → repair only approved missing
+  requirements → repeat the checks → start the existing `bns_studio` lifecycle on 8600 only if ready.
+- Python/uv bootstrap also asks before installing either tool; no automatic Python download during probing.
+- Node/pnpm are needed only for missing/stale production builds. The build fingerprint tracks source and lock
+  inputs; first adoption of an unstamped build requires one approved rebuild.
+- Previous PS1/CMD scripts remain in source for review/rollback until Windows acceptance; they are excluded
+  from student distribution. No PowerShell is required for the new path.
 - `scripts/run-legacy.ps1` holds the old Streamlit launcher, for parity review only.
 - Database initialization and schema upgrades remain in the server's existing guarded startup path.
   Legacy import is still available explicitly and on first startup according to existing behavior.
@@ -25,7 +30,9 @@ dependency locks, research tools or local files. No destructive local cleanup is
 
 ## Review checklist (not yet executed on Windows)
 
-- Clean installation with a fresh isolated data directory; run setup twice.
+- Fresh Windows 10/11 installation with no Python/uv; consent denied, installation accepted, PATH refresh, recheck.
+- Ready installation launches offline without modifying dependencies or building; missing dependencies, stale assets,
+  unsupported OS and failed installation refuse startup. Unit cases in tests/unit/test_smart_launcher.py (not executed here).
 - Upgrade a copy of an existing database and confirm the migration backup and old results.
 - Start through CMD and PowerShell; verify the alias, custom port, occupied port, second launch and Ctrl+C.
 - Offline start after map preparation; check all seven screens and real simulation.

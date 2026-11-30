@@ -28,45 +28,49 @@ workspace, in the local Atlas Web Studio (Vue / FastAPI).
 - Node.js 22.12+ and pnpm 10.x are required to build the interface, not for normal startup.
 - Internet is needed for first installation and explicitly requested map/data downloads; the prepared application works offline.
 
-## Install (Windows PowerShell)
+## Installation and startup (Windows)
 
-Unpack the delivery archive into a path without Arabic letters and double-click
-**`1 - Install.cmd`** (or, in PowerShell: `powershell -ExecutionPolicy Bypass -File .\setup.ps1`).
+Extract the delivery archive to a short local path, then double-click **Baghdad Network Simulator.bat**.
+The same file is used on the first and every subsequent launch.
 
-`setup.ps1` checks for uv and LLVM (if one is missing and winget exists it asks whether to install
-it, otherwise it prints the command), creates the environment exactly from `uv.lock`
-(`uv sync --frozen`), builds the datasets from the committed OpenStreetMap snapshot and
-3D-GloBFP extract (development area; study district with footprints and the Synthetic Urban
-Model baseline, low and high), builds the locked production frontend and runs the diagnostics. The server creates or safely upgrades its database on first startup. If offline basemap tiles are missing, prepare them in the Studio while online. **Internet** is needed the first time
-(Python 3.13 and about 1 GB of packages); afterwards everything runs offline. **Administrator
-approval** may be needed only for installing LLVM through winget.
+1. Inspect the Windows/Python environment, locked dependencies, LLVM, production frontend and initial scenes.
+2. Show missing or stale requirements and ask permission to install or repair them.
+3. Recheck the environment; refuse startup if anything mandatory is still missing.
+4. Start or reuse the existing local FastAPI server and open the browser after health readiness.
 
-| Double-click | Script | What it does |
-|---|---|---|
-| `1 - Install.cmd` | `setup.ps1` | first-time installation (safe to repeat) |
-| `2 - Start Baghdad Network Simulator.cmd` | `run.ps1` | start the application and open the browser |
-| `Diagnose problems.cmd` | `doctor.ps1 -Save` | diagnostics (PASS / WARN / FAIL), package checksums |
-| `Laptop benchmark.cmd` | `benchmark.ps1` | target-laptop acceptance measurements (`docs/laptop-acceptance.md`) |
-| `Research console.cmd` | — | a PowerShell window with the project's Python, for the research commands |
+Normal startup is offline and never installs or rebuilds a ready environment. The first launcher-managed
+build may be requested once to record its source fingerprint. Node.js/pnpm are build-only. Missing optional
+offline basemaps are reported; prepare them explicitly from the Studio while online. Database upgrades and
+legacy import remain guarded by the server. The Windows Package Manager may prompt for administrator approval;
+if it is absent, install the named tools manually and reopen the BAT file.
 
-Tests: `uv run pytest`, `uv run pytest -m engine`, and in `frontend/`, `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm e2e`. Legacy parity tests (`uv run pytest -m app`) remain available until retirement is approved.
+From Command Prompt (or prefix with `&` in PowerShell):
 
-(`git` must not convert line endings in `data/raw/`; `.gitattributes` takes care of it.
-If a snapshot reports a SHA-256 mismatch, check out `data/raw` again.)
-
-## Run the application
-
-Double-click **2 - Start Baghdad Network Simulator.cmd**, or use PowerShell:
-
-```powershell
-.\run.ps1
-.\run.ps1 -Port 8610 -NoBrowser
+```bat
+"Baghdad Network Simulator.bat"
+"Baghdad Network Simulator.bat" --check
+"Baghdad Network Simulator.bat" --setup
+"Baghdad Network Simulator.bat" --build
+"Baghdad Network Simulator.bat" --doctor --quick
+"Baghdad Network Simulator.bat" --migrate --dry-run
+"Baghdad Network Simulator.bat" --benchmark
+"Baghdad Network Simulator.bat" --research
+"Baghdad Network Simulator.bat" --menu
+"Baghdad Network Simulator.bat" --port 8610 --no-browser
 ```
 
-Open http://127.0.0.1:8600. A single local FastAPI server serves the production Vue build.
-Keep the server window open; refreshing or closing the browser does not stop a running simulation.
-Use Ctrl+C in the server window for graceful shutdown. No Node process, package installation or
-frontend rebuild is needed for ordinary startup.
+`--check` does not install or start; `--setup` and `--build` ask for approval and do not start.
+`--doctor` checks the installed environment, including database integrity and scientific runtime;
+`--benchmark` creates research benchmark outputs only after confirmation. Stop the server and active
+simulation workers before maintenance or dependency repairs.
+
+Open http://127.0.0.1:8600. Keep the server console open and use Ctrl+C for graceful shutdown.
+Closing the browser does not stop simulations.
+
+Tests: `uv run pytest`, `uv run pytest -m engine`, and in `frontend/`, `pnpm typecheck`, `pnpm lint`,
+`pnpm test`, `pnpm e2e`. Legacy parity tests remain available until retirement is approved.
+
+Git must not convert line endings in `data/raw/`; `.gitattributes` takes care of it.
 
 | Screen | Purpose |
 |---|---|
@@ -78,11 +82,8 @@ frontend rebuild is needed for ordinary startup.
 | 6G Roadmap | Research evidence, stages and recommendations |
 | Reports | Printable reports and scientific exports |
 
-Developers: run `.\build-web.ps1` after frontend source changes; `.\run-web.ps1` is only a
-compatibility alias to the canonical launcher. The old Streamlit UI is retained solely for parity
-review via `.\scripts\run-legacy.ps1`; do not use it as the regular application.
-Legacy data import remains available through Projects or `.\migrate-web.ps1`.
-See [cleanup review](docs/web-studio/final-cleanup.md) for open release gates.
+Use `--build` after frontend changes. Legacy scripts remain in the repository for review/rollback only;
+they are not student-facing launchers. See [cleanup review](docs/web-studio/final-cleanup.md).
 
 ## Command line
 

@@ -150,7 +150,7 @@ def frontend_fingerprint() -> str:
 def built_frontend() -> bool:
     custom = os.environ.get("BNS_STUDIO_STATIC")
     directory = Path(custom) if custom else DIST
-    if not (directory / "index.html").is_file():
+    if not (directory / "index.html").is_file() or not (directory / "assets").is_dir():
         return False
     if custom:
         return True  # Explicit external builds are never overwritten by setup.
@@ -174,8 +174,8 @@ def inspect_environment(*, force_build=False) -> list[Check]:
     checks.append(Check("uv", "PASS" if uv_ok else "MISSING",
                         ".".join(map(str, uv)) if uv_ok else "uv 0.9+"))
     probe = run([PYTHON, "-c", RUNTIME_PROBE], capture=True, timeout=30) if PYTHON.is_file() else None
-    runtime_ok = probe is not None and probe.returncode == 0
-    if runtime_ok and uv_ok:
+    runtime_ok = uv_ok and probe is not None and probe.returncode == 0
+    if runtime_ok:
         sync = run([tool("uv"), "sync", "--check", "--frozen", "--offline", "--no-python-downloads"],
                    capture=True, timeout=60)
         runtime_ok = sync.returncode == 0
@@ -261,7 +261,7 @@ def repair(checks):
             raise LaunchError("Frontend build tools are still missing or incompatible.")
         require([pnpm, "install", "--frozen-lockfile"], cwd=FRONTEND)
         require([pnpm, "run", "build"], cwd=FRONTEND)
-        if not (DIST / "index.html").is_file():
+        if not (DIST / "index.html").is_file() or not (DIST / "assets").is_dir():
             raise LaunchError("Frontend build finished without index.html.")
         STAMP.write_text(frontend_fingerprint() + "\n", encoding="ascii")
     if "datasets" in keys:
