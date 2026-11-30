@@ -31,6 +31,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from bns.runtime import PROJECT_ROOT
+from bns.storage import for_root
 from bns_studio.tiles.archive import (
     FIRST_FETCH,
     HEADER_LEN,
@@ -65,9 +66,9 @@ class PrepareError(RuntimeError):
 def default_bbox(root: Path = PROJECT_ROOT, area: str = DEFAULT_AREA,
                  margin_m: float = CONTEXT_MARGIN_M) -> tuple[float, float, float, float]:
     """(W, S, E, N) of the area's clip box (receivers + margin) widened by margin_m, through its local projection."""
-    from bns.geospatial.study_area import load_study_areas
+    from bns.geospatial.study_area import load_area_configs
 
-    areas = load_study_areas(Path(root) / "configs" / "study_area.yaml")
+    areas = load_area_configs(root)
     if area not in areas:
         raise PrepareError(f"No study area {area!r} in configs/study_area.yaml")
     south, west, north, east = areas[area].bbox_degrees(pad_m=margin_m)
@@ -338,7 +339,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--minzoom", type=int, default=0)
     ap.add_argument("--maxzoom", type=int, default=15, help="highest zoom to extract (capped at the source's)")
     ap.add_argument("--source", help="PMTiles v3 URL (default: the newest Protomaps daily build)")
-    ap.add_argument("--out", type=Path, default=PROJECT_ROOT / "data" / "tiles" / "baghdad.pmtiles")
+    ap.add_argument("--out", type=Path, default=for_root(PROJECT_ROOT).maps / "baghdad.pmtiles")
     ap.add_argument("--replace", action="store_true", help="replace an existing archive of the same name")
     ap.add_argument("--workers", type=int, default=4, help="parallel range requests (at most 8)")
     args = ap.parse_args(argv)

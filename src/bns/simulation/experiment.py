@@ -19,12 +19,13 @@ from bns.analysis.radio_system import RadioSystem
 from bns.geospatial import heights as ht
 from bns.geospatial import pipeline, sites
 from bns.geospatial.grid import Grid, outdoor_mask
-from bns.geospatial.study_area import StudyArea, load_study_areas
+from bns.geospatial.study_area import StudyArea, load_area_configs
 from bns.propagation import atmosphere as atm
 from bns.simulation.cache import PathGainCache
 from bns.simulation.jobs import Antenna, PropagationJob
 from bns.simulation.radio import RadioInputs
 from bns.simulation.setup import Profile, SimulationConfig, sector_antennas, site_jobs
+from bns.storage import for_root
 
 # radio parameters every coverage experiment uses (they set the output label)
 USED = ["tx_power_dbm", "tx_antenna_gain_dbi", "tx_antenna_pattern", "sectors_per_site",
@@ -207,7 +208,7 @@ def load(root: Path, area_name: str, variant: str, profile_name: str, mode: str 
     root = Path(root)
     overrides = validate_overrides(overrides)
     mode = "development"                               # internal: no approval checks on parameter values
-    areas = load_study_areas(root / "configs" / "study_area.yaml")
+    areas = load_area_configs(root)
     if area_name not in areas:
         raise ExperimentError(f"Unknown study area '{area_name}'.")
     area = areas[area_name]
@@ -228,7 +229,7 @@ def load(root: Path, area_name: str, variant: str, profile_name: str, mode: str 
     baseline, _ = atm.load_conditions(root / "configs" / "atmosphere.yaml")
     if "rain_rate_mm_h" in overrides:
         baseline = atm.Conditions(rain_rate_mm_h=overrides["rain_rate_mm_h"], include_gas=baseline.include_gas)
-    scene_dir = root / "data" / "scenes" / area.name / variant
+    scene_dir = for_root(root).scenes / area.name / variant
     if not (scene_dir / "scene.xml").exists():
         raise ExperimentError(f"No dataset {scene_dir}; run scripts/build_dataset.py --area {area.name} first.")
     try:

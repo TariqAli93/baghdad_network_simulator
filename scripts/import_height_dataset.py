@@ -19,7 +19,8 @@ from pathlib import Path
 import yaml
 
 from bns.geospatial import height_datasets as hd
-from bns.geospatial.study_area import load_study_areas
+from bns.geospatial.study_area import load_area_configs
+from bns.storage import for_root
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -42,8 +43,8 @@ def main() -> int:
 
     spec = yaml.safe_load((ROOT / "configs" / "height_datasets.yaml").read_text(encoding="utf-8"))
     spec = spec["datasets"][args.dataset]
-    area = load_study_areas(ROOT / "configs" / "study_area.yaml")[args.area]
-    archive = ROOT / "data" / "cache" / "datasets" / args.dataset / spec["file"]
+    area = load_area_configs(ROOT)[args.area]
+    archive = for_root(ROOT).cache / "datasets" / args.dataset / spec["file"]
     if not archive.exists():
         print(f"Missing {archive}. Download {spec['url']} ({spec['size_bytes']:,} bytes) there first.")
         return 1
@@ -54,7 +55,7 @@ def main() -> int:
 
     bbox = area.bbox_degrees()
     features = hd.extract_tile(archive, bbox, spec["height_field"])
-    out = ROOT / "data" / "raw" / "heights" / args.dataset / f"{area.name}.geojson"
+    out = for_root(ROOT).raw / "heights" / args.dataset / f"{area.name}.geojson"
     metadata = {
         "dataset": spec["name"], "version": spec["version"], "doi": spec["doi"],
         "licence": spec["licence"], "citation": " ".join(spec["citation"].split()),

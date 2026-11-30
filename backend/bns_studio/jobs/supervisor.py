@@ -48,6 +48,7 @@ from sqlalchemy.exc import OperationalError
 
 from bns.app import control
 from bns.app import workspace_runs as wr
+from bns.storage import for_root
 from bns_studio.database.events import publish
 from bns_studio.database.models import Event, Job, JobCheckpoint, JobEvent, utcnow
 from bns_studio.jobs import requests as rq
@@ -459,7 +460,7 @@ class Supervisor:
         """The run folder of a recorded output run key (outputs/runs/<mode>/<key>), or None."""
         if not RUN_KEY.fullmatch(run_key or ""):
             return None
-        base = self.root / "outputs" / "runs"
+        base = for_root(self.root).runs
         found = sorted(p for p in base.glob(f"*/{run_key}") if p.is_dir()) if base.is_dir() else []
         return found[0] if found else None
 

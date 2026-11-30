@@ -18,6 +18,8 @@ import re
 from numbers import Number
 from pathlib import Path
 
+from bns.storage import for_root
+
 EVALUATIONS = (("gba", "GlobalBuildingAtlas", "CC BY-NC 4.0"), ("3d_globfp", "3D-GloBFP", "CC BY 4.0"))
 # the aggregate results each evaluation may show (scripts/evaluate_gba.py, evaluate_height_dataset.py): counts, shares
 # and error statistics over many buildings. Anything else, including any new key, is left out until it is reviewed
@@ -83,7 +85,7 @@ def _allowed(dataset: str, key: str, value) -> bool:
 def external_evaluations(root: Path, area: str) -> list[dict]:
     out = []
     for name, title, licence in EVALUATIONS:
-        path = Path(root) / "outputs" / "datasets" / area / f"{name}_evaluation.json"
+        path = for_root(root).datasets / area / f"{name}_evaluation.json"
         entry = {"dataset": name, "title": title, "licence": licence,
                  "file": f"outputs/datasets/{area}/{name}_evaluation.json", "values": None, "left_out": []}
         if path.is_file():

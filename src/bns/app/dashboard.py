@@ -13,6 +13,7 @@ from pathlib import Path
 import yaml
 
 from bns.app import control, evidence, results
+from bns.storage import for_root
 
 NEXT_STEPS = ("progress", "first_run", "explore_coverage", "compare", "review_limitations", "report", "new_experiment")
 
@@ -67,7 +68,7 @@ def study_summary(root: Path) -> tuple[dict, dict]:
     variant = area.get("primary_variant") or "osm"
     info = {"name": name, "role": area.get("role"), "center": area.get("center"),
             "receiver_area_m": area.get("receiver_area_m"), "variant": variant}
-    quality_path = Path(root) / "outputs" / "datasets" / name / variant / "quality_report.json"
+    quality_path = for_root(root).datasets / name / variant / "quality_report.json"
     dataset = {"available": quality_path.exists()}
     if quality_path.exists():
         q = json.loads(quality_path.read_text(encoding="utf-8"))

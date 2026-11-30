@@ -26,6 +26,7 @@ from shapely.geometry import box
 
 from bns.geospatial import osm_scene as osm
 from bns.runtime import PROJECT_ROOT
+from bns.storage import for_root
 
 # Provisional proof-of-concept area: Tahrir Square / Bab Al-Sharqi, Baghdad.
 # The study district itself is chosen in Phase 2 with the supervisor.
@@ -34,7 +35,7 @@ FULL_HALF_M = 650.0
 CROP_HALF_M = 350.0
 
 RAW_DIR = PROJECT_ROOT / "data" / "raw" / "osm"
-SCENES = PROJECT_ROOT / "data" / "scenes"
+SCENES = for_root(PROJECT_ROOT).scenes
 OVERPASS_ENDPOINTS = (
     "https://overpass-api.de/api/interpreter",
     "https://maps.mail.ru/osm/tools/overpass/api/interpreter",

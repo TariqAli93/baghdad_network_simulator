@@ -22,16 +22,16 @@ Branch `feature/project-driven-simulator`, from master `9cff611` (2026-11-30). S
 
 ## Tasks
 
-Tasks 00 and 01 are defined by the owner's briefs. The titles of Tasks 02–15 are the working outline
-inferred from those briefs (Task 01 defers "project CRUD" and "scene management"); each is replaced by the
+Tasks 00–03 are defined by the owner's briefs. The titles of Tasks 04–15 are the working outline
+inferred from those briefs (project CRUD and project study areas, outlined first as 02–03, now wait for a later brief) (Task 01 defers "project CRUD" and "scene management"); each is replaced by the
 owner's brief when it is issued, and PROGRESS.md records the brief actually executed.
 
 | # | Task | Depends on | Brief |
 |---|---|---|---|
 | 00 | Establish the implementation baseline (branch, AGENTS.md, plan, progress) | — | issued |
 | 01 | Allow startup without existing research data (launcher checks software only; empty workspace starts; honest empty states; no automatic import, download, scene build or demo) | 00 | issued |
-| 02 | Project CRUD: create, rename, describe, archive projects in the studio database | 01 | outline |
-| 03 | Project study areas: define an area per project (boundary drawing / import), reusing the area services | 02 | outline |
+| 02 | Separate application code from user workspace storage (one workspace path resolver, `bns.storage`; research configuration vs user records; compatibility with the repository layout) | 01 | issued |
+| 03 | Safe legacy workspace migration (dry run, backup, copy-then-switch, verification, idempotent, resumable, rollback) | 02 | issued |
 | 04 | Scene management: prepare a project's OSM snapshot and scene build explicitly from the app (existing dataset-build jobs) | 03 | outline |
 | 05 | Building heights per project: height datasets, Synthetic Urban Model variants, provenance kept | 04 | outline |
 | 06 | Project experiments: carriers, stations and radio configuration scoped to a project | 04 | outline |

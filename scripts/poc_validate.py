@@ -21,12 +21,13 @@ import yaml
 
 from bns import runtime
 from bns.core.units import free_space_path_gain, linear_to_db, wavelength
+from bns.storage import for_root
 
 ROOT = runtime.PROJECT_ROOT
 # BNS_PHASE0_OUT redirects the records (the engine tests use a temporary folder so the
 # committed Phase 0 records are never overwritten).
-OUT = Path(os.environ["BNS_PHASE0_OUT"]) if os.environ.get("BNS_PHASE0_OUT") else ROOT / "outputs" / "runs" / "phase0"
-SCENES = ROOT / "data" / "scenes"
+OUT = Path(os.environ["BNS_PHASE0_OUT"]) if os.environ.get("BNS_PHASE0_OUT") else for_root(ROOT).runs / "phase0"
+SCENES = for_root(ROOT).scenes
 
 # Provisional acceptance tolerances (to be approved by the supervisor).
 TOL = {
@@ -63,10 +64,11 @@ def error_stats(measured, reference, mask=None) -> dict:
 
 def e1_free_space(out: Path) -> dict:
     """Empty scene: the map must equal the Friis formula averaged over each cell."""
+    import matplotlib.pyplot as plt
+
     from bns.propagation.sionna_engine import Grid, Propagation, open_scene, path_gain_map
     from bns.reporting import plotstyle as style
     from bns.validation.analytic import cell_averaged_friis
-    import matplotlib.pyplot as plt
 
     grid = Grid((0.0, 0.0), (400.0, 200.0), 10.0)
     tx = (30.0, -20.0, 25.0)   # off-centre on purpose: a swapped x/y axis would show
@@ -138,11 +140,12 @@ def e1_free_space(out: Path) -> dict:
 
 def e2_ground_reflection(out: Path) -> dict:
     """Flat concrete ground: direct + reflected power against the Fresnel slab formula."""
+    import matplotlib.pyplot as plt
+
     from bns.geospatial.osm_scene import SceneSettings, write_scene
     from bns.propagation.sionna_engine import Grid, Propagation, open_scene, path_gain_map
     from bns.reporting import plotstyle as style
     from bns.validation import analytic as an
-    import matplotlib.pyplot as plt
 
     settings = SceneSettings()
     scene_dir = SCENES / "poc_ground"
@@ -242,12 +245,13 @@ def e2_ground_reflection(out: Path) -> dict:
 
 def e3_diffraction(out: Path) -> dict:
     """One long concrete block: field in its shadow against knife-edge theory."""
+    import matplotlib.pyplot as plt
     from shapely.geometry import box
+
     from bns.geospatial.osm_scene import HEIGHT_ASSUMED, Building, SceneSettings, write_scene
     from bns.propagation.sionna_engine import Grid, Propagation, open_scene, path_gain_map
     from bns.reporting import plotstyle as style
     from bns.validation import analytic as an
-    import matplotlib.pyplot as plt
 
     settings = SceneSettings()
     scene_dir = SCENES / "poc_block"
@@ -386,9 +390,10 @@ def _outdoor_stats(gain, outdoor) -> dict:
 
 def e4_baghdad_block(out: Path) -> dict:
     """Real OSM geometry: what each propagation mechanism adds, per band."""
+    import matplotlib.pyplot as plt
+
     from bns.propagation.sionna_engine import Propagation, open_scene, path_gain_map
     from bns.reporting import plotstyle as style
-    import matplotlib.pyplot as plt
 
     scene_dir, tx, grid, outdoor, site = _block_setup()
     scene_meta = json.loads((scene_dir / "scene_meta.json").read_text(encoding="utf-8"))
@@ -506,9 +511,10 @@ def e4_baghdad_block(out: Path) -> dict:
 
 def e5_convergence(out: Path) -> dict:
     """How many rays a map needs, for 5 m and 10 m cells, on the Baghdad block."""
+    import matplotlib.pyplot as plt
+
     from bns.propagation.sionna_engine import Propagation, open_scene, path_gain_map
     from bns.reporting import plotstyle as style
-    import matplotlib.pyplot as plt
 
     scene_dir, tx, grid, outdoor, site = _block_setup()
     scene = open_scene(scene_dir / "scene.xml", 3.5e9)

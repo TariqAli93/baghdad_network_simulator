@@ -29,6 +29,7 @@ from bns.simulation import propagation as prop
 from bns.simulation.cache import PathGainCache
 from bns.simulation.network import network
 from bns.simulation.setup import site_jobs
+from bns.storage import for_root
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -54,7 +55,7 @@ def main() -> int:
     site = m["site"]["candidate"]
     host = next(b for b in pipeline.load_buildings(exp.scene_dir, exp.area) if b.building_id == site["building_id"])
     x0, y0, z = m["site"]["position_m"]
-    cache = PathGainCache(ROOT / "data" / "cache" / "pathgain")
+    cache = PathGainCache(for_root(ROOT).pathgain_cache)
     placements, jobs = {}, {}
     for k, a in enumerate(exp.antennas):
         xe, ye, r = edge_point(host.polygon, x0, y0, a.orientation_rad[0], args.inset)
@@ -67,7 +68,7 @@ def main() -> int:
     flat = [j for js in jobs.values() for j in js]
     print(f"WORKLOAD {json.dumps(ex.workload(flat, cache, exp.profile.rays_per_site, exp.profile.cell_size_m))}",
           flush=True)
-    edge_maps = prop.compute(flat, cache, work_dir=ROOT / "data" / "cache" / "work",
+    edge_maps = prop.compute(flat, cache, work_dir=for_root(ROOT).work_dir,
                              on_progress=lambda d, t, i: print(f"PROGRESS {d}/{t} {i.get('seconds')} s", flush=True))
 
     xs, ys = np.meshgrid(exp.grid.x_centers, exp.grid.y_centers)
@@ -90,7 +91,7 @@ def main() -> int:
                          "rate_p5_mbps": s["rate_p5_bps"] / 1e6, "rate_median_mbps": s["rate_median_bps"] / 1e6}
         results[b] = out
 
-    folder = ROOT / "outputs" / "runs" / m["mode"] / (f"antenna_placement-{exp.area.name}-{m['profile']['name']}-"
+    folder = for_root(ROOT).runs / m["mode"] / (f"antenna_placement-{exp.area.name}-{m['profile']['name']}-"
                                                        f"{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}")
     folder.mkdir(parents=True)
     record = {"label": exp.label, "kind": "antenna_placement", "source_run": m["run_id"], "site": site,

@@ -25,7 +25,8 @@ import yaml
 
 from bns.geospatial import heights as ht
 from bns.geospatial import osm_source, pipeline, sites
-from bns.geospatial.study_area import load_study_areas
+from bns.geospatial.study_area import load_area_configs
+from bns.storage import for_root
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -45,7 +46,7 @@ def main() -> int:
                         help="also list footprints added from this dataset (as scripts/build_dataset.py does)")
     args = parser.parse_args()
 
-    area = load_study_areas(ROOT / "configs" / "study_area.yaml")[args.area]
+    area = load_area_configs(ROOT)[args.area]
     policy = ht.load_height_policy(ROOT / "configs" / "study_area.yaml")
     data, meta = osm_source.load_snapshot(ROOT / "data" / "raw" / "osm", area.snapshot)
     specs = yaml.safe_load((ROOT / "configs" / "height_datasets.yaml").read_text(encoding="utf-8"))
@@ -77,7 +78,7 @@ def main() -> int:
         row["osm_url"] = (f"https://www.openstreetmap.org/{row['building_id'].split('#')[0]}"
                           if kind in ("way", "relation") else "")
         row["building_id"] = row["building_id"].split("#p")[0]    # observations apply to the whole building
-    out = ROOT / "outputs" / "datasets" / area.name / "height_worklist.csv"
+    out = for_root(ROOT).datasets / area.name / "height_worklist.csv"
     out.parent.mkdir(parents=True, exist_ok=True)
     with open(out, "w", newline="", encoding="utf-8") as handle:
         writer = csv.DictWriter(handle, fieldnames=list(rows[0]) if rows else ["building_id"])

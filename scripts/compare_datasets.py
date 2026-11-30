@@ -15,15 +15,16 @@ from collections import Counter
 from pathlib import Path
 
 from bns.geospatial import pipeline
-from bns.geospatial.study_area import load_study_areas
+from bns.geospatial.study_area import load_area_configs
+from bns.storage import for_root
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 def load(spec: str):
     area_name, variant = spec.split("/")
-    area = load_study_areas(ROOT / "configs" / "study_area.yaml")[area_name]
-    folder = ROOT / "data" / "scenes" / area_name / variant
+    area = load_area_configs(ROOT)[area_name]
+    folder = for_root(ROOT).scenes / area_name / variant
     buildings = {b.building_id: b for b in pipeline.load_buildings(folder, area)}
     meta = json.loads((folder / "scene_meta.json").read_text(encoding="utf-8"))
     report = json.loads((folder / "quality_report.json").read_text(encoding="utf-8"))
@@ -99,7 +100,7 @@ def main() -> int:
     if changed:
         lines += ["| Building in both | Area in A | Area in B |", "|---|---|---|"]
         lines += [f"| {i} | {x:,.0f} m² | {y:,.0f} m² |" for i, x, y in changed[:40]]
-    out = ROOT / "outputs" / "datasets" / (
+    out = for_root(ROOT).datasets / (
         f"comparison_{args.a.replace('/', '-')}_vs_{args.b.replace('/', '-')}.md")
     out.write_text("\n".join(lines) + "\n", encoding="utf-8")
     print("\n".join(lines))

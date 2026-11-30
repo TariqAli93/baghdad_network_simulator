@@ -28,6 +28,7 @@ from pathlib import Path
 import yaml
 
 from bns.analysis import research_baseline
+from bns.storage import for_root
 
 READY, COMPLETED, INCOMPLETE, PENDING = "Ready", "Completed", "Incomplete data", "Validation Pending"
 SYNTHETIC_COMPLETE = "Synthetic Data Complete"
@@ -53,7 +54,7 @@ def research_areas(root: Path) -> dict[str, dict]:
 def _datasets(root: Path, area: str) -> list[tuple[Path, dict, dict]]:
     """(folder, quality report, manifest) of every built dataset of the area, newest first."""
     out = []
-    for folder in sorted((Path(root) / "outputs" / "datasets" / area).glob("*/")):
+    for folder in sorted((for_root(root).datasets / area).glob("*/")):
         q, m = folder / "quality_report.json", folder / "dataset_manifest.json"
         if q.exists() and m.exists():
             out.append((folder, json.loads(q.read_text(encoding="utf-8")), json.loads(m.read_text(encoding="utf-8"))))
@@ -160,7 +161,7 @@ def _observations(root: Path, areas: dict) -> Indicator:
 def _candidates(root: Path, areas: dict) -> Indicator:
     """Candidate rooftops under the site rule, counted on the current dataset (geometry only)."""
     from bns.geospatial import pipeline, sites
-    from bns.geospatial.study_area import load_study_areas
+    from bns.geospatial.study_area import load_area_configs
 
     title = "Candidate-site availability"
     rule = _yaml(root, "site_rule.yaml")
@@ -172,10 +173,10 @@ def _candidates(root: Path, areas: dict) -> Indicator:
     dataset = _dataset(root, areas)
     if dataset.state != READY:
         return Indicator("candidates", title, INCOMPLETE, "no current dataset", values)
-    scene = Path(root) / "data" / "scenes" / dataset.data["area"] / dataset.data["variant"]
+    scene = for_root(root).scenes / dataset.data["area"] / dataset.data["variant"]
     if not (scene / "buildings.geojson").exists():
         return Indicator("candidates", title, INCOMPLETE, f"scene {scene.name} not built on this computer", values)
-    area = load_study_areas(Path(root) / "configs" / "study_area.yaml")[dataset.data["area"]]
+    area = load_area_configs(root)[dataset.data["area"]]
     box = area.receiver_box()
     inside = [b for b in pipeline.load_buildings(scene, area) if box.contains(b.polygon.representative_point())]
     mast = float(((_yaml(root, "radio_system.yaml").get("parameters") or {}).get("antenna_height_above_roof_m")
@@ -261,7 +262,7 @@ def _convergence(root: Path) -> Indicator:
 
 def _validation(root: Path) -> Indicator:
     title = "Validation (analytical, TR 38.901)"
-    tr = sorted((Path(root) / "outputs" / "validation").glob("*/summary.json"))
+    tr = sorted((for_root(root).validation).glob("*/summary.json"))
     if tr:
         return Indicator("validation", title, COMPLETED,
                          f"analytical engine checks (Phase 0, unit and engine tests) and {len(tr)} TR 38.901 "

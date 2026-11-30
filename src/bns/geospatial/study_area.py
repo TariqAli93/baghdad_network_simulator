@@ -1,5 +1,9 @@
 """Study areas: where the simulation happens, defined in configs/study_area.yaml.
 
+The research configuration (configs/study_area.yaml) is read together with the study areas a user created in a
+workspace outside the repository (bns.storage: Workspace.area_configs); `load_area_configs` and `area_entries` are
+the one way to read both. In the repository's own (legacy) layout the user areas are in the research file itself.
+
 An area is a rectangle of receivers around a centre point plus a margin of
 surrounding buildings. Coordinates inside the project are metres in a local
 transverse Mercator projection centred on the area (x east, y north).
@@ -15,6 +19,7 @@ from pyproj import Transformer
 from shapely.geometry import Polygon, box
 
 from bns.geospatial.grid import Grid
+from bns.storage import Workspace, for_root
 
 # development fixture     frozen data for tests and reproducibility; never for results
 # provisional study area  candidate study district used for development; not approved
@@ -96,17 +101,41 @@ def created_in_studio(entry: dict, name: str | None = None, root: Path | None = 
         return True
     if name is None or root is None or not str(entry.get("description", "")).startswith(STUDIO_DESCRIPTION):
         return False
-    return (Path(root) / "outputs" / "studio" / "areas" / f"{name}.json").is_file()
+    return (for_root(root).study_areas / f"{name}.json").is_file()
 
 
 def load_study_areas(path: Path) -> dict[str, StudyArea]:
+    """The areas of one file (prefer load_area_configs, which also reads a workspace's user areas)."""
     data = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
-    areas = {}
-    for name, entry in data["areas"].items():
-        areas[name] = StudyArea(
-            name=name, role=entry["role"], approved=bool(entry["approved"]),
-            center_lat=float(entry["center"]["lat"]), center_lon=float(entry["center"]["lon"]),
-            receiver_size_m=tuple(float(v) for v in entry["receiver_area_m"]),
-            margin_m=float(entry["margin_m"]), description=entry.get("description", ""),
-            snapshot=entry.get("snapshot", ""))
-    return areas
+    return {name: study_area_from_entry(name, entry) for name, entry in data["areas"].items()}
+
+
+def area_entries(paths) -> dict[str, dict]:
+    """The `areas` mappings of the given study-area files, merged in order; a missing file has none. A name defined
+    in two files is refused (a user area never replaces a research area)."""
+    merged: dict[str, dict] = {}
+    for path in paths:
+        path = Path(path)
+        if not path.is_file():
+            continue
+        data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+        for name, entry in (data.get("areas") or {}).items():
+            if name in merged:
+                raise ValueError(f"study area {name!r} is defined twice (again in {path.name})")
+            merged[name] = entry
+    return merged
+
+
+def study_area_from_entry(name: str, entry: dict) -> StudyArea:
+    return StudyArea(
+        name=name, role=entry["role"], approved=bool(entry["approved"]),
+        center_lat=float(entry["center"]["lat"]), center_lon=float(entry["center"]["lon"]),
+        receiver_size_m=tuple(float(v) for v in entry["receiver_area_m"]),
+        margin_m=float(entry["margin_m"]), description=entry.get("description", ""),
+        snapshot=entry.get("snapshot", ""))
+
+
+def load_area_configs(workspace: Workspace | Path | str) -> dict[str, StudyArea]:
+    """Every study area of a workspace (or of the workspace of a root): research configuration and user areas."""
+    ws = workspace if isinstance(workspace, Workspace) else for_root(workspace)
+    return {name: study_area_from_entry(name, entry) for name, entry in area_entries(ws.area_configs).items()}

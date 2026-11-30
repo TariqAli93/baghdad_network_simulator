@@ -40,6 +40,10 @@ frontend/ (Vue 3 Atlas UI) ──/api/v1──► backend/bns_studio (FastAPI, S
 - Scientific logic lives in `src/bns` only; the backend computes nothing scientific. Shared app logic:
   `src/bns/app`. Propagation (`bns.simulation.propagation`, cached by job key) and radio
   (`bns.simulation.radio`) stay separate.
+- **Storage paths come only from `bns.storage`** (`for_root(root).scenes`, `.runs`, `.pathgain_cache`, ...; study
+  areas through `bns.geospatial.study_area.load_area_configs` / `area_entries`). Default = the repository's legacy
+  layout (unchanged paths); `BNS_WORKSPACE=<absolute folder>` = a workspace outside the repository. Never build
+  `root / "data" / ...` or `root / "outputs" / ...` by hand in new code.
 - Studio data dir: `outputs/studio/` (override `BNS_STUDIO_DATA`); static build `frontend/dist`
   (`BNS_STUDIO_STATIC`); tiles `data/tiles` (`BNS_STUDIO_TILES`); port 8600 (`BNS_STUDIO_PORT`), loopback only.
 - Scenes: `data/scenes/<area>/<variant>/scene.xml` (built by `scripts/build_dataset.py`, git-ignored).

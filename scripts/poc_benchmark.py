@@ -28,10 +28,11 @@ import time
 from pathlib import Path
 
 from bns import runtime
+from bns.storage import for_root
 
 ROOT = runtime.PROJECT_ROOT
-OUT = ROOT / "outputs" / "runs" / "phase0" / "benchmark"
-SCENE = ROOT / "data" / "scenes" / "poc_full"
+OUT = for_root(ROOT).runs / "phase0" / "benchmark"
+SCENE = for_root(ROOT).scenes / "poc_full"
 BANDS = {"lte_1800": 1.8e9, "nr_3500": 3.5e9, "c6g_8000": 8.0e9,
          "c6g_15000": 15.0e9, "nr_28000": 28.0e9}
 MAST_HEIGHT_M = 3.0                  # provisional, same as scripts/poc_validate.py
@@ -43,6 +44,7 @@ def worker(case: dict, out: Path) -> None:
     info = runtime.init(threads=case["threads"], mem_cap_gb=case["mem_cap_gb"], cpus=case["cpus"])
     import numpy as np
     import psutil
+
     from bns.geospatial.osm_scene import indoor_mask, load_footprints, rooftop_site
     from bns.propagation.sionna_engine import Grid, Propagation, open_scene, path_gain_map
 
@@ -114,7 +116,7 @@ def build_groups(mem_cap_gb: float) -> dict:
         # slows down under sustained load (cooling, power limits).
         "sustained": [("sustained_90_maps", {"repeats": 90}, None)],
     }
-    cold_cache = ROOT / "data" / "cache" / f"drjit_cold_{int(time.time())}"   # created on use
+    cold_cache = for_root(ROOT).cache / f"drjit_cold_{int(time.time())}"   # created on use
     groups["cold"] = [("cold_empty_kernel_cache", {"repeats": 1},
                        {**os.environ, runtime.CACHE_ENV: str(cold_cache)})]
     return groups

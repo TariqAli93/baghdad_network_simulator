@@ -39,6 +39,7 @@ from bns.reporting import figures as figs
 from bns.reporting import geotiff as gt
 from bns.reporting.export import STATISTICS_FIELDS, stations_geojson, statistics_rows
 from bns.reporting.report import RESULT_FIGURES, dataset_root, gba_derived
+from bns.storage import for_root
 from bns_studio.artifacts import Artifact, ArtifactStore
 
 GBA_LICENCE = ("GlobalBuildingAtlas building heights (CC BY-NC 4.0, non-commercial use only): per-building heights "
@@ -258,13 +259,13 @@ def gba_reference(base: Path) -> dict[str, list[float]]:
             for e in entries if isinstance(entries, list) else [entries]:
                 if isinstance(e, dict) and isinstance(e.get("height"), (int, float)):
                     ref.setdefault(str(bid), set()).add(float(e["height"]))
-    for p in sorted((base / "outputs" / "datasets").glob("*/gba_buildings.csv")):
+    for p in sorted((for_root(base).datasets).glob("*/gba_buildings.csv")):
         with p.open(encoding="utf-8", newline="") as f:
             for row in csv.DictReader(line for line in f if not line.startswith("#")):
                 v = row.get("gba_height_m")
                 if v not in (None, ""):
                     ref.setdefault(row["building_id"], set()).add(float(v))
-    for p in sorted((base / "data" / "scenes").glob("*/*/buildings.geojson")):
+    for p in sorted((for_root(base).scenes).glob("*/*/buildings.geojson")):
         text = p.read_text(encoding="utf-8")
         if not GBA_MARKERS.search(text):
             continue
@@ -281,7 +282,7 @@ def gba_reference(base: Path) -> dict[str, list[float]]:
 def own_heights(base: Path, manifest: dict) -> dict[str, float]:
     """Heights the run's own dataset variant holds, from sources other than GBA (the legitimate values)."""
     area = manifest.get("area") or {}
-    path = base / "data" / "scenes" / str(area.get("name")) / str(area.get("variant")) / "buildings.geojson"
+    path = for_root(base).scenes / str(area.get("name")) / str(area.get("variant")) / "buildings.geojson"
     if not area.get("name") or not path.is_file():
         return {}
     out = {}

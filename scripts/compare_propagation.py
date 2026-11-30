@@ -21,10 +21,11 @@ from bns.analysis.radio_system import RadioSystem
 from bns.core.units import linear_to_db
 from bns.geospatial import pipeline, sites
 from bns.geospatial.grid import outdoor_mask
-from bns.geospatial.study_area import load_study_areas
+from bns.geospatial.study_area import load_area_configs
 from bns.simulation import propagation as prop
 from bns.simulation.cache import PathGainCache
 from bns.simulation.setup import SimulationConfig, sector_antennas, site_jobs
+from bns.storage import for_root
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -37,7 +38,7 @@ def main() -> int:
     args = parser.parse_args()
     basis = " ".join(yaml.safe_load((ROOT / "configs" / "simulation.yaml").read_text(
         encoding="utf-8"))["profiles"][args.profile]["basis"].split())
-    areas = load_study_areas(ROOT / "configs" / "study_area.yaml")
+    areas = load_area_configs(ROOT)
     system = RadioSystem.load(ROOT / "configs" / "radio_system.yaml")
     config = SimulationConfig.load(ROOT / "configs" / "simulation.yaml")
     profile = config.profile(args.profile)
@@ -50,7 +51,7 @@ def main() -> int:
     for key in ("a", "b"):
         area_name, variant = getattr(args, key).split("/")
         area = areas[area_name]
-        folder = ROOT / "data" / "scenes" / area_name / variant
+        folder = for_root(ROOT).scenes / area_name / variant
         buildings = pipeline.load_buildings(folder, area)
         host = [b for b in buildings if b.building_id == args.building]
         [site] = sites.rooftop_candidates(host, mast_height_m=mast, min_height_m=0.0, min_area_m2=0.0,
@@ -65,9 +66,9 @@ def main() -> int:
         print("The site differs between the datasets; the comparison would not be like for like.")
         return 1
 
-    cache = PathGainCache(ROOT / "data" / "cache" / "pathgain")
+    cache = PathGainCache(for_root(ROOT).pathgain_cache)
     maps = prop.compute(data["a"]["jobs"] + data["b"]["jobs"], cache,
-                        work_dir=ROOT / "data" / "cache" / "work")
+                        work_dir=for_root(ROOT).work_dir)
     best = {k: np.max([maps[j.key()] for j in data[k]["jobs"]], axis=0) for k in ("a", "b")}
     both = data["a"]["outdoor"] & data["b"]["outdoor"]
     reached = both & (best["a"] > 0) & (best["b"] > 0)
@@ -90,7 +91,7 @@ def main() -> int:
              f"| Cells changed by more than 10 dB | {100 * np.mean(np.abs(diff) > 10):.1f} % |",
              "", "For scale, the convergence basis of this profile (configs/simulation.yaml, "
              f"docs/convergence.md): {basis.rstrip(".")}. Changes of that size are within the simulation's own noise."]
-    out = ROOT / "outputs" / "datasets" / (
+    out = for_root(ROOT).datasets / (
         f"propagation_{args.a.replace('/', '-')}_vs_{args.b.replace('/', '-')}_{args.band}.md")
     out.write_text("\n".join(lines) + "\n", encoding="utf-8")
     print("\n".join(lines))

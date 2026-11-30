@@ -32,6 +32,8 @@ import csv
 import sys
 from pathlib import Path
 
+from bns.storage import for_root
+
 ROOT = Path(__file__).resolve().parents[1]
 WHY = {
     "P0": "tall building: dominates shadowing and can host a site; its height must be known",
@@ -59,11 +61,11 @@ def main() -> int:
 
     from bns.geospatial import pipeline
     from bns.geospatial.sites import edge_positions, shadowing_buildings
-    from bns.geospatial.study_area import load_study_areas
+    from bns.geospatial.study_area import load_area_configs
 
-    area = load_study_areas(ROOT / "configs" / "study_area.yaml")[args.area]
-    out_dir = ROOT / "outputs" / "datasets" / area.name / "fieldwork"
-    worklist_path = ROOT / "outputs" / "datasets" / area.name / "height_worklist.csv"
+    area = load_area_configs(ROOT)[args.area]
+    out_dir = for_root(ROOT).datasets / area.name / "fieldwork"
+    worklist_path = for_root(ROOT).datasets / area.name / "height_worklist.csv"
     if not worklist_path.exists():
         print(f"No worklist {worklist_path}: run scripts/height_worklist.py first.")
         return 1
@@ -72,7 +74,7 @@ def main() -> int:
     if len(ids) != len(set(ids)):
         print("The worklist has duplicate building ids.")
         return 1
-    buildings = pipeline.load_buildings(ROOT / "data" / "scenes" / area.name / args.variant, area)
+    buildings = pipeline.load_buildings(for_root(ROOT).scenes / area.name / args.variant, area)
     by_id = {b.building_id: b for b in buildings}
     missing = [i for i in ids if i not in by_id]
     if missing:
@@ -161,9 +163,10 @@ def main() -> int:
         for o in out:
             w.writerow({"building_id": o["building_id"], "priority": o["priority"], "map_no": o["map_no"]})
 
-    from bns.reporting import plotstyle as style
     import matplotlib.pyplot as plt
     from matplotlib.patches import Patch
+
+    from bns.reporting import plotstyle as style
     style.apply()
     fig, ax = plt.subplots(figsize=(11.7, 13.5))                     # A3 portrait (map + legend)
     for b in buildings:

@@ -47,7 +47,8 @@ from sqlalchemy.orm import Session
 from bns.geospatial import area_outline as ao
 from bns.geospatial import heights as ht
 from bns.geospatial import osm_source, osm_xml, pipeline
-from bns.geospatial.study_area import StudyArea, load_study_areas, local_transformer
+from bns.geospatial.study_area import StudyArea, area_entries, load_area_configs, load_study_areas, local_transformer
+from bns.storage import for_root
 from bns_studio.database import Database
 from bns_studio.database import models as m
 from bns_studio.database.events import publish
@@ -85,16 +86,39 @@ _FETCH_LOCK = threading.Lock()
 
 
 def config_path(root: Path) -> Path:
-    return Path(root) / "configs" / "study_area.yaml"
+    """Where a new study area is written: configs/study_area.yaml in the repository's own layout, the workspace's
+    study_areas/study_area.yaml otherwise (bns.storage; the research configuration is never written there)."""
+    return for_root(root).user_area_config
+
+
+USER_AREAS_HEADER = (b"# Study areas created in this workspace (bns.storage). The research areas are in the\n"
+                     b"# application's configs/study_area.yaml; both are read together (load_area_configs).\n"
+                     b"areas:\n")
+
+
+def research_config_path(root: Path) -> Path:
+    return for_root(root).research_config("study_area.yaml")
 
 
 def raw_osm(root: Path) -> Path:
-    return Path(root) / "data" / "raw" / "osm"
+    """Where this workspace writes OpenStreetMap snapshots (bns.storage; data/raw/osm in the legacy layout)."""
+    return for_root(root).raw / "osm"
+
+
+def snapshot_folder(root: Path, snapshot: str) -> Path:
+    """The folder holding a snapshot: this workspace's own, else the committed research data."""
+    return for_root(root).find_raw("osm", f"{snapshot}.json").parent
+
+
+def snapshot_exists(root: Path, snapshot: str) -> bool:
+    """A snapshot of this name exists in any raw folder (snapshots are never overwritten or shadowed)."""
+    return any((d / "osm" / f"{snapshot}{s}").exists() for d in for_root(root).raw_dirs
+               for s in (".json", ".meta.json"))
 
 
 def studio_dir(root: Path) -> Path:
     """outputs/studio of the repository: config backups, area records, build folders (git-ignored)."""
-    return Path(root) / "outputs" / "studio"
+    return for_root(root).studio_dir
 
 
 def utc_now() -> str:
@@ -193,7 +217,7 @@ def config_lock(root: Path, wait: float | None = None) -> Iterator[None]:
 
 
 def areas_of(root: Path) -> dict[str, StudyArea]:
-    return load_study_areas(config_path(root))
+    return load_area_configs(root)
 
 
 def area_of(root: Path, name: str) -> StudyArea:
@@ -204,12 +228,11 @@ def area_of(root: Path, name: str) -> StudyArea:
 
 
 def area_entry(root: Path, name: str) -> dict:
-    data = yaml.safe_load(config_path(root).read_text(encoding="utf-8")) or {}
-    return ((data.get("areas") or {}).get(name)) or {}
+    return area_entries(for_root(root).area_configs).get(name) or {}
 
 
 def height_policy(root: Path) -> ht.HeightPolicy:
-    return ht.load_height_policy(config_path(root))
+    return ht.load_height_policy(research_config_path(root))
 
 
 # ------------------------------------------------------------------ the rectangle of an outline
@@ -258,13 +281,13 @@ def _name_issues(root: Path, name: str | None, required: bool) -> list[dict]:
         return [_issue("name_taken", f"A study area {name!r} exists; existing areas are never changed (create a "
                        "new one instead)", name=name)]
     out = []
-    if (raw_osm(root) / f"{name}.json").exists() or (raw_osm(root) / f"{name}.meta.json").exists():
+    if snapshot_exists(root, name):
         out.append(_issue("snapshot_name_taken", f"An OpenStreetMap snapshot {name!r} exists; snapshots are never "
                           "overwritten, so the area needs another name", name=name))
-    if (Path(root) / "data" / "scenes" / name).exists() or (Path(root) / "outputs" / "datasets" / name).exists():
+    if (for_root(root).scenes / name).exists() or (for_root(root).datasets / name).exists():
         out.append(_issue("name_has_data", f"Scenes or dataset reports named {name!r} exist; choose another name",
                           name=name))
-    if (studio_dir(root) / "areas" / f"{name}.json").exists():
+    if (for_root(root).study_areas / f"{name}.json").exists():
         out.append(_issue("name_used_before", f"The name {name!r} was used by an area created earlier", name=name))
     return out
 
@@ -519,7 +542,7 @@ def _check_copy(root: Path, source: str, method: str, rect: dict, margin_m: floa
     """A boundary copied from `source` must be that area's rectangle and margin exactly, entered as a centre and size
     (422 `copy_unknown_area`, `copy_mismatch`): the record then names its source truthfully."""
     try:
-        src = load_study_areas(config_path(root)).get(source) if NAME.fullmatch(source or "") else None
+        src = areas_of(root).get(source) if NAME.fullmatch(source or "") else None
     except (OSError, ValueError, KeyError):
         src = None
     if src is None:
@@ -561,6 +584,13 @@ def create_area(root: Path, shape: dict, *, name: str, margin_m: float, descript
         created = utc_now()
         text_desc = creation_description(created, method, p["kind"], copied_from, rect, user_text)
         path = config_path(root)
+        if not path.exists():                    # a workspace's first user area: its own file, never configs/
+            path.parent.mkdir(parents=True, exist_ok=True)
+            try:
+                with open(path, "xb") as handle:
+                    handle.write(USER_AREAS_HEADER)
+            except FileExistsError:
+                pass
         before = retrying_io(path.read_bytes)
         text = before.decode("utf-8")
         newline = "\r\n" if "\r\n" in text else "\n"
@@ -589,9 +619,9 @@ def create_area(root: Path, shape: dict, *, name: str, margin_m: float, descript
                   "copied_from": copied_from, "user_description": user_text or None, "shape": shape,
                   "outline": p["outline"], "outline_area_m2": p["outline_area_m2"], "rectangle": p["rectangle"],
                   "margin_m": margin_m, "description": text_desc, "warnings": p["warnings"],
-                  "config": {"path": "configs/study_area.yaml", "sha256_before": hashlib.sha256(before).hexdigest(),
+                  "config": {"path": for_root(root).rel(path), "sha256_before": hashlib.sha256(before).hexdigest(),
                              "sha256_after": hashlib.sha256(after).hexdigest(), "backup": _rel(root, backup)}}
-        _exclusive_copy(json.dumps(record, indent=2, ensure_ascii=False).encode("utf-8"), studio_dir(root) / "areas",
+        _exclusive_copy(json.dumps(record, indent=2, ensure_ascii=False).encode("utf-8"), for_root(root).study_areas,
                         name, ".json")
     if db is not None:
         with db.session() as s:
@@ -614,7 +644,7 @@ def outline_record(root: Path, name: str) -> dict | None:
     """The creation record of an area created in the studio (outline for display), or None."""
     if not NAME.fullmatch(name or ""):
         return None
-    path = studio_dir(root) / "areas" / f"{name}.json"
+    path = for_root(root).study_areas / f"{name}.json"
     try:
         return json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -624,8 +654,9 @@ def outline_record(root: Path, name: str) -> dict | None:
 # ------------------------------------------------------------------ OpenStreetMap snapshots
 def snapshot_info(root: Path, area: StudyArea) -> dict | None:
     """The stored snapshot of an area (its metadata, size, building count), None when there is none."""
-    meta_path = raw_osm(root) / f"{area.snapshot}.meta.json"
-    data_path = raw_osm(root) / f"{area.snapshot}.json"
+    folder = snapshot_folder(root, area.snapshot)
+    meta_path = folder / f"{area.snapshot}.meta.json"
+    data_path = folder / f"{area.snapshot}.json"
     if not meta_path.is_file() or not data_path.is_file():
         return None
     meta = json.loads(meta_path.read_text(encoding="utf-8"))
@@ -680,7 +711,7 @@ def import_snapshot(root: Path, name: str, raw: bytes, fmt: str, filename: str |
         raise ApiError(413, "too_large", f"OpenStreetMap files are limited to {OSM_MAX_BYTES // (1024 * 1024)} MB",
                        {"bytes": len(raw), "max_bytes": OSM_MAX_BYTES})
     folder = raw_osm(root)
-    if (folder / f"{area.snapshot}.json").exists() or (folder / f"{area.snapshot}.meta.json").exists():
+    if snapshot_exists(root, area.snapshot):
         raise ApiError(409, "snapshot_exists", f"The area's snapshot {area.snapshot!r} exists; snapshots are never "
                        "overwritten (create a new study area for other data)", {"snapshot": area.snapshot})
     shown = _safe_filename(filename)
@@ -741,7 +772,7 @@ def fetch_snapshot(root: Path, name: str, db: Database | None = None) -> dict:
     """Download the area's buildings from the Overpass API (an explicit user action) as its NEW snapshot."""
     area = area_of(root, name)
     folder = raw_osm(root)
-    if (folder / f"{area.snapshot}.json").exists() or (folder / f"{area.snapshot}.meta.json").exists():
+    if snapshot_exists(root, area.snapshot):
         raise ApiError(409, "snapshot_exists", f"The area's snapshot {area.snapshot!r} exists; snapshots are never "
                        "overwritten", {"snapshot": area.snapshot})
     if not _FETCH_LOCK.acquire(blocking=False):
@@ -1063,16 +1094,17 @@ def mark_exported(db: Database, name: str, ids: list[str], file_rel: str, sha256
 def existing_observations_file(root: Path, name: str, sha256: str) -> Path | None:
     """A studio observation file of the area with exactly this content (SHA-256), if one was written before (an
     apply whose build failed): it is used again instead of a duplicate. Files in data/raw are never deleted."""
-    folder = Path(root) / "data" / "raw" / "heights" / name
-    for path in sorted(folder.glob("studio-*.csv")) if folder.is_dir() else []:
-        if hashlib.sha256(path.read_bytes()).hexdigest() == sha256:
-            return path
+    for base in for_root(root).raw_dirs:
+        folder = base / "heights" / name
+        for path in sorted(folder.glob("studio-*.csv")) if folder.is_dir() else []:
+            if hashlib.sha256(path.read_bytes()).hexdigest() == sha256:
+                return path
     return None
 
 
 def observations_file(root: Path, name: str) -> Path:
     """data/raw/heights/<area>/studio-<UTC timestamp>.csv (a new name; never an existing file)."""
-    folder = Path(root) / "data" / "raw" / "heights" / name
+    folder = for_root(root).raw / "heights" / name
     stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
     for n in range(100):
         path = folder / (f"studio-{stamp}.csv" if n == 0 else f"studio-{stamp}-{n}.csv")

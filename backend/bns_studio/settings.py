@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from bns.runtime import PROJECT_ROOT
+from bns.storage import resolve
 
 DEFAULT_PORT = 8600
 LOOPBACK_HOSTS = ("127.0.0.1", "localhost", "::1")
@@ -25,9 +26,11 @@ class Settings:
     root: Path = PROJECT_ROOT
     host: str = "127.0.0.1"
     port: int = DEFAULT_PORT
-    data_dir: Path = PROJECT_ROOT / "outputs" / "studio"          # database and job state (git-ignored)
+    # the configured workspace (bns.storage: BNS_WORKSPACE, else the repository's outputs/studio, data/tiles),
+    # resolved when the settings are made, not when this module is imported
+    data_dir: Path = field(default_factory=lambda: resolve().studio_dir)   # database and job state
     static_dir: Path = PROJECT_ROOT / "frontend" / "dist"         # the compiled Vue application
-    tiles_dir: Path = PROJECT_ROOT / "data" / "tiles"             # offline map archives (*.pmtiles)
+    tiles_dir: Path = field(default_factory=lambda: resolve().maps)        # offline map archives (*.pmtiles)
     extra_hosts: tuple[str, ...] = ()        # tests ("testserver"); never a public name
     dev_origins: tuple[str, ...] = ()        # the Vite development server, when used
     max_upload_bytes: int = 200 * 1024 * 1024

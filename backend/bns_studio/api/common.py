@@ -21,7 +21,8 @@ import yaml
 from fastapi import Request, Response
 from pydantic import BaseModel
 
-from bns.geospatial.study_area import StudyArea, load_study_areas, local_transformer
+from bns.geospatial.study_area import StudyArea, area_entries, local_transformer, study_area_from_entry
+from bns.storage import for_root
 from bns_studio.errors import ApiError
 
 # identifiers as they occur on disk; anything else is answered 404 before a path is built
@@ -114,18 +115,35 @@ class KeyedCache:
 
 
 # ---------------------------------------------------------------- study areas and the local projection
+def _area_stamps(base: Path) -> tuple:
+    """The study-area files of the workspace of `base` (research configuration, then user areas) with their stamps;
+    a missing file is part of the key too (the user file appears with the first area a user creates)."""
+    out = []
+    for p in for_root(base).area_configs:
+        try:
+            out.append(stamp(p))
+        except OSError:
+            out.append((str(p), -1, -1))
+    return tuple(out)
+
+
+@lru_cache(maxsize=8)
+def _entries(stamps: tuple) -> dict[str, dict]:
+    return area_entries(Path(p) for p, _, size in stamps if size >= 0)
+
+
 @lru_cache(maxsize=4)
-def _areas(path: str, mtime_ns: int, size: int) -> dict[str, StudyArea]:
-    return load_study_areas(Path(path))
+def _areas(stamps: tuple) -> dict[str, StudyArea]:
+    return {name: study_area_from_entry(name, entry) for name, entry in _entries(stamps).items()}
 
 
 def study_areas(base: Path) -> dict[str, StudyArea]:
-    return _areas(*stamp(Path(base) / "configs" / "study_area.yaml"))
+    return _areas(_area_stamps(Path(base)))
 
 
 def area_config(base: Path, name: str) -> dict:
-    """The raw entry of configs/study_area.yaml (fields StudyArea does not keep, e.g. primary_variant)."""
-    return ((read_yaml(Path(base) / "configs" / "study_area.yaml") or {}).get("areas") or {}).get(name) or {}
+    """The raw entry of a study area (fields StudyArea does not keep, e.g. primary_variant)."""
+    return _entries(_area_stamps(Path(base))).get(name) or {}
 
 
 def study_area(base: Path, name: str) -> StudyArea:

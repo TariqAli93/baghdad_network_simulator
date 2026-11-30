@@ -38,6 +38,7 @@ from sqlalchemy import func, select
 
 from bns.app import workspace_runs as wr
 from bns.geospatial import heights as ht
+from bns.storage import for_root
 from bns_studio.database import Database, uuid7
 from bns_studio.database import models as m
 from bns_studio.database.events import publish
@@ -199,10 +200,9 @@ class DatasetBuilds:
         return (yaml.safe_load(path.read_text(encoding="utf-8")) or {}).get("datasets") or {}
 
     def _extract(self, key: str, names: tuple[str, ...], suffixes: tuple[str, ...]) -> Path | None:
-        folder = self.root / "data" / "raw" / "heights" / key
         for n in names:
             for suffix in suffixes:
-                p = folder / f"{n}{suffix}"
+                p = for_root(self.root).find_raw("heights", key, f"{n}{suffix}")
                 if p.is_file():
                     return p
         return None
@@ -236,7 +236,7 @@ class DatasetBuilds:
     def _check(self, name: str, height_model: str | None, seed: int | None, height_datasets: list[str],
                add_footprints: list[str]) -> None:
         area = sa.area_of(self.root, name)
-        osm = sa.raw_osm(self.root)
+        osm = sa.snapshot_folder(self.root, area.snapshot)
         if not (osm / f"{area.snapshot}.json").is_file() or not (osm / f"{area.snapshot}.meta.json").is_file():
             raise ApiError(409, "snapshot_missing", "The area has no OpenStreetMap snapshot yet: import a file or "
                            "fetch one first", {"snapshot": area.snapshot})
@@ -301,8 +301,8 @@ class DatasetBuilds:
         variant = predict_variant(height_model, seed, obs_sha, height_datasets, add_footprints)
         with self.lock:
             self._cpu_free()
-            if (self.root / "data" / "scenes" / name / variant).exists() or \
-                    (self.root / "outputs" / "datasets" / name / variant).exists():
+            if (for_root(self.root).scenes / name / variant).exists() or \
+                    (for_root(self.root).datasets / name / variant).exists():
                 raise ApiError(409, "variant_exists", f"The variant {variant} of {name} exists; a scene is never "
                                "rebuilt in place" + (" (these observations are already applied)" if obs_sha else ""),
                                {"variant": variant})
@@ -390,7 +390,7 @@ class DatasetBuilds:
         pattern = re.compile(rf"^{re.escape(state['area'])} \[(?P<v>[^\]]+)\]: ")
         built = next((mt.group("v") for ln in lines if (mt := pattern.match(ln))), None)
         state["built_variant"] = built
-        scene = self.root / "data" / "scenes" / state["area"] / (built or state["variant"]) / "scene.xml"
+        scene = for_root(self.root).scenes / state["area"] / (built or state["variant"]) / "scene.xml"
         if code == 0 and scene.is_file():
             state["state"] = "completed"
             if built and built != state["variant"]:
@@ -461,7 +461,7 @@ class DatasetBuilds:
         and that variant's scene.xml; None when the script did not get that far."""
         pattern = re.compile(rf"^{re.escape(b['area'])} \[(?P<v>[^\]]+)\]: ")
         built = next((mt.group("v") for ln in self.tail(folder, 400) if (mt := pattern.match(ln))), None)
-        if built and (self.root / "data" / "scenes" / b["area"] / built / "scene.xml").is_file():
+        if built and (for_root(self.root).scenes / b["area"] / built / "scene.xml").is_file():
             return built
         return None
 

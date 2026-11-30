@@ -12,12 +12,14 @@ import json
 import os
 from pathlib import Path
 
+from bns.storage import for_root
+
 ENV = "BNS_PREFERENCES_FILE"
 
 
 def location(root: Path) -> Path:
     override = os.environ.get(ENV)
-    return Path(override) if override else Path(root) / "outputs" / "app_state" / "preferences.json"
+    return Path(override) if override else for_root(root).app_state / "preferences.json"
 
 
 def load(path: Path) -> dict:

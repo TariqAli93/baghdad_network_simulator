@@ -11,6 +11,7 @@ from pathlib import Path
 
 from bns.analysis import classification as cl
 from bns.app import results
+from bns.storage import for_root
 
 
 def valid_runs(root: Path) -> list[results.Run]:
@@ -202,7 +203,7 @@ def sensitivity_curves(data: dict, load: float) -> dict:
 def height_sensitivity(root: Path) -> list[dict]:
     """Saved height-model comparisons (scripts/run_height_sensitivity.py), newest file first. Their coverage is a
     path-loss criterion recorded with the analysis (illustrative), not the radio system's SINR coverage."""
-    base = Path(root) / "outputs" / "runs" / "height_sensitivity"
+    base = for_root(root).runs / "height_sensitivity"
     paths = sorted(base.glob("*/*/summary.json"), key=lambda p: p.stat().st_mtime, reverse=True) if base.exists() \
         else []
     out = []
@@ -241,11 +242,11 @@ def recorded_notes(root: Path) -> dict:
     runs = valid_runs(root)
     near = next(([p for p in sorted(r.path.glob("near_site_*.md"))] for r in runs
                  if (r.path / "near_site_nr_28000.md").is_file()), [])
-    placement = sorted((root / "outputs" / "runs" / "development").glob("antenna_placement-*/summary.md"),
+    placement = sorted((for_root(root).runs / "development").glob("antenna_placement-*/summary.md"),
                        reverse=True)[:1]
     backends = next(([r.path / "backend_agreement.md"] for r in runs if (r.path / "backend_agreement.md").is_file()),
                     [])
-    convergence = sorted((root / "outputs" / "runs" / "convergence").glob("*/summary.md"))
+    convergence = sorted((for_root(root).runs / "convergence").glob("*/summary.md"))
     return {"near_site": near, "antenna_placement": placement, "backend_agreement": backends,
             "convergence": convergence}
 

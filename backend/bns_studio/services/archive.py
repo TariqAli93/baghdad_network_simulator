@@ -81,6 +81,7 @@ from sqlalchemy import delete, func, select
 from bns.app import experiments as xp
 from bns.app import results
 from bns.reporting.report import _gba_sources, gba_derived
+from bns.storage import for_root
 from bns_studio.artifacts import ArtifactStore
 from bns_studio.database import Database
 from bns_studio.database import models as m
@@ -199,7 +200,7 @@ def experiment_gba(root: Path | None, area: str, variant: str) -> bool:
     and the scene variant's provenance (scene_has_gba) when it is on this computer."""
     if gba_derived({"area": {"name": area, "variant": variant}}, root):
         return True
-    folder = Path(root) / "data" / "scenes" / area / variant if root is not None else None
+    folder = for_root(root).scenes / area / variant if root is not None else None
     return folder is not None and folder.is_dir() and scene_has_gba(folder)
 
 
@@ -317,7 +318,7 @@ def plan_export(root: Path, db: Database, store: ArtifactStore, area: str, *, ru
 
     scenes = []
     for v in variants:
-        folder = root / "data" / "scenes" / area / v
+        folder = for_root(root).scenes / area / v
         if not (folder / "scene.xml").is_file():
             scenes.append({"variant": v, "present": False})
             continue
@@ -339,7 +340,7 @@ def plan_export(root: Path, db: Database, store: ArtifactStore, area: str, *, ru
     cache = {"included": include_cache, "recorded_keys": len(keys), "entries": 0, "missing": 0, "refused": 0}
     if include_cache:
         for k in keys:
-            meta, npz = (root / "data" / "cache" / "pathgain" / k[:2] / f"{k}{s}" for s in (".json", ".npz"))
+            meta, npz = (for_root(root).pathgain_cache / k[:2] / f"{k}{s}" for s in (".json", ".npz"))
             if not (meta.is_file() and npz.is_file()):
                 cache["missing"] += 1
                 continue
@@ -976,7 +977,7 @@ def _target(root: Path, name: str) -> Path:
     if parts[0] == "experiments":
         return xp.folder(root) / parts[1]
     if parts[0] == "runs":
-        return root / "outputs" / "runs" / Path(*parts[1:])
+        return for_root(root).runs / Path(*parts[1:])
     if parts[0] in ("raw", "scenes", "cache"):
         return root / "data" / {"raw": "raw", "scenes": "scenes", "cache": "cache"}[parts[0]] / Path(*parts[1:])
     raise ArchiveError("not_allowed", "No target for an entry", {"name": name})

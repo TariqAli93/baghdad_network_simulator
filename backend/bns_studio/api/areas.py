@@ -27,6 +27,7 @@ from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
 from bns.app.area_statistics import display_category
+from bns.storage import for_root
 from bns_studio.api import geometry as geo
 from bns_studio.api.common import (
     AREA_ID,
@@ -136,7 +137,7 @@ class QualityOut(BaseModel):
 
 
 def variants(base: Path, area: str) -> list[str]:
-    folder = base / "data" / "scenes" / area
+    folder = for_root(base).scenes / area
     return sorted(d.name for d in folder.iterdir() if (d / "scene.xml").exists()) if folder.is_dir() else []
 
 
@@ -144,7 +145,7 @@ def scene_dir(base: Path, area: str, variant: str) -> Path:
     checked(area, AREA_ID, "study area")
     checked(variant, VARIANT_ID, "dataset variant")
     study_area(base, area)
-    scenes = base / "data" / "scenes"
+    scenes = for_root(base).scenes
     folder = child(child(scenes, area, "study area"), variant, "dataset variant")
     if not (folder / "buildings.geojson").is_file():
         raise not_found("dataset variant", f"{area}/{variant}")

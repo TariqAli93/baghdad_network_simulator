@@ -24,6 +24,7 @@ from bns.app import design_actions as da
 from bns.app import experiments as xp
 from bns.app import workspace as ws
 from bns.simulation import experiment as ex
+from bns.storage import for_root
 from bns_studio.api import runs as runs_api
 from bns_studio.api.common import (
     CARRIER_ID,
@@ -149,7 +150,7 @@ def _classify(base: Path, e: xp.Experiment, path: Path):
     """(classification or None, note, seconds), cached by everything it reads: the experiment file, the configuration
     files (with the convergence records), the scene and the MATLAB evidence (the validation class; review m8)."""
     key = (str(base), stamp(path), dz.configs_signature(base),
-           dz.scene_signature(base / "data" / "scenes" / e.area / e.variant), dz.validation_signature(base))
+           dz.scene_signature(for_root(base).scenes / e.area / e.variant), dz.validation_signature(base))
 
     def compute():
         stations = xp.stations(e)

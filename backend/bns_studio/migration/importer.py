@@ -71,9 +71,10 @@ from bns.app.area_statistics import display_category
 from bns.geospatial import sites
 from bns.geospatial.osm_source import LICENCE as OSM_LICENCE
 from bns.geospatial.study_area import StudyArea as AreaConfig
-from bns.geospatial.study_area import load_study_areas
+from bns.geospatial.study_area import load_area_configs
 from bns.simulation.cache import scene_fingerprint
 from bns.simulation.experiment import load_scenarios
+from bns.storage import for_root
 from bns_studio.api import runs as runs_api
 from bns_studio.api.catalog import raw_unit
 from bns_studio.api.common import densified_box, finite, proj_string, to_wgs84
@@ -298,7 +299,7 @@ class Importer:
 
     # ------------------------------------------------------------------ helpers
     def rel(self, path: Path) -> str:
-        return Path(path).resolve().relative_to(self.root).as_posix()
+        return for_root(self.root).rel(Path(path).resolve())   # workspace paths may lie outside the repository
 
     def cancelled(self) -> bool:
         return bool(self.cancel and self.cancel.is_set())
@@ -434,14 +435,14 @@ class Importer:
     # ------------------------------------------------------------------ discovery
     def discover(self) -> None:
         self.inv = inv = discover(self.root)
-        cache = self.root / "data" / "cache" / "pathgain"
-        exp_dir = self.root / "outputs" / "experiments"
+        cache = for_root(self.root).pathgain_cache
+        exp_dir = for_root(self.root).experiments
         self.r.discovered = {
             "experiments": len(inv.experiments), "deleted_experiments": len(inv.deleted_experiments),
             "runs_with_manifest": len(inv.runs), "incomplete_run_folders": len(inv.incomplete_runs),
-            "validation_folders": len(list((self.root / "outputs" / "validation").glob("*/summary.json"))),
+            "validation_folders": len(list((for_root(self.root).validation).glob("*/summary.json"))),
             "scenes": len(inv.scenes),
-            "osm_snapshots": len(list((self.root / "data" / "raw" / "osm").glob("*.meta.json"))),
+            "osm_snapshots": sum(len(list((d / "osm").glob("*.meta.json"))) for d in for_root(self.root).raw_dirs),
             "pathgain_metadata": len(list(cache.glob("*/*.json"))), "pathgain_entries": inv.pathgain_cache["entries"],
             "other_result_folders": len(inv.other_result_folders),
             "app_run_folders": sum(inv.app_runs.values()) if inv.app_runs else 0}
@@ -465,9 +466,9 @@ class Importer:
             self.r.note("outputs/experiments does not exist")
 
     def _areas_with_data(self) -> set[str]:
-        found = {p.parent.parent.name for p in (self.root / "data" / "scenes").glob("*/*/scene.xml")}
-        for p in [*(self.root / "outputs" / "experiments").glob("*.json"),
-                  *(self.root / "outputs" / "experiments" / ".deleted").glob("*.json")]:
+        found = {p.parent.parent.name for p in (for_root(self.root).scenes).glob("*/*/scene.xml")}
+        for p in [*(for_root(self.root).experiments).glob("*.json"),
+                  *(for_root(self.root).experiments / ".deleted").glob("*.json")]:
             try:
                 found.add(str(json.loads(p.read_text(encoding="utf-8")).get("area")))
             except (OSError, ValueError, AttributeError):
@@ -500,16 +501,22 @@ class Importer:
                 "primary_variant": entry.get("primary_variant"), "source": "config"}
 
     def study_areas(self) -> None:
-        path = self.root / "configs" / "study_area.yaml"
-        if not path.is_file():
+        """Projects from the study areas of the workspace: the research configuration, then (outside the
+        repository's own layout) the workspace's user areas (bns.storage); each keeps its own file as source."""
+        files = [p for p in for_root(self.root).area_configs if p.is_file()]
+        if not files:
             self.r.issue("unsupported", "no configs/study_area.yaml: no project can be imported", None, "study_area")
             return
+        self.areas = load_area_configs(self.root)
+        with_data = self._areas_with_data()
+        for path in files:
+            self._study_areas_of(path, with_data)
+
+    def _study_areas_of(self, path: Path, with_data: set[str]) -> None:
         raw = path.read_bytes()
         cfg_sha, cfg_rel = _sha(raw), self.rel(path)
-        self.areas = load_study_areas(path)
         entries = (yaml.safe_load(raw.decode("utf-8")) or {}).get("areas") or {}
-        with_data = self._areas_with_data()
-        for name, a in self.areas.items():
+        for name, a in ((n, self.areas[n]) for n in entries):
             if name not in with_data:
                 self.r.note(f"study area {name}: configured, but no scene, experiment or run: no project imported")
                 continue
@@ -628,7 +635,11 @@ class Importer:
         return None
 
     def osm_snapshots(self) -> None:
-        folder = self.root / "data" / "raw" / "osm"
+        """Snapshots of the workspace's raw folder, then of the committed research data (bns.storage)."""
+        for base in for_root(self.root).raw_dirs:
+            self._osm_snapshots_in(base / "osm")
+
+    def _osm_snapshots_in(self, folder: Path) -> None:
         metas = sorted(folder.glob("*.meta.json"))
         named = {p.name.removesuffix(".meta.json") for p in metas}
         for p in sorted(folder.glob("*.json")):
@@ -689,7 +700,7 @@ class Importer:
 
     # ------------------------------------------------------------------ scenes and buildings
     def scenes(self) -> None:
-        found = sorted((self.root / "data" / "scenes").glob("*/*/scene.xml"))
+        found = sorted((for_root(self.root).scenes).glob("*/*/scene.xml"))
         for i, scene_xml in enumerate(found):
             if self.cancelled():
                 return
@@ -825,7 +836,7 @@ class Importer:
 
     # ------------------------------------------------------------------ experiments
     def experiments(self) -> None:
-        exp_dir = self.root / "outputs" / "experiments"
+        exp_dir = for_root(self.root).experiments
         files = [(p, False) for p in sorted(exp_dir.glob("*.json"))] + \
                 [(p, True) for p in sorted((exp_dir / ".deleted").glob("*.json"))]
         by_id: dict[str, list] = defaultdict(list)
@@ -1173,7 +1184,7 @@ class Importer:
 
     # ------------------------------------------------------------------ validation
     def validations(self) -> None:
-        for path in sorted((self.root / "outputs" / "validation").glob("*/summary.json")):
+        for path in sorted((for_root(self.root).validation).glob("*/summary.json")):
             folder = path.parent
             raw = path.read_bytes()
             rel, sha = self.rel(path), _sha(raw)
@@ -1222,7 +1233,7 @@ class Importer:
 
     # ------------------------------------------------------------------ path-gain cache index
     def pathgain_cache(self) -> None:
-        cache = self.root / "data" / "cache" / "pathgain"
+        cache = for_root(self.root).pathgain_cache
         metas = sorted(cache.glob("*/*.json"))
         for npz in sorted(cache.glob("*/*.npz")):
             if not npz.with_suffix(".json").is_file():
@@ -1451,8 +1462,7 @@ def import_run(db: Database, root: Path, run_folder: Path) -> str | None:
     with _LOCK:
         imp = Importer(root, db, Report(migration_id=uuid7(), root=str(root), database=str(db.path)))
         imp._load_prev()
-        cfg = root / "configs" / "study_area.yaml"
-        imp.areas = load_study_areas(cfg) if cfg.is_file() else {}
+        imp.areas = load_area_configs(root)
         with db.session() as s:
             imp.area_rows = {name: (pid, sa_id) for name, pid, sa_id in s.execute(
                 select(m.Project.legacy_area, m.Project.id, m.StudyArea.id)
@@ -1515,8 +1525,7 @@ def import_experiment(db: Database, root: Path, experiment_id: str, *,
     with _LOCK:
         imp = Importer(root, db, Report(migration_id=uuid7(), root=str(root), database=str(db.path)))
         imp._load_prev()
-        cfg = root / "configs" / "study_area.yaml"
-        imp.areas = load_study_areas(cfg) if cfg.is_file() else {}
+        imp.areas = load_area_configs(root)
 
         def area_rows() -> dict:
             with db.session() as s:

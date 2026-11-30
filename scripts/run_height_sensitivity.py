@@ -35,7 +35,8 @@ from bns import runtime
 from bns.geospatial import heights as ht
 from bns.geospatial import osm_source, pipeline, sites
 from bns.geospatial.grid import outdoor_mask
-from bns.geospatial.study_area import load_study_areas
+from bns.geospatial.study_area import load_area_configs
+from bns.storage import for_root
 
 ROOT = runtime.PROJECT_ROOT
 RAW_OSM = ROOT / "data" / "raw" / "osm"
@@ -55,12 +56,12 @@ def worker(job: dict, out: Path) -> None:
     from bns.analysis.sensitivity import summarise_variant
     from bns.propagation.sionna_engine import Propagation, open_scene, path_gain_map
 
-    area = load_study_areas(ROOT / "configs" / "study_area.yaml")[job["area"]]
+    area = load_area_configs(ROOT)[job["area"]]
     policy = ht.load_height_policy(ROOT / "configs" / "study_area.yaml")
     model = ht.load_height_models(ROOT / "configs" / "height_models.yaml")[job["model"]]
     data, meta = osm_source.load_snapshot(RAW_OSM, area.snapshot)
 
-    scene_dir = ROOT / "data" / "scenes" / area.name / f"{model.name}-seed{job['seed']}"
+    scene_dir = for_root(ROOT).scenes / area.name / f"{model.name}-seed{job['seed']}"
     report = pipeline.build_dataset(area, data, scene_dir, policy, meta["sha256"],
                                     height_model=model, seed=job["seed"])
     buildings = pipeline.load_buildings(scene_dir, area)
@@ -176,7 +177,7 @@ def main() -> int:
     parser.add_argument("--name", default=None, help="run name (default: band and seed)")
     args = parser.parse_args()
 
-    area = load_study_areas(ROOT / "configs" / "study_area.yaml")[args.area]
+    area = load_area_configs(ROOT)[args.area]
     policy = ht.load_height_policy(ROOT / "configs" / "study_area.yaml")
     data, meta = osm_source.load_snapshot(RAW_OSM, area.snapshot)
     base, _, _ = pipeline.provenance_buildings(area, data, policy, meta["sha256"])
@@ -191,7 +192,7 @@ def main() -> int:
     site_rows = [asdict(c) for c in candidates]
 
     run_name = args.name or f"{args.band}-seed{args.seed}"
-    run_dir = ROOT / "outputs" / "runs" / "height_sensitivity" / area.name / run_name
+    run_dir = for_root(ROOT).runs / "height_sensitivity" / area.name / run_name
     arguments = {k: v for k, v in vars(args).items() if k != "name"}
     variants = []
     for model_name in args.models:

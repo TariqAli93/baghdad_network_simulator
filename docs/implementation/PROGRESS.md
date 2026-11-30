@@ -7,9 +7,9 @@ file after an interruption.
 | # | Task | Status | Depends on | Commit |
 |---|---|---|---|---|
 | 00 | Implementation baseline | Done | — | `88a7ae1` |
-| 01 | Startup without existing research data | Done | 00 | see git log (`feat(launcher): start without …`) |
-| 02 | Project CRUD | Not started (brief pending) | 01 | — |
-| 03 | Project study areas | Not started (brief pending) | 02 | — |
+| 01 | Startup without existing research data | Done | 00 | `4ab6881` |
+| 02 | Separate application code from workspace storage | Done | 01 | see git log (`feat(storage): …`) |
+| 03 | Safe legacy workspace migration | Not started | 02 | — |
 | 04 | Scene management | Not started (brief pending) | 03 | — |
 | 05 | Building heights per project | Not started (brief pending) | 04 | — |
 | 06 | Project experiments | Not started (brief pending) | 04 | — |
@@ -115,3 +115,70 @@ Results:
 - Not run: Playwright e2e and a rebuilt `frontend/dist` (the empty states were checked by unit tests and type checks, not in a browser); the CustomTkinter window itself (`customtkinter` is not in the project environment; the GUI reuses `launcher.inspect_environment`, which is tested).
 
 Not done (out of scope, later tasks): project CRUD, scene management, scoping runs and experiments to projects.
+
+## Task 02 — Separate application code from user workspace storage (Done, 2026-11-30)
+
+Design (`src/bns/storage.py`, standard library only, imported by `bns.runtime`, the studio and the scripts: no cycle):
+- One resolver: `resolve()` reads `BNS_WORKSPACE`; `for_root(root)` maps the application root to the configured
+  workspace and any other tree (tests, archives, `Settings.root` of a temporary root) to that tree's own legacy
+  layout. `Workspace` exposes every storage kind: `database`, `studio_dir`, `study_areas`, `raw`, `datasets`,
+  `scenes`, `runs`, `cache` (`pathgain_cache`, `kernel_cache`, `work_dir`), `maps`, `exports`, `backups`,
+  `experiments`, `app_runs`, `app_state`, `validation`; plus `research_config()`, `area_configs`,
+  `user_area_config`, `raw_dirs`, `find_raw()`, `scene_dir()`, `rel()`, `ensure()`, `describe()`.
+- **Legacy layout (default, compatibility layer):** the workspace is the repository with exactly the paths used
+  before (outputs/studio, data/scenes, outputs/runs, data/cache, data/tiles, ...). Nothing moves; existing
+  installations behave as before (the full test suite runs in this layout).
+- **Workspace layout (`BNS_WORKSPACE=<absolute folder>`):** `studio/` (database, `backups/`, `artifacts/` =
+  exports), `study_areas/`, `raw/`, `datasets/`, `scenes/`, `runs/`, `cache/`, `maps/`, `experiments/`,
+  `app_runs/`, `app_state/`, `validation/`. Outside the repository; spaces and Arabic names supported.
+- **Invalid paths refused** (`WorkspaceError`, a technical stop): empty is "not configured"; relative paths,
+  control/NUL characters, Windows reserved names (CON, NUL, COM1, ...), forbidden characters `<>:"|?*`, names
+  ending in a space or dot, an existing file, and the application itself (repository root, `src`, `backend`,
+  `frontend`, `scripts`, `configs`, `tests`, `docs`, `validation`, `data/raw`).
+- **Immutable research configuration vs user records:** `configs/*.yaml` and the committed `data/raw` are read
+  from the application only. In the workspace layout a study area created by a user is written to
+  `study_areas/study_area.yaml` in the workspace (same schema, created with the first area); the research file is
+  never written. `load_area_configs` / `area_entries` read both (a name in both is refused). In the legacy layout
+  user areas are still appended to `configs/study_area.yaml`, as before (unchanged behaviour).
+- **SQLite registry and adapters:** the studio database stays the registry of user entities (projects, study
+  areas, scenes, experiments, runs, imports); the importer now reads every study-area file of the workspace and the
+  raw folders of both the workspace and the research data, and names files with `Workspace.rel` (workspace paths
+  are outside the repository). The YAML user-area file is the compatibility adapter for the scientific scripts.
+- Raw data: new OSM snapshots, observation CSVs and imported height extracts are written to the workspace's
+  `raw/`; reads look in the workspace first, then in the committed research data (`find_raw`); a snapshot name in
+  either is never overwritten or shadowed.
+
+Connected components:
+- 130 hand-built joins in 55 files (`src/bns`, `backend/bns_studio`, `scripts`) now go through `for_root(...)`:
+  scenes, runs, datasets, experiments, app runs/state, validation, path-gain cache, kernel cache (`bns.runtime`),
+  work folders, maps, the studio folder. Identity in the legacy layout.
+- `Settings`: `data_dir` and `tiles_dir` resolve the workspace when the settings are made (not at import);
+  `BNS_STUDIO_DATA`, `BNS_STUDIO_TILES`, `BNS_EXPERIMENTS_DIR` still override.
+- Study-area readers (core loaders, `api.common`, `services.areas`, importer, `bns.app.configuration`, 15 scripts)
+  use the adapter; the height policy is read from the research configuration only.
+- Raw data: `services.areas` (import, fetch, snapshot info, observation files), `services.dataset_builds`,
+  `scripts/build_dataset.py`, `scripts/import_height_dataset.py`, importer snapshot discovery.
+
+Not yet connected (legacy paths are still correct; in the workspace layout these read the repository, to be
+done in the tasks that touch them): project archive export/import (`services/archive.py` raw and relative paths),
+GBA export (`services/exports.py`), a few display labels made with `relative_to(root)` that already fall back to
+the file name (`services/analysis.py`, `services/areas._rel`, `api/data.py`, `matlab_case`), dashboard and
+readiness (they read only the approved research district, which is research configuration), Phase 0 scripts.
+The import record keys of the database are workspace-relative, so a database imported in the legacy layout names
+`data/scenes/...` while the workspace layout names `scenes/...`; Task 03 must translate them.
+
+Tests:
+- `tests/unit/test_storage_paths.py` (new, 34): legacy paths equal the old hard-coded ones; tree roots keep their
+  own layout; application root follows `BNS_WORKSPACE`; workspaces with spaces and Arabic names; research config
+  vs user area file; raw lookup order; two workspaces share nothing; every invalid-path class above.
+- `backend/tests/test_workspace_storage.py` (new, 8; temporary application root, so the real `configs/` cannot be
+  written): studio database and maps in the workspace; a user area is written to the workspace and the research
+  configuration is byte-identical; a second area appends; a research name cannot be reused; legacy layout
+  unchanged; invalid workspace stops the settings; two isolated workspaces; an imported snapshot lands in the
+  workspace's `raw/`.
+- Results: `uv run pytest` (6 min 54 s, final state): **1608 passed, 3 failed, 10 deselected**: 1566 before +
+  42 new; the 3 failures are the pre-existing ones (Task 00). `uv run ruff check backend`: clean; the changed
+  `src`/`scripts` files pass ruff's import, undefined-name and syntax rules.
+- Not run: `uv run pytest -m engine` (real ray tracing). The scripts it drives only had their paths routed
+  through `for_root`, which returns the identical paths in the legacy layout; no tracing in the workspace layout
+  has been exercised yet.

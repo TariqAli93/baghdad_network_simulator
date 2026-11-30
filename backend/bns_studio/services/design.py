@@ -44,6 +44,7 @@ from bns.app import workspace_runs as wr
 from bns.geospatial import sites
 from bns.simulation import experiment as ex
 from bns.simulation.cache import PathGainCache
+from bns.storage import for_root
 from bns_studio.api.common import (
     AREA_ID,
     CARRIER_ID,
@@ -186,7 +187,7 @@ _TC_LOCK = threading.Lock()
 
 
 def trace_cache(root: Path) -> TraceCache:
-    folder = Path(root) / "data" / "cache" / "pathgain"     # the cache scripts/run_workspace.py uses
+    folder = for_root(root).pathgain_cache     # the cache scripts/run_workspace.py uses
     with _TC_LOCK:
         if str(folder) not in _TRACE_CACHES:
             _TRACE_CACHES[str(folder)] = TraceCache(folder)
@@ -245,7 +246,7 @@ def validation_signature(root: Path) -> tuple:
 
 def manifests(root: Path) -> tuple:
     """Stamps of the run manifests bns.app.experiments.runs_of reads (outputs/runs/*/*/manifest.json)."""
-    return signature((Path(root) / "outputs" / "runs").glob("*/*/manifest.json"))
+    return signature((for_root(root).runs).glob("*/*/manifest.json"))
 
 
 def runs_of(root: Path, experiment_id: str, stamps: tuple | None = None) -> list[str]:
@@ -266,7 +267,7 @@ def context(root: Path, e: xp.Experiment) -> ws.Context:
     issues = dataset_issues(root, e.area, e.variant)          # identifiers first: never a path from a raw value
     if issues:
         raise DesignError(issues)
-    scene = root / "data" / "scenes" / e.area / e.variant
+    scene = for_root(root).scenes / e.area / e.variant
     configs = configs_signature(root)
     key = (str(root), e.area, e.variant, xp.base_profile(e), e.backend,
            json.dumps(overrides(root, e, configs), sort_keys=True), configs, scene_signature(scene))
@@ -349,7 +350,7 @@ def dataset_issues(root: Path, area, variant) -> list[Issue]:
     if not isinstance(variant, str) or not VARIANT_ID.fullmatch(variant) or ".." in variant:
         return [Issue("variant_invalid", f"Not a dataset name: {_shown(variant)}.", "variant",
                       values={"area": area, "variant": _shown(variant)})]
-    if not (Path(root) / "data" / "scenes" / area / variant / "scene.xml").is_file():
+    if not (for_root(root).scenes / area / variant / "scene.xml").is_file():
         return [Issue("variant_unknown", f"No built dataset {area}/{variant}.", "variant",
                       values={"area": area, "variant": variant})]
     return []
@@ -919,7 +920,7 @@ def _runs_to_try(root: Path, e: xp.Experiment) -> list[Path]:
     origin = (e.origin or {}).get("opened_from_run") if isinstance(e.origin, dict) else None
     names = list(dict.fromkeys([*runs_of(root, e.experiment_id), *([origin] if origin else [])]))
     names = [n for n in names if isinstance(n, str) and RUN_ID.fullmatch(n) and ".." not in n]   # run keys only
-    base = Path(root) / "outputs" / "runs"
+    base = for_root(root).runs
     return [base / mode / n for n in names for mode in ("research", "development") if (base / mode / n).is_dir()]
 
 
@@ -1067,7 +1068,7 @@ def default_area(root: Path) -> str:
 def default_variant(root: Path, area: str) -> str:
     """The area's primary variant (configs/study_area.yaml), else its first built dataset."""
     primary = area_config(root, area).get("primary_variant")
-    scenes = Path(root) / "data" / "scenes" / area
+    scenes = for_root(root).scenes / area
     if primary and (scenes / primary / "scene.xml").is_file():
         return primary
     built = sorted(p.parent.name for p in scenes.glob("*/scene.xml"))

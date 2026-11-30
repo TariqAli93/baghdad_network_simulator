@@ -40,6 +40,7 @@ from pathlib import Path
 
 from sqlalchemy import func, select
 
+from bns.storage import for_root
 from bns_studio.artifacts import Artifact, ArtifactError, ArtifactStore, sha256_of
 from bns_studio.database import Database
 from bns_studio.database import models as m
@@ -148,7 +149,7 @@ def _scan_cache(root: Path) -> tuple[dict[str, list[Path]], dict[str, int]]:
     docs/web-studio/phase6-backend.md)."""
     out: dict[str, list[Path]] = {}
     sizes: dict[str, int] = {}
-    base = Path(root) / "data" / "cache" / "pathgain"
+    base = for_root(root).pathgain_cache
     try:
         shards = sorted(os.scandir(base), key=lambda d: d.name)
     except OSError:
@@ -194,7 +195,7 @@ def candidates(root: Path, db: Database, store: ArtifactStore, category: str, no
     root = Path(root)
     out = []
     if category == "work_folders":
-        base = root / "data" / "cache" / "work"
+        base = for_root(root).work_dir
         for d in sorted(base.iterdir()) if base.is_dir() else []:
             match = WORK_NAME.fullmatch(d.name)
             if not d.is_dir() or not match:
@@ -226,7 +227,7 @@ def candidates(root: Path, db: Database, store: ArtifactStore, category: str, no
 
 def _roots(root: Path, store: ArtifactStore) -> tuple[list[Path], Path, Path, Path]:
     """(the cleanable roots, the artifact store, its staging and orphan folders), resolved."""
-    return ([(Path(root) / "data" / "cache" / "work").resolve(), (Path(root) / "data" / "cache" / "pathgain")
+    return ([(for_root(root).work_dir).resolve(), (for_root(root).pathgain_cache)
              .resolve(), store.root.resolve()], store.root.resolve(), store.staging.resolve(), store.orphans.resolve())
 
 
