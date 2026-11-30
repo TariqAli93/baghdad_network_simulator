@@ -70,69 +70,13 @@ if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
     exit 1
 }
 $nodeVersion = (node --version).Trim()
-if ($LASTEXITCODE -ne 0 -or $nodeVersion -notmatch '^v\d+\.\d+\.\d+
-uv sync --frozen
-if ($LASTEXITCODE -ne 0) { Write-Host "uv sync failed (internet is needed the first time)." -ForegroundColor Red; exit 1 }
-
-if (-not $SkipDataset) {
-    $study = "tahrir_bab_al_sharqi_study"
-    $datasets = @(
-        @{ Area = "tahrir_bab_al_sharqi_v2"; Variant = "osm"; Args = @() },
-        @{ Area = $study; Variant = "osm+fp_3d_globfp"; Args = @("--add-footprints", "3d_globfp") },
-        @{ Area = $study; Variant = "synthetic_urban-seed42+fp_3d_globfp"; Args = @("--height-model", "synthetic_urban", "--add-footprints", "3d_globfp") },
-        @{ Area = $study; Variant = "synthetic_urban_low-seed42+fp_3d_globfp"; Args = @("--height-model", "synthetic_urban_low", "--add-footprints", "3d_globfp") },
-        @{ Area = $study; Variant = "synthetic_urban_high-seed42+fp_3d_globfp"; Args = @("--height-model", "synthetic_urban_high", "--add-footprints", "3d_globfp") }
-    )
-    foreach ($d in $datasets) {
-        $scene = Join-Path $PSScriptRoot "data\scenes\$($d.Area)\$($d.Variant)\scene.xml"
-        if (Test-Path $scene) { Write-Host "`nDataset $($d.Area)/$($d.Variant) already built."; continue }
-        Write-Host "`n== Dataset $($d.Area)/$($d.Variant) ==" -ForegroundColor Cyan
-        uv run --frozen python scripts/build_dataset.py --area $d.Area @($d.Args)
-        if ($LASTEXITCODE -ne 0 -or -not (Test-Path $scene)) { Write-Host "Dataset build failed." -ForegroundColor Red; exit 1 }
-    }
-}
-
-Write-Host "`n== Build production interface ==" -ForegroundColor Cyan"
-& powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot "build-web.ps1")
-if ($LASTEXITCODE -ne 0) { Write-Host "Frontend build failed." -ForegroundColor Red; exit 1 }
-
-Write-Host "`n== Diagnostics ==" -ForegroundColor Cyan"
-& (Join-Path $PSScriptRoot ".venv\Scripts\python.exe") scripts/doctor.py
-if ($LASTEXITCODE -ne 0) { Write-Host "`nSetup finished with failures; see the FAIL lines above." -ForegroundColor Red; exit 1 }
-Write-Host "`nSetup complete. Start the application by double-clicking '2 - Start Baghdad Network Simulator.cmd'." -ForegroundColor Green
- -or [version]($nodeVersion.TrimStart('v')) -lt [version]"22.12.0") {
+if ($LASTEXITCODE -ne 0 -or $nodeVersion -notmatch '^v\d+\.\d+\.\d+$' -or [version]($nodeVersion.TrimStart('v')) -lt [version]"22.12.0") {
     Write-Host "Node.js 22.12+ is required. Upgrade Node.js and rerun setup." -ForegroundColor Red
     exit 1
 }
 if (-not (Get-Command pnpm -ErrorAction SilentlyContinue)) {
     $answer = if ($Yes) { "y" } else { Read-Host "Install pnpm 10 using npm (global user tool)? (Y/N)" }
-    if ($answer -match '^(y|yes)
-uv sync --frozen
-if ($LASTEXITCODE -ne 0) { Write-Host "uv sync failed (internet is needed the first time)." -ForegroundColor Red; exit 1 }
-
-if (-not $SkipDataset) {
-    $study = "tahrir_bab_al_sharqi_study"
-    $datasets = @(
-        @{ Area = "tahrir_bab_al_sharqi_v2"; Variant = "osm"; Args = @() },
-        @{ Area = $study; Variant = "osm+fp_3d_globfp"; Args = @("--add-footprints", "3d_globfp") },
-        @{ Area = $study; Variant = "synthetic_urban-seed42+fp_3d_globfp"; Args = @("--height-model", "synthetic_urban", "--add-footprints", "3d_globfp") },
-        @{ Area = $study; Variant = "synthetic_urban_low-seed42+fp_3d_globfp"; Args = @("--height-model", "synthetic_urban_low", "--add-footprints", "3d_globfp") },
-        @{ Area = $study; Variant = "synthetic_urban_high-seed42+fp_3d_globfp"; Args = @("--height-model", "synthetic_urban_high", "--add-footprints", "3d_globfp") }
-    )
-    foreach ($d in $datasets) {
-        $scene = Join-Path $PSScriptRoot "data\scenes\$($d.Area)\$($d.Variant)\scene.xml"
-        if (Test-Path $scene) { Write-Host "`nDataset $($d.Area)/$($d.Variant) already built."; continue }
-        Write-Host "`n== Dataset $($d.Area)/$($d.Variant) ==" -ForegroundColor Cyan
-        uv run python scripts/build_dataset.py --area $d.Area @($d.Args)
-        if ($LASTEXITCODE -ne 0 -or -not (Test-Path $scene)) { Write-Host "Dataset build failed." -ForegroundColor Red; exit 1 }
-    }
-}
-
-Write-Host "`n== Diagnostics ==" -ForegroundColor Cyan
-uv run python scripts/doctor.py
-if ($LASTEXITCODE -ne 0) { Write-Host "`nSetup finished with failures; see the FAIL lines above." -ForegroundColor Red; exit 1 }
-Write-Host "`nSetup complete. Start the application by double-clicking '2 - Start Baghdad Network Simulator.cmd'." -ForegroundColor Green
-) {
+    if ($answer -match '^(y|yes)$') {
         & npm.cmd install --global pnpm@10
         if ($LASTEXITCODE -ne 0) { Write-Host "pnpm installation failed." -ForegroundColor Red; exit 1 }
         Update-SessionPath
@@ -165,12 +109,16 @@ if (-not $SkipDataset) {
         $scene = Join-Path $PSScriptRoot "data\scenes\$($d.Area)\$($d.Variant)\scene.xml"
         if (Test-Path $scene) { Write-Host "`nDataset $($d.Area)/$($d.Variant) already built."; continue }
         Write-Host "`n== Dataset $($d.Area)/$($d.Variant) ==" -ForegroundColor Cyan
-        uv run python scripts/build_dataset.py --area $d.Area @($d.Args)
+        uv run --frozen python scripts/build_dataset.py --area $d.Area @($d.Args)
         if ($LASTEXITCODE -ne 0 -or -not (Test-Path $scene)) { Write-Host "Dataset build failed." -ForegroundColor Red; exit 1 }
     }
 }
 
-Write-Host "`n== Diagnostics ==" -ForegroundColor Cyan
-uv run python scripts/doctor.py
+Write-Host "`n== Build production interface ==" -ForegroundColor Cyan"
+& powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot "build-web.ps1")
+if ($LASTEXITCODE -ne 0) { Write-Host "Frontend build failed." -ForegroundColor Red; exit 1 }
+
+Write-Host "`n== Diagnostics ==" -ForegroundColor Cyan"
+& (Join-Path $PSScriptRoot ".venv\Scripts\python.exe") scripts/doctor.py
 if ($LASTEXITCODE -ne 0) { Write-Host "`nSetup finished with failures; see the FAIL lines above." -ForegroundColor Red; exit 1 }
 Write-Host "`nSetup complete. Start the application by double-clicking '2 - Start Baghdad Network Simulator.cmd'." -ForegroundColor Green
