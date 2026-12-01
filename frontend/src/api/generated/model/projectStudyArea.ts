@@ -4,6 +4,7 @@
  * Baghdad Network Simulator — Local Web Studio
  * OpenAPI spec version: 0.1.0
  */
+import type { ProjectStudyAreaLifecycle } from './projectStudyAreaLifecycle';
 
 export interface ProjectStudyArea {
   approved: boolean;
@@ -11,9 +12,11 @@ export interface ProjectStudyArea {
   area_m2: number;
   center_lat: number;
   center_lon: number;
+  display_name?: string | null;
   id: string;
+  lifecycle?: ProjectStudyAreaLifecycle;
   margin_m: number;
-  /** configs/study_area.yaml key */
+  /** immutable scientific key */
   name: string;
   primary_variant: string | null;
   role: string;

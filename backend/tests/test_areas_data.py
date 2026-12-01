@@ -154,7 +154,10 @@ def test_a_failed_download_answers_502_and_stores_nothing(studio, area_root, mon
 # ------------------------------------------------------------------ builds, observations, apply
 def test_create_import_build_observe_apply_gives_a_new_variant(studio, area_root):
     db = studio.app.state.db
-    create(studio)
+    project = studio.post("/api/v1/projects", json={"name": "Project-owned area"}, headers=H)
+    assert project.status_code == 201, project.json()
+    area = studio.post(P, json={**tiny_area_body(NAME), "project_id": project.json()["id"]}, headers=H)
+    assert area.status_code == 201, area.json()
     assert studio.post(f"{P}/{NAME}/builds", json={}, headers=H).json()["error"]["code"] == "snapshot_missing"
     assert upload(studio, tiny_snapshot()).status_code == 201
     options = studio.get(f"{P}/{NAME}/build-options").json()

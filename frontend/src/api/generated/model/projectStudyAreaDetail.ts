@@ -6,6 +6,7 @@
  */
 import type { ProjectStudyAreaDetailClipGeojson } from './projectStudyAreaDetailClipGeojson';
 import type { ProjectStudyAreaDetailGeometryGeojson } from './projectStudyAreaDetailGeometryGeojson';
+import type { ProjectStudyAreaDetailLifecycle } from './projectStudyAreaDetailLifecycle';
 import type { ProjectStudyAreaDetailShapeParams } from './projectStudyAreaDetailShapeParams';
 
 export interface ProjectStudyAreaDetail {
@@ -17,13 +18,15 @@ export interface ProjectStudyAreaDetail {
   /** receiver area plus the building margin, WGS84 */
   clip_geojson: ProjectStudyAreaDetailClipGeojson;
   config_sha256: string | null;
+  display_name?: string | null;
   /** receiver area, WGS84 polygon */
   geometry_geojson: ProjectStudyAreaDetailGeometryGeojson;
   id: string;
+  lifecycle?: ProjectStudyAreaDetailLifecycle;
   /** PROJ string of the scene frame (local transverse Mercator) */
   local_crs: string;
   margin_m: number;
-  /** configs/study_area.yaml key */
+  /** immutable scientific key */
   name: string;
   primary_variant: string | null;
   revision: number;

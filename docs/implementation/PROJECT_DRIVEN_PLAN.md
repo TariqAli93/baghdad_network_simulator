@@ -43,7 +43,7 @@ owner's brief when it is issued, and PROGRESS.md records the brief actually exec
 | 12 | Hybrid station placement and network plan comparison | 11 | issued |
 | 13 | Integrate project-driven simulation execution and results | 12 | issued |
 | 14 | Complete portable project import and export | 13 | issued |
-| 15 | Final regression, acceptance record and release candidate on the branch | all | outline |
+| 15 | Final integration audit, regression results, blockers and release readiness on the branch | all | issued |
 
 ## Baseline facts (Task 00 inspection, 2026-11-30)
 
@@ -63,3 +63,13 @@ owner's brief when it is issued, and PROGRESS.md records the brief actually exec
   `outputs/app_runs/`, `data/scenes/`, `data/cache/pathgain/`, `data/tiles/`.
 - Tests: `uv run pytest` (testpaths `tests`, `backend/tests`; engine and perf markers excluded by default);
   frontend `pnpm test` (vitest), `pnpm typecheck`, `pnpm lint`, `pnpm e2e` (Playwright).
+
+## Task 15 brief
+
+Audit completion and commit evidence for Tasks 00–14; verify the project-first user journey through data acquisition,
+scene build, planning, simulation, analysis, reports and archive export/import. Run applicable backend/database,
+frontend, browser, scientific/engine, launcher/offline, distribution and resource checks. Review Arabic/English,
+RTL/LTR, accessibility and light/dark behavior. Remove only implementation-owned code or configuration proven
+obsolete, preserving historical records, research data and reproducibility. Record only executed test outcomes,
+limitations, measurements and release readiness in `PROGRESS.md`; never claim an unexecuted check passed. Create a
+checkpoint commit and review-ready pull request against `master`; do not merge.

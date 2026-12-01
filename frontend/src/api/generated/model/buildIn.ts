@@ -8,10 +8,13 @@
 export interface BuildIn {
   /** @maxItems 4 */
   add_footprints?: string[];
+  force_new?: boolean;
   /** @maxItems 4 */
   height_datasets?: string[];
   /** name in configs/height_models.yaml (none: OSM heights) */
   height_model?: string | null;
+  include_observations?: boolean;
   /** random seed of the height model (the script's default is 42) */
   seed?: number | null;
+  versioned?: boolean;
 }

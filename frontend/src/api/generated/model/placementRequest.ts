@@ -5,11 +5,16 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { PlacementRequestConfig } from './placementRequestConfig';
+import type { PlacementRequestMount } from './placementRequestMount';
 import type { PlacementRequestStation } from './placementRequestStation';
 
 export interface PlacementRequest {
+  /** Explicit carrier membership for a new station; null preserves legacy behavior */
+  carrier_ids?: string[] | null;
   /** the working configuration (unsaved edits): its dataset, template and stations are used; omitted: the saved experiment's */
   config?: PlacementRequestConfig;
+  duplicate_station_id?: string | null;
+  ground_height_m?: number | null;
   /**
      * @minimum -90
      * @maximum 90
@@ -20,6 +25,8 @@ export interface PlacementRequest {
      * @maximum 180
      */
   lon: number;
+  mount?: PlacementRequestMount;
+  project_id?: string | null;
   /** the station to move, as the experiment stores it (bns.app.workspace.Station fields); omitted: a new station */
   station?: PlacementRequestStation;
 }

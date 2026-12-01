@@ -43,8 +43,11 @@ import type {
   BuildOut,
   BuildingCollection,
   BuildingDetail,
+  CancelDownload200,
+  CompatibleSnapshots200Item,
   DeleteObservationParams,
   DetachObservationPhotoParams,
+  DownloadStatus200,
   FetchIn,
   GetBuildParams,
   HTTPValidationError,
@@ -53,6 +56,7 @@ import type {
   ObservationOut,
   ObservationUpdate,
   QualityOut,
+  ReuseSnapshotIn,
   SnapshotOut,
   StudyAreaOut,
   UploadSnapshotParams,
@@ -352,6 +356,69 @@ export function useGetBuild<TData = Awaited<ReturnType<typeof getBuild>>, TError
 
 
 /**
+ * @summary Cancel Build
+ */
+export const cancelBuild = (
+    buildId: MaybeRefOrGetter<string>,
+ signal?: AbortSignal
+) => {
+      buildId = toValue(buildId);
+
+      return request<BuildOut>(
+      {url: `/api/v1/study-areas/builds/${buildId}/cancel`, method: 'POST', signal
+    },
+      );
+    }
+
+
+
+
+export const getCancelBuildMutationKey = () => ['cancelBuild'] as const;
+
+export const getCancelBuildMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancelBuild>>, TError,CancelBuildMutationVariables, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof cancelBuild>>, TError,CancelBuildMutationVariables, TContext> => {
+
+const mutationKey = getCancelBuildMutationKey();
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof cancelBuild>>, CancelBuildMutationVariables> = (props) => {
+          const {buildId} = props ?? {};
+
+          return  cancelBuild(buildId,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CancelBuildMutationResult = NonNullable<Awaited<ReturnType<typeof cancelBuild>>>
+
+    export type CancelBuildMutationError = HTTPValidationError
+    export type CancelBuildMutationVariables = {buildId: string}
+
+    /** @summary Cancel Build */
+export const useCancelBuild = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancelBuild>>, TError,CancelBuildMutationVariables, TContext>, }
+ , queryClient?: QueryClient): UseMutationReturnType<
+        Awaited<ReturnType<typeof cancelBuild>>,
+        TError,
+        CancelBuildMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCancelBuildMutationOptions(options), queryClient);
+    }
+    /**
  * What creating this area would write: the enclosing local rectangle (the simulated area), refusals and
  * warnings (live validation, A6). Writes nothing.
  * @summary Propose Study Area
@@ -1234,6 +1301,203 @@ export const useUploadSnapshot = <TError = HTTPValidationError,
       return useMutation(getUploadSnapshotMutationOptions(options), queryClient);
     }
     /**
+ * @summary Compatible Snapshots
+ */
+export const compatibleSnapshots = (
+    area: MaybeRefOrGetter<string>,
+ signal?: AbortSignal
+) => {
+      area = toValue(area);
+
+      return request<CompatibleSnapshots200Item[]>(
+      {url: `/api/v1/study-areas/${area}/snapshots/compatible`, method: 'GET', signal
+    },
+      );
+    }
+
+
+
+
+export const getCompatibleSnapshotsQueryKey = (area: MaybeRefOrGetter<string>,) => {
+    return [
+    'api','v1','study-areas',area,'snapshots','compatible'
+    ] as const;
+    }
+
+
+export const getCompatibleSnapshotsQueryOptions = <TData = Awaited<ReturnType<typeof compatibleSnapshots>>, TError = HTTPValidationError>(area: MaybeRefOrGetter<string>, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof compatibleSnapshots>>, TError, TData>>, }
+) => {
+
+const {query: queryOptions} = options ?? {};
+
+  const queryKey =  getCompatibleSnapshotsQueryKey(area);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof compatibleSnapshots>>> = ({ signal }) => compatibleSnapshots(area, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: computed(() => toValue(area) !== null && toValue(area) !== undefined), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof compatibleSnapshots>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type CompatibleSnapshotsQueryResult = NonNullable<Awaited<ReturnType<typeof compatibleSnapshots>>>
+export type CompatibleSnapshotsQueryError = HTTPValidationError
+
+
+/** @summary Compatible Snapshots */
+export function useCompatibleSnapshots<TData = Awaited<ReturnType<typeof compatibleSnapshots>>, TError = HTTPValidationError>(
+ area: MaybeRefOrGetter<string>, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof compatibleSnapshots>>, TError, TData>>, }
+ , queryClient?: QueryClient
+ ): UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getCompatibleSnapshotsQueryOptions(area,options)
+
+  const query = useQuery(queryOptions as UseQueryOptions<Awaited<ReturnType<typeof compatibleSnapshots>>, TError, TData>, queryClient) as UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = unref(queryOptions).queryKey as DataTag<QueryKey, TData, TError>;
+
+  return query;
+}
+
+
+
+
+
+
+/**
+ * @summary Cancel Download
+ */
+export const cancelDownload = (
+    area: MaybeRefOrGetter<string>,
+ signal?: AbortSignal
+) => {
+      area = toValue(area);
+
+      return request<CancelDownload200>(
+      {url: `/api/v1/study-areas/${area}/snapshots/fetch`, method: 'DELETE', signal
+    },
+      );
+    }
+
+
+
+
+export const getCancelDownloadMutationKey = () => ['cancelDownload'] as const;
+
+export const getCancelDownloadMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancelDownload>>, TError,CancelDownloadMutationVariables, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof cancelDownload>>, TError,CancelDownloadMutationVariables, TContext> => {
+
+const mutationKey = getCancelDownloadMutationKey();
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof cancelDownload>>, CancelDownloadMutationVariables> = (props) => {
+          const {area} = props ?? {};
+
+          return  cancelDownload(area,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CancelDownloadMutationResult = NonNullable<Awaited<ReturnType<typeof cancelDownload>>>
+
+    export type CancelDownloadMutationError = HTTPValidationError
+    export type CancelDownloadMutationVariables = {area: string}
+
+    /** @summary Cancel Download */
+export const useCancelDownload = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancelDownload>>, TError,CancelDownloadMutationVariables, TContext>, }
+ , queryClient?: QueryClient): UseMutationReturnType<
+        Awaited<ReturnType<typeof cancelDownload>>,
+        TError,
+        CancelDownloadMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCancelDownloadMutationOptions(options), queryClient);
+    }
+    /**
+ * @summary Download Status
+ */
+export const downloadStatus = (
+    area: MaybeRefOrGetter<string>,
+ signal?: AbortSignal
+) => {
+      area = toValue(area);
+
+      return request<DownloadStatus200>(
+      {url: `/api/v1/study-areas/${area}/snapshots/fetch`, method: 'GET', signal
+    },
+      );
+    }
+
+
+
+
+export const getDownloadStatusQueryKey = (area: MaybeRefOrGetter<string>,) => {
+    return [
+    'api','v1','study-areas',area,'snapshots','fetch'
+    ] as const;
+    }
+
+
+export const getDownloadStatusQueryOptions = <TData = Awaited<ReturnType<typeof downloadStatus>>, TError = HTTPValidationError>(area: MaybeRefOrGetter<string>, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadStatus>>, TError, TData>>, }
+) => {
+
+const {query: queryOptions} = options ?? {};
+
+  const queryKey =  getDownloadStatusQueryKey(area);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof downloadStatus>>> = ({ signal }) => downloadStatus(area, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: computed(() => toValue(area) !== null && toValue(area) !== undefined), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof downloadStatus>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type DownloadStatusQueryResult = NonNullable<Awaited<ReturnType<typeof downloadStatus>>>
+export type DownloadStatusQueryError = HTTPValidationError
+
+
+/** @summary Download Status */
+export function useDownloadStatus<TData = Awaited<ReturnType<typeof downloadStatus>>, TError = HTTPValidationError>(
+ area: MaybeRefOrGetter<string>, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadStatus>>, TError, TData>>, }
+ , queryClient?: QueryClient
+ ): UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getDownloadStatusQueryOptions(area,options)
+
+  const query = useQuery(queryOptions as UseQueryOptions<Awaited<ReturnType<typeof downloadStatus>>, TError, TData>, queryClient) as UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = unref(queryOptions).queryKey as DataTag<QueryKey, TData, TError>;
+
+  return query;
+}
+
+
+
+
+
+
+/**
  * Download the area's buildings from the Overpass API (explicit user action, `confirm: true`) as its new
  * snapshot. 502 `overpass_failed` when no endpoint answers.
  * @summary Fetch Snapshot
@@ -1305,6 +1569,73 @@ export const useFetchSnapshot = <TError = HTTPValidationError,
         TContext
       > => {
       return useMutation(getFetchSnapshotMutationOptions(options), queryClient);
+    }
+    /**
+ * @summary Reuse Snapshot
+ */
+export const reuseSnapshot = (
+    area: MaybeRefOrGetter<string>,
+    reuseSnapshotIn: MaybeRefOrGetter<ReuseSnapshotIn>,
+ signal?: AbortSignal
+) => {
+      area = toValue(area);
+reuseSnapshotIn = toValue(reuseSnapshotIn);
+
+      return request<SnapshotOut>(
+      {url: `/api/v1/study-areas/${area}/snapshots/reuse`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: reuseSnapshotIn, signal
+    },
+      );
+    }
+
+
+
+
+export const getReuseSnapshotMutationKey = () => ['reuseSnapshot'] as const;
+
+export const getReuseSnapshotMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reuseSnapshot>>, TError,ReuseSnapshotMutationVariables, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof reuseSnapshot>>, TError,ReuseSnapshotMutationVariables, TContext> => {
+
+const mutationKey = getReuseSnapshotMutationKey();
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof reuseSnapshot>>, ReuseSnapshotMutationVariables> = (props) => {
+          const {area,data} = props ?? {};
+
+          return  reuseSnapshot(area,data,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReuseSnapshotMutationResult = NonNullable<Awaited<ReturnType<typeof reuseSnapshot>>>
+    export type ReuseSnapshotMutationBody = ReuseSnapshotIn
+    export type ReuseSnapshotMutationError = HTTPValidationError
+    export type ReuseSnapshotMutationVariables = {area: string;data: ReuseSnapshotIn}
+
+    /** @summary Reuse Snapshot */
+export const useReuseSnapshot = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reuseSnapshot>>, TError,ReuseSnapshotMutationVariables, TContext>, }
+ , queryClient?: QueryClient): UseMutationReturnType<
+        Awaited<ReturnType<typeof reuseSnapshot>>,
+        TError,
+        ReuseSnapshotMutationVariables,
+        TContext
+      > => {
+      return useMutation(getReuseSnapshotMutationOptions(options), queryClient);
     }
     /**
  * Footprints (WGS84) with slim properties. ETag + no-cache: a rebuilt scene is fetched again.

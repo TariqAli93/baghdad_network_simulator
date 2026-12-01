@@ -21,7 +21,7 @@ file after an interruption.
 | 12 | Hybrid station placement and network plan comparison | In progress (tests blocked) | 11 | see git log |
 | 13 | Integrate project-driven simulation execution and results | In progress (tests blocked) | 12 | see git log |
 | 14 | Complete portable project import and export | In progress (tests blocked) | 13 | see git log |
-| 15 | Final regression and acceptance | Not started (brief pending) | all | — |
+| 15 | Final regression and acceptance | In progress (audit complete; release blocked) | all | — |
 
 ## Open blockers and known issues
 
@@ -33,13 +33,14 @@ file after an interruption.
 - **Pre-existing i18n test failures** (`tests/unit/test_i18n.py`, two tests): see Task 00 baseline. Owner
   decision needed: remove or translate the four test areas in `configs/study_area.yaml`; update the `t()` scan.
 - `ruff check scripts` reports pre-existing findings in `scripts/launcher*.py` (import order, line length); the
-  files are left as they were apart from the Task 01 change. `backend/` is ruff-clean.
+  files are left as they were apart from the Task 01 change. The latest `uv run ruff check backend --statistics`
+  reports 56 findings (28 E501, 13 F811, 10 I001, 4 F401, 1 W293). The changed
+  `backend/bns_studio/services/areas.py` is clean; `backend/tests/test_areas_data.py` has two findings (I001, F401).
 - **The owner moved 12 experiments to `outputs/experiments/.deleted/` on 2026-11-30 at 23:37–23:38** (the audit
-  log names actor `local`, via the live studio on 8600; recoverable, nothing destroyed; the tracked
-  `outputs/experiments/demo-research-baseline-network.json` therefore shows as deleted in `git status` and is
-  left uncommitted). Since then the tests built on `backend/tests/migration_tree.py` skip on this computer
-  (17 in the importer, migration API, recovery modules: they need those experiment files). The workspace migration
-  tests use their own fixture and run.
+  log names actor `local`, via the live studio on 8600; recoverable, nothing destroyed). The current checkout has
+  no `outputs/experiments/demo-research-baseline-network.json` and Git does not track that path. Tests built on
+  `backend/tests/migration_tree.py` skip on this computer when historical experiment fixtures are absent. The
+  workspace migration tests use their own fixture and run. No owner data was restored or changed here.
 - `GET /api/v1/runs` lists the run folders under the project's `outputs/runs` (file discovery, read-only). On a
   computer that already holds research runs they remain listed on an otherwise empty workspace; scoping runs to
   projects is Task 07/08 work.
@@ -695,3 +696,51 @@ refusal (no ID rewriting or merge); import into workspace with same area owned b
 Dependency completeness (including worklists and alternate footprint extract names), full licence-content verification
 and report manifest integrity beyond existing checks remain incomplete. Generated API contract not regenerated.
 No user data was exported or imported here. Stop at Task 14.
+
+
+## Task 15 — Final integration, regression testing, and cleanup (In progress, 2026-12-02)
+
+The final audit did not confirm Tasks 00–14 all complete: Tasks 00–05 are recorded Done, while Tasks 06–14 remain
+In progress in this ledger because their required integration evidence is incomplete. Their task commits are present
+on `feature/project-driven-simulator` through `0d9281b`; committed code is not by itself evidence that a task passed
+its gate. No task status was promoted based on unexecuted tests.
+
+Fixed two integration defects found during the audit:
+
+- Project-owned study areas could not save building observations because the database lookup required the legacy
+  project-area link. It now resolves the configured global study-area name; the project-first regression flow passes.
+- Area-config responses now handle an optional backup path when a first write has no prior file.
+- The project create and removal dialogs now expose their heading as the dialog's accessible name. The browser test
+  asserts the create dialog name.
+
+Validation actually run:
+
+- Full `uv run pytest`, before the final two fixes: **1,591 passed, 49 failed, 47 skipped, 10 deselected** in
+  556.48 s. Failures include missing local demo/run fixtures, the known i18n checks and retired-app cache check;
+  this was not a clean baseline and the full suite was not rerun after the fixes.
+- Focused project/area backend regressions after the observation fix: **56 passed**.
+- Database and migration selectors: **39 passed, 19 skipped**. Skips require historical migration fixtures absent
+  from this checkout; workspace migration tests ran.
+- Focused Windows launcher selectors: **30 passed**.
+- Real Sionna RT CPU engine suite: **7 passed**.
+- Frontend unit tests: **328 passed**; typecheck passed; lint completed with 0 errors and 6 warnings; production
+  build passed.
+- Four targeted browser tests passed (project register, project-owned area/build/observation flow, archive export
+  and import). The full browser suite has 117 tests; it was stopped after repeated failures in the first 26 and
+  has no final aggregate result. Its offline test fails because the empty temporary workspace has no active project,
+  so `/studio` correctly remains on the project-selection screen and no map canvas exists. Another browser flow
+  attempted to open the absent local `demo-research-baseline-network.json` fixture and logged `FileNotFoundError`.
+  Offline map operation is therefore not verified.
+- Accessibility checks covered the Projects screen/dialogs: Axe 4.12.1 reported zero WCAG 2.2 A/AA violations.
+  Keyboard project creation, Escape focus restoration, Arabic/RTL and English/LTR, and light/dark themes were
+  checked there. This is not a full-app accessibility certification.
+- One-sample preview traces at 1e8 rays / 25 m cells exited cleanly on CPU and available GPU. CPU: 8.1 s wall,
+  117.7 s CPU, 14.6 busy cores, 0.84 GB peak commit. GPU: 1.3 s wall, 1.7 s CPU, 1.3 busy cores, 1.1 GB peak
+  commit. These are individual samples, not a performance comparison or a full GPU test suite.
+
+No datasets, run outputs, historical evidence, or obsolete-code candidates were deleted. No performance improvement
+is claimed. A single complete create-to-report user journey, full browser suite, offline map operation, distribution
+archive verification, and full final regression pass remain unverified. Distribution verification is deferred until
+the checkpoint commit because `scripts/make_distribution.py` archives a Git ref. Release readiness is **Blocked**;
+do not label Tasks 06–14 Done or call this a release candidate until their gates pass. No checkpoint commit or PR
+has been created yet.

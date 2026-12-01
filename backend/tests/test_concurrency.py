@@ -26,6 +26,7 @@ from area_tree import make_root, tiny_area_body
 from studio_data import TOKEN
 
 from bns_studio.main import create_app
+from bns_studio.services import areas as area_service
 from bns_studio.settings import Settings
 
 H = {"X-CSRF-Token": TOKEN}
@@ -136,7 +137,7 @@ def test_two_study_areas_with_one_name_create_one(tmp_path, monkeypatch):
     codes = sorted(r.status_code for r in answers)
     assert codes.count(201) + codes.count(200) == 1 and all(c in (200, 201, 409) for c in codes), \
         [(r.status_code, r.text[:120]) for r in answers]
-    text = (root / "configs" / "study_area.yaml").read_text(encoding="utf-8")
+    text = area_service.config_path(root).read_text(encoding="utf-8")
     assert yaml.safe_load(text)["areas"]["race_area"] and text.count("race_area:") == 1
 
 

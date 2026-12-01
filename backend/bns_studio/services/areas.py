@@ -633,8 +633,10 @@ def create_area(root: Path, shape: dict, *, name: str, margin_m: float, descript
     return record
 
 
-def _rel(root: Path, path: Path) -> str:
-    """A path for a response: relative to the repository, else its name only (never an absolute path)."""
+def _rel(root: Path, path: Path | None) -> str | None:
+    """A relative response path, or None when no backup was needed."""
+    if path is None:
+        return None
     try:
         return Path(path).resolve().relative_to(Path(root).resolve()).as_posix()
     except ValueError:
@@ -1011,9 +1013,8 @@ TEXT_LIMITS = {"source": 500, "note": 2000, "observer": 80, "method": 500}
 
 
 def area_row_id(s: Session, name: str) -> str | None:
-    """The database row of the area (created by the import with the area's first scene)."""
-    return s.scalar(select(m.StudyArea.id).join(m.Project, m.StudyArea.project_id == m.Project.id)
-                    .where(m.Project.legacy_area == name, m.StudyArea.name == name))
+    """The database row of an area, whether it belongs to a user project or a legacy project."""
+    return s.scalar(select(m.StudyArea.id).where(m.StudyArea.name == name))
 
 
 def _require_area_row(s: Session, name: str) -> str:

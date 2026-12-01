@@ -15,11 +15,20 @@ async function english(page: Page): Promise<void> {
 }
 const input = (page: Page, id: string) => page.getByTestId(id).locator('input').first()
 
-test('create an area, import a snapshot, build, observe, undo/redo, apply', async ({ page }) => {
+test('create an area, import a snapshot, build, observe, undo/redo, apply', async ({ page, request }) => {
   const errors: string[] = []
+  const projectName = `E2E Workspace ${Date.now().toString(36)}`
+  const areaName = `e2e_area_${Date.now().toString(36)}`
   page.on('pageerror', (e) => errors.push(String(e)))
   await english(page)
-  await page.goto('/study-area')
+  await page.goto('/projects')
+  await page.getByTestId('project-new').click()
+  await expect(page.getByRole('dialog', { name: 'New project' })).toBeVisible()
+  await page.getByTestId('project-form-name').fill(projectName)
+  await page.getByTestId('project-form-submit').click()
+  await expect(page.getByTestId('project-title')).toHaveText(projectName)
+  await page.getByTestId('project-add-area').click()
+  await expect(page).toHaveURL(/\/study-area/)
   await page.getByTestId('tab-draw').click()
 
   // numeric entry (keyboard alternative to drawing); the proposal shows the simulated rectangle before saving
@@ -27,7 +36,7 @@ test('create an area, import a snapshot, build, observe, undo/redo, apply', asyn
   await input(page, 'num-lon').fill('44.37')
   await input(page, 'num-width').fill('600')
   await input(page, 'num-height').fill('500')
-  await input(page, 'new-name').fill('e2e_area')
+  await input(page, 'new-name').fill(areaName)
   await expect(page.getByTestId('proposal-rectangle')).toContainText('600.0 × 500.0 m')
   await page.getByTestId('create-area').click()
 
@@ -35,10 +44,17 @@ test('create an area, import a snapshot, build, observe, undo/redo, apply', asyn
   await expect(page.getByTestId('snapshot-file')).toBeVisible()
   await page.getByTestId('snapshot-file').setInputFiles(`${fixtures}/tiny.json`)
   await page.getByTestId('snapshot-upload').click()
-  await expect(page.getByTestId('snapshot-present')).toContainText('e2e_area')
+  await expect(page.getByTestId('snapshot-present')).toContainText(areaName)
 
   await page.getByTestId('build-start').click()
   await expect(page.getByTestId('build-card')).toHaveAttribute('data-state', 'completed', { timeout: 90_000 })
+  const importState = async () => {
+    const response = await request.get('/api/v1/study-areas/builds', { params: { area: areaName, limit: 10 } })
+    expect(response.ok()).toBe(true)
+    const builds = (await response.json()) as { database_import: { state: string } | null }[]
+    return builds[0]?.database_import?.state ?? null
+  }
+  await expect.poll(importState, { timeout: 90_000 }).toBe('completed')
   await expect(page.getByTestId('variants')).toContainText('osm')
 
   // an observation of a building without height information, selected by its id

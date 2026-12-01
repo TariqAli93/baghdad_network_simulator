@@ -30,9 +30,17 @@ import type {
 } from 'vue';
 
 import type {
+  AreaCopyIn,
+  AreaDependencies200,
+  AreaLifecycleIn,
+  AreaMetadataIn,
+  ChangeAreaLifecycle200,
+  CopyArea201,
+  EditAreaMetadata200,
   GetProjectActivityParams,
   GetResearchStatusParams,
   HTTPValidationError,
+  ListManagedAreas200Item,
   ListProjectsParams,
   ProjectActivity,
   ProjectCreateIn,
@@ -763,6 +771,356 @@ export const useArchiveProject = <TError = HTTPValidationError,
         TContext
       > => {
       return useMutation(getArchiveProjectMutationOptions(options), queryClient);
+    }
+    /**
+ * @summary List Managed Areas
+ */
+export const listManagedAreas = (
+    projectId: MaybeRefOrGetter<string>,
+ signal?: AbortSignal
+) => {
+      projectId = toValue(projectId);
+
+      return request<ListManagedAreas200Item[]>(
+      {url: `/api/v1/projects/${projectId}/areas`, method: 'GET', signal
+    },
+      );
+    }
+
+
+
+
+export const getListManagedAreasQueryKey = (projectId: MaybeRefOrGetter<string>,) => {
+    return [
+    'api','v1','projects',projectId,'areas'
+    ] as const;
+    }
+
+
+export const getListManagedAreasQueryOptions = <TData = Awaited<ReturnType<typeof listManagedAreas>>, TError = HTTPValidationError>(projectId: MaybeRefOrGetter<string>, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listManagedAreas>>, TError, TData>>, }
+) => {
+
+const {query: queryOptions} = options ?? {};
+
+  const queryKey =  getListManagedAreasQueryKey(projectId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listManagedAreas>>> = ({ signal }) => listManagedAreas(projectId, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: computed(() => toValue(projectId) !== null && toValue(projectId) !== undefined), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listManagedAreas>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListManagedAreasQueryResult = NonNullable<Awaited<ReturnType<typeof listManagedAreas>>>
+export type ListManagedAreasQueryError = HTTPValidationError
+
+
+/** @summary List Managed Areas */
+export function useListManagedAreas<TData = Awaited<ReturnType<typeof listManagedAreas>>, TError = HTTPValidationError>(
+ projectId: MaybeRefOrGetter<string>, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listManagedAreas>>, TError, TData>>, }
+ , queryClient?: QueryClient
+ ): UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListManagedAreasQueryOptions(projectId,options)
+
+  const query = useQuery(queryOptions as UseQueryOptions<Awaited<ReturnType<typeof listManagedAreas>>, TError, TData>, queryClient) as UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = unref(queryOptions).queryKey as DataTag<QueryKey, TData, TError>;
+
+  return query;
+}
+
+
+
+
+
+
+/**
+ * @summary Edit Area Metadata
+ */
+export const editAreaMetadata = (
+    projectId: MaybeRefOrGetter<string>,
+    areaId: MaybeRefOrGetter<string>,
+    areaMetadataIn: MaybeRefOrGetter<AreaMetadataIn>,
+ signal?: AbortSignal
+) => {
+      projectId = toValue(projectId);
+areaId = toValue(areaId);
+areaMetadataIn = toValue(areaMetadataIn);
+
+      return request<EditAreaMetadata200>(
+      {url: `/api/v1/projects/${projectId}/areas/${areaId}`, method: 'PATCH',
+      headers: {'Content-Type': 'application/json', },
+      data: areaMetadataIn, signal
+    },
+      );
+    }
+
+
+
+
+export const getEditAreaMetadataMutationKey = () => ['editAreaMetadata'] as const;
+
+export const getEditAreaMetadataMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof editAreaMetadata>>, TError,EditAreaMetadataMutationVariables, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof editAreaMetadata>>, TError,EditAreaMetadataMutationVariables, TContext> => {
+
+const mutationKey = getEditAreaMetadataMutationKey();
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof editAreaMetadata>>, EditAreaMetadataMutationVariables> = (props) => {
+          const {projectId,areaId,data} = props ?? {};
+
+          return  editAreaMetadata(projectId,areaId,data,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type EditAreaMetadataMutationResult = NonNullable<Awaited<ReturnType<typeof editAreaMetadata>>>
+    export type EditAreaMetadataMutationBody = AreaMetadataIn
+    export type EditAreaMetadataMutationError = HTTPValidationError
+    export type EditAreaMetadataMutationVariables = {projectId: string;areaId: string;data: AreaMetadataIn}
+
+    /** @summary Edit Area Metadata */
+export const useEditAreaMetadata = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof editAreaMetadata>>, TError,EditAreaMetadataMutationVariables, TContext>, }
+ , queryClient?: QueryClient): UseMutationReturnType<
+        Awaited<ReturnType<typeof editAreaMetadata>>,
+        TError,
+        EditAreaMetadataMutationVariables,
+        TContext
+      > => {
+      return useMutation(getEditAreaMetadataMutationOptions(options), queryClient);
+    }
+    /**
+ * @summary Area Dependencies
+ */
+export const areaDependencies = (
+    projectId: MaybeRefOrGetter<string>,
+    areaId: MaybeRefOrGetter<string>,
+ signal?: AbortSignal
+) => {
+      projectId = toValue(projectId);
+areaId = toValue(areaId);
+
+      return request<AreaDependencies200>(
+      {url: `/api/v1/projects/${projectId}/areas/${areaId}/dependencies`, method: 'GET', signal
+    },
+      );
+    }
+
+
+
+
+export const getAreaDependenciesQueryKey = (projectId: MaybeRefOrGetter<string>,
+    areaId: MaybeRefOrGetter<string>,) => {
+    return [
+    'api','v1','projects',projectId,'areas',areaId,'dependencies'
+    ] as const;
+    }
+
+
+export const getAreaDependenciesQueryOptions = <TData = Awaited<ReturnType<typeof areaDependencies>>, TError = HTTPValidationError>(projectId: MaybeRefOrGetter<string>,
+    areaId: MaybeRefOrGetter<string>, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof areaDependencies>>, TError, TData>>, }
+) => {
+
+const {query: queryOptions} = options ?? {};
+
+  const queryKey =  getAreaDependenciesQueryKey(projectId,areaId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof areaDependencies>>> = ({ signal }) => areaDependencies(projectId,areaId, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: computed(() => toValue(projectId) !== null && toValue(projectId) !== undefined && toValue(areaId) !== null && toValue(areaId) !== undefined), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof areaDependencies>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type AreaDependenciesQueryResult = NonNullable<Awaited<ReturnType<typeof areaDependencies>>>
+export type AreaDependenciesQueryError = HTTPValidationError
+
+
+/** @summary Area Dependencies */
+export function useAreaDependencies<TData = Awaited<ReturnType<typeof areaDependencies>>, TError = HTTPValidationError>(
+ projectId: MaybeRefOrGetter<string>,
+    areaId: MaybeRefOrGetter<string>, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof areaDependencies>>, TError, TData>>, }
+ , queryClient?: QueryClient
+ ): UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getAreaDependenciesQueryOptions(projectId,areaId,options)
+
+  const query = useQuery(queryOptions as UseQueryOptions<Awaited<ReturnType<typeof areaDependencies>>, TError, TData>, queryClient) as UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = unref(queryOptions).queryKey as DataTag<QueryKey, TData, TError>;
+
+  return query;
+}
+
+
+
+
+
+
+/**
+ * @summary Change Area Lifecycle
+ */
+export const changeAreaLifecycle = (
+    projectId: MaybeRefOrGetter<string>,
+    areaId: MaybeRefOrGetter<string>,
+    action: MaybeRefOrGetter<'archive' | 'restore' | 'delete'>,
+    areaLifecycleIn: MaybeRefOrGetter<AreaLifecycleIn>,
+ signal?: AbortSignal
+) => {
+      projectId = toValue(projectId);
+areaId = toValue(areaId);
+action = toValue(action);
+areaLifecycleIn = toValue(areaLifecycleIn);
+
+      return request<ChangeAreaLifecycle200>(
+      {url: `/api/v1/projects/${projectId}/areas/${areaId}/lifecycle/${action}`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: areaLifecycleIn, signal
+    },
+      );
+    }
+
+
+
+
+export const getChangeAreaLifecycleMutationKey = () => ['changeAreaLifecycle'] as const;
+
+export const getChangeAreaLifecycleMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeAreaLifecycle>>, TError,ChangeAreaLifecycleMutationVariables, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof changeAreaLifecycle>>, TError,ChangeAreaLifecycleMutationVariables, TContext> => {
+
+const mutationKey = getChangeAreaLifecycleMutationKey();
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof changeAreaLifecycle>>, ChangeAreaLifecycleMutationVariables> = (props) => {
+          const {projectId,areaId,action,data} = props ?? {};
+
+          return  changeAreaLifecycle(projectId,areaId,action,data,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ChangeAreaLifecycleMutationResult = NonNullable<Awaited<ReturnType<typeof changeAreaLifecycle>>>
+    export type ChangeAreaLifecycleMutationBody = AreaLifecycleIn
+    export type ChangeAreaLifecycleMutationError = HTTPValidationError
+    export type ChangeAreaLifecycleMutationVariables = {projectId: string;areaId: string;action: 'archive' | 'restore' | 'delete';data: AreaLifecycleIn}
+
+    /** @summary Change Area Lifecycle */
+export const useChangeAreaLifecycle = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeAreaLifecycle>>, TError,ChangeAreaLifecycleMutationVariables, TContext>, }
+ , queryClient?: QueryClient): UseMutationReturnType<
+        Awaited<ReturnType<typeof changeAreaLifecycle>>,
+        TError,
+        ChangeAreaLifecycleMutationVariables,
+        TContext
+      > => {
+      return useMutation(getChangeAreaLifecycleMutationOptions(options), queryClient);
+    }
+    /**
+ * @summary Copy Area
+ */
+export const copyArea = (
+    projectId: MaybeRefOrGetter<string>,
+    areaId: MaybeRefOrGetter<string>,
+    action: MaybeRefOrGetter<'duplicate' | 'revise'>,
+    areaCopyIn: MaybeRefOrGetter<AreaCopyIn>,
+ signal?: AbortSignal
+) => {
+      projectId = toValue(projectId);
+areaId = toValue(areaId);
+action = toValue(action);
+areaCopyIn = toValue(areaCopyIn);
+
+      return request<CopyArea201>(
+      {url: `/api/v1/projects/${projectId}/areas/${areaId}/${action}`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: areaCopyIn, signal
+    },
+      );
+    }
+
+
+
+
+export const getCopyAreaMutationKey = () => ['copyArea'] as const;
+
+export const getCopyAreaMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof copyArea>>, TError,CopyAreaMutationVariables, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof copyArea>>, TError,CopyAreaMutationVariables, TContext> => {
+
+const mutationKey = getCopyAreaMutationKey();
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof copyArea>>, CopyAreaMutationVariables> = (props) => {
+          const {projectId,areaId,action,data} = props ?? {};
+
+          return  copyArea(projectId,areaId,action,data,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CopyAreaMutationResult = NonNullable<Awaited<ReturnType<typeof copyArea>>>
+    export type CopyAreaMutationBody = AreaCopyIn
+    export type CopyAreaMutationError = HTTPValidationError
+    export type CopyAreaMutationVariables = {projectId: string;areaId: string;action: 'duplicate' | 'revise';data: AreaCopyIn}
+
+    /** @summary Copy Area */
+export const useCopyArea = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof copyArea>>, TError,CopyAreaMutationVariables, TContext>, }
+ , queryClient?: QueryClient): UseMutationReturnType<
+        Awaited<ReturnType<typeof copyArea>>,
+        TError,
+        CopyAreaMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCopyAreaMutationOptions(options), queryClient);
     }
     /**
  * What archiving, trashing or permanently deleting the project would do, before doing it (reads only).

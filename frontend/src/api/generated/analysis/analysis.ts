@@ -38,8 +38,11 @@ import type {
   AutoPlanIn,
   AutoPlanStatus,
   BodyCompareMatlabResults,
+  CancelObjectiveSearch200,
+  CancelObjectiveSearchParams,
   CandidatePool,
   CandidatesIn,
+  CompareAlternatives200,
   CompareRunsParams,
   Comparison,
   ComparisonCdf,
@@ -63,6 +66,11 @@ import type {
   LosProfileOut,
   MatlabComparison,
   MatlabExportIn,
+  ObjectiveCandidates200,
+  ObjectiveCandidatesIn,
+  ObjectiveSearch200,
+  ObjectiveSearchIn,
+  PlanComparisonIn,
   PlanHistory,
   PlanningOut,
   ProfileIn,
@@ -1104,6 +1112,71 @@ export const useCandidatePool = <TError = HTTPValidationError,
       return useMutation(getCandidatePoolMutationOptions(options), queryClient);
     }
     /**
+ * @summary Compare Alternatives
+ */
+export const compareAlternatives = (
+    planComparisonIn: MaybeRefOrGetter<PlanComparisonIn>,
+ signal?: AbortSignal
+) => {
+      planComparisonIn = toValue(planComparisonIn);
+
+      return request<CompareAlternatives200>(
+      {url: `/api/v1/planning/compare-alternatives`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: planComparisonIn, signal
+    },
+      );
+    }
+
+
+
+
+export const getCompareAlternativesMutationKey = () => ['compareAlternatives'] as const;
+
+export const getCompareAlternativesMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof compareAlternatives>>, TError,CompareAlternativesMutationVariables, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof compareAlternatives>>, TError,CompareAlternativesMutationVariables, TContext> => {
+
+const mutationKey = getCompareAlternativesMutationKey();
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof compareAlternatives>>, CompareAlternativesMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  compareAlternatives(data,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CompareAlternativesMutationResult = NonNullable<Awaited<ReturnType<typeof compareAlternatives>>>
+    export type CompareAlternativesMutationBody = PlanComparisonIn
+    export type CompareAlternativesMutationError = HTTPValidationError
+    export type CompareAlternativesMutationVariables = {data: PlanComparisonIn}
+
+    /** @summary Compare Alternatives */
+export const useCompareAlternatives = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof compareAlternatives>>, TError,CompareAlternativesMutationVariables, TContext>, }
+ , queryClient?: QueryClient): UseMutationReturnType<
+        Awaited<ReturnType<typeof compareAlternatives>>,
+        TError,
+        CompareAlternativesMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCompareAlternativesMutationOptions(options), queryClient);
+    }
+    /**
  * Distribute stations: the carrier's cell radius from the TR 38.901 path loss and the configured radio values,
  * a hexagonal grid at sqrt(3) R and each point snapped to the nearest eligible roof (bns.app.distribution). Nothing
  * traced, nothing saved: the new stations are returned for the Studio to add.
@@ -1248,6 +1321,200 @@ export const useGeneticPlan = <TError = HTTPValidationError,
         TContext
       > => {
       return useMutation(getGeneticPlanMutationOptions(options), queryClient);
+    }
+    /**
+ * @summary Cancel Objective Search
+ */
+export const cancelObjectiveSearch = (
+    params: MaybeRefOrGetter<CancelObjectiveSearchParams>,
+ signal?: AbortSignal
+) => {
+      params = toValue(params);
+
+      return request<CancelObjectiveSearch200>(
+      {url: `/api/v1/planning/objectives/cancel`, method: 'POST',
+        params, signal
+    },
+      );
+    }
+
+
+
+
+export const getCancelObjectiveSearchMutationKey = () => ['cancelObjectiveSearch'] as const;
+
+export const getCancelObjectiveSearchMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancelObjectiveSearch>>, TError,CancelObjectiveSearchMutationVariables, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof cancelObjectiveSearch>>, TError,CancelObjectiveSearchMutationVariables, TContext> => {
+
+const mutationKey = getCancelObjectiveSearchMutationKey();
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof cancelObjectiveSearch>>, CancelObjectiveSearchMutationVariables> = (props) => {
+          const {params} = props ?? {};
+
+          return  cancelObjectiveSearch(params,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CancelObjectiveSearchMutationResult = NonNullable<Awaited<ReturnType<typeof cancelObjectiveSearch>>>
+
+    export type CancelObjectiveSearchMutationError = HTTPValidationError
+    export type CancelObjectiveSearchMutationVariables = {params: CancelObjectiveSearchParams}
+
+    /** @summary Cancel Objective Search */
+export const useCancelObjectiveSearch = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancelObjectiveSearch>>, TError,CancelObjectiveSearchMutationVariables, TContext>, }
+ , queryClient?: QueryClient): UseMutationReturnType<
+        Awaited<ReturnType<typeof cancelObjectiveSearch>>,
+        TError,
+        CancelObjectiveSearchMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCancelObjectiveSearchMutationOptions(options), queryClient);
+    }
+    /**
+ * @summary Objective Candidates
+ */
+export const objectiveCandidates = (
+    objectiveCandidatesIn: MaybeRefOrGetter<ObjectiveCandidatesIn>,
+ signal?: AbortSignal
+) => {
+      objectiveCandidatesIn = toValue(objectiveCandidatesIn);
+
+      return request<ObjectiveCandidates200>(
+      {url: `/api/v1/planning/objectives/candidates`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: objectiveCandidatesIn, signal
+    },
+      );
+    }
+
+
+
+
+export const getObjectiveCandidatesMutationKey = () => ['objectiveCandidates'] as const;
+
+export const getObjectiveCandidatesMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof objectiveCandidates>>, TError,ObjectiveCandidatesMutationVariables, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof objectiveCandidates>>, TError,ObjectiveCandidatesMutationVariables, TContext> => {
+
+const mutationKey = getObjectiveCandidatesMutationKey();
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof objectiveCandidates>>, ObjectiveCandidatesMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  objectiveCandidates(data,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ObjectiveCandidatesMutationResult = NonNullable<Awaited<ReturnType<typeof objectiveCandidates>>>
+    export type ObjectiveCandidatesMutationBody = ObjectiveCandidatesIn
+    export type ObjectiveCandidatesMutationError = HTTPValidationError
+    export type ObjectiveCandidatesMutationVariables = {data: ObjectiveCandidatesIn}
+
+    /** @summary Objective Candidates */
+export const useObjectiveCandidates = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof objectiveCandidates>>, TError,ObjectiveCandidatesMutationVariables, TContext>, }
+ , queryClient?: QueryClient): UseMutationReturnType<
+        Awaited<ReturnType<typeof objectiveCandidates>>,
+        TError,
+        ObjectiveCandidatesMutationVariables,
+        TContext
+      > => {
+      return useMutation(getObjectiveCandidatesMutationOptions(options), queryClient);
+    }
+    /**
+ * @summary Objective Search
+ */
+export const objectiveSearch = (
+    objectiveSearchIn: MaybeRefOrGetter<ObjectiveSearchIn>,
+ signal?: AbortSignal
+) => {
+      objectiveSearchIn = toValue(objectiveSearchIn);
+
+      return request<ObjectiveSearch200>(
+      {url: `/api/v1/planning/objectives/search`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: objectiveSearchIn, signal
+    },
+      );
+    }
+
+
+
+
+export const getObjectiveSearchMutationKey = () => ['objectiveSearch'] as const;
+
+export const getObjectiveSearchMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof objectiveSearch>>, TError,ObjectiveSearchMutationVariables, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof objectiveSearch>>, TError,ObjectiveSearchMutationVariables, TContext> => {
+
+const mutationKey = getObjectiveSearchMutationKey();
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof objectiveSearch>>, ObjectiveSearchMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  objectiveSearch(data,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ObjectiveSearchMutationResult = NonNullable<Awaited<ReturnType<typeof objectiveSearch>>>
+    export type ObjectiveSearchMutationBody = ObjectiveSearchIn
+    export type ObjectiveSearchMutationError = HTTPValidationError
+    export type ObjectiveSearchMutationVariables = {data: ObjectiveSearchIn}
+
+    /** @summary Objective Search */
+export const useObjectiveSearch = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof objectiveSearch>>, TError,ObjectiveSearchMutationVariables, TContext>, }
+ , queryClient?: QueryClient): UseMutationReturnType<
+        Awaited<ReturnType<typeof objectiveSearch>>,
+        TError,
+        ObjectiveSearchMutationVariables,
+        TContext
+      > => {
+      return useMutation(getObjectiveSearchMutationOptions(options), queryClient);
     }
     /**
  * @summary List Site Plans
