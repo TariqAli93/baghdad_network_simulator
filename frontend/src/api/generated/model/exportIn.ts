@@ -6,10 +6,14 @@
  */
 
 export interface ExportIn {
+  all_areas?: boolean;
   area: string;
   experiment_ids?: string[] | null;
   include_cache?: boolean;
+  include_observations?: boolean;
   include_scenes?: boolean;
+  include_sources?: boolean;
+  project_id?: string | null;
   /** runs to include (default: every run of the area) */
   run_ids?: string[] | null;
 }

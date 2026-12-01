@@ -86,6 +86,7 @@ export const useUiStore = defineStore('ui', () => {
     p.collapsed = !p.collapsed
   }
 
+  const sceneVersions = reactive<Record<string, string>>({ ...((saved.sceneVersions ?? {}) as Record<string, string>) })
   const mapViews = reactive<Record<string, MapView>>({ ...((saved.mapViews ?? {}) as Record<string, MapView>) })
   const projectId = ref<string | null>(typeof saved.projectId === 'string' ? saved.projectId : null)
   // the area chosen inside the open project (before Task 04, `activeProject` held an area name with no project: it
@@ -96,13 +97,14 @@ export const useUiStore = defineStore('ui', () => {
   const shortcutsOpen = ref(false)
 
   watch(
-    [lang, themePreference, panels, mapViews, projectId, activeArea],
+    [lang, themePreference, panels, mapViews, sceneVersions, projectId, activeArea],
     () =>
       persist({
         lang: lang.value,
         theme: themePreference.value,
         panels,
         mapViews,
+        sceneVersions,
         projectId: projectId.value,
         activeArea: activeArea.value,
       }),
@@ -118,6 +120,7 @@ export const useUiStore = defineStore('ui', () => {
     setPanelSize,
     togglePanel,
     mapViews,
+    sceneVersions,
     projectId,
     activeArea,
     settingsOpen,

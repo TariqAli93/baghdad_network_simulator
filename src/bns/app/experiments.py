@@ -139,7 +139,9 @@ def save_as_new(root: Path, experiment: Experiment, name: str) -> Experiment:
     """save_as, created exclusively (save_new)."""
     now = _now()
     return save_new(root, replace(experiment, experiment_id=new_id(name), name=name, created_utc=now, modified_utc=now,
-                                  origin={"saved_as_from": experiment.experiment_id}))
+                                  origin={"saved_as_from": experiment.experiment_id,
+                                          **({"objective_planning": experiment.origin["objective_planning"]}
+                                             if "objective_planning" in experiment.origin else {})}))
 
 
 def load(root: Path, experiment_id: str) -> Experiment:

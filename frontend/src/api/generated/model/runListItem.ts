@@ -23,6 +23,7 @@ export interface RunListItem {
   manifest_generation: string;
   mode_folder: string;
   profile: string | null;
+  project_id?: string | null;
   recorded_label: string;
   /** the run folder's name */
   run_id: string;

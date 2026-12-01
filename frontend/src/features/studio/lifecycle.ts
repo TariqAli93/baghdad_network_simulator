@@ -167,7 +167,10 @@ function createLifecycle() {
 
   async function open(id: string, version?: { config: ExperimentConfig; sha256: string }): Promise<void> {
     studio.experimentId = id
-    if (version) studio.load(version)
+    if (version) {
+      studio.load(version)
+      ui.activeArea = version.config.area
+    }
     refreshLists()
   }
 
@@ -175,7 +178,10 @@ function createLifecycle() {
   async function create(name: string, area?: string, template?: string): Promise<boolean> {
     busy.value = true
     try {
-      const w = await createExperiment({ name, area: area ?? studio.config?.area ?? undefined, project_id: ui.projectId, ...(template ? { template } : {}) })
+      const target = area ?? ui.activeArea ?? studio.config?.area
+      if (!target) throw new Error('Select a study area with a built scene first')
+      const variant = ui.sceneVersions[JSON.stringify([ui.projectId, target])]
+      const w = await createExperiment({ name, area: target, ...(variant ? { variant } : {}), project_id: ui.projectId, ...(template ? { template } : {}) })
       await open(w.experiment_id, written(w))
       message.value = { text: 'studio.lifecycle.created', params: { name } }
       return true

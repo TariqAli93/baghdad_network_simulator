@@ -14,6 +14,8 @@ import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useTheme } from 'vuetify'
 
+import { useListTileArchives } from '@/api/generated/tiles/tiles'
+import { pickBasemap } from '@/features/map/basemap'
 import { useValidateGeometry } from '@/api/generated/geometry/geometry'
 import ExplainedAction from '@/components/ExplainedAction.vue'
 import Segmented from '@/components/Segmented.vue'
@@ -32,7 +34,7 @@ import type { AreaProposal } from '@/features/study-area/api'
 import { createAreaDraw, toDrawn, type AreaDraw, type DrawColors } from '@/features/study-area/draw'
 import { drawKind, geometryBounds, validationInput, type DrawnFeature, type LonLat } from '@/features/study-area/geometry'
 import { kbdOutline } from '@/features/study-area/keyboardDraw'
-import { STAGE_SHEET, useStudyAreaStore, type DrawTool } from '@/features/study-area/store'
+import { STAGE_SHEET, studyAreaViewKey, useStudyAreaStore, type DrawTool } from '@/features/study-area/store'
 import { useUiStore } from '@/stores/ui'
 
 const { t } = useI18n()
@@ -46,6 +48,17 @@ const GAP = 12
 const cursor = ref<{ lon: number; lat: number } | null>(null)
 const map = shallowRef<MlMap | null>(null)
 let draw: AreaDraw | null = null
+const viewKey = computed(() => studyAreaViewKey(ui.projectId))
+const tileCatalog = useListTileArchives({ query: { staleTime: Infinity, gcTime: Infinity, retry: false } })
+const basemap = computed(() => pickBasemap(tileCatalog.data.value?.archives))
+const basemapUnavailable = computed(() => {
+  if (tileCatalog.isPending.value) return false
+  const bounds = basemap.value?.header?.bounds
+  if (!basemap.value) return true
+  const center = ui.mapViews[viewKey.value]?.center ?? [44.4085, 33.328]
+  return !!bounds && bounds.length === 4 && (center[0]! < bounds[0]! || center[0]! > bounds[2]! || center[1]! < bounds[1]! || center[1]! > bounds[3]!)
+})
+store.view3d = (ui.mapViews[viewKey.value]?.pitch ?? 0) > 0
 
 // ------------------------------------------------------------------ the sheets and the free map
 const stage = computed(() => ui.panel('study-area', 'left'))
@@ -110,6 +123,7 @@ function onReady(m: MlMap): void {
       store.tab = 'draw'
       // leave the drawing mode after Terra Draw has finished its own clean-up, then select the new outline
       setTimeout(() => {
+        if (map.value !== m) return // a different project may have opened meanwhile
         store.tool = 'select'
         draw?.setTool('select')
         draw?.select(id)
@@ -298,11 +312,21 @@ watch(
     restylePreview()
   },
 )
-onBeforeUnmount(() => {
+function disposeDraw(): void {
   map.value?.getCanvas().removeEventListener('keydown', onCanvasKey)
   draw?.dispose()
   draw = null
-})
+  map.value = null
+  shot = []
+}
+watch(() => ui.projectId, () => {
+  disposeDraw()
+  proposal.value = null
+  cursor.value = null
+  store.resetDraft()
+  store.view3d = (ui.mapViews[viewKey.value]?.pitch ?? 0) > 0
+}, { flush: 'sync' })
+onBeforeUnmount(disposeDraw)
 
 function setTool(tool: DrawTool): void {
   store.tool = tool
@@ -428,7 +452,8 @@ const noAreas = computed(() => d.areas.isSuccess.value && !d.areas.data.value?.l
     </Teleport>
 
     <StudioMap
-      view-key="study-area"
+      :key="viewKey"
+      :view-key="viewKey"
       :buildings="d.featureCollection.value"
       :receiver-box="d.area.value?.receiver_box ?? null"
       :clip-box="d.area.value?.clip_box ?? null"
@@ -449,6 +474,7 @@ const noAreas = computed(() => d.areas.isSuccess.value && !d.areas.data.value?.l
     <!-- the stage sheet (reading start), first in the focus order after the toolbar -->
     <div class="sa__stage" :class="{ 'sa__stage--folded': stage.collapsed }">
       <AreaPanel
+        :key="viewKey"
         @focus-building="focusBuilding"
         @select-shape="selectShape"
         @remove-shape="removeShape"
@@ -468,7 +494,7 @@ const noAreas = computed(() => d.areas.isSuccess.value && !d.areas.data.value?.l
       </div>
       <div v-else-if="noAreas" class="sa__chip" data-testid="no-areas">
         <StateBlock kind="empty" :title="t('studyArea.noAreas')" :text="t('studyArea.noAreasText')" compact plain>
-          <button type="button" class="at-btn at-btn--secondary at-btn--sm" @click="store.tab = 'draw'">{{ t('studyArea.create.title') }}</button>
+          <button type="button" class="at-btn at-btn--secondary at-btn--sm" @click="store.tab = 'draw'; setTool('rectangle'); stage.collapsed = false">{{ t('studyArea.create.title') }}</button>
         </StateBlock>
       </div>
       <div v-else-if="d.buildings.isLoading.value" class="sa__chip"><StateBlock kind="loading" :title="t('studyArea.loadingBuildings')" compact plain /></div>
@@ -478,6 +504,8 @@ const noAreas = computed(() => d.areas.isSuccess.value && !d.areas.data.value?.l
         </StateBlock>
       </div>
       <div v-else-if="noVariant" class="sa__chip"><StateBlock kind="empty" :title="t('studyArea.noBuildings')" :text="t('studyArea.noBuildingsText')" compact plain /></div>
+      <p v-if="basemapUnavailable" class="sa__chip sa__note" role="status" data-testid="basemap-unavailable">{{ t('studyArea.basemapUnavailable') }}</p>
+      <p v-if="d.area.value?.creation?.method === 'drawn'" class="sa__chip sa__note">{{ t('studyArea.create.outlineOnly') }}</p>
       <p v-if="store.view3d" class="sa__chip sa__note"><Ruler :size="14" aria-hidden="true" />{{ t('studyArea.view.note') }}</p>
       <p v-if="hint" class="sa__hint">{{ hint }}</p>
       <p v-else-if="store.kbd.on" class="sa__hint">{{ t('studyArea.kbd.mapHint') }}</p>

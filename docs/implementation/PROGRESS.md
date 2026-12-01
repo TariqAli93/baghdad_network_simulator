@@ -12,16 +12,16 @@ file after an interruption.
 | 03 | Safe legacy workspace migration | Done | 02 | `7b7e2fa` |
 | 04 | Project-first creation and editing | Done | 03 | `e3f23fe` |
 | 05 | Safe project lifecycle (archive, restore, duplicate, delete) | Done | 04 | see git log (`feat(projects): safe lifecycle …`) |
-| 06 | Project experiments | Not started (brief pending) | 04 | — |
-| 07 | Project runs | Not started (brief pending) | 06 | — |
-| 08 | Results and analysis per project | Not started (brief pending) | 07 | — |
-| 09 | Site planning per project | Not started (brief pending) | 08 | — |
-| 10 | Validation evidence per project | Not started (brief pending) | 08 | — |
-| 11 | Reports and exports per project | Not started (brief pending) | 08 | — |
-| 12 | Project archive | Not started (brief pending) | 07 | — |
-| 13 | Explicit legacy import into projects | Not started (brief pending) | 02 | — |
-| 14 | Launcher, distribution, documentation | Not started (brief pending) | 01–13 | — |
-| 15 | Final regression and acceptance | Not started (brief pending) | all | — |
+| 06 | Project-scoped map-based study area creation | In progress (tests blocked) | 04 | see git log |
+| 07 | Acquire and manage building data for selected study area | In progress (tests blocked) | 06 | see git log |
+| 08 | Build and manage versioned 3D simulation scenes | In progress (tests blocked) | 07 | see git log |
+| 09 | Complete study area lifecycle management | In progress (tests blocked) | 08 | see git log |
+| 10 | Improve manual network planning | In progress (tests blocked) | 09 | see git log |
+| 11 | Implement objective-driven automatic network planning | In progress (tests blocked) | 10 | see git log |
+| 12 | Hybrid station placement and network plan comparison | In progress (tests blocked) | 11 | see git log |
+| 13 | Integrate project-driven simulation execution and results | In progress (tests blocked) | 12 | see git log |
+| 14 | Complete portable project import and export | In progress (tests blocked) | 13 | see git log |
+| 15 | Final regression and acceptance | In progress (audit complete; release blocked) | all | — |
 
 ## Open blockers and known issues
 
@@ -33,13 +33,14 @@ file after an interruption.
 - **Pre-existing i18n test failures** (`tests/unit/test_i18n.py`, two tests): see Task 00 baseline. Owner
   decision needed: remove or translate the four test areas in `configs/study_area.yaml`; update the `t()` scan.
 - `ruff check scripts` reports pre-existing findings in `scripts/launcher*.py` (import order, line length); the
-  files are left as they were apart from the Task 01 change. `backend/` is ruff-clean.
+  files are left as they were apart from the Task 01 change. The latest `uv run ruff check backend --statistics`
+  reports 56 findings (28 E501, 13 F811, 10 I001, 4 F401, 1 W293). The changed
+  `backend/bns_studio/services/areas.py` is clean; `backend/tests/test_areas_data.py` has two findings (I001, F401).
 - **The owner moved 12 experiments to `outputs/experiments/.deleted/` on 2026-11-30 at 23:37–23:38** (the audit
-  log names actor `local`, via the live studio on 8600; recoverable, nothing destroyed; the tracked
-  `outputs/experiments/demo-research-baseline-network.json` therefore shows as deleted in `git status` and is
-  left uncommitted). Since then the tests built on `backend/tests/migration_tree.py` skip on this computer
-  (17 in the importer, migration API, recovery modules: they need those experiment files). The workspace migration
-  tests use their own fixture and run.
+  log names actor `local`, via the live studio on 8600; recoverable, nothing destroyed). The current checkout has
+  no `outputs/experiments/demo-research-baseline-network.json` and Git does not track that path. Tests built on
+  `backend/tests/migration_tree.py` skip on this computer when historical experiment fixtures are absent. The
+  workspace migration tests use their own fixture and run. No owner data was restored or changed here.
 - `GET /api/v1/runs` lists the run folders under the project's `outputs/runs` (file discovery, read-only). On a
   computer that already holds research runs they remain listed on an otherwise empty workspace; scoping runs to
   projects is Task 07/08 work.
@@ -449,3 +450,304 @@ Not done / limitations:
 - A later explicit legacy import may create a project again for the data of a permanently deleted user project's
   area (the importer's existing rule only remembers deleted *imported* projects).
 
+
+
+## Task 06 — Project-scoped map-based study area creation (In progress, 2026-12-01)
+
+Owner brief supersedes the previous outline: map selection, adjustment, coordinates, dimensions, area,
+margin, validation, workspace persistence, map state and project isolation. No automatic data download/build.
+
+Existing capabilities reused: Terra Draw selection/editing and keyboard drawing, server geometry validation and
+local projection, proposed receiver rectangle and margin, workspace user-area config and creation record
+(Task 02), explicit project attachment (Task 04), offline PMTiles. No scientific calculations changed.
+
+This commit:
+- Keys Study Area map cameras by project, restores local camera and serializes it into the existing project's
+  state `view` string (restored on explicit open when no local camera exists). Drafts and undo history reset
+  on project switches; stale proposal responses and late creation responses cannot select another project's area.
+- Empty numeric draft, rectangle-first drawing shortcut, explicit basemap-unavailable/outside-bounds notice,
+  bilingual text clarifying that circle/polygon outlines are display-only, and workspace-save wording.
+- Reject archived/trashed projects before writing area files. Existing legacy unscoped API remains compatible.
+- Adds backend tests for inactive projects and map rectangle creation without snapshot/build, plus unit tests for
+  draft reset and camera key/state round-trip. Existing geometry and storage tests cover invalid outlines,
+  bounds, immutable research config and persisted area records.
+
+Verification blocker: GitHub connector can read/write the branch, but the execution container cannot resolve
+github.com or registry.npmjs.org; clone and pnpm bootstrap failed. Repository test suites, frontend typecheck,
+lint and browser checks were NOT run. This is a coherent partial commit, not a completed or accepted task.
+Remaining: run focused backend/frontend and map-drawing browser tests in a real checkout, verify camera restore
+on refresh/switch, map errors and boundary adjustment, and resolve any failures. Do not start Task 07.
+
+
+## Task 07 — Acquire and manage building data (In progress, 2026-12-01)
+
+Owner requested Task 07 on this branch despite Task 06's unresolved verification gate; Task 06 remains In progress.
+Existing Study Area Data & builds tab, OSM XML/JSON imports, supplementary footprint extracts, height observations,
+and explicit builds are reused. No new navigation or synthetic defaults.
+
+Changes in this coherent partial commit:
+- Explicit Overpass download: bytes received and phases (downloading, validating, saving, cancelling); cancellation
+  is cooperative at read/checkpoint boundaries, not immediate during blocking network IO. Existing socket timeout,
+  overall deadline checkpoints, size cap, invalid/partial-error payload rejection and exclusive immutable writes.
+- Offline reuse: compatible downloaded snapshots only, verified SHA-256 and recorded query box covering the
+  selected area's box and margin. Imported file target boxes do not prove source coverage. Copy exact bytes into
+  a new area snapshot; original metadata, query, timestamps, licence and checksum retained. No source is overwritten.
+- Verified snapshot GET includes raw building element counts with valid height tags, estimates from levels, missing
+  heights and height-tag warnings, using the existing height policy. Raw counts are not processed scene counts
+  or independently measured heights. Existing partial-coverage warnings survive reload.
+- Bilingual UI, advanced format/height-model controls, explicit supplementary footprints and manual observations;
+  area-keyed acquisition panel prevents carrying source choices into a different area.
+
+Tests added/updated using local fixtures and mocked Overpass responses: offline reuse, immutable source, refusal
+of imported coverage claims, raw height counts, cancellation and incomplete/error payload.
+Verification blocker: execution container cannot resolve github.com; pnpm is unavailable. No checkout or full
+test execution was possible. OpenAPI/client generation, backend tests, frontend typecheck/lint/browser checks
+remain pending. Existing generated API client does not yet include the new endpoints (the Study Area uses
+its handwritten typed HTTP wrapper). Do not mark Done before verification. Cancellation is not a durable job
+across server restarts; manual observations still require a built variant as before.
+
+
+## Task 08 — Build and manage versioned 3D simulation scenes (In progress, 2026-12-01)
+
+Task 08 requested on the existing branch while Task 06/07 verification remains open. Reuses the real
+dataset pipeline, Sionna scene XML/meshes, the height policies and three existing synthetic scenarios;
+no change to their numerical assumptions or propagation cache keys.
+
+- Studio requests versioned builds explicitly; legacy API names remain accepted. Versions retain the
+  existing descriptive prefix plus a fingerprint/unique suffix. Input identity records geometry,
+  verified snapshot + metadata, policy/model configuration, seed, observation content and worklist,
+  selected extracts/specifications, builder/geospatial code and dependency versions.
+- Builder checks input identity before and after building; stages files outside the discoverable
+  area/variant tree, reserves new destinations exclusively and publishes scene.xml last. Previous
+  scenes are never overwritten by this builder, including legacy CLI builds. Failed staging and
+  reserved paths are retained rather than deleted; a versioned retry receives a new suffix.
+- Completed builds are reused only after checking manifest identity, all scene-file hashes, report
+  hashes and ray-tracer scene fingerprint. Explicit rebuild gets a new version even with identical
+  inputs. Existing run references are not rewritten. Legacy builds without a version manifest are
+  not treated as verified hits.
+- Build cancellation for a process owned by the live server (terminate, then kill if necessary);
+  a fully published verified scene is retained. Restart recovery verifies new manifests.
+- Study Area's Scene & Building Data tab exposes height-model labels, optional recorded observations
+  and available external height sources, build/rebuild, cancellation, reuse notice, per-project/area
+  browser-persisted scene selection, existing 2D/3D map preview and quality-report navigation.
+  A preview selection does not mutate existing experiments or runs.
+- Tests added for verified reuse, forced rebuild, corrupt outputs, cancellation and retry. Existing
+  scene and synthetic-height tests remain applicable.
+
+Limitations: this is a coherent partial commit. Repository checkout/dependency resolution remains unavailable
+(github.com and registry.npmjs.org DNS fail; pnpm absent); no full repository tests, generated OpenAPI
+client update, frontend typecheck/lint, Sionna or browser checks were executed. No live scenes were built.
+The input descriptor and existing raw source records are retained, not a full immutable copy of every
+external extract or code dependency; changed inputs are detected at checkpoints, not locked during the
+build. Scene selection is local UI state, not a default for future experiments. Cancellation of orphaned
+processes and cleanup/recovery of abandoned staging directories remain to be verified/implemented.
+Run focused tests and resolve failures before marking Done; do not start Task 09.
+
+
+## Task 09 — Complete study area lifecycle management (In progress, 2026-12-01)
+
+Owner issued Task 09 while prior verification gates remain open. Added nullable lifecycle and display fields
+through migration 0009, project-scoped area lifecycle endpoints, optimistic metadata editing and immutable
+scientific keys. Numeric rectangle revision creates a separate area and archives the previous project-local
+row; duplicate copies only the original boundary. Neither inherits datasets or scenes. Old config, snapshot,
+scene, experiment and run records remain unchanged. UI provides area management, restore, reference preview,
+typed deletion confirmation and active selection; archived areas are excluded from ordinary active area lists
+while retained for historic run scope. A deleted unused area is a tombstone, not a cascading SQL deletion.
+Dependency checks include database references, on-disk manifests and experiments, snapshots, datasets,
+observations, active jobs and builds/downloads, shared keys and related areas. Job submission and scene build
+guard inactive areas; new revision uses a new key, so a scene of the old key cannot satisfy its new job.
+Added fixture tests for revision/reference protection, state validation, restore, cross-project access and
+unused-area tombstone deletion.
+
+Limitations / verification: no repository tests or migration execution, generated client regeneration,
+frontend typecheck or browser checks performed (same checkout/dependency access blocker). This is a coherent
+partial implementation, not acceptance. Geometry revision is numeric only; reuse map-drawing workflow in a
+later completion of this task. UI display-name support is in Study Area, not all application selectors.
+Deletion intentionally preserves raw config; dependency scan is conservative, not an atomic filesystem/DB
+transaction; concurrent CLI activity, legacy incomplete manifests and unscoped APIs require further audit.
+New experiment creation/save and all dataset/observation mutation endpoints do not yet enforce lifecycle;
+job submission and main scene build do. Direct CLI can still use the archived scientific key deliberately.
+Archived shared keys are protected by project ownership for saved jobs; unowned inline jobs are ambiguous.
+Verify restart, shared-area behavior, migration downgrade and race handling before Done. Stop at Task 09.
+
+
+## Task 10 — Improve manual network planning (In progress, 2026-12-01)
+
+Owner requested Task 10 on this branch with the previous verification gates still open. The existing Studio
+station list, map add/drag/remove, undo/redo, station and carrier editors, carrier catalog, per-station
+explicit carriers, experiment files and DB mirror are reused. No scientific radio defaults changed.
+
+- Placement supports explicit rooftop/open-ground selection and an entered ground antenna height,
+  a distinct set of selected experiment carrier IDs for a new station, and duplication at a different
+  geographic site using the core's movement and next-ID functions. Duplication/movement preserve
+  existing per-carrier settings and enabled state; duplicate at the same snapped site is refused.
+  The placement response is checked against the existing technical validation for the affected station.
+- Map-added stations default to the shown carrier only (or no carriers if none is shown); coordinate
+  placement offers independent carrier selection. Existing saved stations using legacy null carriers
+  keep their original semantics. Carrier definitions (frequency/bandwidth/technology) remain shared
+  experiment records, station membership and antenna/power settings are independent.
+- Placement is scoped to project/area and stale asynchronous responses are rejected. Create, save and
+  save-as paths check active project/area membership (legacy unowned areas remain supported). New plans
+  use the browser's selected scene version when present; the saved experiment still stores the immutable
+  area key and variant. UI avoids automatically selecting a remembered experiment of a different area.
+- Station and coordinate panels explain hard technical validation versus research suitability/spacing
+  warnings; these warnings stay non-blocking. Added tests for duplicate placement, carrier independence,
+  mount rejection, unknown carriers and file/DB persistence using existing scene fixtures.
+
+Verification/limitations: no repository tests, frontend typecheck/lint, generated API client update or
+browser checks executed because checkout/dependencies were unavailable in the previous environment.
+The new placement fields use the handwritten HTTP wrapper; regenerate OpenAPI before release.
+Mount is station-level (shared physical site); frequency and bandwidth are per experiment carrier,
+not per-station overrides of the same carrier ID. Existing carrier editor supports separate definitions.
+Duplicate is coordinate-based; map-click duplication and universal unsaved-plan switching safeguards
+remain to be verified/completed. Existing scientific validations and spacing rules are unchanged.
+This is a partial implementation, not accepted; run focused tests and fix failures before Done. Stop at Task 10.
+
+
+## Task 11 — Objective-driven automatic network planning (In progress, 2026-12-01)
+
+Reviewed existing rooftop generation, Poisson/hex distribution, greedy and genetic algorithms, Sionna trace jobs,
+radio and spectral overlap evaluation. Added a project-scoped Studio objective planner with candidate preparation
+from the existing eligible roof pool and a bounded deterministic beam/subset search on configured station records.
+Supports coverage, worst-carrier outdoor P5 SINR, worst-carrier median Shannon rate, coverage-constrained station
+count and weighted balance. Enforces selected count/spacing, optional roof suitability and per-carrier power cap;
+preserves mixed carrier membership and recomputes co-channel and overlapping-carrier interference for each subset.
+Subsampled cached ray-traced grids provide preliminary scores and full-grid evaluation reranks the shortlist.
+Reports excluded candidates, target violations, selected IDs, settings, scene fingerprint and source labels; apply
+is an explicit undoable edit of the unchanged working configuration. Process-local cancellation checks between
+trials; previous greedy/genetic tools remain available. Assumptions recorded in docs/assumptions.md.
+
+Limitations: this is a coherent partial implementation. No automatic tracing of uncached candidates or higher-ray-
+count/profile refinement; users must simulate candidate stations first. Full-grid scores are cache-based at the
+existing fidelity, not new independent ray tracing. No joint power/frequency/sector optimization; constraints use
+fixed user-configured carrier values. The genetic algorithm is inspected but not integrated into the new constrained
+objective search because its current fitness is coverage/count only and unconstrained. Search budget bounds trial
+counts, not memory/elapsed time; cancellation is cooperative and not restart-durable. Objective proposal settings
+are returned, not persisted as a separate immutable result record. Unit tests added; repository and representative
+real simulation tests, OpenAPI regeneration, frontend typecheck/lint and browser checks remain unexecuted due to
+previous checkout/dependency blockers. No actual coverage/SINR/rate values produced here. Stop at Task 11.
+
+
+## Task 12 — Hybrid station placement and network plan comparison (In progress, 2026-12-01)
+
+Extended the Task 11 subset search rather than creating another optimizer: required enabled station IDs are included
+in every evaluated subset and conflicting locks/constraints are refused. Locked records are returned unchanged.
+Candidate preparation stages results in a separate UI preview; search reads the staged configuration without writing
+it. Explicit proposal preview shows retained, added and switched-off stations. Apply is an undoable working-copy
+edit; reject/cancel clears previews and stale results. Save alternative reuses exclusive experiment save-as and leaves
+the original open; objective settings are retained in the new experiment origin. Candidate copies can be traced separately.
+Saved-plan comparison checks project ownership and exact current area/version, scene fingerprint, receiver grid/mask,
+profile, engine, radio, carriers and research-config hashes before evaluating full-grid cached metrics. Common constraints
+are reported separately; incompatible scope suppresses performance metrics. Recorded simulation results remain in
+existing Analysis; cache results are not presented as new ray tracing. Added tests for mandatory selection/spacing,
+cancellation and comparison identity. No new radio assumptions or propagation cache keys.
+
+Limitations: full repository tests, API regeneration, frontend typecheck/lint and real simulations not executed;
+Git checkout still fails DNS and pnpm is unavailable. No direct automatic trace scheduling; a candidate copy must be
+simulated separately if cache misses occur. Lock selection is session-local until applied/saved as proposal metadata;
+locks protect automatic selection, not manual edits outside the dialog. Preview list/map overlay is not a full interactive
+map inside the dialog. Comparison recomputes current cached metrics, not historical per-plan snapshots; existing actual
+run comparison is separate, with no new historical run comparison integration. Comparison endpoint is synchronous and
+has no explicit cancel control. Need integration tests for independent persistence, lock records and cancel/apply, and
+verify runtime compatibility before Done. Stop at Task 12.
+
+
+## Task 13 — Project-driven simulation execution and results (In progress, 2026-12-01)
+
+Reused existing durable job manager, supervisor, isolated workers, cache, writer and result/report readers.
+Project-owned requests check plan ownership, active project/area, selected scene version, technical design,
+requested transmitters, outdoor receiver cells and versioned scene integrity. Queue records target, experiment
+digest, area geometry, scene file hashes, dataset manifest hash, research configuration contents/hashes, grid,
+profile, engine, mechanisms and seeds. Worker verifies before tracing and before publication; drift refuses the
+old request. Legacy request hash unchanged when no snapshot. Manifest contains execution snapshot and is published
+last; run folder timestamps include microseconds. Run API maps prefer original recorded geometry; import/list
+and project run filters prefer recorded ownership. Existing coverage, power, SINR, Shannon and mapped rate
+readers unchanged. Snapshot identity/geometry unit test added.
+
+Limitations: Git DNS failure confirmed in this session; pnpm absent. No full repository, engine, backend or frontend
+tests run; OpenAPI/client generation pending. Snapshot captures config and file hashes, not a separate frozen scene
+workspace; changed inputs refuse queued/resumed jobs, and external concurrent writes during tracing remain a race.
+Legacy unowned requests retain previous behavior. Existing job recovery/cancel reused; cancellation during evaluation
+checked before publication. Historical map projection restored in run API, but report/reopen-as-editable paths are
+not fully audited. Legacy runs without geometry still use current config. Project list filtering is not universal API
+authorization and unowned runs may fall back to area matching. Experiment-level Analysis/Reports filter and end-to-end
+acceptance remain pending. No actual simulation results produced. Stop at Task 13.
+
+
+## Task 14 — Portable project archives (In progress, 2026-12-01)
+
+Extended the existing .bnsproj ZIP and EXPORT.json/database.json format to schema 2; schema 1 remains readable.
+Whole-project export combines per-area records and shared payloads (deduplicated) in the same layout. Explicit
+project ownership scopes experiments/results; archived area metadata and original project/area IDs are recorded.
+Export scope toggles source data, observations, results, scenes and cache; versioned dataset metadata included.
+Inspection uses the existing streamed checksum/size/path validators per area and shows area list and engine version
+differences. Import accepts missing area definitions, appends only to user-area config using existing lock/backup,
+and adds project/area records before the existing mirror. Rechecks conflicts under import lock; existing different
+files or ownership refused. Preserves source ids for run provenance, never rewrites manifests. Workspace path resolver
+used for raw/scenes/cache/datasets. Added scene XML mesh-reference and entry type restrictions. Existing GBA
+exclusion and photo metadata checks retained. Pending marker written before importing configuration/payload.
+
+Verification and limitations: direct Git checkout attempted and DNS failed; pnpm absent. No repository tests run;
+new tests cover fresh-area round trip, unsafe mesh reference and schema 1 compatibility but are unexecuted.
+Full multi-area round trip, restricted-content audit, compatibility and historical reopening still need real fixtures.
+Existing import recovery is compensating, not a single DB/filesystem transaction; newly added definitions and project
+rows are retained for retry on failure; crash recovery is not fully atomic. Conflict resolution is identical-reuse or
+refusal (no ID rewriting or merge); import into workspace with same area owned by another project is refused.
+Dependency completeness (including worklists and alternate footprint extract names), full licence-content verification
+and report manifest integrity beyond existing checks remain incomplete. Generated API contract not regenerated.
+No user data was exported or imported here. Stop at Task 14.
+
+
+## Task 15 — Final integration, regression testing, and cleanup (In progress, 2026-12-02)
+
+The final audit did not confirm Tasks 00–14 all complete: Tasks 00–05 are recorded Done, while Tasks 06–14 remain
+In progress in this ledger because their required integration evidence is incomplete. Their task commits are present
+on `feature/project-driven-simulator` through `0d9281b`; committed code is not by itself evidence that a task passed
+its gate. No task status was promoted based on unexecuted tests.
+
+Fixed two integration defects found during the audit:
+
+- Project-owned study areas could not save building observations because the database lookup required the legacy
+  project-area link. It now resolves the configured global study-area name; the project-first regression flow passes.
+- Area-config responses now handle an optional backup path when a first write has no prior file.
+- The project create and removal dialogs now expose their heading as the dialog's accessible name. The browser test
+  asserts the create dialog name.
+- The clean-distribution manifest no longer requires a local demo experiment that is not shipped in the project-first
+  empty-workspace package. The first archive attempt proved that requirement made clean builds fail; no owner file was
+  restored.
+
+Validation actually run:
+
+- Full `uv run pytest`, before the final two fixes: **1,591 passed, 49 failed, 47 skipped, 10 deselected** in
+  556.48 s. Failures include missing local demo/run fixtures, the known i18n checks and retired-app cache check;
+  this was not a clean baseline and the full suite was not rerun after the fixes.
+- Focused project/area backend regressions after the observation fix: **56 passed**.
+- Database and migration selectors: **39 passed, 19 skipped**. Skips require historical migration fixtures absent
+  from this checkout; workspace migration tests ran.
+- Focused Windows launcher selectors: **30 passed**.
+- Real Sionna RT CPU engine suite: **7 passed**.
+- Frontend unit tests: **328 passed**; typecheck passed; lint completed with 0 errors and 6 warnings; production
+  build passed.
+- Four targeted browser tests passed (project register, project-owned area/build/observation flow, archive export
+  and import). The full browser suite has 117 tests; it was stopped after repeated failures in the first 26 and
+  has no final aggregate result. Its offline test fails because the empty temporary workspace has no active project,
+  so `/studio` correctly remains on the project-selection screen and no map canvas exists. Another browser flow
+  attempted to open the absent local `demo-research-baseline-network.json` fixture and logged `FileNotFoundError`.
+  Offline map operation is therefore not verified.
+- Accessibility checks covered the Projects screen/dialogs: Axe 4.12.1 reported zero WCAG 2.2 A/AA violations.
+  Keyboard project creation, Escape focus restoration, Arabic/RTL and English/LTR, and light/dark themes were
+  checked there. This is not a full-app accessibility certification.
+- One-sample preview traces at 1e8 rays / 25 m cells exited cleanly on CPU and available GPU. CPU: 8.1 s wall,
+  117.7 s CPU, 14.6 busy cores, 0.84 GB peak commit. GPU: 1.3 s wall, 1.7 s CPU, 1.3 busy cores, 1.1 GB peak
+  commit. These are individual samples, not a performance comparison or a full GPU test suite.
+- Distribution: the initial build at `38702df` failed because `outputs/experiments/demo-*.json` is absent and is
+  not part of this empty-workspace checkout. After removing that obsolete required pattern, the build at `11af4ad`
+  produced a **26.2 MB** archive (1,763 packaged files; 90 excluded). Outer SHA-256:
+  `b1cb9926d7085a3de2e22f45c0159f779946e1b05d038740502d47771b76819e`. Verified the sidecar hash, 1,696 internal
+  file checksums, delivery entry points, and absence of restricted GBA/demo-experiment paths.
+
+No datasets, run outputs, historical evidence, or unrelated obsolete-code candidates were deleted. No performance
+improvement is claimed. A single complete create-to-report user journey, full browser suite, offline map operation,
+and full final regression pass remain unverified. Release readiness is **Blocked**; do not label Tasks 06–14 Done or
+call this a release candidate until their gates pass. Checkpoint commits `38702df` and `11af4ad` are recorded on the
+branch; review PR #4 is open against `master` and remains unmerged.

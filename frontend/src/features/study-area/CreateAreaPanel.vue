@@ -3,7 +3,7 @@
  * New study area: from the selected drawn outline or from a centre and size typed in (the numeric alternative to
  * drawing). The backend's proposal is asked for as the form changes (live validation, A6) and shown before anything is
  * saved: the simulated area is the outline's enclosing rectangle W × H m (the core's study area is a rectangle); the
- * outline is kept for display only. "Create" appends the area to configs/study_area.yaml, recording how it was made
+ * outline is kept for display only. "Create" saves the area in the workspace user-area configuration, recording how it was made
  * (entered, drawn, or copied from another area's boundary while the form still holds it).
  */
 import { useQueryClient } from '@tanstack/vue-query'
@@ -51,8 +51,16 @@ const fromOptions = computed(() => [
 
 let timer: ReturnType<typeof setTimeout> | null = null
 let controller: AbortController | null = null
+let disposed = false
 function ask(): void {
   if (timer) clearTimeout(timer)
+  controller?.abort()
+  controller = null
+  proposal.value = null
+  failure.value = null
+  refused.value = []
+  emit('preview', null)
+  checking.value = !!shape.value && margin.value !== null
   timer = setTimeout(run, 300)
 }
 async function run(): Promise<void> {
@@ -61,6 +69,7 @@ async function run(): Promise<void> {
   const s = shape.value
   if (!s || margin.value === null) {
     proposal.value = null
+    checking.value = false
     emit('preview', null)
     return
   }
@@ -80,14 +89,15 @@ async function run(): Promise<void> {
     if (controller === c) checking.value = false
   }
 }
-watch([shape, margin, () => store.newName, () => store.newDescription], ask, { deep: true, immediate: true })
+watch([shape, margin, () => store.newName, () => store.newDescription], ask, { deep: true, immediate: true, flush: 'sync' })
 onBeforeUnmount(() => {
+  disposed = true
   if (timer) clearTimeout(timer)
   controller?.abort()
   emit('preview', null)
 })
 
-const canCreate = computed(() => !!proposal.value?.valid && !!store.newName && !saving.value && !checking.value)
+const canCreate = computed(() => !!ui.projectId && !!proposal.value?.valid && !!store.newName && !saving.value && !checking.value)
 /** the study area this one copies, while the form still holds its boundary unchanged */
 const copyOf = computed(() => copiedFrom(store.copySource, { createFrom: store.createFrom, numeric: store.numeric, margin: store.margin }))
 const createReason = computed(() =>
@@ -111,21 +121,24 @@ watch(() => store.createPending, onRequest)
 
 async function create(): Promise<void> {
   const s = shape.value
-  if (!s || !store.newName || margin.value === null) return
+  const projectId = ui.projectId
+  if (!canCreate.value || !projectId || !s || !store.newName || margin.value === null) return
   saving.value = true
   failure.value = null
   refused.value = []
   try {
     // the new area belongs to the open project (Task 04): its study_areas row is made with it
-    const out = await areaApi.create({ name: store.newName, shape: s, margin_m: margin.value, description: store.newDescription, copied_from: copyOf.value, project_id: ui.projectId })
+    const out = await areaApi.create({ name: store.newName, shape: s, margin_m: margin.value, description: store.newDescription, copied_from: copyOf.value, project_id: projectId })
     await qc.invalidateQueries({ queryKey: keys.areas() })
     await qc.invalidateQueries({ queryKey: ['api', 'v1', 'projects'] })      // the project now lists the area
+    if (disposed || ui.projectId !== projectId) return
     ui.activeArea = out.name
     store.newName = ''
     store.newDescription = ''
     store.copySource = null
     emit('created', out.name)
   } catch (e) {
+    if (disposed || ui.projectId !== projectId) return
     if (e instanceof ApiError && e.code === 'area_refused') {
       const p = (e.details.proposal ?? null) as AreaProposal | null
       refused.value = p?.errors ?? []

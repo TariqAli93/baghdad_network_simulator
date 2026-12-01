@@ -61,11 +61,11 @@ def test_every_archive_code_has_a_text_in_the_interface(lang):
 
 # ------------------------------------------------------------------ how an area's boundary was made
 def _entry(root: Path, name: str) -> dict:
-    return yaml.safe_load((root / "configs" / "study_area.yaml").read_text(encoding="utf-8"))["areas"][name]
+    return yaml.safe_load(svc.config_path(root).read_text(encoding="utf-8"))["areas"][name]
 
 
 def _comment(root: Path, name: str) -> str:
-    lines = (root / "configs" / "study_area.yaml").read_text(encoding="utf-8").splitlines()
+    lines = svc.config_path(root).read_text(encoding="utf-8").splitlines()
     i = lines.index(f"  {name}:")
     return lines[i - 1]
 
@@ -131,11 +131,12 @@ def test_a_copied_boundary_names_its_source_and_must_equal_it(studio, area_root)
 ])
 def test_a_copy_that_is_not_the_source_boundary_is_refused_and_nothing_written(studio, area_root, change, code):
     assert studio.post(P, json=tiny_area_body("origin_area", margin_m=120.0), headers=H).status_code == 201
-    before = (area_root / "configs" / "study_area.yaml").read_bytes()
+    config = svc.config_path(area_root)
+    before = config.read_bytes()
     body = {**tiny_area_body("bad_copy", margin_m=120.0, copied_from="origin_area"), **change}
     r = studio.post(P, json=body, headers=H)
     assert r.status_code == 422 and r.json()["error"]["code"] == code, r.json()
-    assert (area_root / "configs" / "study_area.yaml").read_bytes() == before
+    assert config.read_bytes() == before
 
 
 def test_an_earlier_record_reports_its_real_method_from_the_recorded_shape(studio, area_root):

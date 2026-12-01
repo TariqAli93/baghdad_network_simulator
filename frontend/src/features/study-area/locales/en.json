@@ -9,7 +9,7 @@
   "tabs": {
     "data": "Data quality",
     "draw": "Drawing",
-    "dataset": "Data & builds",
+    "dataset": "Scene & Building Data",
     "observations": "Observations"
   },
   "fill": {
@@ -101,7 +101,7 @@
     "findNeedId": "Type a building id first (for example way/123)."
   },
   "draw": {
-    "note": "Outlines are measured by the local server and stay in this browser. A study area is created from one (or from a typed centre and size) as its enclosing rectangle.",
+    "note": "Outlines are measured by the local server. The enclosing rectangle is the actual simulation boundary; circles and polygons are display-only outlines.",
     "empty": "Draw a polygon (P), rectangle (R) or circle (C) on the map, or with the keyboard below. The local server measures each finished outline.",
     "shape": "Area {n}",
     "kinds": {
@@ -218,7 +218,7 @@
     "failed": "The local server could not check this area:",
     "limits": "Sides {min}–{max} m, at most {km2} km² (provisional limits).",
     "submit": "Create study area",
-    "writes": "Adds a provisional study area to configs/study_area.yaml (a backup is kept).",
+    "writes": "Saves a provisional study area in the project workspace. No building download or scene build is started.",
     "copying": "The boundary of {area} (centre, receiver area, building margin): the new area records that it was copied from it.",
     "copyEdited": "Changed after copying the boundary of {area}: the new area is recorded as an entered centre and size.",
     "marginNeeded": "Enter the building margin in metres.",
@@ -247,7 +247,7 @@
     "noModel": "OpenStreetMap heights only",
     "heightModel": "Height model",
     "seed": "Seed",
-    "modelNote": "A height model fills missing heights with estimates for simulation experiments; they are never observations.",
+    "modelNote": "Model-generated heights are assumptions only. Known heights are preserved.",
     "addFootprints": "Add footprints from {name}",
     "startBuild": "Build scene",
     "needSnapshot": "A snapshot is needed first.",
@@ -256,6 +256,27 @@
     "recordedAt": "Recorded (UTC)",
     "licence": "Licence",
     "noSnapshotTitle": "No OpenStreetMap snapshot yet.",
+    "advanced": "Advanced settings and source details",
+    "compatible": "Verified compatible offline snapshots",
+    "reuse": "Reuse {name}",
+    "fromReused": "Reused snapshot {name}",
+    "rawBuildings": "Raw building elements",
+    "knownHeights": "OSM height tags",
+    "levelHeights": "Estimated from storey counts",
+    "missingHeights": "Missing heights",
+    "heightWarnings": "Elements with height-tag warnings",
+    "coverage": "Building extent (west, south, east, north)",
+    "osmTimestamp": "OSM data timestamp",
+    "cancelDownload": "Cancel download",
+    "downloadPhase": {"downloading":"Downloading data","validating":"Validating source","saving":"Saving snapshot","cancelling":"Cancelling at the next checkpoint"},
+    "includeObservations": "Include recorded manual observations",
+    "policyNote": "Documented and observed heights and storey estimates follow the existing source-priority policy. Without a model, missing heights remain provisional placeholders.",
+    "useHeightSource": "Use height source {name}",
+    "rebuild": "Rebuild as new version",
+    "cancelBuild": "Cancel scene build",
+    "reusedBuild": "Reused an identical version after verifying its files.",
+    "versionNote": "Select a version to preview its footprints or 3D extrusions. Previous scenes and simulation results are unchanged.",
+    "models": {"synthetic_urban":"Synthetic baseline (assumption)","synthetic_urban_low":"Synthetic low (assumption)","synthetic_urban_high":"Synthetic high (assumption)"},
     "buildRunning": "A scene build of this area is running: builds run one at a time."
   },
   "build": {
@@ -264,6 +285,7 @@
       "running": "Building…",
       "completed": "Built",
       "failed": "Failed",
+      "cancelled": "Cancelled",
       "interrupted": "Interrupted"
     },
     "started": "Started {when}",
@@ -439,5 +461,33 @@
   },
   "noAreas": "No study area yet.",
   "noAreasText": "Create one under Drawing: draw an outline on the map or enter a centre and size. Its data is prepared afterwards under Data & builds.",
-  "areasError": "The study areas could not be loaded."
+  "basemapUnavailable": "Offline basemap unavailable here. You can draw or enter coordinates; no map landmarks are available.",
+  "areasError": "The study areas could not be loaded.",
+  "manage": {
+    "title": "Manage study areas",
+    "loading": "Loading",
+    "active": "Active",
+    "archived": "Archived",
+    "revision": "Record revision",
+    "name": "Display name",
+    "description": "Description",
+    "save": "Save",
+    "activate": "Select area",
+    "archive": "Archive",
+    "restore": "Restore",
+    "geometry": "Duplicate or revise boundaries",
+    "revisionNote": "A boundary revision creates a new area without inherited scenes or data and archives the previous area. Duplicate copies the original boundaries only.",
+    "newKey": "New scientific key",
+    "margin": "Margin",
+    "duplicate": "Duplicate area",
+    "revise": "Create geographic revision",
+    "references": "Linked records",
+    "scenes": "Scenes",
+    "experiments": "Experiments",
+    "results": "Results",
+    "details": "Reference details",
+    "protected": "This area is protected by existing data or references.",
+    "confirm": "Type the scientific key to confirm",
+    "delete": "Delete unused area"
+  }
 }

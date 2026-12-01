@@ -14,6 +14,7 @@ import { checkFromRun } from '@/api/generated/experiments/experiments'
 import type { ReopenAnswer } from '@/api/generated/model'
 import EngField from '@/components/EngField.vue'
 import ExplainedAction from '@/components/ExplainedAction.vue'
+import ObjectivePlanner from '@/features/planning/ObjectivePlanner.vue'
 import DistributePanel from '@/features/planning/DistributePanel.vue'
 import type { PreviewPoint } from '@/features/planning/distribute'
 import { applyStations, refusalText, useDesignActions } from '@/features/studio/actions'
@@ -116,6 +117,7 @@ function clearStations(): void {
 
 <template>
   <div ref="root" class="src" data-testid="station-sources">
+    <ObjectivePlanner />
     <section class="at-sec">
       <h3 class="at-sec__title">{{ t('studio.stations.rule') }}</h3>
       <div class="src__row">

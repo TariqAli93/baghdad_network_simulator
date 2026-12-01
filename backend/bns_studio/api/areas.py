@@ -53,6 +53,7 @@ from bns_studio.api.common import (
 from bns_studio.database.models import Project
 from bns_studio.errors import ApiError
 from bns_studio.services import areas as svc
+from bns_studio.services.area_lifecycle import require_available
 from bns_studio.services import dataset_builds as svc_builds
 from bns_studio.services import projects as projects_svc
 from bns_studio.services.dataset_builds import DatasetBuilds
@@ -316,8 +317,10 @@ def create_study_area(body: AreaCreateIn, request: Request) -> AreaCreatedOut:
     db = request.app.state.db
     if body.project_id is not None:
         with db.session() as s:
-            if s.get(Project, body.project_id) is None:          # checked before anything is written
+            project = s.get(Project, body.project_id)             # checked before anything is written
+            if project is None:
                 raise ApiError(404, "not_found", f"No project {body.project_id!r}")
+            projects_svc.require_active(project)
     record = svc.create_area(base, body.shape.model_dump(), name=body.name, margin_m=body.margin_m,
                              description=body.description, outline_check=_outline_check(body.shape),
                              db=db, copied_from=body.copied_from)
@@ -356,7 +359,9 @@ class BuildOut(BaseModel):
     built_variant: str | None = Field(description="the variant the script reported")
     options: BuildOptionsOut
     command: list[str]
-    state: Literal["queued", "running", "completed", "failed", "interrupted"]
+    state: Literal["queued", "running", "completed", "failed", "interrupted", "cancelled"]
+    fingerprint: str | None = None
+    reused: bool = False
     created_utc: str
     started_utc: str | None
     finished_utc: str | None
@@ -383,6 +388,11 @@ def list_builds(request: Request, area: str | None = Query(None),
     if area is not None:
         checked(area, AREA_ID, "study area")
     return [_build_out(b) for b in _builds(request).list(area, limit)]
+
+
+@router.post("/builds/{build_id}/cancel", response_model=BuildOut)
+def cancel_build(build_id: str, request: Request) -> BuildOut:
+    return _build_out(_builds(request).cancel(build_id))
 
 
 @router.get("/builds/{build_id}", response_model=BuildOut)
@@ -585,7 +595,7 @@ def _area_name(area: str) -> str:
 def get_snapshot(area: str, request: Request) -> SnapshotOut:
     """The area's stored OpenStreetMap snapshot (404 when it has none yet)."""
     base = root(request)
-    info = svc.snapshot_info(base, study_area(base, _area_name(area)))
+    info = svc.snapshot_details(base, study_area(base, _area_name(area)))
     if info is None:
         raise not_found("snapshot of", area)
     return SnapshotOut(**info)
@@ -609,6 +619,30 @@ def fetch_snapshot(area: str, body: FetchIn, request: Request) -> SnapshotOut:
     """Download the area's buildings from the Overpass API (explicit user action, `confirm: true`) as its new
     snapshot. 502 `overpass_failed` when no endpoint answers."""
     return SnapshotOut(**svc.fetch_snapshot(root(request), _area_name(area), request.app.state.db))
+
+
+@router.get("/{area}/snapshots/fetch")
+def download_status(area: str, request: Request) -> dict:
+    return svc.download_status(root(request), _area_name(area))
+
+
+@router.delete("/{area}/snapshots/fetch")
+def cancel_download(area: str, request: Request) -> dict:
+    return svc.cancel_download(root(request), _area_name(area))
+
+
+class ReuseSnapshotIn(BaseModel):
+    source: str = Field(min_length=3, max_length=48)
+
+
+@router.get("/{area}/snapshots/compatible")
+def compatible_snapshots(area: str, request: Request) -> list[dict]:
+    return svc.compatible_snapshots(root(request), _area_name(area))
+
+
+@router.post("/{area}/snapshots/reuse", status_code=201, response_model=SnapshotOut)
+def reuse_snapshot(area: str, body: ReuseSnapshotIn, request: Request) -> SnapshotOut:
+    return SnapshotOut(**svc.reuse_snapshot(root(request), _area_name(area), body.source, request.app.state.db))
 
 
 # ------------------------------------------------------------------ builds of one area
@@ -639,6 +673,9 @@ class BuildOptions(BaseModel):
 
 
 class BuildIn(BaseModel):
+    versioned: bool = False
+    force_new: bool = False
+    include_observations: bool = False
     height_model: str | None = Field(None, description="name in configs/height_models.yaml (none: OSM heights)")
     seed: int | None = Field(None, description="random seed of the height model (the script's default is 42)")
     height_datasets: list[str] = Field(default_factory=list, max_length=4)
@@ -658,8 +695,21 @@ def start_build(area: str, body: BuildIn, request: Request) -> BuildOut:
     """Build the area's scene with scripts/build_dataset.py in the background. 409 `build_running`,
     `simulation_running` (they would share the CPU), `snapshot_missing`, `variant_exists`; follow it with
     GET /builds/{id} or the event stream (topic dataset)."""
-    b = _builds(request).start(_area_name(area), height_model=body.height_model, seed=body.seed,
-                               height_datasets=body.height_datasets, add_footprints=body.add_footprints)
+    name = _area_name(area)
+    with _db(request).session() as s:
+        require_available(s, name)
+    observations = None
+    if body.include_observations:
+        records = svc.list_observations(_db(request), root(request), name)
+        if records:
+            raw = svc_builds.ht.render_observations_csv(svc.export_rows(records), comment=(
+                f"Observations recorded in the Local Web Studio for {name} ({len(records)} rows). "
+                "method_class: measured | documented (observed), storey_count | visual_estimate (estimated)"))
+            observations = (raw, [o["id"] for o in records])
+    b = _builds(request).start(name, height_model=body.height_model, seed=body.seed,
+                               height_datasets=body.height_datasets, add_footprints=body.add_footprints,
+                               observations=observations, versioned=body.versioned or body.force_new,
+                               force_new=body.force_new)
     return _build_out(b)
 
 
@@ -733,6 +783,7 @@ class WorklistOut(BaseModel):
 
 
 class ApplyIn(BaseModel):
+    versioned: bool = False
     base_variant: str = Field(description="the variant whose build options the new variant keeps (height model, "
                                           "seed, datasets); its observations are replaced by the area's")
 
@@ -814,6 +865,8 @@ def apply_observations(area: str, body: ApplyIn, request: Request) -> BuildOut:
     scripts/build_dataset.py --observations reads; SHA-256 recorded) and build a new variant with it, keeping the
     base variant's height model, seed and datasets. 409 `variant_exists` when these observations are applied."""
     base, name = root(request), _area_name(area)
+    with _db(request).session() as s:
+        require_available(s, name)
     checked(body.base_variant, VARIANT_ID, "dataset variant")
     scene_dir(base, name, body.base_variant)
     try:
@@ -829,7 +882,7 @@ def apply_observations(area: str, body: ApplyIn, request: Request) -> BuildOut:
         "documented (observed), storey_count | visual_estimate (estimated)"))
     b = _builds(request).start(name, height_model=options["height_model"], seed=options["seed"],
                                height_datasets=options["height_datasets"], add_footprints=options["add_footprints"],
-                               observations=(raw, [o["id"] for o in observations]), origin="observations")
+                               observations=(raw, [o["id"] for o in observations]), origin="observations", versioned=body.versioned)
     return _build_out(b)
 
 

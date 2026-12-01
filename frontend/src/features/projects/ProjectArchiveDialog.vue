@@ -10,7 +10,7 @@ import { useI18n } from 'vue-i18n'
 import ArchiveExport from '@/features/data/ArchiveExport.vue'
 import ArchiveImport from '@/features/data/ArchiveImport.vue'
 
-const props = defineProps<{ mode: 'export' | 'import' | null; area: string | null }>()
+const props = defineProps<{ mode: 'export' | 'import' | null; area: string | null; projectId?: string | null }>()
 const emit = defineEmits<{ close: [] }>()
 const { t } = useI18n()
 const open = computed({ get: () => props.mode !== null, set: (v: boolean) => !v && emit('close') })
@@ -26,7 +26,7 @@ const title = computed(() => (props.mode === 'export' ? t('projects.exportTitle'
       </div>
       <p v-if="mode === 'export' && area" class="pad__subject"><bdi dir="ltr">{{ area }}</bdi></p>
       <div class="pad__body">
-        <ArchiveExport v-if="mode === 'export'" :area="area" />
+        <ArchiveExport v-if="mode === 'export'" :area="area" :project-id="projectId" />
         <ArchiveImport v-else-if="mode === 'import'" />
       </div>
     </div>

@@ -12,7 +12,9 @@ import { useI18n } from 'vue-i18n'
 
 import Sheet from '@/components/Sheet.vue'
 import ToolbarSelect from '@/components/ToolbarSelect.vue'
+import { useActiveProject } from '@/features/projects/scope'
 import { roleLabel } from '@/features/projects/util'
+import AreaLifecycle from '@/features/study-area/AreaLifecycle.vue'
 import AreaStatistics from '@/features/study-area/AreaStatistics.vue'
 import type { AreaProposal } from '@/features/study-area/api'
 import CreateAreaPanel from '@/features/study-area/CreateAreaPanel.vue'
@@ -38,10 +40,11 @@ const { t, te } = useI18n()
 const ui = useUiStore()
 const store = useStudyAreaStore()
 const d = useStudyAreaData()
+const { project } = useActiveProject()
 const panel = computed(() => ui.panel('study-area', 'left'))
 
 const role = (r: string) => roleLabel(r, t, te)
-const areaOptions = computed(() => (d.areas.data.value ?? []).map((a) => ({ value: a.name, title: a.name, subtitle: role(a.role), ltr: true })))
+const areaOptions = computed(() => (d.areas.data.value ?? []).map((a) => ({ value: a.name, title: (project.data.value?.study_areas.find((x) => x.name === a.name) as { display_name?: string } | undefined)?.display_name || a.name, subtitle: role(a.role), ltr: true })))
 const variantOptions = computed(() => (d.area.value?.variants ?? []).map((v) => ({ value: v, title: v, subtitle: v === d.area.value?.primary_variant ? t('studyArea.defaultVariant') : undefined, ltr: true })))
 /** the selected drawn outline, when the backend could measure it (the new-area form's source) */
 const outline = computed(() => {
@@ -71,7 +74,8 @@ function setArea(name: string): void {
   store.selectedBuilding = null
 }
 function setVariant(v: string): void {
-  if (d.area.value) store.variantByArea[d.area.value.name] = v
+  if (d.area.value && ui.projectId) ui.sceneVersions[JSON.stringify([ui.projectId, d.area.value.name])] = v
+  store.selectedBuilding = null
 }
 function created(name: string): void {
   setArea(name)
@@ -102,6 +106,7 @@ function created(name: string): void {
         <span class="ap__label">{{ t('studyArea.variant') }}</span>
         <ToolbarSelect :model-value="d.variant.value" :options="variantOptions" :label="t('studyArea.variant')" mono compact max-width="100%" placeholder="—" @update:model-value="setVariant" />
       </div>
+      <AreaLifecycle v-if="ui.projectId" />
       <p v-if="d.area.value && !d.area.value.research_dataset" class="at-note at-note--warn ap__note">{{ t('projects.developmentData') }}</p>
       <p v-if="d.area.value?.created_in_studio" class="at-note ap__note">{{ t('studyArea.createdInStudio', { when: d.area.value.created_in_studio.slice(0, 10) }) }}</p>
       <div ref="tablist" class="ap__tabs" role="tablist" :aria-label="t('nav.studyArea')" @keydown="onTabKey">
@@ -135,7 +140,7 @@ function created(name: string): void {
         <div class="ap__rule" />
         <CreateAreaPanel :outline="outline" @preview="(p) => emit('preview', p)" @created="created" />
       </template>
-      <DatasetPanel v-else-if="store.tab === 'dataset'" />
+      <DatasetPanel v-else-if="store.tab === 'dataset'" :key="d.areaName.value" />
       <ObservationsPanel v-else @focus-building="(id) => emit('focusBuilding', id)" />
     </div>
   </Sheet>

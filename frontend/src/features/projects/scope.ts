@@ -14,14 +14,16 @@ import { useUiStore } from '@/stores/ui'
 
 interface Named {
   name: string
+  lifecycle?: string
+  display_name?: string | null
 }
 interface InArea {
   area?: string | null
 }
 
 /** the names of the open project's study areas; null while no project is open or it is loading */
-export function scopeNames(project: { study_areas: readonly Named[] } | null | undefined): Set<string> | null {
-  return project ? new Set(project.study_areas.map((a) => a.name)) : null
+export function scopeNames(project: { study_areas: readonly Named[] } | null | undefined, activeOnly = false): Set<string> | null {
+  return project ? new Set(project.study_areas.filter((a) => !activeOnly || !a.lifecycle || a.lifecycle === 'active').map((a) => a.name)) : null
 }
 
 /** items of an area list that belong to the project (none without a project) */
@@ -51,15 +53,16 @@ export function useActiveProject() {
   const id = computed(() => ui.projectId ?? '')
   const project = useGetProject(id, { query: { enabled: computed(() => !!ui.projectId), retry: false, staleTime: 15_000 } })
   const names = computed(() => (ui.projectId ? scopeNames(project.data.value) : null))
-  return { id, project, names }
+  const activeNames = computed(() => (ui.projectId ? scopeNames(project.data.value, true) : null))
+  return { id, project, names, activeNames }
 }
 
 type Scoped<Q, T> = Omit<Q, 'data'> & { data: ComputedRef<T[]> }
 
 export function useProjectAreas(options?: { staleTime?: number }) {
-  const { names } = useActiveProject()
+  const { activeNames } = useActiveProject()
   const q = useListStudyAreas({ query: { staleTime: options?.staleTime ?? 5 * 60_000 } })
-  return { ...q, data: computed(() => inScope(q.data.value, names.value)) } as Scoped<typeof q, NonNullable<typeof q.data.value>[number]>
+  return { ...q, data: computed(() => inScope(q.data.value, activeNames.value)) } as Scoped<typeof q, NonNullable<typeof q.data.value>[number]>
 }
 
 export function useProjectExperiments() {
@@ -70,7 +73,8 @@ export function useProjectExperiments() {
 }
 
 export function useProjectRuns(options?: { staleTime?: number }) {
+  const ui = useUiStore()
   const { names } = useActiveProject()
   const q = useListRuns({ query: { staleTime: options?.staleTime ?? 15_000 } })
-  return { ...q, data: computed(() => ofScope(q.data.value, names.value)) } as Scoped<typeof q, NonNullable<typeof q.data.value>[number]>
+  return { ...q, data: computed(() => ofProject(q.data.value as (NonNullable<typeof q.data.value>[number] & { project_id?: string | null })[] | undefined, names.value, ui.projectId)) } as Scoped<typeof q, NonNullable<typeof q.data.value>[number]>
 }

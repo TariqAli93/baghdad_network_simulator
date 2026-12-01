@@ -29,7 +29,7 @@ function submit(): void {
 </script>
 
 <template>
-  <v-dialog :model-value="open" max-width="520" @update:model-value="(v) => emit('update:open', v)">
+  <v-dialog :model-value="open" max-width="520" :aria-labelledby="`${id}-title`" @update:model-value="(v) => emit('update:open', v)">
     <form class="at-dialog" :aria-labelledby="`${id}-title`" data-testid="project-form" @submit.prevent="submit">
       <h2 :id="`${id}-title`" class="at-dialog__title">{{ mode === 'create' ? t('projects.form.createTitle') : t('projects.form.editTitle') }}</h2>
       <p v-if="mode === 'create'" class="at-dialog__text">{{ t('projects.form.createNote') }}</p>

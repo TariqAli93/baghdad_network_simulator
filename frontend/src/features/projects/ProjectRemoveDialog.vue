@@ -28,7 +28,7 @@ const ready = computed(() => allowed.value && (props.mode === 'trash' || typed.v
 </script>
 
 <template>
-  <v-dialog :model-value="!!project" max-width="560" @update:model-value="(v) => !v && emit('close')">
+  <v-dialog :model-value="!!project" max-width="560" :aria-labelledby="`${id}-title`" @update:model-value="(v) => !v && emit('close')">
     <form v-if="project" class="at-dialog" :aria-labelledby="`${id}-title`" data-testid="project-remove-dialog" @submit.prevent="ready && emit('confirm', typed)">
       <h2 :id="`${id}-title`" class="at-dialog__title">{{ mode === 'trash' ? t('projects.lifecycle.trashTitle') : t('projects.lifecycle.purgeTitle') }}</h2>
       <p class="at-dialog__text">

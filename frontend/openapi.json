@@ -37,6 +37,11 @@
             "description": "the variant whose build options the new variant keeps (height model, seed, datasets); its observations are replaced by the area's",
             "title": "Base Variant",
             "type": "string"
+          },
+          "versioned": {
+            "default": false,
+            "title": "Versioned",
+            "type": "boolean"
           }
         },
         "required": [
@@ -157,6 +162,13 @@
             "title": "Area",
             "type": "string"
           },
+          "areas": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Areas",
+            "type": "array"
+          },
           "bytes": {
             "title": "Bytes",
             "type": "integer"
@@ -171,6 +183,13 @@
               }
             ],
             "title": "Commit"
+          },
+          "compatibility": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Compatibility",
+            "type": "array"
           },
           "conflicts": {
             "items": {
@@ -219,6 +238,11 @@
             "title": "Runs",
             "type": "array"
           },
+          "schema_version": {
+            "default": 1,
+            "title": "Schema Version",
+            "type": "integer"
+          },
           "sha256": {
             "title": "Sha256",
             "type": "string"
@@ -247,6 +271,56 @@
           "excluded"
         ],
         "title": "ArchivePlan",
+        "type": "object"
+      },
+      "AreaCopyIn": {
+        "properties": {
+          "description": {
+            "default": "",
+            "maxLength": 2000,
+            "title": "Description",
+            "type": "string"
+          },
+          "display_name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Display Name",
+            "type": "string"
+          },
+          "margin_m": {
+            "default": 150.0,
+            "title": "Margin M",
+            "type": "number"
+          },
+          "name": {
+            "maxLength": 48,
+            "minLength": 3,
+            "title": "Name",
+            "type": "string"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "shape": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shape"
+          }
+        },
+        "required": [
+          "revision",
+          "display_name",
+          "name"
+        ],
+        "title": "AreaCopyIn",
         "type": "object"
       },
       "AreaCreateIn": {
@@ -399,6 +473,30 @@
         "title": "AreaIssue",
         "type": "object"
       },
+      "AreaLifecycleIn": {
+        "properties": {
+          "confirm": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirm"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "revision"
+        ],
+        "title": "AreaLifecycleIn",
+        "type": "object"
+      },
       "AreaLimits": {
         "properties": {
           "max_km2": {
@@ -471,6 +569,32 @@
           "source"
         ],
         "title": "AreaLimitsOut",
+        "type": "object"
+      },
+      "AreaMetadataIn": {
+        "properties": {
+          "description": {
+            "default": "",
+            "maxLength": 2000,
+            "title": "Description",
+            "type": "string"
+          },
+          "display_name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Display Name",
+            "type": "string"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "revision",
+          "display_name"
+        ],
+        "title": "AreaMetadataIn",
         "type": "object"
       },
       "AreaProposalIn": {
@@ -2074,6 +2198,11 @@
             "title": "Add Footprints",
             "type": "array"
           },
+          "force_new": {
+            "default": false,
+            "title": "Force New",
+            "type": "boolean"
+          },
           "height_datasets": {
             "items": {
               "type": "string"
@@ -2094,6 +2223,11 @@
             "description": "name in configs/height_models.yaml (none: OSM heights)",
             "title": "Height Model"
           },
+          "include_observations": {
+            "default": false,
+            "title": "Include Observations",
+            "type": "boolean"
+          },
           "seed": {
             "anyOf": [
               {
@@ -2105,6 +2239,11 @@
             ],
             "description": "random seed of the height model (the script's default is 42)",
             "title": "Seed"
+          },
+          "versioned": {
+            "default": false,
+            "title": "Versioned",
+            "type": "boolean"
           }
         },
         "title": "BuildIn",
@@ -2319,6 +2458,17 @@
             ],
             "title": "Exit Code"
           },
+          "fingerprint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fingerprint"
+          },
           "finished_utc": {
             "anyOf": [
               {
@@ -2361,6 +2511,11 @@
             "title": "Origin",
             "type": "string"
           },
+          "reused": {
+            "default": false,
+            "title": "Reused",
+            "type": "boolean"
+          },
           "seconds": {
             "anyOf": [
               {
@@ -2389,7 +2544,8 @@
               "running",
               "completed",
               "failed",
-              "interrupted"
+              "interrupted",
+              "cancelled"
             ],
             "title": "State",
             "type": "string"
@@ -5511,6 +5667,11 @@
       },
       "ExportIn": {
         "properties": {
+          "all_areas": {
+            "default": false,
+            "title": "All Areas",
+            "type": "boolean"
+          },
           "area": {
             "title": "Area",
             "type": "string"
@@ -5534,10 +5695,31 @@
             "title": "Include Cache",
             "type": "boolean"
           },
+          "include_observations": {
+            "default": true,
+            "title": "Include Observations",
+            "type": "boolean"
+          },
           "include_scenes": {
             "default": true,
             "title": "Include Scenes",
             "type": "boolean"
+          },
+          "include_sources": {
+            "default": true,
+            "title": "Include Sources",
+            "type": "boolean"
+          },
+          "project_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Id"
           },
           "run_ids": {
             "anyOf": [
@@ -7754,6 +7936,18 @@
       },
       "JobRequest": {
         "properties": {
+          "area_revision": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Area Revision"
+          },
           "carriers": {
             "items": {
               "type": "string"
@@ -7818,6 +8012,30 @@
             ],
             "description": "A17: do not start before this ISO time with a zone (at most 7 days ahead). The computer must stay awake and the studio server running until then: a browser cannot keep a computer awake or restart a stopped server.",
             "title": "Not Before"
+          },
+          "project_id": {
+            "anyOf": [
+              {
+                "maxLength": 36,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Id"
+          },
+          "scene_version": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scene Version"
           }
         },
         "required": [
@@ -9170,6 +9388,176 @@
         "title": "NetworkSummary",
         "type": "object"
       },
+      "ObjectiveCandidatesIn": {
+        "properties": {
+          "carrier_ids": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 12,
+            "minItems": 1,
+            "title": "Carrier Ids",
+            "type": "array"
+          },
+          "config": {
+            "additionalProperties": true,
+            "title": "Config",
+            "type": "object"
+          },
+          "limit": {
+            "default": 24,
+            "maximum": 128.0,
+            "minimum": 1.0,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "project_id": {
+            "title": "Project Id",
+            "type": "string"
+          },
+          "seed": {
+            "default": 42,
+            "maximum": 4294967295.0,
+            "minimum": 0.0,
+            "title": "Seed",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "project_id",
+          "config",
+          "carrier_ids"
+        ],
+        "title": "ObjectiveCandidatesIn",
+        "type": "object"
+      },
+      "ObjectiveSearchIn": {
+        "properties": {
+          "budget": {
+            "default": 150,
+            "maximum": 2000.0,
+            "minimum": 1.0,
+            "title": "Budget",
+            "type": "integer"
+          },
+          "config": {
+            "additionalProperties": true,
+            "title": "Config",
+            "type": "object"
+          },
+          "finalists": {
+            "default": 5,
+            "maximum": 20.0,
+            "minimum": 1.0,
+            "title": "Finalists",
+            "type": "integer"
+          },
+          "locked_ids": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 128,
+            "title": "Locked Ids",
+            "type": "array"
+          },
+          "max_power_dbm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Power Dbm"
+          },
+          "max_sites": {
+            "default": 12,
+            "maximum": 128.0,
+            "minimum": 1.0,
+            "title": "Max Sites",
+            "type": "integer"
+          },
+          "min_sites": {
+            "default": 1,
+            "maximum": 128.0,
+            "minimum": 1.0,
+            "title": "Min Sites",
+            "type": "integer"
+          },
+          "objective": {
+            "enum": [
+              "coverage",
+              "sinr",
+              "rate",
+              "min_sites",
+              "balanced"
+            ],
+            "title": "Objective",
+            "type": "string"
+          },
+          "project_id": {
+            "title": "Project Id",
+            "type": "string"
+          },
+          "seed": {
+            "default": 42,
+            "maximum": 4294967295.0,
+            "minimum": 0.0,
+            "title": "Seed",
+            "type": "integer"
+          },
+          "spacing": {
+            "maximum": 2000.0,
+            "minimum": 0.0,
+            "title": "Spacing",
+            "type": "number"
+          },
+          "stride": {
+            "default": 4,
+            "maximum": 64.0,
+            "minimum": 1.0,
+            "title": "Stride",
+            "type": "integer"
+          },
+          "suitable_roofs": {
+            "default": true,
+            "title": "Suitable Roofs",
+            "type": "boolean"
+          },
+          "target": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 1.0,
+            "title": "Target",
+            "type": "number"
+          },
+          "token": {
+            "maxLength": 100,
+            "minLength": 8,
+            "title": "Token",
+            "type": "string"
+          },
+          "weights": {
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 3,
+            "minItems": 3,
+            "title": "Weights",
+            "type": "array"
+          }
+        },
+        "required": [
+          "project_id",
+          "token",
+          "config",
+          "objective",
+          "spacing",
+          "target"
+        ],
+        "title": "ObjectiveSearchIn",
+        "type": "object"
+      },
       "ObservationCreate": {
         "properties": {
           "building_id": {
@@ -9787,6 +10175,21 @@
       },
       "PlacementRequest": {
         "properties": {
+          "carrier_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Explicit carrier membership for a new station; null preserves legacy behavior",
+            "title": "Carrier Ids"
+          },
           "config": {
             "anyOf": [
               {
@@ -9800,6 +10203,30 @@
             "description": "the working configuration (unsaved edits): its dataset, template and stations are used; omitted: the saved experiment's",
             "title": "Config"
           },
+          "duplicate_station_id": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duplicate Station Id"
+          },
+          "ground_height_m": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ground Height M"
+          },
           "lat": {
             "maximum": 90.0,
             "minimum": -90.0,
@@ -9811,6 +10238,28 @@
             "minimum": -180.0,
             "title": "Lon",
             "type": "number"
+          },
+          "mount": {
+            "default": "auto",
+            "enum": [
+              "auto",
+              "rooftop",
+              "hypothetical"
+            ],
+            "title": "Mount",
+            "type": "string"
+          },
+          "project_id": {
+            "anyOf": [
+              {
+                "maxLength": 36,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Id"
           },
           "station": {
             "anyOf": [
@@ -10036,6 +10485,97 @@
           "all_candidates_reference"
         ],
         "title": "PlanBand",
+        "type": "object"
+      },
+      "PlanComparisonConstraints": {
+        "properties": {
+          "max_power_dbm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Power Dbm"
+          },
+          "max_sites": {
+            "maximum": 128.0,
+            "minimum": 1.0,
+            "title": "Max Sites",
+            "type": "integer"
+          },
+          "min_sites": {
+            "maximum": 128.0,
+            "minimum": 1.0,
+            "title": "Min Sites",
+            "type": "integer"
+          },
+          "spacing": {
+            "maximum": 2000.0,
+            "minimum": 0.0,
+            "title": "Spacing",
+            "type": "number"
+          },
+          "suitable_roofs": {
+            "title": "Suitable Roofs",
+            "type": "boolean"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 1.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target"
+          }
+        },
+        "required": [
+          "min_sites",
+          "max_sites",
+          "spacing",
+          "suitable_roofs"
+        ],
+        "title": "PlanComparisonConstraints",
+        "type": "object"
+      },
+      "PlanComparisonIn": {
+        "properties": {
+          "constraints": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlanComparisonConstraints"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "experiment_ids": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 5,
+            "minItems": 2,
+            "title": "Experiment Ids",
+            "type": "array"
+          },
+          "project_id": {
+            "title": "Project Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "project_id",
+          "experiment_ids"
+        ],
+        "title": "PlanComparisonIn",
         "type": "object"
       },
       "PlanHistory": {
@@ -11629,8 +12169,29 @@
             "title": "Center Lon",
             "type": "number"
           },
+          "display_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Name"
+          },
           "id": {
             "title": "Id",
+            "type": "string"
+          },
+          "lifecycle": {
+            "default": "active",
+            "enum": [
+              "active",
+              "archived",
+              "deleted"
+            ],
+            "title": "Lifecycle",
             "type": "string"
           },
           "margin_m": {
@@ -11638,7 +12199,7 @@
             "type": "number"
           },
           "name": {
-            "description": "configs/study_area.yaml key",
+            "description": "immutable scientific key",
             "title": "Name",
             "type": "string"
           },
@@ -11733,6 +12294,17 @@
             ],
             "title": "Config Sha256"
           },
+          "display_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Name"
+          },
           "geometry_geojson": {
             "additionalProperties": true,
             "description": "receiver area, WGS84 polygon",
@@ -11741,6 +12313,16 @@
           },
           "id": {
             "title": "Id",
+            "type": "string"
+          },
+          "lifecycle": {
+            "default": "active",
+            "enum": [
+              "active",
+              "archived",
+              "deleted"
+            ],
+            "title": "Lifecycle",
             "type": "string"
           },
           "local_crs": {
@@ -11753,7 +12335,7 @@
             "type": "number"
           },
           "name": {
-            "description": "configs/study_area.yaml key",
+            "description": "immutable scientific key",
             "title": "Name",
             "type": "string"
           },
@@ -13262,6 +13844,21 @@
         "title": "ReuseCarrier",
         "type": "object"
       },
+      "ReuseSnapshotIn": {
+        "properties": {
+          "source": {
+            "maxLength": 48,
+            "minLength": 3,
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source"
+        ],
+        "title": "ReuseSnapshotIn",
+        "type": "object"
+      },
       "Roadmap": {
         "properties": {
           "note": {
@@ -14029,6 +14626,17 @@
               }
             ],
             "title": "Profile"
+          },
+          "project_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Id"
           },
           "recorded_label": {
             "title": "Recorded Label",
@@ -21547,6 +22155,49 @@
         ]
       }
     },
+    "/api/v1/planning/compare-alternatives": {
+      "post": {
+        "operationId": "compare_alternatives",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanComparisonIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Compare Alternatives",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Compare Alternatives",
+        "tags": [
+          "analysis"
+        ]
+      }
+    },
     "/api/v1/planning/distribute": {
       "post": {
         "description": "Distribute stations: the carrier's cell radius from the TR 38.901 path loss and the configured radio values,\na hexagonal grid at sqrt(3) R and each point snapped to the nearest eligible roof (bns.app.distribution). Nothing\ntraced, nothing saved: the new stations are returned for the Studio to add.",
@@ -21626,6 +22277,145 @@
           }
         },
         "summary": "Genetic Plan",
+        "tags": [
+          "analysis"
+        ]
+      }
+    },
+    "/api/v1/planning/objectives/cancel": {
+      "post": {
+        "operationId": "cancel_objective_search",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "title": "Token",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Cancel Objective Search",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Cancel Objective Search",
+        "tags": [
+          "analysis"
+        ]
+      }
+    },
+    "/api/v1/planning/objectives/candidates": {
+      "post": {
+        "operationId": "objective_candidates",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ObjectiveCandidatesIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Objective Candidates",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Objective Candidates",
+        "tags": [
+          "analysis"
+        ]
+      }
+    },
+    "/api/v1/planning/objectives/search": {
+      "post": {
+        "operationId": "objective_search",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ObjectiveSearchIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Objective Search",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Objective Search",
         "tags": [
           "analysis"
         ]
@@ -22856,6 +23646,322 @@
         ]
       }
     },
+    "/api/v1/projects/{project_id}/areas": {
+      "get": {
+        "operationId": "list_managed_areas",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  "title": "Response List Managed Areas",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Managed Areas",
+        "tags": [
+          "projects"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/areas/{area_id}": {
+      "patch": {
+        "operationId": "edit_area_metadata",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "area_id",
+            "required": true,
+            "schema": {
+              "title": "Area Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AreaMetadataIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Edit Area Metadata",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Edit Area Metadata",
+        "tags": [
+          "projects"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/areas/{area_id}/dependencies": {
+      "get": {
+        "operationId": "area_dependencies",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "area_id",
+            "required": true,
+            "schema": {
+              "title": "Area Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Area Dependencies",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Area Dependencies",
+        "tags": [
+          "projects"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/areas/{area_id}/lifecycle/{action}": {
+      "post": {
+        "operationId": "change_area_lifecycle",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "area_id",
+            "required": true,
+            "schema": {
+              "title": "Area Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "action",
+            "required": true,
+            "schema": {
+              "enum": [
+                "archive",
+                "restore",
+                "delete"
+              ],
+              "title": "Action",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AreaLifecycleIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Change Area Lifecycle",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Area Lifecycle",
+        "tags": [
+          "projects"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/areas/{area_id}/{action}": {
+      "post": {
+        "operationId": "copy_area",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "area_id",
+            "required": true,
+            "schema": {
+              "title": "Area Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "action",
+            "required": true,
+            "schema": {
+              "enum": [
+                "duplicate",
+                "revise"
+              ],
+              "title": "Action",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AreaCopyIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Copy Area",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Copy Area",
+        "tags": [
+          "projects"
+        ]
+      }
+    },
     "/api/v1/projects/{project_id}/dependencies": {
       "get": {
         "description": "What archiving, trashing or permanently deleting the project would do, before doing it (reads only).",
@@ -23974,6 +25080,48 @@
         ]
       }
     },
+    "/api/v1/study-areas/builds/{build_id}/cancel": {
+      "post": {
+        "operationId": "cancel_build",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "build_id",
+            "required": true,
+            "schema": {
+              "title": "Build Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuildOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Cancel Build",
+        "tags": [
+          "study-areas"
+        ]
+      }
+    },
     "/api/v1/study-areas/proposal": {
       "post": {
         "description": "What creating this area would write: the enclosing local rectangle (the simulated area), refusals and\nwarnings (live validation, A6). Writes nothing.",
@@ -24613,7 +25761,138 @@
         ]
       }
     },
+    "/api/v1/study-areas/{area}/snapshots/compatible": {
+      "get": {
+        "operationId": "compatible_snapshots",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "area",
+            "required": true,
+            "schema": {
+              "title": "Area",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  "title": "Response Compatible Snapshots",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Compatible Snapshots",
+        "tags": [
+          "study-areas"
+        ]
+      }
+    },
     "/api/v1/study-areas/{area}/snapshots/fetch": {
+      "delete": {
+        "operationId": "cancel_download",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "area",
+            "required": true,
+            "schema": {
+              "title": "Area",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Cancel Download",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Cancel Download",
+        "tags": [
+          "study-areas"
+        ]
+      },
+      "get": {
+        "operationId": "download_status",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "area",
+            "required": true,
+            "schema": {
+              "title": "Area",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Download Status",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Download Status",
+        "tags": [
+          "study-areas"
+        ]
+      },
       "post": {
         "description": "Download the area's buildings from the Overpass API (explicit user action, `confirm: true`) as its new\nsnapshot. 502 `overpass_failed` when no endpoint answers.",
         "operationId": "fetch_snapshot",
@@ -24661,6 +25940,58 @@
           }
         },
         "summary": "Fetch Snapshot",
+        "tags": [
+          "study-areas"
+        ]
+      }
+    },
+    "/api/v1/study-areas/{area}/snapshots/reuse": {
+      "post": {
+        "operationId": "reuse_snapshot",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "area",
+            "required": true,
+            "schema": {
+              "title": "Area",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReuseSnapshotIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SnapshotOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reuse Snapshot",
         "tags": [
           "study-areas"
         ]

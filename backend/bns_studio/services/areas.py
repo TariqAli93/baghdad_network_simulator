@@ -83,11 +83,12 @@ CONFIG_LOCK_WAIT_S = 10.0          # how long a creation waits for another write
 
 _CONFIG_LOCK = threading.Lock()     # this process's threads; the OS lock below serialises processes
 _FETCH_LOCK = threading.Lock()
+_FETCH_STATE_LOCK = threading.Lock()
+_FETCH_STATE: dict[tuple[Path, str], dict] = {}
 
 
 def config_path(root: Path) -> Path:
-    """Where a new study area is written: configs/study_area.yaml in the repository's own layout, the workspace's
-    study_areas/study_area.yaml otherwise (bns.storage; the research configuration is never written there)."""
+    """Where a new study area is written: the workspace user-area configuration in either layout (bns.storage)."""
     return for_root(root).user_area_config
 
 
@@ -632,8 +633,10 @@ def create_area(root: Path, shape: dict, *, name: str, margin_m: float, descript
     return record
 
 
-def _rel(root: Path, path: Path) -> str:
-    """A path for a response: relative to the repository, else its name only (never an absolute path)."""
+def _rel(root: Path, path: Path | None) -> str | None:
+    """A relative response path, or None when no backup was needed."""
+    if path is None:
+        return None
     try:
         return Path(path).resolve().relative_to(Path(root).resolve()).as_posix()
     except ValueError:
@@ -732,7 +735,7 @@ def import_snapshot(root: Path, name: str, raw: bytes, fmt: str, filename: str |
                            "is expected")
         stored = raw
     extent = osm_source.building_extent(data)
-    errors, warnings = _coverage(area, extent)
+    errors, _ = _coverage(area, extent)
     if errors:
         raise ApiError(422, errors[0]["code"], errors[0]["message"], {"errors": errors, "extent": extent})
     source = {"kind": "file", "format": fmt, "filename": shown, "bytes": len(raw),
@@ -761,41 +764,168 @@ def import_snapshot(root: Path, name: str, raw: bytes, fmt: str, filename: str |
         if original is not None:
             original.unlink(missing_ok=True)
         raise ApiError(422, "invalid_file", str(exc)) from exc
-    info = snapshot_info(root, area) or {}
-    info.update(extent=extent, warnings=warnings)
+    info = snapshot_details(root, area) or {}
     _publish(db, "dataset.snapshot.stored", name, {"area": name, "snapshot": area.snapshot, "sha256": meta["sha256"],
                                                   "source": "file", "format": fmt})
     return info
 
 
+def snapshot_details(root: Path, area: StudyArea) -> dict | None:
+    """Verified raw source statistics, not a processed scene or a claim of measured building heights."""
+    info = snapshot_info(root, area)
+    if info is None:
+        return None
+    try:
+        data, meta = osm_source.load_snapshot(snapshot_folder(root, area.snapshot), area.snapshot)
+        extent = osm_source.building_extent(data)
+        policy = height_policy(root)
+        counts = {"height_tag": 0, "levels_only": 0, "missing_heights": 0, "height_tag_warnings": 0}
+        for element in data["elements"]:
+            tags = element.get("tags") or {} if isinstance(element, dict) else {}
+            if "building" not in tags:
+                continue
+            h = ht.height_from_osm_tags(tags, policy, str(element.get("id", "")), meta["sha256"])
+            key = ("height_tag" if h.source == "osm:height" else
+                   "levels_only" if h.source == "osm:building:levels" else "missing_heights")
+            counts[key] += 1
+            counts["height_tag_warnings"] += bool(h.warnings)
+        errors, warnings = _coverage(area, extent)
+    except (OSError, ValueError, TypeError, KeyError, AttributeError) as exc:
+        raise ApiError(422, "snapshot_invalid", "The stored snapshot could not be verified",
+                       {"reason": scrub_paths(str(exc), root)}) from exc
+    info.update(extent={**extent, **counts}, warnings=errors + warnings)
+    return info
+
+
+def _download_key(root: Path, name: str) -> tuple[Path, str]:
+    return root.resolve(), name
+
+
+def download_status(root: Path, name: str) -> dict:
+    area_of(root, name)
+    with _FETCH_STATE_LOCK:
+        state = _FETCH_STATE.get(_download_key(root, name))
+        return ({"phase": state["phase"], "bytes": state["bytes"]} if state else {"phase": "idle", "bytes": 0})
+
+
+def cancel_download(root: Path, name: str) -> dict:
+    area_of(root, name)
+    with _FETCH_STATE_LOCK:
+        state = _FETCH_STATE.get(_download_key(root, name))
+        if not state or state["phase"] == "saving":
+            raise ApiError(409, "download_not_cancellable", "No cancellable download; saving cannot be interrupted")
+        state["phase"] = "cancelling"
+        return {"phase": "cancelling", "bytes": state["bytes"]}
+
+
 def fetch_snapshot(root: Path, name: str, db: Database | None = None) -> dict:
-    """Download the area's buildings from the Overpass API (an explicit user action) as its NEW snapshot."""
+    """Explicit download with cooperative cancellation, bounded response size and exclusive storage."""
     area = area_of(root, name)
     folder = raw_osm(root)
     if snapshot_exists(root, area.snapshot):
-        raise ApiError(409, "snapshot_exists", f"The area's snapshot {area.snapshot!r} exists; snapshots are never "
-                       "overwritten", {"snapshot": area.snapshot})
+        raise ApiError(409, "snapshot_exists", "The area's snapshot exists; snapshots are never overwritten")
     if not _FETCH_LOCK.acquire(blocking=False):
         raise ApiError(409, "fetch_running", "A download from the Overpass API is in progress")
+    key = _download_key(root, name)
+    with _FETCH_STATE_LOCK:
+        _FETCH_STATE[key] = {"phase": "downloading", "bytes": 0}
+
+    def progress(phase: str, count: int) -> None:
+        with _FETCH_STATE_LOCK:
+            state = _FETCH_STATE[key]
+            if state["phase"] == "cancelling":
+                raise osm_source.DownloadCancelled("Download cancelled")
+            state.update(phase=phase, bytes=count)
+
+    def validate(data: dict) -> None:
+        extent = osm_source.building_extent(data)
+        errors, _ = _coverage(area, extent)
+        if errors:
+            raise ValueError(errors[0]["message"])
+
     try:
         meta = osm_source.fetch_snapshot(folder, area.snapshot, area.bbox_degrees(),
-                                         {"name": area.name, "lat": area.center_lat, "lon": area.center_lon})
+                                         {"name": area.name, "lat": area.center_lat, "lon": area.center_lon},
+                                         progress=progress, max_bytes=OSM_MAX_BYTES, validate=validate)
+    except osm_source.DownloadCancelled as exc:
+        raise ApiError(409, "download_cancelled", "Download cancelled; no snapshot was stored") from exc
     except FileExistsError as exc:
-        raise ApiError(409, "snapshot_exists", f"The snapshot {area.snapshot!r} exists; snapshots are never "
-                       "overwritten", {"snapshot": area.snapshot}) from exc
+        raise ApiError(409, "snapshot_exists", "The snapshot exists; snapshots are never overwritten") from exc
     except RuntimeError as exc:
         raise ApiError(502, "overpass_failed", "The Overpass API could not be reached or answered with an error",
                        {"reason": scrub_paths(str(exc), root)}) from exc
     finally:
+        with _FETCH_STATE_LOCK:
+            _FETCH_STATE.pop(key, None)
         _FETCH_LOCK.release()
-    data, _ = osm_source.load_snapshot(folder, area.snapshot)
-    extent = osm_source.building_extent(data)
-    info = snapshot_info(root, area) or {}
-    info.update(extent=extent, warnings=_coverage(area, extent)[1] + (
-        [] if extent["buildings"] else [_issue("no_buildings", "The download holds no building")]))
+    info = snapshot_details(root, area) or {}
     _publish(db, "dataset.snapshot.stored", name, {"area": name, "snapshot": area.snapshot, "sha256": meta["sha256"],
                                                   "source": "overpass"})
     return info
+
+
+def _compatible_snapshot(root: Path, area: StudyArea, source_name: str) -> tuple[Path, dict] | None:
+    """Only verified downloads whose recorded query box contains the requested box (including margin).
+    An imported file's target box is not evidence that its source covered that box."""
+    if not NAME.fullmatch(source_name) or source_name == area.snapshot:
+        return None
+    folder = snapshot_folder(root, source_name)
+    try:
+        path = folder / f"{source_name}.json"
+        if not path.is_file() or path.stat().st_size > OSM_MAX_BYTES:
+            return None
+        data, meta = osm_source.load_snapshot(folder, source_name)
+        bounds = meta.get("bbox_south_west_north_east")
+        if not (meta.get("query") and meta.get("endpoint") and meta.get("fetched_utc") and
+                meta.get("licence") == osm_source.LICENCE and isinstance(bounds, list) and len(bounds) == 4):
+            return None
+        if not all(isinstance(v, (int, float)) and math.isfinite(v) for v in bounds):
+            return None
+        south, west, north, east = area.bbox_degrees()
+        s, w, n, e = bounds
+        if not (s <= south and w <= west and n >= north and e >= east):
+            return None
+        if data.get("remark") or _coverage(area, osm_source.building_extent(data))[0]:
+            return None
+        return folder, meta
+    except (OSError, ValueError, TypeError, KeyError, AttributeError):
+        return None
+
+
+def compatible_snapshots(root: Path, name: str) -> list[dict]:
+    area = area_of(root, name)
+    if snapshot_exists(root, area.snapshot):
+        return []
+    names = {p.name.removesuffix(".meta.json") for base in for_root(root).raw_dirs
+             for p in (base / "osm").glob("*.meta.json")}
+    out = []
+    for source in sorted(names):
+        found = _compatible_snapshot(root, area, source)
+        if found:
+            _, meta = found
+            out.append({"name": source, "sha256": meta["sha256"], "fetched_utc": meta["fetched_utc"],
+                        "licence": meta["licence"], "bbox_south_west_north_east": meta["bbox_south_west_north_east"]})
+    return out
+
+
+def reuse_snapshot(root: Path, name: str, source: str, db: Database | None = None) -> dict:
+    area = area_of(root, name)
+    if snapshot_exists(root, area.snapshot):
+        raise ApiError(409, "snapshot_exists", "The area's snapshot exists; snapshots are never overwritten")
+    found = _compatible_snapshot(root, area, source)
+    if found is None:
+        raise ApiError(422, "snapshot_incompatible", "Source checksum or geographic coverage could not be verified")
+    folder, _ = found
+    try:
+        meta = osm_source.reuse_snapshot(folder, source, raw_osm(root), area.snapshot,
+                                         {"name": name, "lat": area.center_lat, "lon": area.center_lon})
+    except FileExistsError as exc:
+        raise ApiError(409, "snapshot_exists", "The snapshot exists; snapshots are never overwritten") from exc
+    except (OSError, ValueError) as exc:
+        raise ApiError(422, "snapshot_invalid", "The source snapshot could not be reused") from exc
+    _publish(db, "dataset.snapshot.stored", name, {"area": name, "snapshot": area.snapshot, "sha256": meta["sha256"],
+                                                  "source": "reused"})
+    return snapshot_details(root, area) or {}
 
 
 def _publish(db: Database | None, type_: str, entity: str, payload: dict) -> None:
@@ -883,9 +1013,8 @@ TEXT_LIMITS = {"source": 500, "note": 2000, "observer": 80, "method": 500}
 
 
 def area_row_id(s: Session, name: str) -> str | None:
-    """The database row of the area (created by the import with the area's first scene)."""
-    return s.scalar(select(m.StudyArea.id).join(m.Project, m.StudyArea.project_id == m.Project.id)
-                    .where(m.Project.legacy_area == name, m.StudyArea.name == name))
+    """The database row of an area, whether it belongs to a user project or a legacy project."""
+    return s.scalar(select(m.StudyArea.id).where(m.StudyArea.name == name))
 
 
 def _require_area_row(s: Session, name: str) -> str:

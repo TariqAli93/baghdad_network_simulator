@@ -166,7 +166,9 @@ def _difference(base: Path, a: str, carrier_a: str, b: str, carrier_b: str, laye
     names = runs_api.array_names(ra)
     xs = np.asarray(runs_api.array(ra, "x")) if "x" in names else ra.grid.x_centers
     ys = np.asarray(runs_api.array(ra, "y")) if "y" in names else ra.grid.y_centers
-    area = study_area(base, ra.manifest["area"]["name"])
+    area = runs_api._area(base, ra)
+    if area is None:
+        raise ApiError(409, "area_missing", "Original receiver coordinate reference is unavailable")
     g = runs_api.encode_grid(area, out["values"], oa & ob, xs, ys, float(ra.manifest["grid"]["cell_size_m"]),
                              source_id=f"difference:{ra.path.name}:{rb.path.name}", carrier=f"{carrier_a}:{carrier_b}",
                              layer=layer, key=f"{kb} - {ka}", masked=True, index_labels=None)

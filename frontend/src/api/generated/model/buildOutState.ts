@@ -14,4 +14,5 @@ export const BuildOutState = {
   completed: 'completed',
   failed: 'failed',
   interrupted: 'interrupted',
+  cancelled: 'cancelled',
 } as const;

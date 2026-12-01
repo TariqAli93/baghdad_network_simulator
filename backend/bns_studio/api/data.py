@@ -301,6 +301,10 @@ def verify_studio_backup(name: str, request: Request) -> BackupCheck:
 # ---------------------------------------------------------------- project archives
 class ExportIn(BaseModel):
     area: str
+    project_id: str | None = None
+    all_areas: bool = False
+    include_sources: bool = True
+    include_observations: bool = True
     run_ids: list[str] | None = Field(None, description="runs to include (default: every run of the area)")
     experiment_ids: list[str] | None = None
     include_cache: bool = True
@@ -328,7 +332,9 @@ async def export_archive(body: ExportIn, request: Request) -> ArchiveExport:
     artifact, record = await run_in_threadpool(
         lambda: ar.export_project(base, _db(request), s, body.area, run_ids=body.run_ids,
                                   experiment_ids=body.experiment_ids, include_cache=body.include_cache,
-                                  include_scenes=body.include_scenes))
+                                  include_scenes=body.include_scenes, project_id=body.project_id,
+                                  all_areas=body.all_areas, include_sources=body.include_sources,
+                                  include_observations=body.include_observations))
     return ArchiveExport(artifact=_out(s, artifact), runs=len(record["runs"]), experiments=len(record["experiments"]),
                          files=len(record["files"]), total_bytes=record["total_bytes"], excluded=record["excluded"],
                          gba=record["gba"])
@@ -356,6 +362,9 @@ async def _upload(request: Request, file: UploadFile) -> Path:
 
 
 class ArchivePlan(BaseModel):
+    schema_version: int = 1
+    areas: list[str] = Field(default_factory=list)
+    compatibility: list[str] = Field(default_factory=list)
     sha256: str
     bytes: int
     area: str
@@ -385,7 +394,10 @@ async def inspect_archive(request: Request, file: Annotated[UploadFile, File()])
     finally:
         path.unlink(missing_ok=True)
     r = a.record
-    return ArchivePlan(sha256=a.sha256, bytes=a.bytes, area=r["project"]["area"], created_utc=r.get("created_utc"),
+    differences = [name for name, version in (r.get("engine_versions") or {}).items()
+                   if ar.engine_versions().get(name) != version]
+    return ArchivePlan(schema_version=r["schema_version"], areas=r["project"].get("areas") or [r["project"]["area"]],
+                       compatibility=differences, sha256=a.sha256, bytes=a.bytes, area=r["project"]["area"], created_utc=r.get("created_utc"),
                        commit=r.get("commit"), runs=r.get("runs") or [], experiments=r.get("experiments") or [],
                        write=plan.files, skip=len(plan.skip),
                        conflicts=plan.conflicts, observations_new=len(plan.observations),

@@ -8,4 +8,5 @@
 export interface ApplyIn {
   /** the variant whose build options the new variant keeps (height model, seed, datasets); its observations are replaced by the area's */
   base_variant: string;
+  versioned?: boolean;
 }

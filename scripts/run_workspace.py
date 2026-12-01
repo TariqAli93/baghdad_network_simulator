@@ -22,7 +22,7 @@ import psutil
 
 from bns import runtime
 from bns.app import experiments as xp
-from bns.app import run_record
+from bns.app import run_record, run_snapshot
 from bns.app import workspace as ws
 from bns.app import workspace_runs as wr
 from bns.simulation import propagation as prop
@@ -58,6 +58,8 @@ def main() -> int:
         traced = [c for c in network_carriers
                   if any(c["id"] == r["id"] or ws.overlap(r, c) > 0 for r in carriers)]
         target = float(request.get("coverage_target") or ctx.exp.system.require("coverage_target", mode="development"))
+        snapshot = request.get("execution_snapshot")
+        run_snapshot.verify(ROOT, ctx, request["experiment"], request["carriers"], target, snapshot)
     except Exception as exc:                        # unreadable request, missing dataset, invalid values
         emit("ERROR", str(exc))
         return 1
@@ -122,10 +124,15 @@ def main() -> int:
         timing = {"trace_wall_seconds": round(trace_seconds, 1),
                   "total_wall_seconds": round(time.perf_counter() - started, 1), "batch_size": size,
                   "script_peak_commit_gb": round(getattr(memory, "peak_pagefile", 0) / 2**30, 3)}
+        if cancel and cancel():
+            emit("CANCELLED", "Evaluation finished; no run published. Committed traces stay cached.")
+            return 2
+        if snapshot is not None:
+            run_snapshot.verify(ROOT, xp.context(ROOT, experiment), request["experiment"], request["carriers"], target, snapshot)
         out = run_record.write(ROOT, ctx, experiment.to_dict(), stations, carriers, radio, evaluations, more,
                                network_carriers=network_carriers,
                                job_records=job_records, workload=workload, target=target, timing=timing,
-                               versions=runtime.versions())
+                               versions=runtime.versions(), execution_snapshot=snapshot)
     except Exception as exc:                        # noqa: BLE001 - reported; the traces stay cached
         emit("ERROR", f"evaluation or writing failed: {exc}")
         return 1

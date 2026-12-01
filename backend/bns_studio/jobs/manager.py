@@ -178,6 +178,22 @@ class JobManager:
                                    {"job_id": duplicate.id, "not_before": duplicate.not_before})
                 return duplicate, False
             legacy_id = (request.get("experiment") or {}).get("experiment_id") or request.get("experiment_id")
+            # The area key is immutable. Historical runs remain readable, but new jobs must use an active area.
+            from bns_studio.database import models as models
+            from bns_studio.errors import ApiError
+            from bns_studio.services.area_lifecycle import require_available
+            from bns_studio.services import projects
+            experiment = request.get("experiment") or {}
+            owner = s.scalar(select(models.Experiment.project_id).where(models.Experiment.legacy_id == legacy_id))
+            pinned = ((request.get("execution_snapshot") or {}).get("ownership") or {}).get("project_id")
+            try:
+                if pinned and pinned != owner:
+                    raise ApiError(409, "project_mismatch", "The original network plan no longer belongs to this project")
+                if owner:
+                    projects.require_active(projects._get(s, owner))
+                require_available(s, experiment.get("area", ""), owner)
+            except ApiError as exc:
+                raise JobError(409, "area_inactive", exc.message) from exc
             job = Job(kind=request.get("kind", rq.KIND), state=st.QUEUED, request=request, input_hash=digest,
                       idempotency_key=key, legacy_experiment_id=legacy_id,
                       experiment_id=self._experiment_row(s, legacy_id), resumed_from=resumed_from,

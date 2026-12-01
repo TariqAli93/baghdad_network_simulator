@@ -11,14 +11,17 @@ import type { ArchivePlanRunsItem } from './archivePlanRunsItem';
 
 export interface ArchivePlan {
   area: string;
+  areas?: string[];
   bytes: number;
   commit: string | null;
+  compatibility?: string[];
   conflicts: ArchivePlanConflictsItem[];
   created_utc: string | null;
   excluded: ArchivePlanExcludedItem[];
   experiments: ArchivePlanExperimentsItem[];
   observations_new: number;
   runs: ArchivePlanRunsItem[];
+  schema_version?: number;
   sha256: string;
   skip: number;
   write: number;

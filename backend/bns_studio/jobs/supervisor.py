@@ -276,8 +276,9 @@ class Supervisor:
         if request is None:
             return None
         try:
+            extra = {"execution_snapshot": request["execution_snapshot"]} if request.get("execution_snapshot") else {}
             folder = wr.start(self.root, request["experiment"], list(request["carriers"]),
-                              target=request.get("coverage_target"))
+                              target=request.get("coverage_target"), **extra)
             started = json.loads((Path(folder) / "request.json").read_text(encoding="utf-8"))
         except Exception as exc:                    # noqa: BLE001 - recorded on the job
             message = f"the run could not be started: {exc}"

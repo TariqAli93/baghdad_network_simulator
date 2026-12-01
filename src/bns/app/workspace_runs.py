@@ -145,12 +145,15 @@ class RunState:
         return (left * per + to_start * WORKER_START_SECONDS) / (1.0 - min(self.retry_rate or 0.0, MAX_RETRY_RATE))
 
 
-def start(root: Path, experiment: dict, carrier_ids: list[str], *, target: float | None = None) -> Path:
+def start(root: Path, experiment: dict, carrier_ids: list[str], *, target: float | None = None,
+          execution_snapshot: dict | None = None) -> Path:
     """Start a run of `experiment` (a bns.app.experiments configuration) for the given carriers."""
     root = Path(root)
     folder = folder_root(root) / datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
     folder.mkdir(parents=True)
     request = {"experiment": experiment, "carriers": list(carrier_ids), "coverage_target": target}
+    if execution_snapshot is not None:
+        request["execution_snapshot"] = execution_snapshot
     (folder / "run.json").write_text(json.dumps(request, indent=1, ensure_ascii=False), encoding="utf-8")
     argv = [sys.executable, str(root / SCRIPT), "--request", str(folder / "run.json"),
             "--cancel-file", str(folder / "cancel")]

@@ -18,6 +18,7 @@ export interface BuildOut {
   database_import?: BuildImportOut | null;
   error: string | null;
   exit_code: number | null;
+  fingerprint?: string | null;
   finished_utc: string | null;
   id: string;
   log_tail?: string[];
@@ -26,6 +27,7 @@ export interface BuildOut {
   options: BuildOptionsOut;
   /** build | observations */
   origin: string;
+  reused?: boolean;
   seconds: number | null;
   started_utc: string | null;
   state: BuildOutState;

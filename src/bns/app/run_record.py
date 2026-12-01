@@ -138,7 +138,7 @@ def _figures(out: Path, ctx: ws.Context, on: list[ws.Station], carriers: list[di
 def write(root: Path, ctx: ws.Context, experiment: dict, stations: list[ws.Station], carriers: list[dict],
           radio: ws.RadioSettings, evaluations: dict, more: dict, *, job_records: list[dict], workload: dict,
           timing: dict, versions: dict, target: float, mode: str = "development",
-          network_carriers: list[dict] | None = None) -> Path:
+          network_carriers: list[dict] | None = None, execution_snapshot: dict | None = None) -> Path:
     """Write the run folder and return it. `evaluations` and `more` are keyed by carrier id; `network_carriers`:
     every carrier that transmitted (default `carriers`), interfering where it overlaps an evaluated one."""
     from bns import runtime
@@ -152,7 +152,7 @@ def write(root: Path, ctx: ws.Context, experiment: dict, stations: list[ws.Stati
     c = ws.classify(ctx, stations, radio, carriers, network_carriers)
     label = c.label
     run_id = (f"multi_site-{exp.area.name}-{exp.variant}-{exp.profile.name}-{len(on)}sites-ws-"
-              f"{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}")
+              f"{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')}")
     out = for_root(root).runs / mode / run_id
     out.mkdir(parents=True)
 
@@ -229,8 +229,8 @@ def write(root: Path, ctx: ws.Context, experiment: dict, stations: list[ws.Stati
         "workload_before_run": workload, "jobs": job_records, "timing": timing,
         "versions": versions, "figures": figures,
     }
-    (out / "manifest.json").write_text(json.dumps(manifest, indent=2, default=str, ensure_ascii=False),
-                                       encoding="utf-8")
+    if execution_snapshot is not None:
+        manifest["execution_snapshot"] = execution_snapshot
     results = {car["id"]: {"network": {**evaluations[car["id"]].summary},
                            **{k: v for k, v in more[car["id"]].items() if k != "alone_sinr"}} for car in carriers}
     (out / "summary.json").write_text(json.dumps({"label": label, "results": results,
@@ -279,4 +279,8 @@ def write(root: Path, ctx: ws.Context, experiment: dict, stations: list[ws.Stati
               "are research assumptions, not finalised standards; their rate mapping is an NR-based approximation. "
               "The greedy result is a heuristic over these stations only."]
     (out / "summary.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    # Publish the manifest last, after all recorded result files are written.
+    temp = out / "manifest.pending.json"
+    temp.write_text(json.dumps(manifest, indent=2, default=str, ensure_ascii=False), encoding="utf-8")
+    temp.rename(out / "manifest.json")
     return out

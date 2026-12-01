@@ -19,6 +19,7 @@ import { jobRequest, retryAllowance, scheduleIso } from '@/features/studio/actio
 import { useDesign } from '@/features/studio/design'
 import { useLifecycle } from '@/features/studio/lifecycle'
 import { useStudioStore } from '@/features/studio/store'
+import { useUiStore } from '@/stores/ui'
 import { ltr } from '@/features/studio/text'
 
 const open = defineModel<boolean>('open', { required: true })
@@ -26,6 +27,13 @@ const emit = defineEmits<{ started: [job: Job, known: boolean]; failed: [message
 const { t } = useI18n()
 const id = useId()
 const studio = useStudioStore()
+const ui = useUiStore()
+const scopeError = computed(() => {
+  const c = studio.config
+  if (!c || !ui.projectId || c.area !== ui.activeArea) return t('studio.execution.area')
+  const selected = ui.sceneVersions[JSON.stringify([ui.projectId, c.area])]
+  return selected && selected !== c.variant ? t('studio.execution.scene') : null
+})
 const design = useDesign()
 const life = useLifecycle()
 const client = useQueryClient()
@@ -48,15 +56,20 @@ const scopes = computed(() => [
   { value: 'all' as const, label: t('studio.run.scopeAll', { n: studio.selectedCarriers.length }) },
   { value: 'shown' as const, label: t('studio.run.scopeShown'), disabled: !studio.carrier, title: studio.carrier ? t('studio.run.scopeShown') : t('studio.reasons.noShownCarrier') },
 ])
-const startReason = computed(() => (blocked.value ? t('studio.run.blocked') : !carriers.value.length ? t('studio.reasons.noCarrier') : later.value && !notBefore.value ? t('studio.run.needsTime') : null))
+const startReason = computed(() => (scopeError.value ? scopeError.value : blocked.value ? t('studio.run.blocked') : !carriers.value.length ? t('studio.reasons.noCarrier') : later.value && !notBefore.value ? t('studio.run.needsTime') : null))
 
 async function start(): Promise<void> {
-  if (!studio.config || !carriers.value.length || blocked.value) return
+  if (!studio.config || !carriers.value.length || startReason.value) return
+  const project = ui.projectId
+  const experimentId = studio.config.experiment_id
   busy.value = true
   try {
     if (studio.dirty && !(await life.save())) return
     const before = new Set((client.getQueryData<Job[]>(getListJobsQueryKey({ limit: 20 })) ?? []).map((j) => j.job_id))
-    const job = await createJob(jobRequest(studio.config.experiment_id, carriers.value, target.value, notBefore.value))
+    if (!studio.config || studio.config.experiment_id !== experimentId || ui.projectId !== project || scopeError.value) return
+    const body = { ...jobRequest(experimentId, carriers.value, target.value, notBefore.value),
+      project_id: project, area_revision: ui.activeArea, scene_version: studio.config.variant }
+    const job = await createJob(body)
     void client.invalidateQueries({ queryKey: getListJobsQueryKey() })
     open.value = false
     emit('started', job, before.has(job.job_id))
@@ -73,6 +86,8 @@ async function start(): Promise<void> {
     <div class="at-dialog sd" role="dialog" :aria-labelledby="`${id}-title`" data-testid="simulate-dialog">
       <h2 :id="`${id}-title`" class="at-dialog__title">{{ t('studio.run.title') }}</h2>
       <p class="at-dialog__text">{{ t('studio.run.confirm', { name: studio.config?.name ?? '' }) }}</p>
+      <p class="at-note"><bdi>{{ studio.config?.area }} / {{ studio.config?.variant }}</bdi></p>
+      <p class="at-note">{{ t('studio.execution.snapshot') }}</p>
       <div class="sd__group">
         <p class="sd__label">{{ t('studio.run.scope') }}</p>
         <Segmented v-model="scope" :options="scopes" :label="t('studio.run.scope')" block testid="simulate-scope" />

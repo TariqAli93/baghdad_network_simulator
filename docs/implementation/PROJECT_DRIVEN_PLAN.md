@@ -34,16 +34,16 @@ owner's brief when it is issued, and PROGRESS.md records the brief actually exec
 | 03 | Safe legacy workspace migration (dry run, backup, copy-then-switch, verification, idempotent, resumable, rollback) | 02 | issued |
 | 04 | Project-first creation and editing (create an empty project, edit, open/switch, saved state, status and activity, search; every screen scoped to the open project) | 03 | issued |
 | 05 | Safe project lifecycle: archive, restore, duplicate configuration, delete with dependency preview, active-job protection | 04 | issued |
-| 06 | Project experiments: carriers, stations and radio configuration scoped to a project | 04 | outline |
-| 07 | Project runs: start, follow, cancel and reopen runs of a project's experiments (existing job system) | 06 | outline |
-| 08 | Results and analysis scoped to a project (coverage, SINR, rates, CDFs from the cache) | 07 | outline |
-| 09 | Site planning per project (SINR greedy, sensitivity cases recorded) | 08 | outline |
-| 10 | Validation evidence and classification shown per project (scope rules unchanged) | 08 | outline |
-| 11 | Reports and exports per project | 08 | outline |
-| 12 | Project archive: export / import / backup of a whole project | 07 | outline |
-| 13 | Explicit legacy research-data import into projects (opt-in, never automatic) | 02 | outline |
-| 14 | Launcher, distribution and user documentation for the project-driven workflow | 01–13 | outline |
-| 15 | Final regression, acceptance record and release candidate on the branch | all | outline |
+| 06 | Project-scoped map-based study area creation (draw, preview, validate, save in workspace; no automatic data preparation) | 04 | issued |
+| 07 | Acquire and manage building data for the selected study area | 06 | issued |
+| 08 | Build and manage versioned 3D simulation scenes | 07 | issued |
+| 09 | Complete study area lifecycle management | 08 | issued |
+| 10 | Improve manual network planning | 09 | issued |
+| 11 | Implement objective-driven automatic network planning | 10 | issued |
+| 12 | Hybrid station placement and network plan comparison | 11 | issued |
+| 13 | Integrate project-driven simulation execution and results | 12 | issued |
+| 14 | Complete portable project import and export | 13 | issued |
+| 15 | Final integration audit, regression results, blockers and release readiness on the branch | all | issued |
 
 ## Baseline facts (Task 00 inspection, 2026-11-30)
 
@@ -63,3 +63,13 @@ owner's brief when it is issued, and PROGRESS.md records the brief actually exec
   `outputs/app_runs/`, `data/scenes/`, `data/cache/pathgain/`, `data/tiles/`.
 - Tests: `uv run pytest` (testpaths `tests`, `backend/tests`; engine and perf markers excluded by default);
   frontend `pnpm test` (vitest), `pnpm typecheck`, `pnpm lint`, `pnpm e2e` (Playwright).
+
+## Task 15 brief
+
+Audit completion and commit evidence for Tasks 00–14; verify the project-first user journey through data acquisition,
+scene build, planning, simulation, analysis, reports and archive export/import. Run applicable backend/database,
+frontend, browser, scientific/engine, launcher/offline, distribution and resource checks. Review Arabic/English,
+RTL/LTR, accessibility and light/dark behavior. Remove only implementation-owned code or configuration proven
+obsolete, preserving historical records, research data and reproducibility. Record only executed test outcomes,
+limitations, measurements and release readiness in `PROGRESS.md`; never claim an unexecuted check passed. Create a
+checkpoint commit and review-ready pull request against `master`; do not merge.

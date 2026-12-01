@@ -355,7 +355,9 @@ watch(projectRuns, (list) => {
 })
 const archive = ref<'export' | 'import' | null>(null)
 const exportArea = ref<string | null>(null)
-function exportOf(area: string): void {
+const exportProjectId = ref<string | null>(null)
+function exportOf(area: string, projectId: string): void {
+  exportProjectId.value = projectId
   exportArea.value = area
   archive.value = 'export'
 }
@@ -532,7 +534,7 @@ provideCommands(commands)
                 <bdi dir="ltr" class="areas__fact num">{{ a.center_lat.toFixed(4) }}°N {{ a.center_lon.toFixed(4) }}°E</bdi>
                 <span class="areas__acts">
                   <button type="button" class="at-btn at-btn--quiet at-btn--sm" @click="openStudyArea(a.name)"><MapPinned :size="15" aria-hidden="true" />{{ t('projects.openStudyArea') }}</button>
-                  <button type="button" class="at-btn at-btn--quiet at-btn--sm" :title="t('projects.exportHint')" @click="exportOf(a.name)"><Download :size="15" aria-hidden="true" />{{ t('projects.export') }}</button>
+                  <button type="button" class="at-btn at-btn--quiet at-btn--sm" :title="t('projects.exportHint')" @click="exportOf(a.name, project.id)"><Download :size="15" aria-hidden="true" />{{ t('projects.export') }}</button>
                 </span>
               </li>
             </ul>
@@ -655,7 +657,7 @@ provideCommands(commands)
         </div>
       </div>
     </v-dialog>
-    <ProjectArchiveDialog :mode="archive" :area="exportArea" @close="archive = null" />
+    <ProjectArchiveDialog :mode="archive" :area="exportArea" :project-id="exportProjectId" @close="archive = null" />
     <v-snackbar :model-value="!!history.message.value" :color="history.message.value?.error ? 'error' : undefined" data-testid="history-snack" @update:model-value="history.message.value = null">{{ history.message.value?.text }}</v-snackbar>
   </div>
 </template>

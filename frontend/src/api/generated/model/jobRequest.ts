@@ -7,6 +7,7 @@
 import type { JobRequestExperiment } from './jobRequestExperiment';
 
 export interface JobRequest {
+  area_revision?: string | null;
   /** @minItems 1 */
   carriers: string[];
   coverage_target?: number | null;
@@ -18,4 +19,6 @@ export interface JobRequest {
   kind?: string;
   /** A17: do not start before this ISO time with a zone (at most 7 days ahead). The computer must stay awake and the studio server running until then: a browser cannot keep a computer awake or restart a stopped server. */
   not_before?: string | null;
+  project_id?: string | null;
+  scene_version?: string | null;
 }

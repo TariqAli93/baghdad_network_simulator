@@ -555,7 +555,7 @@ def _provenance(db, sha: str) -> list[tuple[str, str]]:
 
 def test_a_failure_before_the_database_import_rolls_everything_back(good, target, monkeypatch):
     """Files and folders placed, photograph published, then the database import fails: every placed file and
-    folder, every folder made for them and the photograph are removed; the tree and the rows are as before."""
+    folder and the photograph are removed; the retry marker remains with the tree and rows otherwise unchanged."""
     from bns_studio.migration import importer
 
     root, db, store, data = target
@@ -569,12 +569,19 @@ def test_a_failure_before_the_database_import_rolls_everything_back(good, target
     monkeypatch.setattr(importer, "run_import", boom)
     with pytest.raises(RuntimeError):
         ar.import_archive(root, db, store, good[0], data_dir=data)
-    assert state(root, db, store, data, logs=False) == before
+    after = state(root, db, store, data, logs=False)
+    # Config locking leaves its empty, reusable OS-lock file and parent directories behind.
+    after["files"].pop("outputs/studio/locks/study_area.yaml.lock", None)
+    after["dirs"].difference_update({"outputs/studio", "outputs/studio/locks"})
+    assert after == before
     with db.session() as s:
         assert s.scalar(select(func.count()).select_from(m.ImportRecord)) == records
         rolled = s.scalar(select(m.Event).where(m.Event.type == "data.archive.import_rolled_back"))
     assert rolled is not None and rolled.payload["files_removed"] > 0 and rolled.payload["runs_kept"] == []
-    assert not (data / "archives" / "pending").exists() or not list((data / "archives" / "pending").iterdir())
+    markers = list((data / "archives" / "pending").glob("*.json"))
+    assert len(markers) == 1
+    retry = json.loads(markers[0].read_text(encoding="utf-8"))
+    assert retry["runs"] and retry["experiments"]
 
 
 def test_a_refused_record_after_the_database_import_keeps_only_the_recorded_runs(good, target, monkeypatch):
@@ -757,3 +764,38 @@ def test_a_gba_derived_experiment_never_enters_an_archive(tmp_path, monkeypatch)
         for n in z.namelist():
             if n.endswith((".json", ".csv", ".md", ".geojson")):
                 assert ex.scan_text(z.read(n).decode("utf-8"), ref, {})["leaks"] == [], n
+
+
+def test_import_into_workspace_without_area_definition(exported, tmp_path):
+    import yaml
+
+    _, path, _ = exported
+    root, db, store = project_root(tmp_path / "fresh", with_project=False)
+    cfg = root / "configs" / "study_area.yaml"
+    data = yaml.safe_load(cfg.read_text(encoding="utf-8"))
+    data["areas"].pop(AREA)
+    cfg.write_text(yaml.safe_dump(data), encoding="utf-8")
+    before = cfg.read_bytes()
+    with ar.staged_archive(root, path, tmp_path / "fresh" / "studio") as (archive, contents):
+        assert ar.plan_import(root, db, archive, contents).conflicts == []
+    assert cfg.read_bytes() == before
+    out = ar.import_archive(root, db, store, path, data_dir=tmp_path / "fresh" / "studio")
+    assert out["written"] and cfg.read_bytes() == before
+    assert sa.area_entry(root, AREA)["snapshot"] == SNAPSHOT
+    assert natural(db, store)["runs"][DEMO_RUN]
+    assert ar.import_archive(root, db, store, path, data_dir=tmp_path / "fresh" / "studio")["written"] == []
+
+
+def test_archive_refuses_unsafe_scene_reference(tmp_path):
+    folder = tmp_path / "scene"
+    folder.mkdir()
+    (folder / "scene.xml").write_text(
+        '<scene><shape type="ply"><string name="filename" value="../../secret.ply"/></shape></scene>'
+    )
+    with pytest.raises(ar.ArchiveError, match="unsafe scene mesh"):
+        ar._check_scene_xml(folder)
+
+
+def test_archive_schema_one_still_readable(tmp_path):
+    path = make(tmp_path, {}, record={"format": ar.FORMAT, "schema_version": 1, "project": {"area": AREA}})
+    assert ar.validate_archive(path).record["schema_version"] == 1

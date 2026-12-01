@@ -12,7 +12,7 @@ from __future__ import annotations
 import hashlib
 import re
 import time
-from dataclasses import asdict, fields
+from dataclasses import asdict, fields, replace
 from pathlib import Path
 from typing import Any, Literal
 
@@ -295,6 +295,11 @@ _SHAS: dict[tuple, str] = {}
 # ------------------------------------------------------------------ placement (stateless; nothing is saved)
 
 class PlacementRequest(BaseModel):
+    project_id: str | None = Field(None, max_length=36)
+    duplicate_station_id: str | None = Field(None, max_length=80)
+    mount: Literal['auto', 'rooftop', 'hypothetical'] = 'auto'
+    ground_height_m: float | None = Field(None, gt=0)
+    carrier_ids: list[str] | None = Field(None, description='Explicit carrier membership for a new station; null preserves legacy behavior')
     lon: float = Field(..., ge=-180, le=180)
     lat: float = Field(..., ge=-90, le=90)
     station: dict[str, Any] | None = Field(
@@ -335,6 +340,7 @@ def place_station(experiment_id: str, body: PlacementRequest, request: Request) 
         issues = dz.dataset_issues(base, e.area, e.variant) + dz.structure_issues(e)    # before any path
         if issues:
             raise dz.DesignError(issues)
+    store.require_plan_scope(_db(request), e.area, project_id=body.project_id, experiment_id=experiment_id)
     try:
         ctx = dz.context(base, e)
         stations = xp.stations(e)
@@ -342,14 +348,43 @@ def place_station(experiment_id: str, body: PlacementRequest, request: Request) 
         raise ApiError(422, "experiment_unavailable", dz.relative(base, str(exc))) from exc
     own = {k: v for k, v in (e.template or {}).items() if k in _TEMPLATE_FIELDS}
     template = ws.StationTemplate(**{**asdict(ws.StationTemplate.baseline(ctx)), **own})
+    if body.duplicate_station_id and body.station is not None:
+        raise ApiError(422, "invalid_station", "Choose duplication or movement, not both")
+    if body.carrier_ids is not None and (body.station is not None or body.duplicate_station_id):
+        raise ApiError(422, "invalid_station", "Movement and duplication preserve carrier membership")
+    if body.ground_height_m is not None:
+        template = replace(template, hypothetical_height_m=body.ground_height_m)
+    if body.mount == "rooftop":
+        template = replace(template, allow_hypothetical=False)
+    elif body.mount == "hypothetical":
+        template = replace(template, allow_hypothetical=True)
     area = study_area(base, e.area)
     x, y = area.transformer().transform(body.lon, body.lat)
     try:
-        if body.station is not None:
+        if body.duplicate_station_id:
+            source = next((s for s in stations if s.station_id == body.duplicate_station_id), None)
+            if source is None:
+                raise ApiError(404, "not_found", "The station is not in this network plan")
+            placed = ws.move(ctx, replace(source, station_id=ws.next_id(stations)),
+                             float(x), float(y), template, stations)
+            if placed.x == source.x and placed.y == source.y:
+                raise ApiError(422, "duplicate_same_position", "Choose a different site for the copy")
+        elif body.station is not None:
             moving = ws.Station.from_dict({k: v for k, v in body.station.items() if k in _STATION_FIELDS})
+            if moving.station_id not in {s.station_id for s in stations}:
+                raise ApiError(404, 'not_found', 'The station is not in this network plan')
             placed = ws.move(ctx, moving, float(x), float(y), template, stations)
         else:
             placed = ws.place(ctx, float(x), float(y), template, stations)
+            if body.carrier_ids is not None:
+                known = {c["id"] for c in e.carriers if c.get("selected", True)}
+                if len(set(body.carrier_ids)) != len(body.carrier_ids) or not set(body.carrier_ids) <= known:
+                    raise ApiError(422, "unknown_carrier", "Choose distinct enabled carriers from this experiment")
+                placed = replace(placed, carriers=tuple(ws.new_carrier(placed, c) for c in body.carrier_ids))
+        if body.mount != "auto" and placed.mount != body.mount:
+            raise ApiError(422, "placement_mount_mismatch", "Choose a point matching the selected mounting type")
+        if placed.mount == ws.HYPOTHETICAL and body.ground_height_m is not None:
+            placed = replace(placed, antenna_height_m=body.ground_height_m)
     except ws.PlacementError as exc:
         raise ApiError(422, f"placement_{exc.code}", str(exc), {"code": exc.code, **exc.values}) from exc
     except (TypeError, ValueError) as exc:
@@ -357,6 +392,13 @@ def place_station(experiment_id: str, body: PlacementRequest, request: Request) 
     top = da.hypothetical_height_limit(ctx)
     if placed.mount == ws.HYPOTHETICAL and top is not None and placed.antenna_height_m > top:
         raise dz.DesignError([dz.height_issue(placed.antenna_height_m, top, "template.hypothetical_height_m")])
+    # Reuse the normal technical checks for the candidate, without blocking a repair of another station.
+    candidate = e.to_dict()
+    candidate["stations"] = [asdict(s) for s in stations if s.station_id != placed.station_id] + [asdict(placed)]
+    _, errors, _ = dz.parse(base, candidate)
+    hard = [issue for issue in errors if issue.station == placed.station_id]
+    if hard:
+        raise dz.DesignError(hard)
     [(lon, lat)] = to_wgs84(area, [placed.x], [placed.y])
     return Placement(station=asdict(placed), lon=lon, lat=lat, template=asdict(template))
 

@@ -397,3 +397,58 @@ def test_carrier_edits_follow_the_cores_rules(client, folder):
     assert [c["id"] for c in reset["carriers"]] == [c["id"] for c in ca.presets(PROJECT_ROOT)]
     # the added carrier is a valid configuration as the core derived it
     assert _validate(client, {**config, "carriers": added.json()["carriers"]})["valid"]
+
+
+
+def test_manual_station_duplicate_keeps_carrier_membership_and_persists(client, folder):
+    created = _create(client)
+    config = copy.deepcopy(created["config"])
+    eid = created["experiment_id"]
+    # Use a recorded roof location; the ground/roof conversion stays in the core.
+    sample = _demo_station()
+    ctx = xp.context(PROJECT_ROOT, xp.Experiment.from_dict(config))
+    lon, lat = ctx.exp.area.transformer().transform(sample["x"], sample["y"], direction="INVERSE")
+    first = config["carriers"][0]["id"]
+    url = f"/api/v1/experiments/{eid}/placement"
+    r = client.post(url, json={"lon": lon, "lat": lat, "config": config,
+                               "mount": "rooftop", "carrier_ids": [first]}, headers=H)
+    assert r.status_code == 200, r.text
+    station = r.json()["station"]
+    assert [c["carrier_id"] for c in station["carriers"]] == [first]
+    config["stations"] = [station]
+    same = client.post(url, json={"lon": lon, "lat": lat, "config": config,
+                                  "duplicate_station_id": station["station_id"]}, headers=H)
+    assert same.status_code == 422, same.text
+    # Pick another actual roof through the existing site rule, if there is one.
+    candidates = ws.rule_candidates(ctx)
+    other = next((c for c in candidates if c.building_id != station["building_id"]), None)
+    if other is None:
+        pytest.skip("fixture has no second candidate roof")
+    lon2, lat2 = ctx.exp.area.transformer().transform(other.x, other.y, direction="INVERSE")
+    copied = client.post(url, json={"lon": lon2, "lat": lat2, "config": config,
+                                    "duplicate_station_id": station["station_id"]}, headers=H)
+    assert copied.status_code == 200, copied.text
+    second = copied.json()["station"]
+    assert second["station_id"] != station["station_id"]
+    assert second["carriers"] == station["carriers"]
+    config["stations"].append(second)
+    r = client.put(f"/api/v1/experiments/{eid}", json={"config": config,
+                   "base_modified_utc": created["config"]["modified_utc"],
+                   "base_sha256": created["sha256"]}, headers=H)
+    assert r.status_code == 200, r.text
+    assert _file(folder, eid)["stations"] == _db_dict(client, eid)["stations"]
+
+
+def test_manual_station_placement_rejects_wrong_mount_and_unknown_carrier(client, folder):
+    created = _create(client)
+    config = created["config"]
+    sample = _demo_station()
+    ctx = xp.context(PROJECT_ROOT, xp.Experiment.from_dict(config))
+    lon, lat = ctx.exp.area.transformer().transform(sample["x"], sample["y"], direction="INVERSE")
+    url = f"/api/v1/experiments/{created['experiment_id']}/placement"
+    r = client.post(url, json={"lon": lon, "lat": lat, "config": config,
+                               "mount": "hypothetical", "ground_height_m": 5}, headers=H)
+    assert r.status_code == 422
+    r = client.post(url, json={"lon": lon, "lat": lat, "config": config,
+                               "carrier_ids": ["unknown-carrier"]}, headers=H)
+    assert r.status_code == 422 and r.json()["error"]["code"] == "unknown_carrier"
