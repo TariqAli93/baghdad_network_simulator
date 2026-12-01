@@ -137,10 +137,17 @@ function entry(cid: string): StationCarrierRecord {
   return { carrier_id: cid, enabled: s.value.carriers == null && v !== null && selectedIds.value.includes(cid), ...(v ?? { tx_power_dbm: s.value.tx_power_dbm, pattern: s.value.pattern, sectors: s.value.sectors, azimuth_deg: s.value.azimuth_deg, downtilt_deg: s.value.downtilt_deg }) }
 }
 
+const moveMount = ref<'auto' | 'rooftop' | 'hypothetical'>('auto')
+const moveGroundHeight = ref<number | null>(null)
 const goto = ref<{ lat: number | null; lon: number | null }>({ lat: null, lon: null })
 watch(pos, (p) => (goto.value = p ? { lat: Number(p[1].toFixed(6)), lon: Number(p[0].toFixed(6)) } : { lat: null, lon: null }), { immediate: true })
 async function moveTo(): Promise<void> {
-  if (goto.value.lat !== null && goto.value.lon !== null) await placement.move(s.value.station_id, goto.value.lon, goto.value.lat)
+  if (goto.value.lat !== null && goto.value.lon !== null) await placement.move(s.value.station_id, goto.value.lon, goto.value.lat, { mount: moveMount.value, ground_height_m: moveGroundHeight.value })
+}
+async function duplicateTo(): Promise<void> {
+  if (goto.value.lat !== null && goto.value.lon !== null) {
+    await placement.duplicate(s.value.station_id, goto.value.lon, goto.value.lat, { mount: moveMount.value, ground_height_m: moveGroundHeight.value })
+  }
 }
 const patterns = computed(() => [
   { value: 'tr38901', label: t('studio.card.sectorAntenna') },
@@ -219,11 +226,21 @@ const picking = computed(() => studio.profile?.stationId === s.value.station_id 
       <div v-if="more" id="station-card-details" class="card__details" data-testid="card-details">
         <section class="card__sec">
           <h3 class="at-sec__title">{{ t('studio.station.position') }}</h3>
+          <label class="at-note">{{ t('studio.manual.mount') }}
+            <select v-model="moveMount" class="manual-select">
+              <option value="auto">{{ t('studio.manual.auto') }}</option>
+              <option value="rooftop">{{ t('studio.manual.roof') }}</option>
+              <option value="hypothetical">{{ t('studio.manual.ground') }}</option>
+            </select>
+          </label>
+          <EngField v-if="moveMount === 'hypothetical'" :model-value="moveGroundHeight" :label="t('studio.manual.groundHeight')" unit="m" :step="0.5" @commit="(v) => (moveGroundHeight = Number(v))" />
           <form class="card__pos" @submit.prevent="moveTo">
             <EngField :model-value="goto.lat" :label="t('studio.station.lat')" unit="°N" :step="0.00005" testid="move-lat" @commit="(v) => (goto.lat = Number(v))" />
             <EngField :model-value="goto.lon" :label="t('studio.station.lon')" unit="°E" :step="0.00005" testid="move-lon" @commit="(v) => (goto.lon = Number(v))" />
             <button type="submit" class="at-btn at-btn--secondary card__go" :disabled="placement.busy.value" data-testid="move-to">{{ t('studio.station.moveTo') }}</button>
           </form>
+          <button type="button" class="at-btn at-btn--secondary at-btn--sm" :disabled="placement.busy.value || goto.lat === null || goto.lon === null" data-testid="station-duplicate" @click="duplicateTo">{{ t('studio.manual.duplicateAt') }}</button>
+          <p class="at-note">{{ t('studio.manual.duplicateNote') }}</p>
           <div class="card__grid">
             <EngField :model-value="rooftop ? mast : s.antenna_height_m" :label="rooftop ? t('studio.station.mast') : t('studio.station.hypHeight')" unit="m" :step="0.5" :error="fieldError('antenna_height_m') ?? fieldError('mast_height_m')" testid="station-height" @commit="setHeight" />
             <div class="card__fact">
@@ -309,6 +326,8 @@ const picking = computed(() => studio.profile?.stationId === s.value.station_id 
 </template>
 
 <style scoped>
+.manual-select { display: block; width: 100%; color: inherit; border: 1px solid rgb(var(--v-theme-border)); border-radius: 6px; padding: 6px; }
+
 .card {
   display: flex;
   flex-direction: column;

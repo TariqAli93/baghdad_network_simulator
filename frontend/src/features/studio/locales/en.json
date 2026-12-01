@@ -543,5 +543,17 @@
     "checking": "The design is being checked: the site rule's roofs come with the check.",
     "noRuleRoof": "No roof of this dataset in the receiver area meets the site rule.",
     "pickRun": "Choose a saved run of this area above."
+  },
+  "manual": {
+    "mapCarrier": "Map placement uses only the shown carrier. Use coordinates to choose multiple carriers, or edit the station later.",
+    "mount": "Mounting",
+    "auto": "Automatic by location",
+    "roof": "Rooftop",
+    "ground": "Ground (hypothetical)",
+    "groundHeight": "Antenna height above ground",
+    "carrierMembership": "Independent station carriers",
+    "requirementsNote": "Technical errors block saving and simulation. Research rooftop criteria and spacing are warnings, not manual-planning prohibitions.",
+    "duplicateAt": "Duplicate at coordinates",
+    "duplicateNote": "Enter a different site; carrier and antenna settings are retained and mounting is resolved at the new location."
   }
 }

@@ -98,7 +98,7 @@ export function useStudioData() {
         const last = remembered()
         const mine = list.filter((e) => e.area === area.value?.name)
         // the user's last experiment, else the first of the chosen area; nothing outside the open project
-        const pick = list.find((e) => e.experiment_id === last) ?? mine[0]
+        const pick = mine.find((e) => e.experiment_id === last) ?? mine[0]
         if (pick) studio.experimentId = pick.experiment_id
       }
     },
@@ -124,7 +124,11 @@ export function useStudioData() {
   watch(() => studio.experimentId, () => (deletedElsewhere.value = false))
   const config = computed(() => studio.config)
   // the area's default dataset only once its scene is built (variants are the built scenes)
-  const primary = computed(() => builtPrimary(area.value))
+  const primary = computed(() => {
+    const a = area.value
+    const chosen = a ? ui.sceneVersions[JSON.stringify([ui.projectId, a.name])] : null
+    return chosen && a?.variants.includes(chosen) ? chosen : builtPrimary(a) || a?.variants[0] || ''
+  })
   const variant = computed(() => String(studio.config?.variant ?? primary.value))
 
   // the saved experiment becomes the working copy; a version saved elsewhere replaces an unedited copy and is
@@ -134,6 +138,13 @@ export function useStudioData() {
     (detail) => {
       if (!detail || detail.experiment_id !== studio.experimentId) return
       const cfg = detail.config as unknown as ExperimentConfig
+      if (cfg.area !== ui.activeArea) {
+        if (studio.dirty) return
+        studio.experimentId = null
+        studio.saved = null
+        studio.config = null
+        return
+      }
       const raw = cfg.stations ?? []
       studio.remember(detail.stations.map((s) => ({ x: raw.find((r) => r.station_id === s.station_id)?.x ?? Number.NaN, y: raw.find((r) => r.station_id === s.station_id)?.y ?? Number.NaN, lon: s.lon, lat: s.lat })))
       const what = onDetail({ experimentId: studio.saved ? studio.saved.config.experiment_id : null, sha256: studio.saved?.sha256 ?? null, dirty: studio.dirty, working: studio.config }, { experiment_id: detail.experiment_id, sha256: detail.sha256, config: cfg })

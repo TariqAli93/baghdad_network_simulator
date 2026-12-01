@@ -16,7 +16,7 @@ file after an interruption.
 | 07 | Acquire and manage building data for selected study area | In progress (tests blocked) | 06 | see git log |
 | 08 | Build and manage versioned 3D simulation scenes | In progress (tests blocked) | 07 | see git log |
 | 09 | Complete study area lifecycle management | In progress (tests blocked) | 08 | see git log |
-| 10 | Validation evidence per project | Not started (brief pending) | 08 | — |
+| 10 | Improve manual network planning | In progress (tests blocked) | 09 | see git log |
 | 11 | Reports and exports per project | Not started (brief pending) | 08 | — |
 | 12 | Project archive | Not started (brief pending) | 07 | — |
 | 13 | Explicit legacy import into projects | Not started (brief pending) | 02 | — |
@@ -568,3 +568,36 @@ New experiment creation/save and all dataset/observation mutation endpoints do n
 job submission and main scene build do. Direct CLI can still use the archived scientific key deliberately.
 Archived shared keys are protected by project ownership for saved jobs; unowned inline jobs are ambiguous.
 Verify restart, shared-area behavior, migration downgrade and race handling before Done. Stop at Task 09.
+
+
+## Task 10 — Improve manual network planning (In progress, 2026-12-01)
+
+Owner requested Task 10 on this branch with the previous verification gates still open. The existing Studio
+station list, map add/drag/remove, undo/redo, station and carrier editors, carrier catalog, per-station
+explicit carriers, experiment files and DB mirror are reused. No scientific radio defaults changed.
+
+- Placement supports explicit rooftop/open-ground selection and an entered ground antenna height,
+  a distinct set of selected experiment carrier IDs for a new station, and duplication at a different
+  geographic site using the core's movement and next-ID functions. Duplication/movement preserve
+  existing per-carrier settings and enabled state; duplicate at the same snapped site is refused.
+  The placement response is checked against the existing technical validation for the affected station.
+- Map-added stations default to the shown carrier only (or no carriers if none is shown); coordinate
+  placement offers independent carrier selection. Existing saved stations using legacy null carriers
+  keep their original semantics. Carrier definitions (frequency/bandwidth/technology) remain shared
+  experiment records, station membership and antenna/power settings are independent.
+- Placement is scoped to project/area and stale asynchronous responses are rejected. Create, save and
+  save-as paths check active project/area membership (legacy unowned areas remain supported). New plans
+  use the browser's selected scene version when present; the saved experiment still stores the immutable
+  area key and variant. UI avoids automatically selecting a remembered experiment of a different area.
+- Station and coordinate panels explain hard technical validation versus research suitability/spacing
+  warnings; these warnings stay non-blocking. Added tests for duplicate placement, carrier independence,
+  mount rejection, unknown carriers and file/DB persistence using existing scene fixtures.
+
+Verification/limitations: no repository tests, frontend typecheck/lint, generated API client update or
+browser checks executed because checkout/dependencies were unavailable in the previous environment.
+The new placement fields use the handwritten HTTP wrapper; regenerate OpenAPI before release.
+Mount is station-level (shared physical site); frequency and bandwidth are per experiment carrier,
+not per-station overrides of the same carrier ID. Existing carrier editor supports separate definitions.
+Duplicate is coordinate-based; map-click duplication and universal unsaved-plan switching safeguards
+remain to be verified/completed. Existing scientific validations and spacing rules are unchanged.
+This is a partial implementation, not accepted; run focused tests and fix failures before Done. Stop at Task 10.

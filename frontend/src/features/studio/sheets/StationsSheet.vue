@@ -86,9 +86,18 @@ function onRowKey(e: KeyboardEvent): void {
 
 const at = ref<{ lat: number | null; lon: number | null }>({ lat: null, lon: null })
 const missingAt = ref(false)
+const mount = ref<'auto' | 'rooftop' | 'hypothetical'>('auto')
+const groundHeight = ref<number | null>(null)
+const chosenCarriers = ref<string[]>([])
+const explicitChoice = ref(false)
+const carrierIds = computed(() => explicitChoice.value ? chosenCarriers.value.filter((id) => studio.selectedCarriers.some((c) => c.id === id)) : studio.selectedCarriers.filter((c) => c.id === studio.carrier).map((c) => c.id))
+function toggleCarrier(id: string, on: boolean): void {
+  chosenCarriers.value = on ? [...new Set([...carrierIds.value, id])] : carrierIds.value.filter((c) => c !== id)
+  explicitChoice.value = true
+}
 async function addAt(): Promise<void> {
   missingAt.value = at.value.lat === null || at.value.lon === null
-  if (!missingAt.value) await placement.add(at.value.lon!, at.value.lat!)
+  if (!missingAt.value) await placement.add(at.value.lon!, at.value.lat!, { mount: mount.value, ground_height_m: groundHeight.value, carrier_ids: carrierIds.value })
 }
 </script>
 
@@ -160,13 +169,27 @@ async function addAt(): Promise<void> {
 
     <section v-if="studio.config" class="at-sec">
       <h3 class="at-sec__title">{{ t('studio.station.addAt') }}</h3>
+      <p class="at-note">{{ t('studio.manual.mapCarrier') }}</p>
       <form class="ss__add" @submit.prevent="addAt">
         <EngField :model-value="at.lat" :label="t('studio.station.lat')" unit="°N" :step="0.0001" testid="add-lat" @commit="(v) => (at.lat = Number(v))" />
         <EngField :model-value="at.lon" :label="t('studio.station.lon')" unit="°E" :step="0.0001" testid="add-lon" @commit="(v) => (at.lon = Number(v))" />
-        <button type="submit" class="at-btn at-btn--secondary ss__addbtn" :disabled="placement.busy.value" data-testid="add-at"><Plus :size="15" aria-hidden="true" />{{ t('studio.station.add') }}</button>
+        <label class="at-note">{{ t('studio.manual.mount') }}
+          <select v-model="mount" class="manual-select">
+            <option value="auto">{{ t('studio.manual.auto') }}</option>
+            <option value="rooftop">{{ t('studio.manual.roof') }}</option>
+            <option value="hypothetical">{{ t('studio.manual.ground') }}</option>
+          </select>
+        </label>
+        <EngField v-if="mount === 'hypothetical'" :model-value="groundHeight" :label="t('studio.manual.groundHeight')" unit="m" :step="0.5" @commit="(v) => (groundHeight = Number(v))" />
+        <fieldset class="manual-carriers">
+          <legend>{{ t('studio.manual.carrierMembership') }}</legend>
+          <label v-for="c in studio.selectedCarriers" :key="c.id"><input type="checkbox" :checked="carrierIds.includes(c.id)" @change="toggleCarrier(c.id, ($event.target as HTMLInputElement).checked)" /> <bdi>{{ c.label ?? c.id }}</bdi> · {{ ghz(c.frequency_hz) }} GHz</label>
+        </fieldset>
+        <button type="submit" class="at-btn at-btn--secondary ss__addbtn" :disabled="placement.busy.value || (mount === 'hypothetical' && !(groundHeight && groundHeight > 0))" data-testid="add-at"><Plus :size="15" aria-hidden="true" />{{ t('studio.station.add') }}</button>
       </form>
       <p v-if="missingAt" class="at-note at-note--bad" role="alert">{{ t('studio.station.bothNeeded') }}</p>
       <p v-if="placement.message.value" class="at-note at-note--bad" role="alert" data-testid="placement-message">{{ placement.message.value }}</p>
+      <p class="at-note">{{ t('studio.manual.requirementsNote') }}</p>
       <IssueList :errors="design.errors.value.filter((e) => !!e.station)" :warnings="design.warnings.value.filter((w) => !!w.station)" />
     </section>
 
@@ -175,6 +198,9 @@ async function addAt(): Promise<void> {
 </template>
 
 <style scoped>
+.manual-select { display: block; width: 100%; color: inherit; border: 1px solid rgb(var(--v-theme-border)); border-radius: 6px; padding: 6px; }
+.manual-carriers { grid-column: 1 / -1; display: grid; gap: 5px; border: 1px solid rgb(var(--v-theme-border)); border-radius: 6px; padding: 8px; font-size: 0.75rem; }
+
 .ss {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

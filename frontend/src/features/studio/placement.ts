@@ -1,21 +1,26 @@
-/**
- * Placing and moving stations through the scientific core (POST /experiments/{id}/placement →
- * bns.app.workspace.place / move): roof snapping, antenna height = roof + mast, and the core's refusals
- * (outside the area, on a monument, rooftop only, height needed). The working configuration travels with the
- * request, so the core numbers the new station after the stations of the working copy and uses its template. The
- * browser never invents radio values. Nothing is saved: the station becomes an (undoable) edit of the working copy.
- */
+/** Map/coordinate placement uses the existing scientific workspace; a stale reply never edits another plan. */
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { placeStation } from '@/api/generated/experiments/experiments'
-import { ApiError } from '@/api/http'
-import { clone, useStudioStore, type StationRecord } from '@/features/studio/store'
+import { ApiError, request } from '@/api/http'
+import { clone, signature, useStudioStore, type StationRecord } from '@/features/studio/store'
+import { useUiStore } from '@/stores/ui'
 
+export interface ManualPlacement {
+  mount?: 'auto' | 'rooftop' | 'hypothetical'
+  ground_height_m?: number | null
+  carrier_ids?: string[]
+}
+interface Placed {
+  station: StationRecord
+  lon: number
+  lat: number
+}
 const REFUSALS = ['outside', 'monument', 'rooftop_only', 'height_needed']
 
 export function usePlacement() {
   const studio = useStudioStore()
+  const ui = useUiStore()
   const { t } = useI18n()
   const message = ref<string | null>(null)
   const busy = ref(false)
@@ -30,16 +35,36 @@ export function usePlacement() {
     return String(e)
   }
 
-  /** a new station where the core puts it for this map point (selected afterwards) */
-  async function add(lon: number, lat: number): Promise<boolean> {
+  async function place(lon: number, lat: number, opts: ManualPlacement, mode: 'add' | 'move' | 'duplicate', id?: string): Promise<boolean> {
     const config = studio.config
-    if (!config) return false
+    const project = ui.projectId
+    if (!config || busy.value || (ui.activeArea && config.area !== ui.activeArea)) return false
+    const current = config.stations.find((s) => s.station_id === id)
+    if (mode !== 'add' && !current) return false
+    const sent = signature(config)
     busy.value = true
+    message.value = null
     try {
-      const p = await placeStation(config.experiment_id, { lon, lat, config: clone(config) as never })
-      const station = p.station as unknown as StationRecord
+      const p = await request<Placed>({
+        url: '/api/v1/experiments/' + encodeURIComponent(config.experiment_id) + '/placement',
+        method: 'POST',
+        data: {
+          lon, lat, config: clone(config), project_id: project, ...opts,
+          ...(mode === 'move' ? { station: clone(current) } : mode === 'duplicate' ? { duplicate_station_id: id } : {}),
+        },
+      })
+      if (ui.projectId !== project || !studio.config || signature(studio.config) !== sent) {
+        message.value = t('studio.actions.outdated')
+        return false
+      }
+      const station = p.station
       studio.remember([{ x: station.x, y: station.y, lon: p.lon, lat: p.lat }])
-      studio.edit((d) => d.stations.push(station))
+      studio.edit((d) => {
+        if (mode === 'move') {
+          const i = d.stations.findIndex((s) => s.station_id === id)
+          if (i >= 0) d.stations[i] = station
+        } else d.stations.push(station)
+      })
       studio.select(station.station_id)
       return true
     } catch (e) {
@@ -50,29 +75,16 @@ export function usePlacement() {
     }
   }
 
-  /** a station moved to a map point (roof snapping again); false when the core refuses (the station stays) */
-  async function move(id: string, lon: number, lat: number): Promise<boolean> {
-    const config = studio.config
-    const current = config?.stations.find((s) => s.station_id === id)
-    if (!config || !current) return false
-    busy.value = true
-    try {
-      const p = await placeStation(config.experiment_id, { lon, lat, station: clone(current) as never, config: clone(config) as never })
-      const moved = p.station as unknown as StationRecord
-      studio.remember([{ x: moved.x, y: moved.y, lon: p.lon, lat: p.lat }])
-      // bns.app.workspace.move keeps the radio and antenna values; the station's own carriers stay as they were
-      studio.edit((d) => {
-        const i = d.stations.findIndex((s) => s.station_id === id)
-        if (i >= 0) d.stations[i] = { ...moved, carriers: clone(current.carriers) }
-      })
-      return true
-    } catch (e) {
-      message.value = explain(e)
-      return false
-    } finally {
-      busy.value = false
-    }
+  function add(lon: number, lat: number, opts: ManualPlacement = {}): Promise<boolean> {
+    // New manual stations do not silently join every frequency. Existing legacy plans keep their semantics.
+    const shown = studio.selectedCarriers.find((c) => c.id === studio.carrier)
+    return place(lon, lat, { carrier_ids: shown ? [shown.id] : [], ...opts }, 'add')
   }
-
-  return { add, move, message, busy }
+  function move(id: string, lon: number, lat: number, opts: ManualPlacement = {}): Promise<boolean> {
+    return place(lon, lat, opts, 'move', id)
+  }
+  function duplicate(id: string, lon: number, lat: number, opts: ManualPlacement = {}): Promise<boolean> {
+    return place(lon, lat, opts, 'duplicate', id)
+  }
+  return { add, move, duplicate, message, busy }
 }

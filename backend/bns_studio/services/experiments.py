@@ -48,6 +48,7 @@ from bns_studio.errors import ApiError
 from bns_studio.migration import importer
 from bns_studio.migration.lock import ImportBusy, import_lock
 from bns_studio.services import design as dz
+from bns_studio.services import area_lifecycle, projects
 
 log = logging.getLogger("bns_studio.experiments")
 WRITE_LOCK = threading.Lock()
@@ -178,6 +179,22 @@ def check_base(stored: dict, sha: str, base_modified_utc: str | None, base_sha25
         raise _conflict(stored, sha, mine)
 
 
+def require_plan_scope(db: Database, area: str, *, project_id: str | None = None,
+                       experiment_id: str | None = None) -> None:
+    """Project-scoped writes never target an archived/deleted area or another project's scientific key."""
+    with db.session() as s:
+        owner = (s.scalar(select(m.Experiment.project_id).where(m.Experiment.legacy_id == experiment_id))
+                 if experiment_id else None)
+        if project_id and owner and project_id != owner:
+            raise ApiError(409, "experiment_not_in_project", "The experiment belongs to another project")
+        scope = project_id or owner
+        if scope:
+            projects.require_active(projects._get(s, scope))
+            area_lifecycle.require_available(s, area, scope)
+        else:
+            area_lifecycle.require_available(s, area)
+
+
 def _valid(root: Path, config: dict) -> None:
     """Hard technical errors refuse the write (422, the core's codes); warnings never do."""
     _, errors, _ = dz.parse(root, config)
@@ -241,6 +258,15 @@ def create(root: Path, db: Database, *, name: str, area: str | None = None, vari
         raise ApiError(422, "invalid_request", "as_candidate_6g copies a saved experiment: name it in duplicate_of.")
     if template is not None and duplicate_of is not None:
         raise ApiError(422, "invalid_request", "A template starts from the research baseline, not from a copy.")
+    if project_id:
+        target_area = xp.load(root, duplicate_of).area if duplicate_of else area
+        if not target_area:
+            raise ApiError(422, "area_required", "Select an active study area")
+        require_plan_scope(db, target_area, project_id=project_id)
+    elif duplicate_of:
+        require_plan_scope(db, xp.load(root, duplicate_of).area, experiment_id=duplicate_of)
+    elif area:
+        require_plan_scope(db, area)
     with WRITE_LOCK:
         if duplicate_of is not None and as_candidate_6g:
             path(root, duplicate_of)
@@ -277,6 +303,7 @@ def save(root: Path, db: Database, experiment_id: str, config: dict, base_modifi
         raise ApiError(428, "base_required", "A write must name the version it was based on (base_modified_utc and "
                        "base_sha256).")
     path(root, experiment_id)
+    require_plan_scope(db, mine.get('area', ''), experiment_id=experiment_id)
     _valid(root, mine)            # slow (up to a few tenths of a second cold): before the version check, never between
     with WRITE_LOCK:
         stored, sha = current(root, experiment_id)
@@ -299,6 +326,7 @@ def save_as(root: Path, db: Database, experiment_id: str, config: dict, name: st
         mine = normalized({**config, "experiment_id": experiment_id})
     except (TypeError, ValueError, AttributeError) as exc:
         raise dz.DesignError([dz.Issue("experiment_invalid", f"Not an experiment configuration: {exc}")]) from exc
+    require_plan_scope(db, mine.get('area', ''), project_id=project_id)
     _valid(root, mine)
     with WRITE_LOCK:
         saved = _core(xp.save_as_new, root, xp.Experiment.from_dict(mine), name.strip()).to_dict()
