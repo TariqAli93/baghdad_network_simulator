@@ -1,0 +1,111 @@
+{
+  "dataset": "area_cae0106a/osm+v-1cd9ee12023c-75d232043c1d",
+  "created_utc": "2026-12-01T04:06:13+00:00",
+  "software_commit": "0d26c92",
+  "inputs": {
+    "osm_snapshot": "area_cae0106a",
+    "osm_snapshot_sha256": "7476ab24a765a3d6f894b7296821c00363b68f7af3f67ecb62b338fcd6a1f8a8",
+    "observations": null,
+    "required_observations": null,
+    "footprint_datasets": [],
+    "height_datasets": []
+  },
+  "outputs": {
+    "scene_fingerprint": "8f76fd59535b51c7d10bcc5e12121012629e02e6d4eb6109e6f6d08a0aed94eb",
+    "buildings_geojson_sha256": "45442c1f5f45de3e05373b002e20bff1edb3fa2bc76856a4922bed2d4aa70fab",
+    "quality_report_sha256": "47d85c560ac02b9f9ebff32aac403db3b05f1348d6d0c1975ddadcd98ae9f577"
+  },
+  "height_categories": {
+    "observed": 0,
+    "estimated": 0,
+    "placeholder": 51
+  },
+  "height_model": null,
+  "observation_worklist": null,
+  "fit_for_research": false,
+  "not_fit_reasons": [
+    "the area is a provisional study area, not the study district",
+    "100.0 % of buildings have placeholder heights"
+  ],
+  "fitness_notes": [],
+  "build_fingerprint": "1cd9ee12023ca54389b6dc8278b4302aa9552ed6681ee5a70a40b7135443c985",
+  "build_inputs": {
+    "schema": 1,
+    "geometry": {
+      "name": "area_cae0106a",
+      "role": "provisional study area",
+      "approved": false,
+      "center_lat": 33.3812945,
+      "center_lon": 44.3957136,
+      "receiver_size_m": [
+        1008.3,
+        1023.4
+      ],
+      "margin_m": 150.0,
+      "description": "Created in the studio on 2026-12-01 from a drawn rectangle; the simulated area is its enclosing rectangle 1008.3 m x 1023.4 m (the outline is shown only).",
+      "snapshot": "area_cae0106a"
+    },
+    "snapshot": "7476ab24a765a3d6f894b7296821c00363b68f7af3f67ecb62b338fcd6a1f8a8",
+    "snapshot_metadata": "43c4a050c8555c150ba6ea8e7e0c1af304ecab2d5d0984bbcdfefea0b14607f6",
+    "height_policy": {
+      "approved_by": "supervisor, as reported by the project owner on 2026-11-26",
+      "external_height_dataset": "none",
+      "height_sensitivity": "enabled",
+      "storey_height_m": 3.0,
+      "placeholder_height_m": 9.0,
+      "max_plausible_height_m": 250.0,
+      "priority": [
+        "observation",
+        "osm_height",
+        "osm_levels",
+        "dataset",
+        "model",
+        "placeholder"
+      ]
+    },
+    "height_model": null,
+    "model_configuration": null,
+    "seed": null,
+    "observations_sha256": null,
+    "observation_requirement": {},
+    "worklist_sha256": null,
+    "extracts": [],
+    "packages": {
+      "numpy": "2.5.5",
+      "scipy": "1.18.1",
+      "shapely": "2.2.0",
+      "pyproj": "3.8.0",
+      "mapbox-earcut": "2.1.0",
+      "trimesh": null,
+      "PyYAML": "6.0.4"
+    },
+    "builder": "49d3e0e90cac932b02e0365734903cdbb7ce7ac55b0e0270084bb20d50bd01a6",
+    "geospatial_code": {
+      "__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "area_outline.py": "61c534accace8191b3e722275ad3240933316bbe65500cc60df39c3817ef002b",
+      "gba.py": "f046e090ad3f167ab421d8d8358e24fc96de1e5e9d3a89066af362e79104698e",
+      "grid.py": "0d4651828b7d0e18b1667efc43038718c911e275f7897eaa0c3ebcf573baa067",
+      "height_datasets.py": "6b1a111b368341668c250ab13aa2cb0ee1be58a02be784c9dafd3247dfbf595f",
+      "heights.py": "a11bc4f12905d2325585f22eca5115763686533328ebd5c12960e1c72ebdf2aa",
+      "osm_scene.py": "1d980e21759c9cbe12c303ec286e1d0dc1b02bc5f14d3379253b6d8d7150ae7f",
+      "osm_source.py": "2dbc27ac75ce1a23e245a2225be44396be393b88fd0428efac0fbbc39d40fc97",
+      "osm_xml.py": "98a881a21c1a66baee0fc84778d0ee081ecedbc92eb7f59c3bc57e6d488b0c36",
+      "pipeline.py": "a8db581648d97aeb2be7b94df22a55429f933b57cf99c523185b4bcc50579d04",
+      "profile.py": "e85e3be261ebf3c6d76a09dcac52429343de20cafdd2c4bf87fb9ab61a07dc00",
+      "quality.py": "af3214ba0d0fcb5a7c8fc216b5b331f521620e31e962309251b07b7ac2a08cba",
+      "scene_versions.py": "1ca2bcf974521e84728253c367da56a3483d04da7bca01e3ad454852ba5fc59b",
+      "sites.py": "5ec961e1d19db72da49660f4b15717890c8d62dd0dce210a614efb62f996470b",
+      "study_area.py": "cc8f7d85d123a92e924d3f2160a9f4b562905a7288b85755113eca80b1a651ae"
+    }
+  },
+  "scene_files": {
+    "buildings.geojson": "45442c1f5f45de3e05373b002e20bff1edb3fa2bc76856a4922bed2d4aa70fab",
+    "footprints.json": "f2a9b962167221d41bfba12356984ffc368bdb95b9471a910928fe237b6aada5",
+    "meshes/buildings.ply": "4f0aae9aa2d536930f99308d6acd916c02b245952473c51202ca3f50bee0975f",
+    "meshes/ground.ply": "a9f0d40d0148745b2aef80ed0b96c5f6bc1eb0ed40d3a649ad2975bf615bb194",
+    "quality_report.json": "47d85c560ac02b9f9ebff32aac403db3b05f1348d6d0c1975ddadcd98ae9f577",
+    "quality_report.md": "d3a3102755cd4c6c08a1e8827cd4c5a10e2c6adc97d564e5d45249e35f7a44b0",
+    "scene.xml": "e9ff95ca3afdb548108d32a64a43d9af740b8dd1d1611a521fef0be4ea86a0d8",
+    "scene_meta.json": "1c1a2a33f937162ec41ba313e3def1eebbeee2e040faa725dbfdf97cc0205ffb"
+  }
+}

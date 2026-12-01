@@ -1,0 +1,19 @@
+{
+  "area": {
+    "name": "area_75b4d80c",
+    "lat": 33.3361843,
+    "lon": 44.4056096
+  },
+  "bbox_south_west_north_east": [
+    33.30629917224608,
+    44.37002454060415,
+    33.36605908188069,
+    44.441218967263715
+  ],
+  "query": "[out:json][timeout:120][bbox:33.306299,44.370025,33.366059,44.441219];(way[\"building\"];relation[\"building\"];);out geom;",
+  "endpoint": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+  "fetched_utc": "2026-12-01T04:00:49+00:00",
+  "osm_base_utc": "2026-12-01T03:58:48Z",
+  "sha256": "0524b584d980f921c449cdd5d50336e1c3195bcbce9b055acb66edaa24777654",
+  "licence": "OpenStreetMap contributors, ODbL 1.0"
+}

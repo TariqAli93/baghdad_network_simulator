@@ -728,6 +728,11 @@ Validation actually run:
 - Real Sionna RT CPU engine suite: **7 passed**.
 - Frontend unit tests: **328 passed**; typecheck passed; lint completed with 0 errors and 6 warnings; production
   build passed.
+- Follow-up map palette typing: `worldLayers` now accepts the shared `Palette` type; frontend typecheck, ESLint on
+  `src/features/map/places.ts`, and `map-places.spec.ts` passed (2 tests).
+- Frontend developer tooling: added `vite-plugin-vue-devtools` 8.2.1 to the dev dependencies and Vite config.
+  `pnpm typecheck`, targeted ESLint, and `pnpm build` passed; a Vite 8.4.0 dev-server smoke test confirmed
+  the DevTools overlay injection and its local UI URL. No production DevTools bundle is intended.
 - Four targeted browser tests passed (project register, project-owned area/build/observation flow, archive export
   and import). The full browser suite has 117 tests; it was stopped after repeated failures in the first 26 and
   has no final aggregate result. Its offline test fails because the empty temporary workspace has no active project,
