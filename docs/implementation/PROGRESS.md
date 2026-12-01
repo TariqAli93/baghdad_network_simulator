@@ -712,6 +712,9 @@ Fixed two integration defects found during the audit:
 - Area-config responses now handle an optional backup path when a first write has no prior file.
 - The project create and removal dialogs now expose their heading as the dialog's accessible name. The browser test
   asserts the create dialog name.
+- The clean-distribution manifest no longer requires a local demo experiment that is not shipped in the project-first
+  empty-workspace package. The first archive attempt proved that requirement made clean builds fail; no owner file was
+  restored.
 
 Validation actually run:
 
@@ -737,10 +740,14 @@ Validation actually run:
 - One-sample preview traces at 1e8 rays / 25 m cells exited cleanly on CPU and available GPU. CPU: 8.1 s wall,
   117.7 s CPU, 14.6 busy cores, 0.84 GB peak commit. GPU: 1.3 s wall, 1.7 s CPU, 1.3 busy cores, 1.1 GB peak
   commit. These are individual samples, not a performance comparison or a full GPU test suite.
+- Distribution: the initial build at `38702df` failed because `outputs/experiments/demo-*.json` is absent and is
+  not part of this empty-workspace checkout. After removing that obsolete required pattern, the build at `11af4ad`
+  produced a **26.2 MB** archive (1,763 packaged files; 90 excluded). Outer SHA-256:
+  `b1cb9926d7085a3de2e22f45c0159f779946e1b05d038740502d47771b76819e`. Verified the sidecar hash, 1,696 internal
+  file checksums, delivery entry points, and absence of restricted GBA/demo-experiment paths.
 
-No datasets, run outputs, historical evidence, or obsolete-code candidates were deleted. No performance improvement
-is claimed. A single complete create-to-report user journey, full browser suite, offline map operation, distribution
-archive verification, and full final regression pass remain unverified. Distribution verification is deferred until
-the checkpoint commit because `scripts/make_distribution.py` archives a Git ref. Release readiness is **Blocked**;
-do not label Tasks 06–14 Done or call this a release candidate until their gates pass. No checkpoint commit or PR
-has been created yet.
+No datasets, run outputs, historical evidence, or unrelated obsolete-code candidates were deleted. No performance
+improvement is claimed. A single complete create-to-report user journey, full browser suite, offline map operation,
+and full final regression pass remain unverified. Release readiness is **Blocked**; do not label Tasks 06–14 Done or
+call this a release candidate until their gates pass. Checkpoint commits `38702df` and `11af4ad` are recorded on the
+branch; the PR is to remain unmerged.
