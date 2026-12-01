@@ -6,7 +6,7 @@
   header, an Origin of this server when the browser sends one, and no cross-site Sec-Fetch-Site. A
   custom header cannot be sent cross-origin without a CORS preflight, and no CORS is granted.
 - Security headers on every response; the content security policy allows only this origin (MapLibre
-  needs blob: workers, Vuetify inline styles).
+  needs blob: workers, Vuetify inline styles; the explicitly enabled world map uses OpenFreeMap tiles).
 
 A pure ASGI middleware, so streamed responses (SSE, file ranges) pass through unbuffered.
 """
@@ -22,7 +22,7 @@ UNSAFE = {"POST", "PUT", "PATCH", "DELETE"}
 CSRF_HEADER = b"x-csrf-token"
 
 CSP = ("default-src 'self'; img-src 'self' data: blob:; worker-src 'self' blob:; child-src 'self' blob:; "
-       "style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' blob:; font-src 'self' data:; "
+       "style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' blob: https://tiles.openfreemap.org; font-src 'self' data:; "
        "object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'")
 HEADERS = [
     (b"x-content-type-options", b"nosniff"),

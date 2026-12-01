@@ -180,13 +180,14 @@ def activity(db: Database, project_id: str, limit: int = 30) -> list[dict]:
         return out
 
 
-def attach_area(db: Database, root: Path, project_id: str, area_name: str) -> str:
+def attach_area(db: Database, root: Path, project_id: str, area_name: str, *, display_name: str | None = None) -> str:
     """Make a configured study area (just created by the user) one of the project's: its database row. An area
     already in another project is refused (409 `area_in_other_project`): areas are not shared between projects."""
     from bns.geospatial.study_area import load_area_configs
     from bns_studio.api.common import area_config
     from bns_studio.migration.importer import area_values
 
+    display_name = clean_name(display_name) if display_name else None
     configured = load_area_configs(root).get(area_name)
     if configured is None:
         raise ApiError(404, "not_found", f"No study area {area_name!r}")
@@ -198,7 +199,7 @@ def attach_area(db: Database, root: Path, project_id: str, area_name: str) -> st
                 return existing.id
             raise ApiError(409, "area_in_other_project", f"The study area {area_name!r} belongs to another project",
                            {"area": area_name, "project_id": existing.project_id})
-        row = m.StudyArea(project_id=project_id, **{**area_values(area_name, configured,
+        row = m.StudyArea(project_id=project_id, display_name=display_name, **{**area_values(area_name, configured,
                                                                   area_config(root, area_name)), "source": "drawn"})
         s.add(row)
         s.flush()

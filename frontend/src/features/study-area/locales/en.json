@@ -183,8 +183,8 @@
     "margin_invalid": "The building margin must be between {min_m} and {max_m} m.",
     "margin_small": "The configured areas keep {configured_m} m of buildings beyond the receivers; a smaller margin leaves out buildings that shadow the edge.",
     "description_too_long": "The description is limited to {max} characters.",
-    "too_small": "Each side of the simulated rectangle needs at least {min_side_m} m.",
-    "too_large": "The simulated rectangle may have sides up to {max_side_m} m and at most {max_km2} km².",
+    "too_small": "Below the recommended {min_side_m} m side; check receiver grid resolution.",
+    "too_large": "Above the recommended range ({max_side_m} m / {max_km2} km²); more resources may be required.",
     "below_proposed_minimum": "{area_km2} km² is below the proposed minimum of {min_km2} km².",
     "larger_than_measured": "Trace times and the profiles' ray counts were measured on the 1 km² study area; this area has receivers farther from a site than those measurements covered.",
     "outline_much_smaller": "The outline covers less than half of the simulated rectangle: the whole rectangle is simulated, the outline is only shown.",
@@ -216,7 +216,7 @@
     "withMargin": "buildings kept {m} m beyond it",
     "outlineOnly": "The outline is kept for display only; results cover the whole rectangle.",
     "failed": "The local server could not check this area:",
-    "limits": "Sides {min}–{max} m, at most {km2} km² (provisional limits).",
+    "limits": "Recommended sides {min}–{max} m and up to {km2} km², not creation limits.",
     "submit": "Create study area",
     "writes": "Saves a provisional study area in the project workspace. No building download or scene build is started.",
     "copying": "The boundary of {area} (centre, receiver area, building margin): the new area records that it was copied from it.",
@@ -224,7 +224,9 @@
     "marginNeeded": "Enter the building margin in metres.",
     "noProposal": "Enter a centre and size, or choose an outline, to see the simulated rectangle.",
     "sourceOutline": "Creates the area from the selected outline drawn on the map.",
-    "sourceNumeric": "Creates the area from the entered centre and size."
+    "sourceNumeric": "Creates the area from the entered centre and size.",
+    "internalKey": "Internal ID (generated automatically)",
+    "displayHint": "Suggested from named places inside the selection; editable."
   },
   "dataset": {
     "snapshot": "OpenStreetMap snapshot",
@@ -268,7 +270,12 @@
     "coverage": "Building extent (west, south, east, north)",
     "osmTimestamp": "OSM data timestamp",
     "cancelDownload": "Cancel download",
-    "downloadPhase": {"downloading":"Downloading data","validating":"Validating source","saving":"Saving snapshot","cancelling":"Cancelling at the next checkpoint"},
+    "downloadPhase": {
+      "downloading": "Downloading data",
+      "validating": "Validating source",
+      "saving": "Saving snapshot",
+      "cancelling": "Cancelling at the next checkpoint"
+    },
     "includeObservations": "Include recorded manual observations",
     "policyNote": "Documented and observed heights and storey estimates follow the existing source-priority policy. Without a model, missing heights remain provisional placeholders.",
     "useHeightSource": "Use height source {name}",
@@ -276,7 +283,11 @@
     "cancelBuild": "Cancel scene build",
     "reusedBuild": "Reused an identical version after verifying its files.",
     "versionNote": "Select a version to preview its footprints or 3D extrusions. Previous scenes and simulation results are unchanged.",
-    "models": {"synthetic_urban":"Synthetic baseline (assumption)","synthetic_urban_low":"Synthetic low (assumption)","synthetic_urban_high":"Synthetic high (assumption)"},
+    "models": {
+      "synthetic_urban": "Synthetic baseline (assumption)",
+      "synthetic_urban_low": "Synthetic low (assumption)",
+      "synthetic_urban_high": "Synthetic high (assumption)"
+    },
     "buildRunning": "A scene build of this area is running: builds run one at a time."
   },
   "build": {
@@ -489,5 +500,8 @@
     "protected": "This area is protected by existing data or references.",
     "confirm": "Type the scientific key to confirm",
     "delete": "Delete unused area"
-  }
+  },
+  "mapWorld": "World map (online)",
+  "mapOffline": "Offline map",
+  "worldMapNote": "OpenFreeMap / OpenStreetMap online tiles. Draw anywhere; suggested names depend on available place data."
 }

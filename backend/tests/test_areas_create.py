@@ -71,8 +71,6 @@ def test_a_circle_becomes_its_2r_square_and_a_rotated_square_its_a_sqrt2_square(
     ({"name": "Bad-Name"}, "name_invalid"),
     ({"name": "builds"}, "name_reserved"),
     ({"margin_m": -5}, "margin_invalid"),
-    ({"shape": {"kind": "rectangle", "center": list(TINY_CENTRE), "width_m": 50, "height_m": 500}}, "too_small"),
-    ({"shape": {"kind": "rectangle", "center": list(TINY_CENTRE), "width_m": 3000, "height_m": 3000}}, "too_large"),
     ({"shape": {"kind": "rectangle", "center": [44.4, 86.0], "width_m": 500, "height_m": 500}}, "outside_projection"),
 ])
 def test_refusals_are_listed_with_their_codes(studio, change, code):
@@ -305,3 +303,11 @@ def test_another_process_holding_the_config_lock_makes_creation_wait_then_refuse
         holder.stdin.close()
         holder.wait(timeout=30)
     assert studio.post(P, json=tiny_area_body("locked_out"), headers=H).status_code == 201
+
+
+@pytest.mark.parametrize(("width", "height", "warning"), [(50, 500, "too_small"), (3000, 3000, "too_large"), (5000, 5000, "too_large")])
+def test_area_size_recommendations_do_not_block_creation_proposal(studio, width, height, warning):
+    body = studio.post(f"{P}/proposal", json={**tiny_area_body("free_area"), "shape": {
+        "kind": "rectangle", "center": list(TINY_CENTRE), "width_m": width, "height_m": height}}, headers=H).json()
+    assert body["valid"], body["errors"]
+    assert warning in [w["code"] for w in body["warnings"]]

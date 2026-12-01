@@ -16,6 +16,7 @@ import { useTheme } from 'vuetify'
 
 import { useListTileArchives } from '@/api/generated/tiles/tiles'
 import { pickBasemap } from '@/features/map/basemap'
+import { areaKey, namedPlaces, placeName } from '@/features/map/places'
 import { useValidateGeometry } from '@/api/generated/geometry/geometry'
 import ExplainedAction from '@/components/ExplainedAction.vue'
 import Segmented from '@/components/Segmented.vue'
@@ -51,8 +52,11 @@ let draw: AreaDraw | null = null
 const viewKey = computed(() => studyAreaViewKey(ui.projectId))
 const tileCatalog = useListTileArchives({ query: { staleTime: Infinity, gcTime: Infinity, retry: false } })
 const basemap = computed(() => pickBasemap(tileCatalog.data.value?.archives))
+const worldMap = ref(false)
+const lastSuggested = ref("")
+const lastKey = ref("")
 const basemapUnavailable = computed(() => {
-  if (tileCatalog.isPending.value) return false
+  if (worldMap.value || tileCatalog.isPending.value) return false
   const bounds = basemap.value?.header?.bounds
   if (!basemap.value) return true
   const center = ui.mapViews[viewKey.value]?.center ?? [44.4085, 33.328]
@@ -143,6 +147,7 @@ function onReady(m: MlMap): void {
   shot = []
   addPreviewLayers(m)
   m.getCanvas().addEventListener('keydown', onCanvasKey)
+  m.on('idle', suggestName)
 }
 
 // ------------------------------------------------------------------ undo/redo of the drawing (A1)
@@ -290,8 +295,27 @@ watch(
   () => (map.value?.getSource(KBD) as GeoJSONSource | undefined)?.setData(kbdFeatures() as never),
   { deep: true },
 )
+function suggestName(): void {
+  const p = proposal.value
+  const m = map.value
+  if (!m || !p?.rectangle || store.createFrom !== 'outline') return
+  const bounds = geometryBounds(p.receiver_box)
+  if (!bounds) return
+  const name = placeName(namedPlaces(m, worldMap.value, ui.lang), bounds)
+  if (!name || (store.newDisplayName && store.newDisplayName !== lastSuggested.value)) return
+  if (!store.newName || store.newName === lastKey.value) {
+    if (name !== lastSuggested.value || !store.newName) {
+      lastKey.value = areaKey(name, crypto.randomUUID().slice(0, 8))
+      store.newName = lastKey.value
+    }
+  }
+  lastSuggested.value = name
+  if (store.newDisplayName !== name) store.newDisplayName = name
+}
+
 function onPreview(p: AreaProposal | null): void {
   proposal.value = p
+  suggestName()
   const r = p?.receiver_box?.coordinates?.[0] as number[][] | undefined
   if (!r?.length || !map.value || !p?.valid) return
   const lons = r.map((q) => q[0]!)
@@ -314,6 +338,7 @@ watch(
 )
 function disposeDraw(): void {
   map.value?.getCanvas().removeEventListener('keydown', onCanvasKey)
+  map.value?.off('idle', suggestName)
   draw?.dispose()
   draw = null
   map.value = null
@@ -322,6 +347,7 @@ function disposeDraw(): void {
 watch(() => ui.projectId, () => {
   disposeDraw()
   proposal.value = null
+  lastSuggested.value = ""; lastKey.value = ""
   cursor.value = null
   store.resetDraft()
   store.view3d = (ui.mapViews[viewKey.value]?.pitch ?? 0) > 0
@@ -422,6 +448,7 @@ const noAreas = computed(() => d.areas.isSuccess.value && !d.areas.data.value?.l
       <div class="sa__tools">
         <Segmented v-model="store.fill" :options="fillOptions" :label="t('studyArea.fill.label')" size="sm" testid="area-fill" />
         <Segmented v-model="store.view3d" :options="viewOptions" :label="t('studyArea.view.toggle')" size="sm" testid="area-view" />
+        <button type="button" class="at-btn at-btn--secondary at-btn--sm" :aria-pressed="worldMap" data-testid="world-map-toggle" @click="worldMap = !worldMap">{{ t(worldMap ? "studyArea.mapOffline" : "studyArea.mapWorld") }}</button>
         <span class="sa__sep" aria-hidden="true" />
         <div class="sa__group" role="group" :aria-label="t('studyArea.tools.label')">
           <button
@@ -454,6 +481,8 @@ const noAreas = computed(() => d.areas.isSuccess.value && !d.areas.data.value?.l
     <StudioMap
       :key="viewKey"
       :view-key="viewKey"
+      :world-map="worldMap"
+      place-labels
       :buildings="d.featureCollection.value"
       :receiver-box="d.area.value?.receiver_box ?? null"
       :clip-box="d.area.value?.clip_box ?? null"
@@ -504,6 +533,7 @@ const noAreas = computed(() => d.areas.isSuccess.value && !d.areas.data.value?.l
         </StateBlock>
       </div>
       <div v-else-if="noVariant" class="sa__chip"><StateBlock kind="empty" :title="t('studyArea.noBuildings')" :text="t('studyArea.noBuildingsText')" compact plain /></div>
+      <p v-if="worldMap" class="sa__chip sa__note">{{ t("studyArea.worldMapNote") }}</p>
       <p v-if="basemapUnavailable" class="sa__chip sa__note" role="status" data-testid="basemap-unavailable">{{ t('studyArea.basemapUnavailable') }}</p>
       <p v-if="d.area.value?.creation?.method === 'drawn'" class="sa__chip sa__note">{{ t('studyArea.create.outlineOnly') }}</p>
       <p v-if="store.view3d" class="sa__chip sa__note"><Ruler :size="14" aria-hidden="true" />{{ t('studyArea.view.note') }}</p>

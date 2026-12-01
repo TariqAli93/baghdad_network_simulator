@@ -90,6 +90,7 @@ export const useStudyAreaStore = defineStore('studyArea', () => {
   const margin = ref<number | null>(150)
   const kbd = ref<KeyboardDrawing>({ on: false, kind: 'rectangle', points: [], radius_m: 300, note: null })
   const newName = ref('')
+  const newDisplayName = ref('')
   const newDescription = ref('')
   /** set when another screen opens the new-area form (Projects › New project); the form scrolls in, focuses its name
    * field and clears it */
@@ -133,6 +134,7 @@ export const useStudyAreaStore = defineStore('studyArea', () => {
     numeric.value = { lat: null, lon: null, width_m: null, height_m: null }
     margin.value = 150
     newName.value = ''
+    newDisplayName.value = ''
     newDescription.value = ''
     createPending.value = false
     copySource.value = null
@@ -155,6 +157,7 @@ export const useStudyAreaStore = defineStore('studyArea', () => {
     numeric,
     margin,
     newName,
+    newDisplayName,
     newDescription,
     createPending,
     copySource,
