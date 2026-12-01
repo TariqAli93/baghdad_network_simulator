@@ -20,7 +20,7 @@ file after an interruption.
 | 11 | Implement objective-driven automatic network planning | In progress (tests blocked) | 10 | see git log |
 | 12 | Hybrid station placement and network plan comparison | In progress (tests blocked) | 11 | see git log |
 | 13 | Integrate project-driven simulation execution and results | In progress (tests blocked) | 12 | see git log |
-| 14 | Launcher, distribution, documentation | Not started (brief pending) | 01–13 | — |
+| 14 | Complete portable project import and export | In progress (tests blocked) | 13 | see git log |
 | 15 | Final regression and acceptance | Not started (brief pending) | all | — |
 
 ## Open blockers and known issues
@@ -671,3 +671,27 @@ checked before publication. Historical map projection restored in run API, but r
 not fully audited. Legacy runs without geometry still use current config. Project list filtering is not universal API
 authorization and unowned runs may fall back to area matching. Experiment-level Analysis/Reports filter and end-to-end
 acceptance remain pending. No actual simulation results produced. Stop at Task 13.
+
+
+## Task 14 — Portable project archives (In progress, 2026-12-01)
+
+Extended the existing .bnsproj ZIP and EXPORT.json/database.json format to schema 2; schema 1 remains readable.
+Whole-project export combines per-area records and shared payloads (deduplicated) in the same layout. Explicit
+project ownership scopes experiments/results; archived area metadata and original project/area IDs are recorded.
+Export scope toggles source data, observations, results, scenes and cache; versioned dataset metadata included.
+Inspection uses the existing streamed checksum/size/path validators per area and shows area list and engine version
+differences. Import accepts missing area definitions, appends only to user-area config using existing lock/backup,
+and adds project/area records before the existing mirror. Rechecks conflicts under import lock; existing different
+files or ownership refused. Preserves source ids for run provenance, never rewrites manifests. Workspace path resolver
+used for raw/scenes/cache/datasets. Added scene XML mesh-reference and entry type restrictions. Existing GBA
+exclusion and photo metadata checks retained. Pending marker written before importing configuration/payload.
+
+Verification and limitations: direct Git checkout attempted and DNS failed; pnpm absent. No repository tests run;
+new tests cover fresh-area round trip, unsafe mesh reference and schema 1 compatibility but are unexecuted.
+Full multi-area round trip, restricted-content audit, compatibility and historical reopening still need real fixtures.
+Existing import recovery is compensating, not a single DB/filesystem transaction; newly added definitions and project
+rows are retained for retry on failure; crash recovery is not fully atomic. Conflict resolution is identical-reuse or
+refusal (no ID rewriting or merge); import into workspace with same area owned by another project is refused.
+Dependency completeness (including worklists and alternate footprint extract names), full licence-content verification
+and report manifest integrity beyond existing checks remain incomplete. Generated API contract not regenerated.
+No user data was exported or imported here. Stop at Task 14.

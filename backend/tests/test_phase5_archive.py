@@ -757,3 +757,36 @@ def test_a_gba_derived_experiment_never_enters_an_archive(tmp_path, monkeypatch)
         for n in z.namelist():
             if n.endswith((".json", ".csv", ".md", ".geojson")):
                 assert ex.scan_text(z.read(n).decode("utf-8"), ref, {})["leaks"] == [], n
+
+
+def test_import_into_workspace_without_area_definition(exported, tmp_path):
+    import yaml
+
+    _, path, _ = exported
+    root, db, store = project_root(tmp_path / "fresh", with_project=False)
+    cfg = root / "configs" / "study_area.yaml"
+    data = yaml.safe_load(cfg.read_text(encoding="utf-8"))
+    data["areas"].pop(AREA)
+    cfg.write_text(yaml.safe_dump(data), encoding="utf-8")
+    before = cfg.read_bytes()
+    with ar.staged_archive(root, path, tmp_path / "fresh" / "studio") as (archive, contents):
+        assert ar.plan_import(root, db, archive, contents).conflicts == []
+    assert cfg.read_bytes() == before
+    out = ar.import_archive(root, db, store, path, data_dir=tmp_path / "fresh" / "studio")
+    assert out["written"] and cfg.read_bytes() == before
+    assert sa.area_entry(root, AREA)["snapshot"] == SNAPSHOT
+    assert natural(db, store)["runs"][DEMO_RUN]
+    assert ar.import_archive(root, db, store, path, data_dir=tmp_path / "fresh" / "studio")["written"] == []
+
+
+def test_archive_refuses_unsafe_scene_reference(tmp_path):
+    folder = tmp_path / "scene"
+    folder.mkdir()
+    (folder / "scene.xml").write_text('<scene><shape type="ply"><string name="filename" value="../../secret.ply"/></shape></scene>')
+    with pytest.raises(ar.ArchiveError, match="unsafe scene mesh"):
+        ar._check_scene_xml(folder)
+
+
+def test_archive_schema_one_still_readable(tmp_path):
+    path = make(tmp_path, {}, record={"format": ar.FORMAT, "schema_version": 1, "project": {"area": AREA}})
+    assert ar.validate_archive(path).record["schema_version"] == 1

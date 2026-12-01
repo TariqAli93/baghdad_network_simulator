@@ -13,7 +13,7 @@ import ArchiveFailureNote from '@/features/data/ArchiveFailureNote.vue'
 import { ltr } from '@/features/data/text'
 import { downloadArtifact, formatBytes } from '@/features/reports/exports'
 
-const props = defineProps<{ area: string | null }>()
+const props = defineProps<{ area: string | null; projectId?: string | null }>()
 const { t, locale } = useI18n()
 const ex = useArchiveExport()
 </script>
@@ -22,12 +22,16 @@ const ex = useArchiveExport()
   <div class="ax" data-testid="archive-export-panel">
     <slot name="area" />
     <div class="ax__opts">
+      <Toggle v-if="props.projectId" v-model="ex.allAreas.value" :label="t('data.archives.allAreas')" show-label />
+      <Toggle v-model="ex.includeSources.value" :label="t('data.archives.includeSources')" show-label />
+      <Toggle v-model="ex.includeObservations.value" :label="t('data.archives.includeObservations')" show-label />
+      <Toggle v-model="ex.includeResults.value" :label="t('data.archives.includeResults')" show-label />
       <Toggle v-model="ex.includeCache.value" :label="t('data.archives.includeCache')" show-label />
       <Toggle v-model="ex.includeScenes.value" :label="t('data.archives.includeScenes')" show-label />
     </div>
     <div class="ax__act">
       <ExplainedAction :reason="props.area ? null : t('data.archives.chooseArea')">
-        <button type="button" class="at-btn at-btn--primary at-btn--sm" :disabled="!props.area || !!ex.busy.value" :aria-busy="ex.busy.value === 'export'" data-testid="archive-export" @click="props.area && ex.make(props.area)">
+        <button type="button" class="at-btn at-btn--primary at-btn--sm" :disabled="!props.area || !!ex.busy.value" :aria-busy="ex.busy.value === 'export'" data-testid="archive-export" @click="props.area && ex.make(props.area, props.projectId)">
           <LoaderCircle v-if="ex.busy.value === 'export'" :size="15" class="at-spin" aria-hidden="true" />
           <FileArchive v-else :size="15" aria-hidden="true" />{{ t('data.archives.make') }}
         </button>

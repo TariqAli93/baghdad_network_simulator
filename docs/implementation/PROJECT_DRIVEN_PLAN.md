@@ -42,7 +42,7 @@ owner's brief when it is issued, and PROGRESS.md records the brief actually exec
 | 11 | Implement objective-driven automatic network planning | 10 | issued |
 | 12 | Hybrid station placement and network plan comparison | 11 | issued |
 | 13 | Integrate project-driven simulation execution and results | 12 | issued |
-| 14 | Launcher, distribution and user documentation for the project-driven workflow | 01–13 | outline |
+| 14 | Complete portable project import and export | 13 | issued |
 | 15 | Final regression, acceptance record and release candidate on the branch | all | outline |
 
 ## Baseline facts (Task 00 inspection, 2026-11-30)

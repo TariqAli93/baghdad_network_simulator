@@ -53,6 +53,9 @@ export const stationImportSchema = z
 export type StationImport = z.infer<typeof stationImportSchema>
 
 export const archivePlanSchema = z.object({
+  schema_version: z.number().optional(),
+  areas: z.array(z.string()).optional(),
+  compatibility: z.array(z.string()).optional(),
   sha256: z.string().regex(/^[0-9a-f]{64}$/),
   bytes: z.number().int().nonnegative(),
   area: z.string(),

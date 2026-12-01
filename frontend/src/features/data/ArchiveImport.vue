@@ -35,6 +35,8 @@ const im = useArchiveImport()
 
     <section v-if="im.plan.value" class="ai__plan" :aria-label="t('data.archives.inspect')">
       <p class="ai__text" data-testid="archive-plan">{{ planText(im.plan.value, t, locale) }}</p>
+      <p v-if="im.plan.value.areas?.length" class="at-note"><bdi>{{ im.plan.value.areas.join(", ") }} · v{{ im.plan.value.schema_version }}</bdi></p>
+      <p v-if="im.plan.value.compatibility?.length" class="at-note">{{ t('data.archives.compatibility') }}: {{ im.plan.value.compatibility.join(", ") }}</p>
       <template v-if="im.plan.value.conflicts.length">
         <p class="ai__bad">{{ t('data.archives.conflicts') }}</p>
         <ul class="ai__conflicts" data-testid="archive-conflicts">

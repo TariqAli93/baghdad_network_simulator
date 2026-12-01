@@ -98,15 +98,22 @@ export function useArchiveExport() {
   const { t, te } = useI18n()
   const includeCache = ref(true)
   const includeScenes = ref(true)
+  const includeSources = ref(true)
+  const includeObservations = ref(true)
+  const includeResults = ref(true)
+  const allAreas = ref(true)
   const built = ref<ArchiveExport | null>(null)
   const busy = ref<string | null>(null)
   const failure = ref<ArchiveFailure | null>(null)
   const run = runner(busy, failure, t, te)
-  async function make(area: string): Promise<void> {
+  async function make(area: string, projectId?: string | null): Promise<void> {
     built.value = null
-    built.value = await run('export', () => exportArchive({ area, include_cache: includeCache.value, include_scenes: includeScenes.value }))
+    const body = { area, project_id: projectId ?? undefined, all_areas: !!projectId && allAreas.value,
+      include_sources: includeSources.value, include_observations: includeObservations.value,
+      run_ids: includeResults.value ? undefined : [], include_cache: includeCache.value && includeResults.value, include_scenes: includeScenes.value }
+    built.value = await run('export', () => exportArchive(body))
   }
-  return { includeCache, includeScenes, built, busy, failure, make }
+  return { includeCache, includeScenes, includeSources, includeObservations, includeResults, allAreas, built, busy, failure, make }
 }
 
 export function useArchiveImport() {
