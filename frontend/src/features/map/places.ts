@@ -1,6 +1,7 @@
 /** Named settlement points from the loaded basemap tiles, never a fabricated reverse-geocoding result. */
 import type { Map as MlMap, LayerSpecification } from 'maplibre-gl'
 import { distance } from '@/features/map/geo'
+import type { Palette } from '@/styles/tokens'
 
 export const WORLD_SOURCE = 'world-basemap'
 export const WORLD_URL = 'https://tiles.openfreemap.org/planet/latest'
@@ -46,7 +47,7 @@ export function areaKey(name: string, suffix: string): string {
   return `${/^[a-z]/.test(base) ? base : 'area'}_${suffix}`
 }
 
-export function worldLayers(p: Record<string, string>): LayerSpecification[] {
+export function worldLayers(p: Palette): LayerSpecification[] {
   const fill = (id: string, layer: string, color: string) => ({ id, type: 'fill', source: WORLD_SOURCE, 'source-layer': layer, paint: { 'fill-color': color } })
   const line = (id: string, layer: string, color: string, width: number) => ({ id, type: 'line', source: WORLD_SOURCE, 'source-layer': layer, paint: { 'line-color': color, 'line-width': width } })
   return [
