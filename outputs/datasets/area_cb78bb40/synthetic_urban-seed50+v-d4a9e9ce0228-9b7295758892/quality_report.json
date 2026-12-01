@@ -1,0 +1,236 @@
+{
+  "area": {
+    "name": "area_cb78bb40",
+    "role": "provisional study area",
+    "approved": false
+  },
+  "buildings": 465,
+  "missing_height_buildings": 448,
+  "conflicting_buildings": 0,
+  "buildings_with_alternative_sources": 0,
+  "height_categories": {
+    "by_count": {
+      "observed": 0,
+      "estimated": 17,
+      "placeholder": 448
+    },
+    "by_count_percent": {
+      "observed": 0.0,
+      "estimated": 3.6559139784946235,
+      "placeholder": 96.34408602150538
+    },
+    "by_area_percent": {
+      "observed": 0.0,
+      "estimated": 3.689739086364361,
+      "placeholder": 96.31026091363564
+    }
+  },
+  "height_sources": {
+    "by_count": {
+      "model:synthetic_urban:commercial": 51,
+      "osm:building:levels": 17,
+      "model:synthetic_urban:standard_residential": 125,
+      "model:synthetic_urban:large_commercial": 4,
+      "model:synthetic_urban:small_residential": 266,
+      "model:synthetic_urban:apartments": 2
+    },
+    "by_area_percent": {
+      "model:synthetic_urban:apartments": 1.0858082665099638,
+      "model:synthetic_urban:commercial": 12.241680448529047,
+      "model:synthetic_urban:large_commercial": 25.121238212259843,
+      "model:synthetic_urban:small_residential": 45.358679549245416,
+      "model:synthetic_urban:standard_residential": 12.502854437091374,
+      "osm:building:levels": 3.6897390863643595
+    }
+  },
+  "height_statistics": {
+    "estimated": {
+      "min_m": 6.0,
+      "median_m": 6.0,
+      "max_m": 21.0
+    },
+    "placeholder": {
+      "min_m": 3.0,
+      "median_m": 6.0,
+      "max_m": 27.0
+    }
+  },
+  "height_model": {
+    "name": "synthetic_urban",
+    "kind": "synthetic_urban",
+    "params": {
+      "version": "synthetic-urban-1",
+      "scenario": "baseline",
+      "mode_position": 0.33,
+      "storey_height_m": 3.0,
+      "neighbour_radius_m": 60.0,
+      "neighbour_weight": 0.4,
+      "large_commercial_min_area_m2": 1500.0,
+      "classes": {
+        "small_residential": {
+          "floors": [
+            1,
+            2
+          ]
+        },
+        "standard_residential": {
+          "floors": [
+            2,
+            4
+          ]
+        },
+        "commercial": {
+          "floors": [
+            2,
+            6
+          ]
+        },
+        "apartments": {
+          "floors": [
+            3,
+            8
+          ]
+        },
+        "large_commercial": {
+          "floors": [
+            4,
+            12
+          ]
+        },
+        "high_rise": {
+          "floors": [
+            10,
+            20
+          ]
+        }
+      },
+      "tag_classes": {
+        "small_residential": [
+          "house",
+          "detached",
+          "semidetached_house",
+          "bungalow",
+          "hut",
+          "shed",
+          "garage",
+          "garages",
+          "cabin",
+          "kiosk",
+          "roof",
+          "carport",
+          "service",
+          "toilets"
+        ],
+        "standard_residential": [
+          "residential",
+          "terrace"
+        ],
+        "apartments": [
+          "apartments",
+          "dormitory"
+        ],
+        "commercial": [
+          "commercial",
+          "retail",
+          "office",
+          "shop",
+          "supermarket",
+          "hotel",
+          "warehouse",
+          "industrial",
+          "public",
+          "civic",
+          "government",
+          "school",
+          "college",
+          "university",
+          "hospital",
+          "mosque",
+          "church",
+          "train_station",
+          "transportation"
+        ],
+        "high_rise": [
+          "tower",
+          "skyscraper"
+        ]
+      },
+      "area_classes": [
+        [
+          80.0,
+          "small_residential"
+        ],
+        [
+          300.0,
+          "standard_residential"
+        ],
+        [
+          1000.0,
+          "commercial"
+        ],
+        [
+          3000.0,
+          "apartments"
+        ],
+        [
+          Infinity,
+          "large_commercial"
+        ]
+      ]
+    },
+    "approved": false,
+    "seed": 50,
+    "synthetic": {
+      "algorithm": "synthetic-urban-1",
+      "scenario": "baseline",
+      "buildings": 465,
+      "synthetic_buildings": 448,
+      "synthetic_percent": 96.34408602150538,
+      "remaining_placeholders": 0,
+      "classes": {
+        "apartments": 2,
+        "commercial": 51,
+        "large_commercial": 4,
+        "small_residential": 266,
+        "standard_residential": 125
+      }
+    }
+  },
+  "height_warnings": [],
+  "footprint_area_m2": 164602.21228955104,
+  "built_share_of_receiver_area_percent": 7.9423067848153215,
+  "parse": {
+    "buildings_read": 515,
+    "relations_read": 3,
+    "relations_with_missing_members": 0,
+    "skipped": {},
+    "duplicate_pairs": 1
+  },
+  "cleaning": {
+    "buildings_split_into_pieces": 0,
+    "dropped_small": 4,
+    "overlaps_resolved": 82,
+    "buildings_outside_area_or_too_small": 50,
+    "footprints_before_merge": 465,
+    "solids_after_merge": 306,
+    "different_height_contacts": 121
+  },
+  "mesh": {
+    "vertices": 4062,
+    "triangles": 5483,
+    "degenerate_triangles": 1,
+    "rim_edges": 2035,
+    "wedges": 4060,
+    "flat_shared_edges": 3147,
+    "non_manifold_edges": 0,
+    "roof_triangles_facing_down": 0
+  },
+  "fit_for_research": false,
+  "not_fit_reasons": [
+    "the area is a provisional study area, not the study district",
+    "96.3 % of buildings have placeholder heights"
+  ],
+  "fitness_notes": [],
+  "observation_worklist": null,
+  "osm_snapshot_sha256": "92859e747d6047b647ab2d0b47dcc539952e4dba1c8e5c0e02dd90a07e5d7f4f"
+}

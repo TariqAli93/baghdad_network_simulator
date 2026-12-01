@@ -1,0 +1,130 @@
+{
+  "dataset": "area_cae0106a/mixed_1_to_8-seed42+v-f95fa0cbf80c-30fdcc074284",
+  "created_utc": "2026-12-01T04:05:32+00:00",
+  "software_commit": "0d26c92",
+  "inputs": {
+    "osm_snapshot": "area_cae0106a",
+    "osm_snapshot_sha256": "7476ab24a765a3d6f894b7296821c00363b68f7af3f67ecb62b338fcd6a1f8a8",
+    "observations": null,
+    "required_observations": null,
+    "footprint_datasets": [],
+    "height_datasets": []
+  },
+  "outputs": {
+    "scene_fingerprint": "4dd7cbacfdfd2c61111401c5389d6f3e5792ad27b18d47ac189a4a555b3f8c42",
+    "buildings_geojson_sha256": "fbbd1dc509fc77dff89ec5ce55276eac86b3059963fbe4595a64c72ecf6a44ba",
+    "quality_report_sha256": "74b895b7f750b7028d0e1001c62e691685f6cfed98da7e3275ef9d060b59136d"
+  },
+  "height_categories": {
+    "observed": 0,
+    "estimated": 0,
+    "placeholder": 51
+  },
+  "height_model": {
+    "name": "mixed_1_to_8",
+    "kind": "uniform_levels",
+    "params": {
+      "min_levels": 1,
+      "max_levels": 8,
+      "storey_height_m": 3.0
+    },
+    "approved": false,
+    "seed": 42
+  },
+  "observation_worklist": null,
+  "fit_for_research": false,
+  "not_fit_reasons": [
+    "the area is a provisional study area, not the study district",
+    "100.0 % of buildings have placeholder heights"
+  ],
+  "fitness_notes": [],
+  "build_fingerprint": "f95fa0cbf80ce9147ff6abc7a9f772af0726c40f2806e8da86d746abab7e84db",
+  "build_inputs": {
+    "schema": 1,
+    "geometry": {
+      "name": "area_cae0106a",
+      "role": "provisional study area",
+      "approved": false,
+      "center_lat": 33.3812945,
+      "center_lon": 44.3957136,
+      "receiver_size_m": [
+        1008.3,
+        1023.4
+      ],
+      "margin_m": 150.0,
+      "description": "Created in the studio on 2026-12-01 from a drawn rectangle; the simulated area is its enclosing rectangle 1008.3 m x 1023.4 m (the outline is shown only).",
+      "snapshot": "area_cae0106a"
+    },
+    "snapshot": "7476ab24a765a3d6f894b7296821c00363b68f7af3f67ecb62b338fcd6a1f8a8",
+    "snapshot_metadata": "43c4a050c8555c150ba6ea8e7e0c1af304ecab2d5d0984bbcdfefea0b14607f6",
+    "height_policy": {
+      "approved_by": "supervisor, as reported by the project owner on 2026-11-26",
+      "external_height_dataset": "none",
+      "height_sensitivity": "enabled",
+      "storey_height_m": 3.0,
+      "placeholder_height_m": 9.0,
+      "max_plausible_height_m": 250.0,
+      "priority": [
+        "observation",
+        "osm_height",
+        "osm_levels",
+        "dataset",
+        "model",
+        "placeholder"
+      ]
+    },
+    "height_model": "mixed_1_to_8",
+    "model_configuration": {
+      "kind": "uniform_levels",
+      "params": {
+        "min_levels": 1,
+        "max_levels": 8,
+        "storey_height_m": 3.0
+      },
+      "approved": false,
+      "rationale": "A deliberately wide range to bound the effect of taller untagged buildings."
+    },
+    "seed": 42,
+    "observations_sha256": null,
+    "observation_requirement": {},
+    "worklist_sha256": null,
+    "extracts": [],
+    "packages": {
+      "numpy": "2.5.5",
+      "scipy": "1.18.1",
+      "shapely": "2.2.0",
+      "pyproj": "3.8.0",
+      "mapbox-earcut": "2.1.0",
+      "trimesh": null,
+      "PyYAML": "6.0.4"
+    },
+    "builder": "49d3e0e90cac932b02e0365734903cdbb7ce7ac55b0e0270084bb20d50bd01a6",
+    "geospatial_code": {
+      "__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "area_outline.py": "61c534accace8191b3e722275ad3240933316bbe65500cc60df39c3817ef002b",
+      "gba.py": "f046e090ad3f167ab421d8d8358e24fc96de1e5e9d3a89066af362e79104698e",
+      "grid.py": "0d4651828b7d0e18b1667efc43038718c911e275f7897eaa0c3ebcf573baa067",
+      "height_datasets.py": "6b1a111b368341668c250ab13aa2cb0ee1be58a02be784c9dafd3247dfbf595f",
+      "heights.py": "a11bc4f12905d2325585f22eca5115763686533328ebd5c12960e1c72ebdf2aa",
+      "osm_scene.py": "1d980e21759c9cbe12c303ec286e1d0dc1b02bc5f14d3379253b6d8d7150ae7f",
+      "osm_source.py": "2dbc27ac75ce1a23e245a2225be44396be393b88fd0428efac0fbbc39d40fc97",
+      "osm_xml.py": "98a881a21c1a66baee0fc84778d0ee081ecedbc92eb7f59c3bc57e6d488b0c36",
+      "pipeline.py": "a8db581648d97aeb2be7b94df22a55429f933b57cf99c523185b4bcc50579d04",
+      "profile.py": "e85e3be261ebf3c6d76a09dcac52429343de20cafdd2c4bf87fb9ab61a07dc00",
+      "quality.py": "af3214ba0d0fcb5a7c8fc216b5b331f521620e31e962309251b07b7ac2a08cba",
+      "scene_versions.py": "1ca2bcf974521e84728253c367da56a3483d04da7bca01e3ad454852ba5fc59b",
+      "sites.py": "5ec961e1d19db72da49660f4b15717890c8d62dd0dce210a614efb62f996470b",
+      "study_area.py": "cc8f7d85d123a92e924d3f2160a9f4b562905a7288b85755113eca80b1a651ae"
+    }
+  },
+  "scene_files": {
+    "buildings.geojson": "fbbd1dc509fc77dff89ec5ce55276eac86b3059963fbe4595a64c72ecf6a44ba",
+    "footprints.json": "b00a6b48ded3b9976ea6fc786b379455935e55676dfe4921b1d54ee66797a07b",
+    "meshes/buildings.ply": "6b309a1009e8ac1e1e1837be2557fa8b26e1299e359f63d1130b7d878fd02ec0",
+    "meshes/ground.ply": "a9f0d40d0148745b2aef80ed0b96c5f6bc1eb0ed40d3a649ad2975bf615bb194",
+    "quality_report.json": "74b895b7f750b7028d0e1001c62e691685f6cfed98da7e3275ef9d060b59136d",
+    "quality_report.md": "d9dda6c7aea80cd7820d919ec703975cbd8addc28b7abf503c47a03036eb5f62",
+    "scene.xml": "e9ff95ca3afdb548108d32a64a43d9af740b8dd1d1611a521fef0be4ea86a0d8",
+    "scene_meta.json": "6f6e8ca64a8d1808879a40e1c6465b85dbdaa14e3061b3780faa02cdfe876673"
+  }
+}

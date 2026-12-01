@@ -1,0 +1,98 @@
+{
+  "area": {
+    "name": "area_cb78bb40",
+    "role": "provisional study area",
+    "approved": false
+  },
+  "buildings": 465,
+  "missing_height_buildings": 448,
+  "conflicting_buildings": 0,
+  "buildings_with_alternative_sources": 0,
+  "height_categories": {
+    "by_count": {
+      "observed": 0,
+      "estimated": 17,
+      "placeholder": 448
+    },
+    "by_count_percent": {
+      "observed": 0.0,
+      "estimated": 3.6559139784946235,
+      "placeholder": 96.34408602150538
+    },
+    "by_area_percent": {
+      "observed": 0.0,
+      "estimated": 3.689739086364361,
+      "placeholder": 96.31026091363564
+    }
+  },
+  "height_sources": {
+    "by_count": {
+      "model:mixed_1_to_8": 448,
+      "osm:building:levels": 17
+    },
+    "by_area_percent": {
+      "model:mixed_1_to_8": 96.31026091363564,
+      "osm:building:levels": 3.689739086364361
+    }
+  },
+  "height_statistics": {
+    "estimated": {
+      "min_m": 6.0,
+      "median_m": 6.0,
+      "max_m": 21.0
+    },
+    "placeholder": {
+      "min_m": 3.0,
+      "median_m": 12.0,
+      "max_m": 24.0
+    }
+  },
+  "height_model": {
+    "name": "mixed_1_to_8",
+    "kind": "uniform_levels",
+    "params": {
+      "min_levels": 1,
+      "max_levels": 8,
+      "storey_height_m": 3.0
+    },
+    "approved": false,
+    "seed": 42
+  },
+  "height_warnings": [],
+  "footprint_area_m2": 164602.21228955104,
+  "built_share_of_receiver_area_percent": 7.9423067848153215,
+  "parse": {
+    "buildings_read": 515,
+    "relations_read": 3,
+    "relations_with_missing_members": 0,
+    "skipped": {},
+    "duplicate_pairs": 1
+  },
+  "cleaning": {
+    "buildings_split_into_pieces": 0,
+    "dropped_small": 4,
+    "overlaps_resolved": 82,
+    "buildings_outside_area_or_too_small": 50,
+    "footprints_before_merge": 465,
+    "solids_after_merge": 407,
+    "different_height_contacts": 233
+  },
+  "mesh": {
+    "vertices": 4690,
+    "triangles": 6223,
+    "degenerate_triangles": 0,
+    "rim_edges": 2345,
+    "wedges": 4690,
+    "flat_shared_edges": 3472,
+    "non_manifold_edges": 0,
+    "roof_triangles_facing_down": 0
+  },
+  "fit_for_research": false,
+  "not_fit_reasons": [
+    "the area is a provisional study area, not the study district",
+    "96.3 % of buildings have placeholder heights"
+  ],
+  "fitness_notes": [],
+  "observation_worklist": null,
+  "osm_snapshot_sha256": "92859e747d6047b647ab2d0b47dcc539952e4dba1c8e5c0e02dd90a07e5d7f4f"
+}

@@ -1,0 +1,375 @@
+{
+  "dataset": "area_cb78bb40/synthetic_urban-seed50+v-d4a9e9ce0228-9b7295758892",
+  "created_utc": "2026-12-01T04:13:03+00:00",
+  "software_commit": "1fd9745",
+  "inputs": {
+    "osm_snapshot": "area_cb78bb40",
+    "osm_snapshot_sha256": "92859e747d6047b647ab2d0b47dcc539952e4dba1c8e5c0e02dd90a07e5d7f4f",
+    "observations": null,
+    "required_observations": null,
+    "footprint_datasets": [],
+    "height_datasets": []
+  },
+  "outputs": {
+    "scene_fingerprint": "cb0819907f28ce2408f43dd1a221db8dce3464934b0327feb18d35e84d05419a",
+    "buildings_geojson_sha256": "1cc1a348d4aa9a7238568f0884d83f51dcf2a4cd010db83e65f8b891eac21d65",
+    "quality_report_sha256": "6b2108e9fca492090736308ccac2cdac7df79223c2da537ed5043244881510ac"
+  },
+  "height_categories": {
+    "observed": 0,
+    "estimated": 17,
+    "placeholder": 448
+  },
+  "height_model": {
+    "name": "synthetic_urban",
+    "kind": "synthetic_urban",
+    "params": {
+      "version": "synthetic-urban-1",
+      "scenario": "baseline",
+      "mode_position": 0.33,
+      "storey_height_m": 3.0,
+      "neighbour_radius_m": 60.0,
+      "neighbour_weight": 0.4,
+      "large_commercial_min_area_m2": 1500.0,
+      "classes": {
+        "small_residential": {
+          "floors": [
+            1,
+            2
+          ]
+        },
+        "standard_residential": {
+          "floors": [
+            2,
+            4
+          ]
+        },
+        "commercial": {
+          "floors": [
+            2,
+            6
+          ]
+        },
+        "apartments": {
+          "floors": [
+            3,
+            8
+          ]
+        },
+        "large_commercial": {
+          "floors": [
+            4,
+            12
+          ]
+        },
+        "high_rise": {
+          "floors": [
+            10,
+            20
+          ]
+        }
+      },
+      "tag_classes": {
+        "small_residential": [
+          "house",
+          "detached",
+          "semidetached_house",
+          "bungalow",
+          "hut",
+          "shed",
+          "garage",
+          "garages",
+          "cabin",
+          "kiosk",
+          "roof",
+          "carport",
+          "service",
+          "toilets"
+        ],
+        "standard_residential": [
+          "residential",
+          "terrace"
+        ],
+        "apartments": [
+          "apartments",
+          "dormitory"
+        ],
+        "commercial": [
+          "commercial",
+          "retail",
+          "office",
+          "shop",
+          "supermarket",
+          "hotel",
+          "warehouse",
+          "industrial",
+          "public",
+          "civic",
+          "government",
+          "school",
+          "college",
+          "university",
+          "hospital",
+          "mosque",
+          "church",
+          "train_station",
+          "transportation"
+        ],
+        "high_rise": [
+          "tower",
+          "skyscraper"
+        ]
+      },
+      "area_classes": [
+        [
+          80.0,
+          "small_residential"
+        ],
+        [
+          300.0,
+          "standard_residential"
+        ],
+        [
+          1000.0,
+          "commercial"
+        ],
+        [
+          3000.0,
+          "apartments"
+        ],
+        [
+          Infinity,
+          "large_commercial"
+        ]
+      ]
+    },
+    "approved": false,
+    "seed": 50,
+    "synthetic": {
+      "algorithm": "synthetic-urban-1",
+      "scenario": "baseline",
+      "buildings": 465,
+      "synthetic_buildings": 448,
+      "synthetic_percent": 96.34408602150538,
+      "remaining_placeholders": 0,
+      "classes": {
+        "apartments": 2,
+        "commercial": 51,
+        "large_commercial": 4,
+        "small_residential": 266,
+        "standard_residential": 125
+      }
+    }
+  },
+  "observation_worklist": null,
+  "fit_for_research": false,
+  "not_fit_reasons": [
+    "the area is a provisional study area, not the study district",
+    "96.3 % of buildings have placeholder heights"
+  ],
+  "fitness_notes": [],
+  "build_fingerprint": "d4a9e9ce0228bad4e539820f1c29b92c4320e02a3ceffe421549758de12549e2",
+  "build_inputs": {
+    "schema": 1,
+    "geometry": {
+      "name": "area_cb78bb40",
+      "role": "provisional study area",
+      "approved": false,
+      "center_lat": 33.323135,
+      "center_lon": 44.3470839,
+      "receiver_size_m": [
+        989.0,
+        730.1
+      ],
+      "margin_m": 150.0,
+      "description": "Created in the studio on 2026-12-01 from a drawn rectangle; the simulated area is its enclosing rectangle 989 m x 730.1 m (the outline is shown only).",
+      "snapshot": "area_cb78bb40"
+    },
+    "snapshot": "92859e747d6047b647ab2d0b47dcc539952e4dba1c8e5c0e02dd90a07e5d7f4f",
+    "snapshot_metadata": "7199b616a8a75ab6c0408cc769051f629724fb67f1192c713baea7f4c8e70ec1",
+    "height_policy": {
+      "approved_by": "supervisor, as reported by the project owner on 2026-11-26",
+      "external_height_dataset": "none",
+      "height_sensitivity": "enabled",
+      "storey_height_m": 3.0,
+      "placeholder_height_m": 9.0,
+      "max_plausible_height_m": 250.0,
+      "priority": [
+        "observation",
+        "osm_height",
+        "osm_levels",
+        "dataset",
+        "model",
+        "placeholder"
+      ]
+    },
+    "height_model": "synthetic_urban",
+    "model_configuration": {
+      "kind": "synthetic_urban",
+      "params": {
+        "version": "synthetic-urban-1",
+        "scenario": "baseline",
+        "mode_position": 0.33,
+        "storey_height_m": 3.0,
+        "neighbour_radius_m": 60.0,
+        "neighbour_weight": 0.4,
+        "large_commercial_min_area_m2": 1500.0,
+        "classes": {
+          "small_residential": {
+            "floors": [
+              1,
+              2
+            ]
+          },
+          "standard_residential": {
+            "floors": [
+              2,
+              4
+            ]
+          },
+          "commercial": {
+            "floors": [
+              2,
+              6
+            ]
+          },
+          "apartments": {
+            "floors": [
+              3,
+              8
+            ]
+          },
+          "large_commercial": {
+            "floors": [
+              4,
+              12
+            ]
+          },
+          "high_rise": {
+            "floors": [
+              10,
+              20
+            ]
+          }
+        },
+        "tag_classes": {
+          "small_residential": [
+            "house",
+            "detached",
+            "semidetached_house",
+            "bungalow",
+            "hut",
+            "shed",
+            "garage",
+            "garages",
+            "cabin",
+            "kiosk",
+            "roof",
+            "carport",
+            "service",
+            "toilets"
+          ],
+          "standard_residential": [
+            "residential",
+            "terrace"
+          ],
+          "apartments": [
+            "apartments",
+            "dormitory"
+          ],
+          "commercial": [
+            "commercial",
+            "retail",
+            "office",
+            "shop",
+            "supermarket",
+            "hotel",
+            "warehouse",
+            "industrial",
+            "public",
+            "civic",
+            "government",
+            "school",
+            "college",
+            "university",
+            "hospital",
+            "mosque",
+            "church",
+            "train_station",
+            "transportation"
+          ],
+          "high_rise": [
+            "tower",
+            "skyscraper"
+          ]
+        },
+        "area_classes": [
+          [
+            80.0,
+            "small_residential"
+          ],
+          [
+            300.0,
+            "standard_residential"
+          ],
+          [
+            1000.0,
+            "commercial"
+          ],
+          [
+            3000.0,
+            "apartments"
+          ],
+          [
+            Infinity,
+            "large_commercial"
+          ]
+        ]
+      },
+      "approved": false,
+      "rationale": "Illustrative floor ranges per building class given for the simulation study (2026-11-27); modelling assumptions, not verified statistics about Baghdad."
+    },
+    "seed": 50,
+    "observations_sha256": null,
+    "observation_requirement": {},
+    "worklist_sha256": null,
+    "extracts": [],
+    "packages": {
+      "numpy": "2.5.5",
+      "scipy": "1.18.1",
+      "shapely": "2.2.0",
+      "pyproj": "3.8.0",
+      "mapbox-earcut": "2.1.0",
+      "trimesh": null,
+      "PyYAML": "6.0.4"
+    },
+    "builder": "49d3e0e90cac932b02e0365734903cdbb7ce7ac55b0e0270084bb20d50bd01a6",
+    "geospatial_code": {
+      "__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "area_outline.py": "61c534accace8191b3e722275ad3240933316bbe65500cc60df39c3817ef002b",
+      "gba.py": "f046e090ad3f167ab421d8d8358e24fc96de1e5e9d3a89066af362e79104698e",
+      "grid.py": "0d4651828b7d0e18b1667efc43038718c911e275f7897eaa0c3ebcf573baa067",
+      "height_datasets.py": "6b1a111b368341668c250ab13aa2cb0ee1be58a02be784c9dafd3247dfbf595f",
+      "heights.py": "a11bc4f12905d2325585f22eca5115763686533328ebd5c12960e1c72ebdf2aa",
+      "osm_scene.py": "1d980e21759c9cbe12c303ec286e1d0dc1b02bc5f14d3379253b6d8d7150ae7f",
+      "osm_source.py": "2dbc27ac75ce1a23e245a2225be44396be393b88fd0428efac0fbbc39d40fc97",
+      "osm_xml.py": "98a881a21c1a66baee0fc84778d0ee081ecedbc92eb7f59c3bc57e6d488b0c36",
+      "pipeline.py": "a8db581648d97aeb2be7b94df22a55429f933b57cf99c523185b4bcc50579d04",
+      "profile.py": "e85e3be261ebf3c6d76a09dcac52429343de20cafdd2c4bf87fb9ab61a07dc00",
+      "quality.py": "af3214ba0d0fcb5a7c8fc216b5b331f521620e31e962309251b07b7ac2a08cba",
+      "scene_versions.py": "1ca2bcf974521e84728253c367da56a3483d04da7bca01e3ad454852ba5fc59b",
+      "sites.py": "5ec961e1d19db72da49660f4b15717890c8d62dd0dce210a614efb62f996470b",
+      "study_area.py": "cc8f7d85d123a92e924d3f2160a9f4b562905a7288b85755113eca80b1a651ae"
+    }
+  },
+  "scene_files": {
+    "buildings.geojson": "1cc1a348d4aa9a7238568f0884d83f51dcf2a4cd010db83e65f8b891eac21d65",
+    "footprints.json": "148eafb3d16fa878fb7fab8e45f38e0a858a4c0d8cc1b72bbbd0e38ebdabe3f4",
+    "meshes/buildings.ply": "aa9f471e37f9d7e43c52aceda89443fa29767078ee2954064e513db6c12d4eca",
+    "meshes/ground.ply": "2f8f5cd9b09d84bc5e8408de870813fe3b6c9b58b60a809e75ffe2c63e1c7353",
+    "quality_report.json": "6b2108e9fca492090736308ccac2cdac7df79223c2da537ed5043244881510ac",
+    "quality_report.md": "14cc5af2a89f166068d74692203d8bc5a94b4ba953536e0d3f34e903f5373e29",
+    "scene.xml": "e9ff95ca3afdb548108d32a64a43d9af740b8dd1d1611a521fef0be4ea86a0d8",
+    "scene_meta.json": "132e7deba224a41587414c7d5b1fb1b94305d2491d92172118c40594f3e5efeb"
+  }
+}

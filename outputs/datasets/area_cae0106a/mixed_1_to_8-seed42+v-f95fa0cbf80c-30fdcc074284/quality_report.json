@@ -1,0 +1,90 @@
+{
+  "area": {
+    "name": "area_cae0106a",
+    "role": "provisional study area",
+    "approved": false
+  },
+  "buildings": 51,
+  "missing_height_buildings": 51,
+  "conflicting_buildings": 0,
+  "buildings_with_alternative_sources": 0,
+  "height_categories": {
+    "by_count": {
+      "observed": 0,
+      "estimated": 0,
+      "placeholder": 51
+    },
+    "by_count_percent": {
+      "observed": 0.0,
+      "estimated": 0.0,
+      "placeholder": 100.0
+    },
+    "by_area_percent": {
+      "observed": 0.0,
+      "estimated": 0.0,
+      "placeholder": 100.0
+    }
+  },
+  "height_sources": {
+    "by_count": {
+      "model:mixed_1_to_8": 51
+    },
+    "by_area_percent": {
+      "model:mixed_1_to_8": 100.0
+    }
+  },
+  "height_statistics": {
+    "placeholder": {
+      "min_m": 3.0,
+      "median_m": 12.0,
+      "max_m": 24.0
+    }
+  },
+  "height_model": {
+    "name": "mixed_1_to_8",
+    "kind": "uniform_levels",
+    "params": {
+      "min_levels": 1,
+      "max_levels": 8,
+      "storey_height_m": 3.0
+    },
+    "approved": false,
+    "seed": 42
+  },
+  "height_warnings": [],
+  "footprint_area_m2": 20854.745784382478,
+  "built_share_of_receiver_area_percent": 1.1584906772473162,
+  "parse": {
+    "buildings_read": 59,
+    "relations_read": 4,
+    "relations_with_missing_members": 0,
+    "skipped": {},
+    "duplicate_pairs": 0
+  },
+  "cleaning": {
+    "buildings_split_into_pieces": 1,
+    "dropped_small": 2,
+    "buildings_outside_area_or_too_small": 8,
+    "footprints_before_merge": 51,
+    "solids_after_merge": 50,
+    "different_height_contacts": 4
+  },
+  "mesh": {
+    "vertices": 596,
+    "triangles": 794,
+    "degenerate_triangles": 0,
+    "rim_edges": 298,
+    "wedges": 596,
+    "flat_shared_edges": 446,
+    "non_manifold_edges": 0,
+    "roof_triangles_facing_down": 0
+  },
+  "fit_for_research": false,
+  "not_fit_reasons": [
+    "the area is a provisional study area, not the study district",
+    "100.0 % of buildings have placeholder heights"
+  ],
+  "fitness_notes": [],
+  "observation_worklist": null,
+  "osm_snapshot_sha256": "7476ab24a765a3d6f894b7296821c00363b68f7af3f67ecb62b338fcd6a1f8a8"
+}
