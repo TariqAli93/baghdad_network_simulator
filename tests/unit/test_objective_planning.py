@@ -43,3 +43,25 @@ def test_full_grid_can_reverse_sample_ranking_and_report_unmet_target():
                full=lambda s: metric(.3 if s == (0,) else .9))
     assert a["proposals"][0]["selection"] == [1]
     assert a["proposals"][0]["violations"] == ["coverage_target"]
+
+
+
+def test_required_sites_are_present_in_every_trial_and_conflicts_fail():
+    seen = []
+    def evaluate(sel):
+        assert 1 in sel
+        assert 2 not in sel
+        seen.append(sel)
+        return metric(.8 if len(sel) == 2 else .6)
+    args = dict(objective="coverage", min_sites=1, max_sites=2, spacing=10, target=.8,
+                budget=20, finalists=5, seed=4, weights=[1, 1, 1], preliminary=evaluate, full=evaluate)
+    points = [(0, 0), (20, 0), (21, 0), (40, 0)]
+    out = search(points, [True]*4, **args, required=[1])
+    assert seen and out["proposals"] and all(1 in p["selection"] for p in out["proposals"])
+    assert out["locked"] == [1]
+    with pytest.raises(ValueError, match="spacing"):
+        search(points, [True]*4, **args, required=[1, 2])
+    with pytest.raises(ValueError, match="eligibility"):
+        search(points, [True, False, True, True], **args, required=[1])
+    with pytest.raises(Cancelled):
+        search(points, [True]*4, **args, required=[1], cancelled=lambda: True)

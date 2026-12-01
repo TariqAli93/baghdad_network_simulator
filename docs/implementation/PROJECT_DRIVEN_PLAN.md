@@ -40,7 +40,7 @@ owner's brief when it is issued, and PROGRESS.md records the brief actually exec
 | 09 | Complete study area lifecycle management | 08 | issued |
 | 10 | Improve manual network planning | 09 | issued |
 | 11 | Implement objective-driven automatic network planning | 10 | issued |
-| 12 | Project archive: export / import / backup of a whole project | 07 | outline |
+| 12 | Hybrid station placement and network plan comparison | 11 | issued |
 | 13 | Explicit legacy research-data import into projects (opt-in, never automatic) | 02 | outline |
 | 14 | Launcher, distribution and user documentation for the project-driven workflow | 01–13 | outline |
 | 15 | Final regression, acceptance record and release candidate on the branch | all | outline |

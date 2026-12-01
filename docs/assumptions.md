@@ -370,3 +370,8 @@ objective ranks target-feasible subsets first by count, then coverage; infeasibl
 These are configurable planning preferences, not validated radio parameters. Beam width four, bounded seeded subset
 exploration, candidate and trial limits are computational heuristics; results are never globally optimal by claim.
 No new ray tracing is done in this search; missing traces must be acquired through the existing simulation workflow.
+
+
+Task 12: locked enabled stations are mandatory in every subset; station count, power and spacing constraints apply to
+them too. Alternative comparisons use the same current full-grid cache evaluation and worst-carrier metrics as Task 11;
+no ranking is produced for differing scientific scopes. This is a planning policy, not a new propagation assumption.

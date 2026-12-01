@@ -586,5 +586,22 @@
     "estimate": "Sample estimate",
     "full": "Full grid (cached traces)",
     "apply": "Keep as editable plan"
+  },
+  "hybrid": {
+    "lock": "Lock manual stations",
+    "lockNote": "Selected enabled stations retain their position and every setting in all proposals. Conflicting constraints are refused.",
+    "staged": "Prepared {n} preview-only candidates. Save an independent copy to simulate them if traces are missing.",
+    "alternativeName": "Alternative plan name",
+    "saveCandidate": "Save candidate copy without changing original",
+    "preview": "Preview proposed changes",
+    "added": "New enabled stations",
+    "disabled": "Stations to switch off",
+    "save": "Save alternative without applying",
+    "saved": "Independent plan saved.",
+    "reject": "Reject proposals",
+    "compare": "Compare saved plans",
+    "compareNote": "Full-grid cached evaluation, not recorded simulation results. Use Analysis for actual recorded run comparisons.",
+    "incompatible": "Plans have incompatible scientific scopes; performance metrics are not compared.",
+    "constraints": "Constraint violations"
   }
 }

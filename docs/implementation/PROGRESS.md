@@ -18,7 +18,7 @@ file after an interruption.
 | 09 | Complete study area lifecycle management | In progress (tests blocked) | 08 | see git log |
 | 10 | Improve manual network planning | In progress (tests blocked) | 09 | see git log |
 | 11 | Implement objective-driven automatic network planning | In progress (tests blocked) | 10 | see git log |
-| 12 | Project archive | Not started (brief pending) | 07 | — |
+| 12 | Hybrid station placement and network plan comparison | In progress (tests blocked) | 11 | see git log |
 | 13 | Explicit legacy import into projects | Not started (brief pending) | 02 | — |
 | 14 | Launcher, distribution, documentation | Not started (brief pending) | 01–13 | — |
 | 15 | Final regression and acceptance | Not started (brief pending) | all | — |
@@ -625,3 +625,27 @@ counts, not memory/elapsed time; cancellation is cooperative and not restart-dur
 are returned, not persisted as a separate immutable result record. Unit tests added; repository and representative
 real simulation tests, OpenAPI regeneration, frontend typecheck/lint and browser checks remain unexecuted due to
 previous checkout/dependency blockers. No actual coverage/SINR/rate values produced here. Stop at Task 11.
+
+
+## Task 12 — Hybrid station placement and network plan comparison (In progress, 2026-12-01)
+
+Extended the Task 11 subset search rather than creating another optimizer: required enabled station IDs are included
+in every evaluated subset and conflicting locks/constraints are refused. Locked records are returned unchanged.
+Candidate preparation stages results in a separate UI preview; search reads the staged configuration without writing
+it. Explicit proposal preview shows retained, added and switched-off stations. Apply is an undoable working-copy
+edit; reject/cancel clears previews and stale results. Save alternative reuses exclusive experiment save-as and leaves
+the original open; objective settings are retained in the new experiment origin. Candidate copies can be traced separately.
+Saved-plan comparison checks project ownership and exact current area/version, scene fingerprint, receiver grid/mask,
+profile, engine, radio, carriers and research-config hashes before evaluating full-grid cached metrics. Common constraints
+are reported separately; incompatible scope suppresses performance metrics. Recorded simulation results remain in
+existing Analysis; cache results are not presented as new ray tracing. Added tests for mandatory selection/spacing,
+cancellation and comparison identity. No new radio assumptions or propagation cache keys.
+
+Limitations: full repository tests, API regeneration, frontend typecheck/lint and real simulations not executed;
+Git checkout still fails DNS and pnpm is unavailable. No direct automatic trace scheduling; a candidate copy must be
+simulated separately if cache misses occur. Lock selection is session-local until applied/saved as proposal metadata;
+locks protect automatic selection, not manual edits outside the dialog. Preview list/map overlay is not a full interactive
+map inside the dialog. Comparison recomputes current cached metrics, not historical per-plan snapshots; existing actual
+run comparison is separate, with no new historical run comparison integration. Comparison endpoint is synchronous and
+has no explicit cancel control. Need integration tests for independent persistence, lock records and cancel/apply, and
+verify runtime compatibility before Done. Stop at Task 12.

@@ -49,7 +49,10 @@ def prepare(base, db, project_id, config, carrier_ids, limit, seed):
     _, errors, _ = dz.parse(base, proposal)
     if errors:
         raise dz.DesignError(errors)
+    positions = planning._lonlat(d, [s.x for s in added], [s.y for s in added]) if added else []
     return dz.plain({"stations": [asdict(s) for s in added], "eligible_roofs": len(roofs),
+                     "positions": [{"id": s.station_id, "lon": lon, "lat": lat}
+                                   for s, (lon, lat) in zip(added, positions, strict=True)],
                      "note": "Unscored candidate sites. Trace all candidates before objective search."})
 
 
@@ -67,6 +70,12 @@ def run(base, db, project_id, token, config, settings):
             raise ApiError(422, "plan_unavailable", "Select carriers and prepare candidate stations first")
         if len(d.stations) > 128 or len(d.selected) > 12:
             raise ApiError(422, "candidate_limit", "At most 128 candidates and 12 enabled carriers per search")
+        locked = settings.get('locked_ids', [])
+        originals = {s.station_id: s for s in d.stations}
+        if len(set(locked)) != len(locked) or not set(locked) <= set(originals):
+            raise ApiError(422, 'unknown_locked_station', 'Choose distinct existing stations to lock')
+        if any(not originals[sid].enabled for sid in locked):
+            raise ApiError(422, 'locked_station_disabled', 'Only enabled stations can be locked into a proposal')
         stations = [replace(s, enabled=True) for s in d.stations]
         eligible = []
         exclusions = []
@@ -84,6 +93,10 @@ def run(base, db, project_id, token, config, settings):
             eligible.append(not reasons)
             if reasons:
                 exclusions.append({"station": s.station_id, "reasons": reasons})
+        invalid_locked = [e for e in exclusions if e['station'] in locked]
+        if invalid_locked:
+            raise ApiError(422, 'locked_station_constraints', 'Locked stations violate the requested constraints',
+                           {'excluded': invalid_locked})
         if not any(eligible):
             raise ApiError(422, "no_eligible_candidates", "No station satisfies the constraints",
                            {"excluded": exclusions})
@@ -94,11 +107,17 @@ def run(base, db, project_id, token, config, settings):
         opts = {k: settings[k] for k in ("objective", "min_sites", "max_sites", "spacing", "target",
                                          "budget", "finalists", "seed", "weights")}
         result = objectives.search([(s.x, s.y) for s in candidates], [True] * len(candidates),
-                                   **opts, preliminary=preliminary, full=full, cancelled=event.is_set)
+                                   **opts, preliminary=preliminary, full=full, cancelled=event.is_set,
+                                   required=[i for i, s in enumerate(candidates) if s.station_id in locked])
         for p in result["proposals"]:
             selected = {candidates[i].station_id for i in p.pop("selection")}
             p["selected"] = sorted(selected)
-            p["stations"] = [asdict(replace(s, enabled=s.station_id in selected)) for s in stations]
+            raw = {s["station_id"]: s for s in config["stations"]}
+            p["stations"] = [raw[s.station_id] if s.station_id in locked else
+                             asdict(replace(s, enabled=s.station_id in selected)) for s in stations]
+            p["locked_ids"] = list(locked)
+        if event.is_set():
+            raise objectives.Cancelled()
         return dz.plain({**result, "excluded": exclusions, "settings": settings, "trace_keys": traces,
                          "area": d.experiment.area, "variant": d.experiment.variant,
                          "scene_fingerprint": d.ctx.scene_fingerprint,

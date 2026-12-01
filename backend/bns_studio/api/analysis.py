@@ -40,6 +40,7 @@ from bns_studio.errors import ApiError
 from bns_studio.services import analysis as an
 from bns_studio.services import planning as pl
 from bns_studio.services import objective_planning as op
+from bns_studio.services import plan_comparison as pc
 
 # recorded English status texts are translated by the core's catalogue, never re-translated in the browser
 _AR = i18n.translator("ar")
@@ -762,6 +763,7 @@ class ObjectiveSearchIn(BaseModel):
     token: str = Field(min_length=8, max_length=100)
     config: dict[str, Any]
     objective: Literal["coverage", "sinr", "rate", "min_sites", "balanced"]
+    locked_ids: list[str] = Field(default_factory=list, max_length=128)
     min_sites: int = Field(1, ge=1, le=128)
     max_sites: int = Field(12, ge=1, le=128)
     spacing: float = Field(ge=0, le=2000)
@@ -773,6 +775,29 @@ class ObjectiveSearchIn(BaseModel):
     stride: int = Field(4, ge=1, le=64)
     seed: int = Field(42, ge=0, le=4294967295)
     weights: list[float] = Field(default_factory=lambda: [1, 1, 1], min_length=3, max_length=3)
+
+
+class PlanComparisonConstraints(BaseModel):
+    min_sites: int = Field(ge=1, le=128)
+    max_sites: int = Field(ge=1, le=128)
+    spacing: float = Field(ge=0, le=2000)
+    suitable_roofs: bool
+    max_power_dbm: float | None = Field(None, allow_inf_nan=False)
+    target: float | None = Field(None, gt=0, le=1)
+
+
+class PlanComparisonIn(BaseModel):
+    project_id: str
+    experiment_ids: list[str] = Field(min_length=2, max_length=5)
+    constraints: PlanComparisonConstraints | None = None
+
+
+@router.post("/planning/compare-alternatives")
+def compare_alternatives(body: PlanComparisonIn, request: Request) -> dict:
+    settings = body.constraints.model_dump() if body.constraints else None
+    if settings and settings["min_sites"] > settings["max_sites"]:
+        raise ApiError(422, "invalid_constraints", "Minimum sites exceeds maximum sites")
+    return pc.compare(root(request), request.app.state.db, body.project_id, body.experiment_ids, settings)
 
 
 @router.post("/planning/objectives/candidates")

@@ -38,7 +38,8 @@ def rank(metrics, count, objective, target, max_sites, weights):
 
 
 def search(points, eligible, *, objective, min_sites, max_sites, spacing, target, budget, finalists,
-           seed, weights, preliminary, full, cancelled=lambda: False, progress=lambda n: None):
+           seed, weights, preliminary, full, cancelled=lambda: False, progress=lambda n: None,
+           required=()):
     """At most budget distinct preliminary and finalists full evaluations; constraints hold at both stages."""
     if objective not in OBJECTIVES:
         raise ValueError("Unsupported objective")
@@ -49,6 +50,12 @@ def search(points, eligible, *, objective, min_sites, max_sites, spacing, target
     conflicts = {i: {j for j in indices if j != i and
                      hypot(points[i][0] - points[j][0], points[i][1] - points[j][1]) < spacing}
                  for i in indices}
+    mandatory = tuple(sorted(set(required)))
+    if not set(mandatory) <= set(indices) or len(mandatory) > max_sites:
+        raise ValueError('Locked stations violate eligibility or station count')
+    if any(j in conflicts[i] for i, j in combinations(mandatory, 2)):
+        raise ValueError('Locked stations violate minimum spacing')
+    optional = tuple(i for i in indices if i not in mandatory and not conflicts[i].intersection(mandatory))
     memo = {}
     rng = Random(seed)
 
@@ -64,23 +71,26 @@ def search(points, eligible, *, objective, min_sites, max_sites, spacing, target
 
     def trial(sel):
         check()
-        sel = tuple(sorted(sel))
+        sel = tuple(sorted(set(sel).union(mandatory)))
         if not sel or len(sel) > max_sites or sel in memo or len(memo) >= budget or not allowed(sel):
             return
         memo[sel] = preliminary(sel)
         progress(len(memo))
 
     # Evaluate singletons in stable order, then grow promising subsets. Keep paths even if an addition degrades.
-    for i in indices:
+    if mandatory:
+        trial(mandatory)
+    for i in optional:
         if len(memo) >= budget:
             break
         trial((i,))
-    beam = sorted(memo, key=order)[:4]
-    for size in range(2, min(max_sites, len(indices)) + 1):
+    initial_size = len(mandatory) + 1
+    beam = sorted((s for s in memo if len(s) == initial_size), key=order)[:4]
+    for size in range(initial_size + 1, min(max_sites, len(mandatory) + len(optional)) + 1):
         if len(memo) >= budget or not beam:
             break
         for base in beam:
-            for i in indices:
+            for i in optional:
                 if i not in base:
                     trial((*base, i))
                 if len(memo) >= budget:
@@ -92,15 +102,18 @@ def search(points, eligible, *, objective, min_sites, max_sites, spacing, target
     # Seeded exploration supplies alternatives even when the greedy path is poor.
     for _ in range(budget * 4):
         check()
-        if len(memo) >= budget or len(indices) < min_sites:
+        lower = max(0, min_sites - len(mandatory))
+        upper = min(max_sites - len(mandatory), len(optional))
+        if len(memo) >= budget or upper < lower:
             break
-        size = rng.randint(min_sites, min(max_sites, len(indices)))
-        trial(rng.sample(indices, size))
+        size = rng.randint(lower, upper)
+        trial(rng.sample(optional, size))
     feasible = sorted((s for s in memo if len(s) >= min_sites), key=order)
     results = []
     for sel in feasible[:finalists]:
         check()
         metrics = full(sel)
+        check()
         results.append({"selection": list(sel), "estimated": memo[sel], "full": metrics,
                         "target_reached": metrics["coverage"] >= target,
                         "violations": (["coverage_target"] if objective == "min_sites" and
@@ -110,5 +123,5 @@ def search(points, eligible, *, objective, min_sites, max_sites, spacing, target
     for r in results:
         r["objective_order"] = list(rank(r["full"], len(r["selection"]), objective, target, max_sites, weights))
     return {"proposals": results, "evaluations": len(memo), "full_evaluations": len(results),
-            "eligible": len(indices), "budget_exhausted": len(memo) >= budget,
+            "eligible": len(indices), "locked": list(mandatory), "budget_exhausted": len(memo) >= budget,
             "method": "bounded beam and seeded subset search; no global optimality guarantee"}
