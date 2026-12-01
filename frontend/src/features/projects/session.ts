@@ -15,7 +15,7 @@ import { useRoute, useRouter } from 'vue-router'
 import type { ProjectSummary } from '@/api/generated/model'
 import { openProject as openOnServer, saveProjectState } from '@/api/generated/projects/projects'
 import { ApiError } from '@/api/http'
-import { useActiveProject } from '@/features/projects/scope'
+import { scopeNames, useActiveProject } from '@/features/projects/scope'
 import { studyAreaViewKey, useStudyAreaStore } from '@/features/study-area/store'
 import type { MapView } from '@/stores/ui'
 import { useStudioStore } from '@/features/studio/store'
@@ -48,7 +48,7 @@ export function restoredMapView(value: string | null | undefined): MapView | und
 /** what to restore from a project's saved state: only what still belongs to the project */
 export function restorable(project: Pick<ProjectSummary, 'state' | 'study_areas'>): { area: string | null; screen: string | null } {
   const state = project.state ?? {}
-  const names = new Set(project.study_areas.map((a) => a.name))
+  const names = scopeNames(project, true) ?? new Set<string>()
   const area = state.area && names.has(state.area) ? state.area : null
   const screen = state.screen && SCREENS.has(state.screen) ? state.screen : null
   return { area, screen }
@@ -104,7 +104,10 @@ export function installProjectSession(): void {
   const ui = useUiStore()
   const studio = useStudioStore()
   const route = useRoute()
-  const { project } = useActiveProject()
+  const { project, activeNames } = useActiveProject()
+  watch([activeNames, () => ui.activeArea], ([names, area]) => {
+    if (names && area && !names.has(area)) ui.activeArea = null
+  })
   let timer: ReturnType<typeof setTimeout> | undefined
   let last = ''
 

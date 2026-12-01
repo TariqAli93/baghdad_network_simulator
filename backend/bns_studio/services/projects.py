@@ -124,6 +124,10 @@ def save_state(db: Database, project_id: str, state: dict | None) -> dict:
     clean = clean_state(state)
     with db.session() as s:
         require_active(_get(s, project_id))
+        if clean.get("area") and not s.scalar(select(m.StudyArea.id).where(
+                m.StudyArea.project_id == project_id, m.StudyArea.name == clean["area"],
+                m.StudyArea.archived_at.is_(None), m.StudyArea.deleted_at.is_(None))):
+            raise ApiError(409, "area_inactive", "Choose an active area belonging to the project")
         s.execute(update(m.Project).where(m.Project.id == project_id).values(state=clean)
                   .execution_options(synchronize_session=False))
     return clean
@@ -399,7 +403,8 @@ def duplicate(db: Database, root: Path, project_id: str, name: str | None = None
         copy = m.Project(name=new_name, description=src.description, duplicated_from=src.id)
         s.add(copy)
         s.flush()
-        areas = list(s.scalars(select(m.StudyArea).where(m.StudyArea.project_id == src.id)))
+        areas = list(s.scalars(select(m.StudyArea).where(m.StudyArea.project_id == src.id, m.StudyArea.deleted_at.is_(None),
+                                                  m.StudyArea.archived_at.is_(None))))
         for a in areas:
             s.add(m.StudyArea(project_id=copy.id, **{k: getattr(a, k) for k in AREA_FIELDS}))
         experiments = [(e.legacy_id, e.name) for e in s.scalars(

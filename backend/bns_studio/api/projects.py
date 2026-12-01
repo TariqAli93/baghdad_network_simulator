@@ -25,6 +25,7 @@ from bns_studio.api.common import RUN_ID, checked, root
 from bns_studio.database.models import Building, Experiment, Project, Run, SceneBuild, Station, StudyArea
 from bns_studio.errors import ApiError
 from bns_studio.services import history
+from bns_studio.services import area_lifecycle as als
 from bns_studio.services import projects as svc
 
 router = APIRouter(prefix="/api/v1/projects", tags=["projects"])
@@ -32,7 +33,9 @@ router = APIRouter(prefix="/api/v1/projects", tags=["projects"])
 
 class ProjectStudyArea(BaseModel):
     id: str
-    name: str = Field(description="configs/study_area.yaml key")
+    name: str = Field(description="immutable scientific key")
+    display_name: str | None = None
+    lifecycle: Literal["active", "archived", "deleted"] = "active"
     role: str
     approved: bool
     source: str = Field(description="config | drawn")
@@ -149,7 +152,8 @@ class ProjectDetail(BaseModel):
 
 
 def _area(a: StudyArea) -> dict:
-    return {"id": a.id, "name": a.name, "role": a.role, "approved": a.approved, "source": a.source,
+    return {"id": a.id, "name": a.name, "display_name": a.display_name, "lifecycle": als.state(a),
+            "role": a.role, "approved": a.approved, "source": a.source,
             "snapshot": a.snapshot, "primary_variant": a.primary_variant, "center_lat": a.center_lat,
             "center_lon": a.center_lon, "area_m2": a.area_m2, "margin_m": a.margin_m}
 
@@ -163,7 +167,7 @@ def _summaries(s: Session, projects: list[Project]) -> list[tuple[Project, list[
     if not ids:
         return []
     areas: dict[str, list[StudyArea]] = {}
-    for a in s.scalars(select(StudyArea).where(StudyArea.project_id.in_(ids)).order_by(StudyArea.id)):
+    for a in s.scalars(select(StudyArea).where(StudyArea.project_id.in_(ids), StudyArea.deleted_at.is_(None)).order_by(StudyArea.id)):
         areas.setdefault(a.project_id, []).append(a)
     exp = _grouped(s, select(Experiment.project_id, func.count()).where(
         Experiment.project_id.in_(ids), Experiment.deleted.is_(False)).group_by(Experiment.project_id))
@@ -312,6 +316,56 @@ class ProjectDuplicated(BaseModel):
 def _running_build(request: Request) -> dict | None:
     builds = getattr(request.app.state, "dataset_builds", None)
     return builds.running() if builds is not None else None
+
+
+class AreaMetadataIn(BaseModel):
+    revision: int
+    display_name: str = Field(min_length=1, max_length=200)
+    description: str = Field("", max_length=2000)
+
+
+class AreaCopyIn(AreaMetadataIn):
+    name: str = Field(min_length=3, max_length=48)
+    shape: dict[str, Any] | None = None
+    margin_m: float = 150.0
+
+
+class AreaLifecycleIn(BaseModel):
+    revision: int
+    confirm: str | None = None
+
+
+@router.get("/{project_id}/areas")
+def list_managed_areas(project_id: str, request: Request) -> list[dict]:
+    return als.listing(request.app.state.db, root(request), project_id)
+
+
+@router.get("/{project_id}/areas/{area_id}/dependencies")
+def area_dependencies(project_id: str, area_id: str, request: Request) -> dict:
+    return als.dependencies(request.app.state.db, root(request), project_id, area_id, _running_build(request))
+
+
+@router.patch("/{project_id}/areas/{area_id}")
+def edit_area_metadata(project_id: str, area_id: str, body: AreaMetadataIn, request: Request) -> dict:
+    return als.edit(request.app.state.db, root(request), project_id, area_id, body.revision,
+                    body.display_name, body.description)
+
+
+@router.post("/{project_id}/areas/{area_id}/lifecycle/{action}")
+def change_area_lifecycle(project_id: str, area_id: str, action: Literal["archive", "restore", "delete"],
+                          body: AreaLifecycleIn, request: Request) -> dict:
+    return als.lifecycle(request.app.state.db, root(request), project_id, area_id, body.revision, action,
+                         _running_build(request), body.confirm)
+
+
+@router.post("/{project_id}/areas/{area_id}/{action}", status_code=201)
+def copy_area(project_id: str, area_id: str, action: Literal["duplicate", "revise"],
+              body: AreaCopyIn, request: Request) -> dict:
+    if action == "revise" and not body.shape:
+        raise ApiError(422, "geometry_required", "A revision requires a new geometry")
+    return als.copy_or_revise(request.app.state.db, root(request), project_id, area_id, body.revision,
+                              body.name, body.display_name, body.description, body.shape, body.margin_m,
+                              revise=action == "revise", running_build=_running_build(request))
 
 
 @router.get("/{project_id}/dependencies", response_model=ProjectDependencies)

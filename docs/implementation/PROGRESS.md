@@ -15,7 +15,7 @@ file after an interruption.
 | 06 | Project-scoped map-based study area creation | In progress (tests blocked) | 04 | see git log |
 | 07 | Acquire and manage building data for selected study area | In progress (tests blocked) | 06 | see git log |
 | 08 | Build and manage versioned 3D simulation scenes | In progress (tests blocked) | 07 | see git log |
-| 09 | Site planning per project | Not started (brief pending) | 08 | — |
+| 09 | Complete study area lifecycle management | In progress (tests blocked) | 08 | see git log |
 | 10 | Validation evidence per project | Not started (brief pending) | 08 | — |
 | 11 | Reports and exports per project | Not started (brief pending) | 08 | — |
 | 12 | Project archive | Not started (brief pending) | 07 | — |
@@ -541,3 +541,30 @@ external extract or code dependency; changed inputs are detected at checkpoints,
 build. Scene selection is local UI state, not a default for future experiments. Cancellation of orphaned
 processes and cleanup/recovery of abandoned staging directories remain to be verified/implemented.
 Run focused tests and resolve failures before marking Done; do not start Task 09.
+
+
+## Task 09 — Complete study area lifecycle management (In progress, 2026-12-01)
+
+Owner issued Task 09 while prior verification gates remain open. Added nullable lifecycle and display fields
+through migration 0009, project-scoped area lifecycle endpoints, optimistic metadata editing and immutable
+scientific keys. Numeric rectangle revision creates a separate area and archives the previous project-local
+row; duplicate copies only the original boundary. Neither inherits datasets or scenes. Old config, snapshot,
+scene, experiment and run records remain unchanged. UI provides area management, restore, reference preview,
+typed deletion confirmation and active selection; archived areas are excluded from ordinary active area lists
+while retained for historic run scope. A deleted unused area is a tombstone, not a cascading SQL deletion.
+Dependency checks include database references, on-disk manifests and experiments, snapshots, datasets,
+observations, active jobs and builds/downloads, shared keys and related areas. Job submission and scene build
+guard inactive areas; new revision uses a new key, so a scene of the old key cannot satisfy its new job.
+Added fixture tests for revision/reference protection, state validation, restore, cross-project access and
+unused-area tombstone deletion.
+
+Limitations / verification: no repository tests or migration execution, generated client regeneration,
+frontend typecheck or browser checks performed (same checkout/dependency access blocker). This is a coherent
+partial implementation, not acceptance. Geometry revision is numeric only; reuse map-drawing workflow in a
+later completion of this task. UI display-name support is in Study Area, not all application selectors.
+Deletion intentionally preserves raw config; dependency scan is conservative, not an atomic filesystem/DB
+transaction; concurrent CLI activity, legacy incomplete manifests and unscoped APIs require further audit.
+New experiment creation/save and all dataset/observation mutation endpoints do not yet enforce lifecycle;
+job submission and main scene build do. Direct CLI can still use the archived scientific key deliberately.
+Archived shared keys are protected by project ownership for saved jobs; unowned inline jobs are ambiguous.
+Verify restart, shared-area behavior, migration downgrade and race handling before Done. Stop at Task 09.

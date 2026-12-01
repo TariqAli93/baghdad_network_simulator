@@ -78,7 +78,13 @@ class StudyArea(Base):
     __tablename__ = "study_areas"
     id: Mapped[str] = _id()
     project_id: Mapped[str] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
-    name: Mapped[str] = mapped_column(String(64))                         # configs/study_area.yaml key
+    name: Mapped[str] = mapped_column(String(64))                         # immutable scientific key
+    display_name: Mapped[str | None] = mapped_column(String(200))
+    description: Mapped[str | None] = mapped_column(Text)
+    archived_at: Mapped[str | None] = mapped_column(String(40))
+    deleted_at: Mapped[str | None] = mapped_column(String(40))
+    revised_from: Mapped[str | None] = mapped_column(String(36))
+    duplicated_from: Mapped[str | None] = mapped_column(String(36))
     role: Mapped[str] = mapped_column(String(64), default="")
     approved: Mapped[bool] = mapped_column(Boolean, default=False)
     geometry_geojson: Mapped[dict[str, Any]] = mapped_column(JSON)       # receiver area, WGS84 polygon

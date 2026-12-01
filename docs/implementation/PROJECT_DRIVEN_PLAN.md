@@ -37,7 +37,7 @@ owner's brief when it is issued, and PROGRESS.md records the brief actually exec
 | 06 | Project-scoped map-based study area creation (draw, preview, validate, save in workspace; no automatic data preparation) | 04 | issued |
 | 07 | Acquire and manage building data for the selected study area | 06 | issued |
 | 08 | Build and manage versioned 3D simulation scenes | 07 | issued |
-| 09 | Site planning per project (SINR greedy, sensitivity cases recorded) | 08 | outline |
+| 09 | Complete study area lifecycle management | 08 | issued |
 | 10 | Validation evidence and classification shown per project (scope rules unchanged) | 08 | outline |
 | 11 | Reports and exports per project | 08 | outline |
 | 12 | Project archive: export / import / backup of a whole project | 07 | outline |

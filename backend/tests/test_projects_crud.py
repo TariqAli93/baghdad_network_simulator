@@ -6,7 +6,7 @@ from __future__ import annotations
 import sqlite3
 
 import pytest
-from area_tree import H, tiny_area_body
+from area_tree import H, area_root, studio, tiny_area_body
 from fastapi.testclient import TestClient
 
 from bns_studio.main import create_app
@@ -207,3 +207,66 @@ def test_project_rectangle_does_not_prepare_data(studio, area_root):
     assert not (ws.scenes / "map_rectangle").exists()
     assert not (ws.raw / "osm" / "map_rectangle.json").exists()
     assert studio.get(f"{P}/{other['id']}").json()["study_areas"] == []
+
+
+
+def test_area_lifecycle_revisions_and_reference_protection(studio, area_root):
+    from bns.storage import for_root
+
+    project = _new(studio, "Area lifecycle")
+    pid = project["id"]
+    body = tiny_area_body("original_area", project_id=pid)
+    assert studio.post("/api/v1/study-areas", json=body, headers=H).status_code == 201
+    base = f"{P}/{pid}/areas"
+    [original] = studio.get(base).json()
+    url = f"{base}/{original['id']}"
+    renamed = studio.patch(url, json={"revision": original["revision"], "display_name": "New display",
+                                      "description": "Metadata only"}, headers=H).json()
+    assert renamed["name"] == "original_area" and renamed["display_name"] == "New display"
+    ws = for_root(area_root)
+    before = ws.user_area_config.read_bytes()
+    scene = ws.scenes / "original_area" / "osm"
+    scene.mkdir(parents=True)
+    (scene / "scene.xml").write_text("<scene/>")
+    deps = studio.get(url + "/dependencies").json()
+    assert deps["scenes"] == ["osm"] and not deps["can_delete"]
+    assert studio.post(url + "/lifecycle/delete", json={"revision": renamed["revision"],
+                                                        "confirm": "original_area"}, headers=H).status_code == 409
+    r = studio.post(url + "/revise", json={"revision": renamed["revision"], "name": "revised_area",
+                                          "display_name": "Revision 2", "shape": body["shape"],
+                                          "margin_m": 200}, headers=H)
+    assert r.status_code == 201, r.text
+    revised = r.json()
+    assert revised["revised_from"] == original["id"] and revised["margin_m"] == 200
+    assert (scene / "scene.xml").read_text() == "<scene/>"
+    assert b"original_area:" in before and b"original_area:" in ws.user_area_config.read_bytes()
+    assert not (ws.scenes / "revised_area").exists()
+    records = {x["name"]: x for x in studio.get(base).json()}
+    assert records["original_area"]["lifecycle"] == "archived"
+    assert studio.get(f"{P}/{pid}").json()["state"]["area"] == "revised_area"
+    assert studio.put(f"{P}/{pid}/state", json={"state": {"area": "original_area"}},
+                      headers=H).status_code == 409
+    restored = studio.post(url + "/lifecycle/restore",
+                           json={"revision": records["original_area"]["revision"]}, headers=H)
+    assert restored.status_code == 200 and restored.json()["lifecycle"] == "active"
+    other = _new(studio, "Other")
+    assert studio.get(f"{P}/{other['id']}/areas/{original['id']}/dependencies").status_code == 404
+
+
+def test_unused_area_delete_keeps_tombstone_and_configuration(studio, area_root):
+    from bns.storage import for_root
+
+    pid = _new(studio, "Delete area")["id"]
+    assert studio.post("/api/v1/study-areas", json=tiny_area_body("unused_area", project_id=pid),
+                       headers=H).status_code == 201
+    base = f"{P}/{pid}/areas"
+    [area] = studio.get(base).json()
+    url = f"{base}/{area['id']}"
+    before = for_root(area_root).user_area_config.read_bytes()
+    assert studio.get(url + "/dependencies").json()["can_delete"]
+    r = studio.post(url + "/lifecycle/delete", json={"revision": area["revision"], "confirm": "unused_area"},
+                    headers=H)
+    assert r.status_code == 200, r.text
+    assert studio.get(base).json() == []
+    assert for_root(area_root).user_area_config.read_bytes() == before
+    assert studio.get(f"{P}/{pid}").json()["study_areas"] == []

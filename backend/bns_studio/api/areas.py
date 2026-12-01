@@ -53,6 +53,7 @@ from bns_studio.api.common import (
 from bns_studio.database.models import Project
 from bns_studio.errors import ApiError
 from bns_studio.services import areas as svc
+from bns_studio.services.area_lifecycle import require_available
 from bns_studio.services import dataset_builds as svc_builds
 from bns_studio.services import projects as projects_svc
 from bns_studio.services.dataset_builds import DatasetBuilds
@@ -695,6 +696,8 @@ def start_build(area: str, body: BuildIn, request: Request) -> BuildOut:
     `simulation_running` (they would share the CPU), `snapshot_missing`, `variant_exists`; follow it with
     GET /builds/{id} or the event stream (topic dataset)."""
     name = _area_name(area)
+    with _db(request).session() as s:
+        require_available(s, name)
     observations = None
     if body.include_observations:
         records = svc.list_observations(_db(request), root(request), name)
@@ -862,6 +865,8 @@ def apply_observations(area: str, body: ApplyIn, request: Request) -> BuildOut:
     scripts/build_dataset.py --observations reads; SHA-256 recorded) and build a new variant with it, keeping the
     base variant's height model, seed and datasets. 409 `variant_exists` when these observations are applied."""
     base, name = root(request), _area_name(area)
+    with _db(request).session() as s:
+        require_available(s, name)
     checked(body.base_variant, VARIANT_ID, "dataset variant")
     scene_dir(base, name, body.base_variant)
     try:
