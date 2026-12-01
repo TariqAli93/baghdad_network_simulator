@@ -31,7 +31,7 @@ not_delivered:
     reason: a developer's empty test entry; the 6G Roadmap page creates the file when the student saves
 
 # Every pattern must match at least one file of the archive, or the build fails: what a student
-# needs to install, start, diagnose, read the guides and reproduce the demonstration.
+# needs to install, start, diagnose, read the guides and run the delivered software.
 required:
   - "START-HERE.txt"
   - "Baghdad Network Simulator.bat"
@@ -58,7 +58,6 @@ required:
   - "data/raw/osm/tahrir_bab_al_sharqi_v2.json"
   - "data/raw/heights/3d_globfp/*.geojson"
   - "outputs/runs/development/*/manifest.json"
-  - "outputs/experiments/demo-*.json"
   - "validation/matlab/*/run_case.m"
   - "docs/user-guide.md"
   - "docs/user-guide.ar.md"
