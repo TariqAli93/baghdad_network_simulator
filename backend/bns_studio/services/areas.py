@@ -63,17 +63,16 @@ WINDOWS_DEVICES = frozenset({"CON", "PRN", "AUX", "NUL", *(f"COM{i}" for i in "0
 OBSERVATION_ID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 ROLE = "provisional study area"
 
-MIN_SIDE_M = 100.0             # a side shorter than ten 10 m cells is refused
-MAX_SIDE_M = 4000.0            # refused beyond (the largest area is 4 km², see MAX_KM2)
-MAX_KM2 = 4.0                  # geometry.py's proposed maximum, enforced as a refusal for areas the studio creates
+MIN_SIDE_M = 100.0             # recommended side length, not a creation refusal
+MAX_SIDE_M = 4000.0            # recommended side length, not a creation refusal
+MAX_KM2 = 4.0                  # proposed maximum, warning only
 PROPOSED_MIN_KM2 = 0.25        # geometry.py's proposed minimum: a warning
 MEASURED_KM2 = 1.0             # benchmarks and convergence were measured on the 1 km² study area
 MARGIN_MIN_M, MARGIN_MAX_M = 0.0, 1000.0
 CONFIGURED_MARGIN_M = 150.0    # every configured area keeps 150 m of buildings beyond the receivers
 MAX_PROJECTION_LAT = 84.0      # the UTM range geometry.py measures in; beyond it the outline is refused
-LIMITS_SOURCE = ("sides 100-4000 m and at most 4 km² are refusals (technical: docs/benchmarks.md measured traces "
-                 "only on the 1 km² area, 0.85 GB peak, time proportional to the rays); 0.25 km² is the proposed "
-                 "minimum of geometry.py (a warning); provisional, docs/assumptions.md section 13")
+LIMITS_SOURCE = ("Recommended sides 100-4000 m and 0.25-4 km²; warnings only. "
+                 "Trace benchmarks and convergence cover the 1 km² study area; docs/assumptions.md section 13.")
 DESCRIPTION_MAX = 500
 OSM_MAX_BYTES = 50 * 1024 * 1024   # the 1 km² snapshot is 0.8 MB: 4 km² at ten times its density still fits
 OSM_FORMATS = ("overpass_json", "osm_xml")
@@ -333,16 +332,16 @@ def proposal(root: Path, shape: dict, *, margin_m: float, name: str | None = Non
             errors.append(_issue("outside_projection", f"Study areas are created within ±{MAX_PROJECTION_LAT:g}° "
                                  "latitude", latitude=rect.center_lat))
         if min(rect.width_m, rect.height_m) < MIN_SIDE_M:
-            errors.append(_issue("too_small", f"Each side of the simulated rectangle needs at least {MIN_SIDE_M:g} m",
+            warnings.append(_issue("too_small", f"Recommended minimum side: {MIN_SIDE_M:g} m; check the receiver grid",
                                  width_m=rect.width_m, height_m=rect.height_m, min_side_m=MIN_SIDE_M))
         if max(rect.width_m, rect.height_m) > MAX_SIDE_M or km2 > MAX_KM2:
-            errors.append(_issue("too_large", f"The simulated rectangle may have sides up to {MAX_SIDE_M:g} m and "
-                                 f"{MAX_KM2:g} km²", width_m=rect.width_m, height_m=rect.height_m, area_km2=km2,
+            warnings.append(_issue("too_large", f"Above the recommended {MAX_SIDE_M:g} m side or "
+                                 f"{MAX_KM2:g} km²; building acquisition and simulation can require more resources", width_m=rect.width_m, height_m=rect.height_m, area_km2=km2,
                                  max_side_m=MAX_SIDE_M, max_km2=MAX_KM2))
         elif km2 < PROPOSED_MIN_KM2:
             warnings.append(_issue("below_proposed_minimum", f"{km2:.3f} km² is below the proposed minimum of "
                                    f"{PROPOSED_MIN_KM2:g} km²", area_km2=km2, min_km2=PROPOSED_MIN_KM2))
-        if km2 > MEASURED_KM2 * 1.01 and km2 <= MAX_KM2:
+        if km2 > MEASURED_KM2 * 1.01:
             warnings.append(_issue("larger_than_measured", "Trace times and the ray counts of the profiles were "
                                    "measured on the 1 km² study area (docs/benchmarks.md, docs/convergence.md); this "
                                    "area has receivers farther from a site than those measurements covered",

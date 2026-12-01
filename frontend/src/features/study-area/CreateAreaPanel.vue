@@ -12,6 +12,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch 
 import { useI18n } from 'vue-i18n'
 
 import { ApiError } from '@/api/http'
+import { areaKey } from '@/features/map/places'
 import ExplainedAction from '@/components/ExplainedAction.vue'
 import Segmented from '@/components/Segmented.vue'
 import { errorInfo } from '@/features/projects/util'
@@ -35,6 +36,9 @@ const checking = ref(false)
 const failure = shallowRef<unknown>(null)
 const saving = ref(false)
 const refused = shallowRef<AreaIssue[]>([])
+watch(() => store.newDisplayName, (name) => {
+  if (name.trim() && !store.newName) store.newName = areaKey(name, crypto.randomUUID().slice(0, 8))
+})
 
 const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
 const margin = computed(() => (finite(store.margin) ? store.margin : null))
@@ -128,12 +132,13 @@ async function create(): Promise<void> {
   refused.value = []
   try {
     // the new area belongs to the open project (Task 04): its study_areas row is made with it
-    const out = await areaApi.create({ name: store.newName, shape: s, margin_m: margin.value, description: store.newDescription, copied_from: copyOf.value, project_id: projectId })
+    const out = await areaApi.create({ name: store.newName, display_name: store.newDisplayName.trim() || null, shape: s, margin_m: margin.value, description: store.newDescription, copied_from: copyOf.value, project_id: projectId })
     await qc.invalidateQueries({ queryKey: keys.areas() })
     await qc.invalidateQueries({ queryKey: ['api', 'v1', 'projects'] })      // the project now lists the area
     if (disposed || ui.projectId !== projectId) return
     ui.activeArea = out.name
     store.newName = ''
+    store.newDisplayName = ''
     store.newDescription = ''
     store.copySource = null
     emit('created', out.name)
@@ -173,7 +178,8 @@ function failureText(e: unknown): string {
     </div>
     <p v-else-if="!outline" class="at-note">{{ t('studyArea.create.selectOutline') }}</p>
 
-    <LiveField v-model="store.newName" kind="text" ltr :label="t('studyArea.create.name')" :hint="t('studyArea.create.nameHint')" placeholder="karrada_north" testid="new-name" />
+    <LiveField v-model="store.newDisplayName" kind="text" :label="t('studyArea.create.name')" :hint="t('studyArea.create.displayHint')" testid="new-display-name" />
+    <LiveField v-model="store.newName" kind="text" ltr :label="t('studyArea.create.internalKey')" :hint="t('studyArea.create.nameHint')" placeholder="karrada_north" testid="new-name" />
     <LiveField v-model="store.margin" :label="t('studyArea.create.margin')" unit="m" :error="margin === null ? t('studyArea.create.marginNeeded') : null" testid="new-margin" />
     <LiveField v-model="store.newDescription" kind="text" :label="t('studyArea.create.description')" testid="new-description" />
 

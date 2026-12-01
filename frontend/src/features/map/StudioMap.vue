@@ -41,6 +41,7 @@ import {
   sourceUrl,
 } from '@/features/map/basemap'
 import { distance, metresPerDegree, offset, wedge } from '@/features/map/geo'
+import { namedPlaces, WORLD_ATTRIBUTION, WORLD_SOURCE, WORLD_URL, worldLayers } from '@/features/map/places'
 import { placeLabels as placeBoxes, type LabelSide } from '@/features/map/labels'
 import { perfEnabled, perfMark } from '@/lib/perf'
 import { useUiStore } from '@/stores/ui'
@@ -110,6 +111,8 @@ const props = withDefaults(
     insets?: MapInsets
     /** the zoom, north and fit buttons at the free map's end edge */
     controls?: boolean
+    worldMap?: boolean
+    placeLabels?: boolean
   }>(),
   {
     buildings: null,
@@ -135,6 +138,8 @@ const props = withDefaults(
     handle: null,
     insets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
     controls: true,
+    worldMap: false,
+    placeLabels: false,
   },
 )
 
@@ -185,9 +190,11 @@ registerPmtiles()
 // the offline basemap, when the studio has one (the list changes only when an archive is prepared)
 const tileCatalog = useListTileArchives({ query: { staleTime: Infinity, gcTime: Infinity, retry: false } })
 const basemap = computed(() => pickBasemap(tileCatalog.data.value?.archives))
-const attributionHtml = computed(() => escapeHtml(mergeAttribution(props.attribution, basemap.value?.attribution)))
+const attributionHtml = computed(() => escapeHtml(mergeAttribution(props.attribution, props.worldMap ? WORLD_ATTRIBUTION : basemap.value?.attribution)))
 let basemapUrl: string | null = null
 let basemapIds: string[] = []
+let placeMarks: maplibregl.Marker[] = []
+let placeSignature = ""
 
 const EMPTY: FeatureCollection = { type: 'FeatureCollection', features: [] }
 
@@ -291,20 +298,57 @@ function setBasemap(): void {
   const m = map.value
   if (!m || !loaded) return
   const archive = basemap.value
-  const url = archive ? sourceUrl(archive.url) : null
+  const url = props.worldMap ? WORLD_URL : archive ? sourceUrl(archive.url) : null
   if (url !== basemapUrl) {
     removeBasemapLayers()
     if (m.getSource(BASEMAP_SOURCE)) m.removeSource(BASEMAP_SOURCE)
+    if (m.getSource(WORLD_SOURCE)) m.removeSource(WORLD_SOURCE)
+    clearPlaceMarks()
     basemapUrl = null
     if (!url) return
-    m.addSource(BASEMAP_SOURCE, { type: 'vector', url })
+    m.addSource(props.worldMap ? WORLD_SOURCE : BASEMAP_SOURCE, { type: 'vector', url, attribution: props.worldMap ? WORLD_ATTRIBUTION : undefined })
     basemapUrl = url
   }
   if (!basemapUrl) return
   removeBasemapLayers()
-  for (const layer of basemapLayers(palettes[dark() ? 'dark' : 'light'])) {
+  const layers = props.worldMap ? worldLayers(palettes[dark() ? "dark" : "light"]) : basemapLayers(palettes[dark() ? "dark" : "light"])
+  for (const layer of layers) {
     m.addLayer(layer, 'area-fill')
     basemapIds.push(layer.id)
+  }
+}
+
+function clearPlaceMarks(): void {
+  for (const mark of placeMarks) mark.remove()
+  placeMarks = []
+  placeSignature = ''
+}
+
+/** Render text using the browser's fonts (Arabic shaping, no remote font dependency). */
+function refreshPlaces(): void {
+  const m = map.value
+  if (!m || !loaded || !props.placeLabels) return
+  const canvas = m.getCanvas()
+  const places = namedPlaces(m, props.worldMap, ui.lang).map(p => ({ ...p, screen: m.project(p.point) }))
+    .filter(p => p.screen.x >= 0 && p.screen.x <= canvas.clientWidth && p.screen.y >= 0 && p.screen.y <= canvas.clientHeight)
+  const centre = m.getCenter()
+  places.sort((a, b) => distance([centre.lng, centre.lat], a.point) - distance([centre.lng, centre.lat], b.point))
+  const visible: typeof places = []
+  for (const place of places) {
+    if (visible.length >= 45) break
+    if (!visible.some(v => Math.abs(v.screen.x - place.screen.x) < 105 && Math.abs(v.screen.y - place.screen.y) < 28)) visible.push(place)
+  }
+  const signature = JSON.stringify([dark(), ...visible.map(p => [p.name, p.point])])
+  if (signature === placeSignature) return
+  clearPlaceMarks()
+  placeSignature = signature
+  for (const p of visible) {
+    const label = document.createElement('span')
+    label.textContent = p.name
+    label.dir = 'auto'
+    label.style.cssText = `font: 600 12px system-ui; color: ${color('ink')}; text-shadow: 0 1px 3px ${color('map-background')}; background: ${color('map-background')}dd; border-radius: 3px; padding: 1px 4px; pointer-events: none; white-space: nowrap;`
+    label.setAttribute('aria-hidden', 'true')
+    placeMarks.push(new maplibregl.Marker({ element: label, anchor: 'bottom', offset: [0, -4] }).setLngLat(p.point).addTo(m))
   }
 }
 
@@ -599,6 +643,7 @@ onMounted(() => {
   map.value = m
   placeControls()
 
+  m.on('idle', refreshPlaces)
   m.on('load', () => {
     perfMark('map-load', { view: props.viewKey })
     m.addSource('area', { type: 'geojson', data: areaFeatures() as never })
@@ -665,6 +710,7 @@ onBeforeUnmount(() => {
   if (frame) cancelAnimationFrame(frame)
   for (const marker of markers.values()) marker.remove()
   markers.clear()
+  clearPlaceMarks()
   handleMarker?.remove()
   handleMarker = null
   map.value?.remove()
@@ -679,7 +725,8 @@ watch(() => [props.receiverBox, props.clipBox], () => {
   if (!fitted) fitArea(false)
 })
 watch(() => [ui.lang, attributionHtml.value], placeControls)
-watch(basemap, setBasemap)
+watch([basemap, () => props.worldMap], setBasemap)
+watch(() => ui.lang, refreshPlaces)
 watch(() => [props.fill, props.categoryColors, props.heightRange, props.heightLut, plated.value], applyTheme, { deep: true })
 watch(() => theme.current.value.dark, () => {
   applyTheme()

@@ -751,3 +751,17 @@ improvement is claimed. A single complete create-to-report user journey, full br
 and full final regression pass remain unverified. Release readiness is **Blocked**; do not label Tasks 06–14 Done or
 call this a release candidate until their gates pass. Checkpoint commits `38702df` and `11af4ad` are recorded on the
 branch; review PR #4 is open against `master` and remains unmerged.
+
+
+## Post-audit study area UX — unrestricted selection (2026-12-01)
+
+Owner requested free area sizes, world map and automatic place names. Existing 100–4000 m / 4 km² limits now
+warn rather than block creation; geometry validity, projection, request radius/size guards and download limits
+remain. Existing solver remains rectangular; large scenes are not validated by this change. Study Area has an
+explicit online OpenFreeMap vector basemap toggle (CSP permits only its tile host); offline remains default.
+Browser labels use available place points in loaded vector tiles; selected outline's bounding box can suggest an
+editable display name, no external reverse-geocoding API. Internal safe key stays separate and can be edited
+before creation. Names are persisted in project study-area metadata; no scientific identifiers rewritten.
+Tests added/updated for size warnings and name selection. No full tests run here: direct Git DNS failure and
+pnpm absent. Live map tile availability, rendering, label accuracy, browser workflow and large-area engine
+resource usage remain unverified. Task 15 release gate unchanged; PR not merged.

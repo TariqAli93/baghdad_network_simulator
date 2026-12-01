@@ -264,6 +264,7 @@ class AreaProposalOut(BaseModel):
 
 
 class AreaCreateIn(AreaProposalIn):
+    display_name: str | None = Field(None, max_length=200, description="Editable human-readable place name")
     name: str = Field(description="^[a-z][a-z0-9_]{2,47}$, unique")
     project_id: str | None = Field(None, max_length=36, description=(
         "the project the new area belongs to (its study_areas row is made at once); 404 when there is no such project"))
@@ -321,11 +322,12 @@ def create_study_area(body: AreaCreateIn, request: Request) -> AreaCreatedOut:
             if project is None:
                 raise ApiError(404, "not_found", f"No project {body.project_id!r}")
             projects_svc.require_active(project)
+    display_name = projects_svc.clean_name(body.display_name) if body.display_name else None
     record = svc.create_area(base, body.shape.model_dump(), name=body.name, margin_m=body.margin_m,
                              description=body.description, outline_check=_outline_check(body.shape),
                              db=db, copied_from=body.copied_from)
     if body.project_id is not None:
-        projects_svc.attach_area(db, base, body.project_id, body.name)
+        projects_svc.attach_area(db, base, body.project_id, body.name, display_name=display_name)
     return AreaCreatedOut(**{k: record[k] for k in ("name", "created_utc", "kind", "rectangle", "margin_m",
                                                     "description", "warnings", "config")},
                           area=_area_out(base, body.name))

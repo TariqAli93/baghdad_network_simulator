@@ -375,3 +375,8 @@ No new ray tracing is done in this search; missing traces must be acquired throu
 Task 12: locked enabled stations are mandatory in every subset; station count, power and spacing constraints apply to
 them too. Alternative comparisons use the same current full-grid cache evaluation and worst-carrier metrics as Task 11;
 no ranking is produced for differing scientific scopes. This is a planning policy, not a new propagation assumption.
+
+
+Study-area UX revision: earlier provisional creation-size refusal (100–4000 m / 4 km²) is now advisory only.
+This is an input workflow change, not an extension of convergence evidence. Technical projection/geometry and
+execution resource constraints still apply; the simulation continues to use its enclosing rectangle.
