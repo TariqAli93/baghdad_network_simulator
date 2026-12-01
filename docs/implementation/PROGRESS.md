@@ -14,7 +14,7 @@ file after an interruption.
 | 05 | Safe project lifecycle (archive, restore, duplicate, delete) | Done | 04 | see git log (`feat(projects): safe lifecycle …`) |
 | 06 | Project-scoped map-based study area creation | In progress (tests blocked) | 04 | see git log |
 | 07 | Acquire and manage building data for selected study area | In progress (tests blocked) | 06 | see git log |
-| 08 | Results and analysis per project | Not started (brief pending) | 07 | — |
+| 08 | Build and manage versioned 3D simulation scenes | In progress (tests blocked) | 07 | see git log |
 | 09 | Site planning per project | Not started (brief pending) | 08 | — |
 | 10 | Validation evidence per project | Not started (brief pending) | 08 | — |
 | 11 | Reports and exports per project | Not started (brief pending) | 08 | — |
@@ -504,3 +504,40 @@ test execution was possible. OpenAPI/client generation, backend tests, frontend 
 remain pending. Existing generated API client does not yet include the new endpoints (the Study Area uses
 its handwritten typed HTTP wrapper). Do not mark Done before verification. Cancellation is not a durable job
 across server restarts; manual observations still require a built variant as before.
+
+
+## Task 08 — Build and manage versioned 3D simulation scenes (In progress, 2026-12-01)
+
+Task 08 requested on the existing branch while Task 06/07 verification remains open. Reuses the real
+dataset pipeline, Sionna scene XML/meshes, the height policies and three existing synthetic scenarios;
+no change to their numerical assumptions or propagation cache keys.
+
+- Studio requests versioned builds explicitly; legacy API names remain accepted. Versions retain the
+  existing descriptive prefix plus a fingerprint/unique suffix. Input identity records geometry,
+  verified snapshot + metadata, policy/model configuration, seed, observation content and worklist,
+  selected extracts/specifications, builder/geospatial code and dependency versions.
+- Builder checks input identity before and after building; stages files outside the discoverable
+  area/variant tree, reserves new destinations exclusively and publishes scene.xml last. Previous
+  scenes are never overwritten by this builder, including legacy CLI builds. Failed staging and
+  reserved paths are retained rather than deleted; a versioned retry receives a new suffix.
+- Completed builds are reused only after checking manifest identity, all scene-file hashes, report
+  hashes and ray-tracer scene fingerprint. Explicit rebuild gets a new version even with identical
+  inputs. Existing run references are not rewritten. Legacy builds without a version manifest are
+  not treated as verified hits.
+- Build cancellation for a process owned by the live server (terminate, then kill if necessary);
+  a fully published verified scene is retained. Restart recovery verifies new manifests.
+- Study Area's Scene & Building Data tab exposes height-model labels, optional recorded observations
+  and available external height sources, build/rebuild, cancellation, reuse notice, per-project/area
+  browser-persisted scene selection, existing 2D/3D map preview and quality-report navigation.
+  A preview selection does not mutate existing experiments or runs.
+- Tests added for verified reuse, forced rebuild, corrupt outputs, cancellation and retry. Existing
+  scene and synthetic-height tests remain applicable.
+
+Limitations: this is a coherent partial commit. Repository checkout/dependency resolution remains unavailable
+(github.com and registry.npmjs.org DNS fail; pnpm absent); no full repository tests, generated OpenAPI
+client update, frontend typecheck/lint, Sionna or browser checks were executed. No live scenes were built.
+The input descriptor and existing raw source records are retained, not a full immutable copy of every
+external extract or code dependency; changed inputs are detected at checkpoints, not locked during the
+build. Scene selection is local UI state, not a default for future experiments. Cancellation of orphaned
+processes and cleanup/recovery of abandoned staging directories remain to be verified/implemented.
+Run focused tests and resolve failures before marking Done; do not start Task 09.

@@ -29,6 +29,7 @@ const tone = computed(() => (props.build.state === 'completed' ? 'ok' : props.bu
         {{ t(`studyArea.build.import.${build.database_import.state}`, build.database_import.state) }}<template v-if="build.database_import.resumed"> ({{ t('studyArea.build.import.resumed') }})</template>
       </span>
     </p>
+    <p v-if="build.fingerprint" class="bc__facts"><bdi dir="ltr">SHA-256: {{ build.fingerprint }}</bdi></p>
     <p v-if="build.options.observations" class="bc__facts">
       {{ t('studyArea.build.withObservations', { n: build.options.observation_count }) }}
       <bdi dir="ltr">{{ build.options.observations }} · {{ (build.options.observations_sha256 ?? '').slice(0, 12) }}</bdi>

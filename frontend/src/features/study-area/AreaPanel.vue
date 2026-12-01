@@ -71,7 +71,8 @@ function setArea(name: string): void {
   store.selectedBuilding = null
 }
 function setVariant(v: string): void {
-  if (d.area.value) store.variantByArea[d.area.value.name] = v
+  if (d.area.value && ui.projectId) ui.sceneVersions[JSON.stringify([ui.projectId, d.area.value.name])] = v
+  store.selectedBuilding = null
 }
 function created(name: string): void {
   setArea(name)

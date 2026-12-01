@@ -20,7 +20,9 @@ import argparse
 import csv
 import hashlib
 import json
+import re
 import shutil
+import tempfile
 import subprocess
 import sys
 from datetime import datetime, timezone
@@ -29,7 +31,7 @@ from pathlib import Path
 import yaml
 
 from bns.geospatial import heights as ht
-from bns.geospatial import osm_source, pipeline
+from bns.geospatial import osm_source, pipeline, scene_versions
 from bns.geospatial.study_area import area_entries, load_area_configs
 from bns.storage import for_root
 
@@ -53,6 +55,8 @@ def main() -> int:
     parser.add_argument("--add-footprints", action="append", default=[],
                         help="name in configs/height_datasets.yaml whose footprints that overlap no OSM "
                              "building are added (decision A2); their heights are NOT used")
+    parser.add_argument("--scene-version", help="immutable version suffix for studio builds")
+    parser.add_argument("--build-fingerprint", help="expected input fingerprint for studio builds")
     args = parser.parse_args()
 
     areas = load_area_configs(ROOT)
@@ -79,6 +83,7 @@ def main() -> int:
             args.seed = 42                     # the documented default seed (reproducible)
         model, variant = models[args.height_model], f"{args.height_model}-seed{args.seed}"
     rows = None
+    obs_sha = None
     if args.observations:
         with open(args.observations, newline="", encoding="utf-8") as handle:
             rows = list(csv.DictReader(line for line in handle if not line.startswith("#")))
@@ -133,15 +138,35 @@ def main() -> int:
         accepted = pipeline.accepted_methods(listed, requirement)
         required = list(accepted)
 
-    scene_dir = for_root(ROOT).scenes / area.name / variant
+    if args.scene_version:
+        if not re.fullmatch(r"v-[a-f0-9]{12}-[a-f0-9]{12}", args.scene_version) or not args.build_fingerprint:
+            parser.error("invalid immutable scene version or missing build fingerprint")
+        variant += "+" + args.scene_version
+    if len(variant) > 128:
+        parser.error("scene variant exceeds 128 characters")
+    inputs = None
+    if args.build_fingerprint:
+        inputs = scene_versions.build_inputs(ROOT, area.name, args.height_model, args.seed,
+                                            args.height_dataset, args.add_footprints, obs_sha)
+        if scene_versions.identity(inputs) != args.build_fingerprint:
+            raise RuntimeError("Build inputs changed before the build; retry with current inputs")
+    final_scene = WS.scenes / area.name / variant
+    final_report = WS.datasets / area.name / variant
+    if final_scene.exists() or final_report.exists():
+        raise FileExistsError(f"Scene {area.name}/{variant} already exists; never overwritten")
+    # Stage outside the discoverable area/variant tree; incomplete builds never expose scene.xml.
+    staging = WS.scenes / ".build-staging"
+    staging.mkdir(parents=True, exist_ok=True)
+    stage = Path(tempfile.mkdtemp(prefix="scene-", dir=staging))
+    scene_dir = stage / "scene"
     report = pipeline.build_dataset(
         area, data, scene_dir, policy, meta["sha256"], height_model=model, seed=args.seed,
         manual_rows=rows, manual_name=args.observations.name if args.observations else "manual",
         height_datasets=datasets, extra_footprints=footprints, height_method_approved=method_approved,
         required_observations=required, accepted_observations=accepted)
 
-    report_dir = for_root(ROOT).datasets / area.name / variant
-    report_dir.mkdir(parents=True, exist_ok=True)
+    report_dir = stage / "report"
+    report_dir.mkdir(parents=True)
     for name in ("quality_report.md", "quality_report.json"):
         shutil.copyfile(scene_dir / name, report_dir / name)
 
@@ -160,9 +185,9 @@ def main() -> int:
                        "worklist": requirement["worklist"], "sha256": sha(ROOT / requirement["worklist"]),
                        "required_priorities": requirement["required_priorities"],
                        "method_requirements": requirement.get("method_requirements"), "count": len(required)},
-                   "footprint_datasets": [{"name": k, "extract": str(p.relative_to(ROOT)), "sha256": sha(p)}
+                   "footprint_datasets": [{"name": k, "extract": WS.rel(p), "sha256": sha(p)}
                                           for k, p, _ in footprints],
-                   "height_datasets": [{"name": k, "extract": str(Path(p).relative_to(ROOT)), "sha256": sha(p)}
+                   "height_datasets": [{"name": k, "extract": WS.rel(Path(p)), "sha256": sha(p)}
                                        for k, p, _ in datasets]},
         "outputs": {"scene_fingerprint": scene_fingerprint(scene_dir),
                     "buildings_geojson_sha256": sha(scene_dir / "buildings.geojson"),
@@ -172,7 +197,28 @@ def main() -> int:
         "observation_worklist": report.get("observation_worklist"),
         "fit_for_research": report["fit_for_research"], "not_fit_reasons": report["not_fit_reasons"],
         "fitness_notes": report.get("fitness_notes", [])}
+    if inputs is not None:
+        current_obs = sha(args.observations) if args.observations else None
+        current = scene_versions.build_inputs(ROOT, area.name, args.height_model, args.seed,
+                                             args.height_dataset, args.add_footprints, current_obs)
+        if scene_versions.identity(current) != args.build_fingerprint:
+            raise RuntimeError("Build inputs changed during the build; staged files preserved, retry required")
+        manifest.update(build_fingerprint=args.build_fingerprint, build_inputs=inputs,
+                        scene_files=scene_versions.scene_files(scene_dir))
     (report_dir / "dataset_manifest.json").write_text(json.dumps(manifest, indent=2, default=str), encoding="utf-8")
+    # Reserve both destinations exclusively. Publish scene.xml last; existing paths are never replaced.
+    final_scene.mkdir(parents=True, exist_ok=False)
+    final_report.mkdir(parents=True, exist_ok=False)
+    for item in report_dir.iterdir():
+        shutil.move(str(item), str(final_report / item.name))
+    for item in scene_dir.iterdir():
+        if item.name != "scene.xml":
+            shutil.move(str(item), str(final_scene / item.name))
+    shutil.move(str(scene_dir / "scene.xml"), str(final_scene / "scene.xml"))
+    report_dir.rmdir()
+    scene_dir.rmdir()
+    stage.rmdir()
+    scene_dir, report_dir = final_scene, final_report
 
     cats = report["height_categories"]["by_count_percent"]
     print(f"{area.name} [{variant}]: {report['buildings']} buildings; heights observed "

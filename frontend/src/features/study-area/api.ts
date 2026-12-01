@@ -103,7 +103,7 @@ export interface DownloadStatus {
 }
 
 export type OsmFormat = 'overpass_json' | 'osm_xml'
-export type BuildState = 'queued' | 'running' | 'completed' | 'failed' | 'interrupted'
+export type BuildState = 'queued' | 'running' | 'completed' | 'failed' | 'interrupted' | 'cancelled'
 
 export interface Build {
   id: string
@@ -122,6 +122,8 @@ export interface Build {
   }
   command: string[]
   state: BuildState
+  fingerprint?: string | null
+  reused?: boolean
   created_utc: string
   started_utc: string | null
   finished_utc: string | null
@@ -146,6 +148,9 @@ export interface BuildOptions {
 }
 
 export interface BuildRequest {
+  versioned?: boolean
+  force_new?: boolean
+  include_observations?: boolean
   height_model?: string | null
   seed?: number | null
   height_datasets?: string[]
@@ -238,6 +243,7 @@ export const areaApi = {
   compatibleSnapshots: (area: string, signal?: AbortSignal) => request<SnapshotCandidate[]>({ url: `${BASE}/${enc(area)}/snapshots/compatible`, method: 'GET', signal }),
   reuseSnapshot: (area: string, source: string) => request<SnapshotInfo>({ url: `${BASE}/${enc(area)}/snapshots/reuse`, method: 'POST', data: { source } }),
   buildOptions: (area: string, signal?: AbortSignal) => request<BuildOptions>({ url: `${BASE}/${enc(area)}/build-options`, method: 'GET', signal }),
+  cancelBuild: (id: string) => request<Build>({ url: `${BASE}/builds/${enc(id)}/cancel`, method: 'POST' }),
   startBuild: (area: string, body: BuildRequest) => request<Build>({ url: `${BASE}/${enc(area)}/builds`, method: 'POST', data: body }),
   builds: (area: string, signal?: AbortSignal) => request<Build[]>({ url: `${BASE}/builds`, method: 'GET', params: { area, limit: 10 }, signal }),
   build: (id: string, signal?: AbortSignal) => request<Build>({ url: `${BASE}/builds/${enc(id)}`, method: 'GET', params: { tail: 30 }, signal }),
@@ -257,7 +263,7 @@ export const areaApi = {
   detachPhoto: (area: string, id: string, revision: number) =>
     request<Observation>({ url: `${BASE}/${enc(area)}/observations/${enc(id)}/photo`, method: 'DELETE', params: { revision } }),
   worklist: (area: string, signal?: AbortSignal) => request<Worklist>({ url: `${BASE}/${enc(area)}/worklist`, method: 'GET', signal }),
-  apply: (area: string, baseVariant: string) => request<Build>({ url: `${BASE}/${enc(area)}/observations/apply`, method: 'POST', data: { base_variant: baseVariant } }),
+  apply: (area: string, baseVariant: string) => request<Build>({ url: `${BASE}/${enc(area)}/observations/apply`, method: 'POST', data: { base_variant: baseVariant, versioned: true } }),
 }
 
 /** the values of an observation, without its identity (what an edit sends and an undo restores) */

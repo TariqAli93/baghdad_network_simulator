@@ -36,7 +36,7 @@ owner's brief when it is issued, and PROGRESS.md records the brief actually exec
 | 05 | Safe project lifecycle: archive, restore, duplicate configuration, delete with dependency preview, active-job protection | 04 | issued |
 | 06 | Project-scoped map-based study area creation (draw, preview, validate, save in workspace; no automatic data preparation) | 04 | issued |
 | 07 | Acquire and manage building data for the selected study area | 06 | issued |
-| 08 | Results and analysis scoped to a project (coverage, SINR, rates, CDFs from the cache) | 07 | outline |
+| 08 | Build and manage versioned 3D simulation scenes | 07 | issued |
 | 09 | Site planning per project (SINR greedy, sensitivity cases recorded) | 08 | outline |
 | 10 | Validation evidence and classification shown per project (scope rules unchanged) | 08 | outline |
 | 11 | Reports and exports per project | 08 | outline |

@@ -6,7 +6,7 @@
  */
 import { useQuery, useQueryClient } from '@tanstack/vue-query'
 import { Box, CloudDownload, FileUp, LoaderCircle } from '@lucide/vue'
-import { computed, ref, shallowRef } from 'vue'
+import { computed, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { ApiError } from '@/api/http'
@@ -23,12 +23,14 @@ import BuildCard from '@/features/study-area/BuildCard.vue'
 import { useStudyAreaData } from '@/features/study-area/data'
 import IssueList from '@/features/study-area/IssueList.vue'
 import LiveField from '@/features/study-area/LiveField.vue'
+import { useUiStore } from '@/stores/ui'
 import { useStudyAreaStore } from '@/features/study-area/store'
 import { stamp } from '@/lib/format'
 
 const { t } = useI18n()
 const d = useStudyAreaData()
 const store = useStudyAreaStore()
+const ui = useUiStore()
 const qc = useQueryClient()
 const name = d.areaName
 
@@ -120,9 +122,14 @@ async function cancel(): Promise<void> {
 // ------------------------------------------------------------------ build
 const heightModel = ref<string | null>(null)
 const seed = ref<number | null>(null)
+const includeObservations = ref(true)
+const reuseNotice = ref(false)
+const cancelPending = ref(false)
+const heightDatasets = ref<string[]>([])
 const footprints = ref<string[]>([])
-const modelOptions = computed(() => [{ value: null, title: t('studyArea.dataset.noModel') }, ...(options.data.value?.height_models ?? []).map((m) => ({ value: m.name, title: m.name, ltr: true }))])
+const modelOptions = computed(() => [{ value: null, title: t('studyArea.dataset.noModel') }, ...(options.data.value?.height_models ?? []).map((m) => ({ value: m.name, title: ['synthetic_urban', 'synthetic_urban_low', 'synthetic_urban_high'].includes(m.name) ? t(`studyArea.dataset.models.${m.name}`) : m.name, ltr: !m.synthetic }))])
 const footprintOptions = computed(() => (options.data.value?.footprint_datasets ?? []).filter((f) => f.available))
+const availableHeights = computed(() => (options.data.value?.height_datasets ?? []).filter((f) => f.available))
 const running = computed(() => (builds.data.value ?? []).find((b) => isActive(b.state)) ?? null)
 function setFootprint(key: string, on: boolean): void {
   footprints.value = on ? [...new Set([...footprints.value, key])] : footprints.value.filter((k) => k !== key)
@@ -135,11 +142,18 @@ const buildReason = computed(() => {
   return null
 })
 
-async function build(): Promise<void> {
+async function build(forceNew = false): Promise<void> {
   busy.value = 'build'
+  reuseNotice.value = false
   failure.value = null
   try {
-    await areaApi.startBuild(name.value, { height_model: heightModel.value, seed: heightModel.value ? seed.value : null, add_footprints: footprints.value })
+    const area = name.value
+    const out = await areaApi.startBuild(area, { versioned: true, force_new: forceNew, include_observations: includeObservations.value, height_model: heightModel.value, seed: heightModel.value ? seed.value : null, height_datasets: heightDatasets.value, add_footprints: footprints.value })
+    reuseNotice.value = !!out.reused
+    if (out.state === 'completed' && name.value === area) {
+      await refresh()
+      openVariant(out.variant)
+    }
     await qc.invalidateQueries({ queryKey: keys.builds(name.value) })
   } catch (e) {
     failure.value = e
@@ -147,6 +161,26 @@ async function build(): Promise<void> {
     busy.value = null
   }
 }
+
+async function cancelScene(): Promise<void> {
+  if (!running.value) return
+  cancelPending.value = true
+  try {
+    await areaApi.cancelBuild(running.value.id)
+    await qc.invalidateQueries({ queryKey: keys.builds(name.value) })
+  } catch (e) {
+    failure.value = e
+  } finally {
+    cancelPending.value = false
+  }
+}
+
+watch(() => followed.data.value, async (next, old) => {
+  if (next?.state === 'completed' && old?.id === next.id && old.state !== 'completed' && next.area === name.value) {
+    await refresh()
+    if (next.area === name.value) openVariant(next.variant)
+  }
+})
 
 function failureText(e: unknown): string {
   const i = errorInfo(e)
@@ -160,7 +194,8 @@ const source = computed(() => {
 })
 const variants = computed(() => d.area.value?.variants ?? [])
 function openVariant(v: string): void {
-  if (d.area.value) store.variantByArea[d.area.value.name] = v
+  if (d.area.value && ui.projectId) ui.sceneVersions[JSON.stringify([ui.projectId, d.area.value.name])] = v
+  store.selectedBuilding = null
 }
 </script>
 
@@ -239,13 +274,16 @@ function openVariant(v: string): void {
 
     <section class="at-sec" aria-labelledby="ds-build">
       <h3 id="ds-build" class="at-sec__title">{{ t('studyArea.dataset.build') }}</h3>
-      <details>
-        <summary>{{ t('studyArea.dataset.advanced') }}</summary>
-        <div class="ds__field">
+      <div class="ds__field">
         <span class="ds__label">{{ t('studyArea.dataset.heightModel') }}</span>
         <ToolbarSelect v-model="heightModel" :options="modelOptions" :label="t('studyArea.dataset.heightModel')" compact max-width="100%" />
       </div>
+      <Toggle v-model="includeObservations" :label="t('studyArea.dataset.includeObservations')" show-label />
+      <p class="at-note">{{ t('studyArea.dataset.policyNote') }}</p>
+      <details>
+        <summary>{{ t('studyArea.dataset.advanced') }}</summary>
       <LiveField v-if="heightModel" v-model="seed" kind="integer" :label="t('studyArea.dataset.seed')" :placeholder="String(options.data.value?.default_seed ?? 42)" testid="build-seed" />
+        <Toggle v-for="f in availableHeights" :key="f.key" :model-value="heightDatasets.includes(f.key)" :label="t('studyArea.dataset.useHeightSource', { name: f.name })" show-label @update:model-value="(on: boolean) => heightDatasets = on ? [...heightDatasets, f.key] : heightDatasets.filter((k) => k !== f.key)" />
       </details>
       <p v-if="heightModel" class="at-callout at-callout--warn">{{ t('studyArea.dataset.modelNote') }}</p>
       <div v-if="footprintOptions.length" class="ds__opts">
@@ -253,18 +291,29 @@ function openVariant(v: string): void {
       </div>
       <div class="ds__btns">
         <ExplainedAction :reason="buildReason">
-          <button type="button" class="at-btn at-btn--primary at-btn--sm" :disabled="!!buildReason || busy === 'build'" :aria-busy="busy === 'build'" data-testid="build-start" @click="build">
+          <button type="button" class="at-btn at-btn--primary at-btn--sm" :disabled="!!buildReason || busy === 'build'" :aria-busy="busy === 'build'" data-testid="build-start" @click="build()">
             <LoaderCircle v-if="busy === 'build'" :size="15" class="at-spin" aria-hidden="true" />
             <Box v-else :size="15" aria-hidden="true" />{{ t('studyArea.dataset.startBuild') }}
           </button>
         </ExplainedAction>
       </div>
+      <div class="ds__btns">
+        <button v-if="variants.length" type="button" class="at-btn at-btn--secondary at-btn--sm" :disabled="!!buildReason || !!busy" @click="build(true)">{{ t('studyArea.dataset.rebuild') }}</button>
+        <button v-if="running" type="button" class="at-btn at-btn--secondary at-btn--sm" :disabled="cancelPending" @click="cancelScene">{{ t('studyArea.dataset.cancelBuild') }}</button>
+      </div>
+      <p v-if="reuseNotice" class="at-note" role="status">{{ t('studyArea.dataset.reusedBuild') }}</p>
       <p v-if="failure" role="alert" class="at-note at-note--bad" data-testid="dataset-error"><bdi dir="ltr">{{ failureText(failure) }}</bdi></p>
       <BuildCard v-if="followed.data.value ?? latest" :build="(followed.data.value ?? latest)!" />
     </section>
 
     <section class="at-sec" aria-labelledby="ds-var">
       <h3 id="ds-var" class="at-sec__title">{{ t('studyArea.dataset.variants') }}</h3>
+      <p class="at-note">{{ t('studyArea.dataset.versionNote') }}</p>
+      <div v-if="d.variant.value" class="ds__btns">
+        <button type="button" class="at-btn at-btn--secondary at-btn--sm" @click="store.view3d = false">2D</button>
+        <button type="button" class="at-btn at-btn--secondary at-btn--sm" @click="store.view3d = true">3D</button>
+        <button type="button" class="at-btn at-btn--secondary at-btn--sm" @click="store.tab = 'data'">{{ t('studyArea.tabs.data') }}</button>
+      </div>
       <StateBlock v-if="!variants.length" kind="empty" :title="t('studyArea.dataset.noVariants')" compact plain />
       <ul v-else class="ds__vars" data-testid="variants">
         <li v-for="v in variants" :key="v">

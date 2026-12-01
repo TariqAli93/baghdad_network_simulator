@@ -21,6 +21,7 @@ script's own naming rule and checked against the script's output.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import os
@@ -38,6 +39,7 @@ from sqlalchemy import func, select
 
 from bns.app import workspace_runs as wr
 from bns.geospatial import heights as ht
+from bns.geospatial import scene_versions
 from bns.storage import for_root
 from bns_studio.database import Database, uuid7
 from bns_studio.database import models as m
@@ -83,7 +85,7 @@ def parse_variant(variant: str) -> dict:
             raise ValueError(f"not a variant name of scripts/build_dataset.py: {variant!r}")
         out["height_model"], out["seed"] = model, int(seed)
     for part in rest:
-        if part.startswith("observations-"):
+        if part.startswith("observations-") or re.fullmatch(r"v-[a-f0-9]{12}-[a-f0-9]{12}", part):
             continue
         if part.startswith("fp_"):
             out["add_footprints"].append(part[3:])
@@ -110,6 +112,7 @@ class DatasetBuilds:
         self.lock = threading.Lock()
         self.threads: dict[str, threading.Thread] = {}
         self._file_locks: dict[str, threading.Lock] = {}
+        self._cancel: dict[str, threading.Event] = {}
 
     # ------------------------------------------------------------------ records
     def _folder(self, build_id: str) -> Path:
@@ -289,24 +292,49 @@ class DatasetBuilds:
     # ------------------------------------------------------------------ start, follow
     def start(self, name: str, *, height_model: str | None = None, seed: int | None = None,
               height_datasets: list[str] | None = None, add_footprints: list[str] | None = None,
-              observations: tuple[bytes, list[str]] | None = None, origin: str = "build") -> dict:
+              observations: tuple[bytes, list[str]] | None = None, origin: str = "build",
+              versioned: bool = False, force_new: bool = False) -> dict:
         """Start a build (202): `observations` = (the CSV bytes, the observation ids) for "apply observations"."""
         height_datasets, add_footprints = list(height_datasets or []), list(add_footprints or [])
         if height_model is None:
             seed = None                             # the script ignores a seed without a height model
         self._check(name, height_model, seed, height_datasets, add_footprints)
-        import hashlib
-
         obs_sha = hashlib.sha256(observations[0]).hexdigest() if observations else None
         variant = predict_variant(height_model, seed, obs_sha, height_datasets, add_footprints)
         with self.lock:
             self._cpu_free()
+            build_id = uuid7()
+            fingerprint = None
+            version_suffix = None
+            if versioned:
+                try:
+                    inputs = scene_versions.build_inputs(self.root, name, height_model, seed, height_datasets,
+                                                        add_footprints, obs_sha)
+                    fingerprint = scene_versions.identity(inputs)
+                except (OSError, ValueError, KeyError, TypeError) as exc:
+                    raise ApiError(422, "build_inputs_invalid", "Scene inputs could not be verified",
+                                   {"reason": sa.scrub_paths(str(exc), self.root)}) from exc
+                if not force_new:
+                    for previous in self.all():
+                        if (previous.get("area") == name and previous.get("state") == "completed"
+                                and previous.get("fingerprint") == fingerprint
+                                and scene_versions.verified_manifest(self.root, name, previous["variant"],
+                                                                    fingerprint) is not None):
+                            # Retry a failed database import without rebuilding a verified scene.
+                            if self.import_scenes and (previous.get("import") or {}).get("state") != "completed":
+                                self._import(builds_dir(self.root) / previous["id"], previous, resumed=True)
+                            return {**self._shown(previous), "reused": True}
+                version_suffix = f"v-{fingerprint[:12]}-{build_id.replace('-', '')[-12:]}"
+                variant += "+" + version_suffix
+                if len(variant) > 128:
+                    raise ApiError(422, "variant_too_long", "Select fewer supplementary sources for this version")
             if (for_root(self.root).scenes / name / variant).exists() or \
                     (for_root(self.root).datasets / name / variant).exists():
                 raise ApiError(409, "variant_exists", f"The variant {variant} of {name} exists; a scene is never "
                                "rebuilt in place" + (" (these observations are already applied)" if obs_sha else ""),
                                {"variant": variant})
             obs_file = None
+            obs_path = None
             if observations:
                 # the same content as an earlier apply whose build failed: that file, not a duplicate
                 path = sa.existing_observations_file(self.root, name, obs_sha)
@@ -315,10 +343,10 @@ class DatasetBuilds:
                     path.parent.mkdir(parents=True, exist_ok=True)
                     with open(path, "xb") as handle:    # a new raw file, never an existing one
                         handle.write(observations[0])
-                obs_file = path.relative_to(self.root).as_posix()
+                obs_path = path
+                obs_file = for_root(self.root).rel(path)
                 if self.db is not None:
                     sa.mark_exported(self.db, name, observations[1], obs_file, obs_sha)
-            build_id = uuid7()
             folder = builds_dir(self.root) / build_id
             folder.mkdir(parents=True)
             command = [sys.executable, str(self.root / "scripts" / "build_dataset.py"), "--area", name]
@@ -326,13 +354,16 @@ class DatasetBuilds:
                 command += ["--height-model", height_model]
                 if seed is not None:
                     command += ["--seed", str(seed)]
-            if obs_file:
-                command += ["--observations", obs_file]
+            if obs_path:
+                command += ["--observations", str(obs_path)]
             for key in height_datasets:
                 command += ["--height-dataset", key]
             for key in add_footprints:
                 command += ["--add-footprints", key]
+            if version_suffix:
+                command += ["--scene-version", version_suffix, "--build-fingerprint", fingerprint]
             state = {"id": build_id, "area": name, "origin": origin, "variant": variant,
+                     "fingerprint": fingerprint,
                      "options": {"height_model": height_model, "seed": seed, "height_datasets": height_datasets,
                                  "add_footprints": add_footprints, "observations": obs_file,
                                  "observations_sha256": obs_sha,
@@ -347,17 +378,30 @@ class DatasetBuilds:
             thread = threading.Thread(target=self._run, args=(folder, command, state), daemon=True,
                                       name=f"scene-build-{build_id[:8]}")
             self.threads[build_id] = thread
+            self._cancel[build_id] = threading.Event()
             state["state"] = "running"              # visible to running() before the lock is released
             state["started_utc"] = sa.utc_now()
             self._write(folder, state)
             thread.start()
         return state
 
+    def cancel(self, build_id: str) -> dict:
+        folder = self._folder(build_id)
+        with self.lock:
+            state = self._read(folder)
+            event = self._cancel.get(build_id)
+            if state["state"] not in ACTIVE or event is None:
+                raise ApiError(409, "build_not_cancellable", "Only a running build owned by this server can be cancelled")
+            event.set()
+        return self.get(build_id)
+
     def _run(self, folder: Path, command: list[str], state: dict) -> None:
         env = dict(os.environ, PYTHONUNBUFFERED="1", PYTHONIOENCODING="utf-8")
         flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0
         t0 = time.monotonic()
         code = None
+        cancelled = False
+        cancel = self._cancel[state['id']]
         try:
             with open(folder / "build.log", "wb") as logf:
                 try:
@@ -380,7 +424,20 @@ class DatasetBuilds:
                         self._event(state)
                     except OSError:                 # the record is written again when the process ends
                         log.exception("build %s: state not recorded while running", state["id"])
-                    code = proc.wait()
+                    while True:
+                        try:
+                            code = proc.wait(timeout=0.25)
+                            break
+                        except subprocess.TimeoutExpired:
+                            if cancel.is_set():
+                                cancelled = True
+                                proc.terminate()
+                                try:
+                                    code = proc.wait(timeout=5)
+                                except subprocess.TimeoutExpired:
+                                    proc.kill()
+                                    code = proc.wait()
+                                break
         except OSError as exc:                      # the log file could not be opened
             log.exception("build %s: no log file", state["id"])
             state["error"] = f"{type(exc).__name__}: {exc}"
@@ -391,16 +448,20 @@ class DatasetBuilds:
         built = next((mt.group("v") for ln in lines if (mt := pattern.match(ln))), None)
         state["built_variant"] = built
         scene = for_root(self.root).scenes / state["area"] / (built or state["variant"]) / "scene.xml"
-        if code == 0 and scene.is_file():
+        verified = (scene_versions.verified_manifest(self.root, state["area"], state["variant"],
+                                                     state["fingerprint"]) if state.get("fingerprint") else None)
+        if ((code == 0 and scene.is_file() and (not state.get("fingerprint") or verified))
+                or (cancelled and verified)):
             state["state"] = "completed"
             if built and built != state["variant"]:
+                state["state"] = "failed"
                 state["error"] = f"the script built {built}, the studio expected {state['variant']}"
-                state["variant"] = built
         else:
-            state["state"] = "failed"
+            state["state"] = "cancelled" if cancelled else "failed"
             if state["error"] is None:
                 state["error"] = "\n".join(lines[-12:]) or f"exit code {code}"
         self._write(folder, state)
+        self._cancel.pop(state["id"], None)
         self._event(state)
         if state["state"] == "completed":
             self._import(folder, state)
@@ -461,6 +522,9 @@ class DatasetBuilds:
         and that variant's scene.xml; None when the script did not get that far."""
         pattern = re.compile(rf"^{re.escape(b['area'])} \[(?P<v>[^\]]+)\]: ")
         built = next((mt.group("v") for ln in self.tail(folder, 400) if (mt := pattern.match(ln))), None)
+        if b.get("fingerprint"):
+            return (b["variant"] if scene_versions.verified_manifest(self.root, b["area"], b["variant"],
+                                                                     b["fingerprint"]) else None)
         if built and (for_root(self.root).scenes / b["area"] / built / "scene.xml").is_file():
             return built
         return None

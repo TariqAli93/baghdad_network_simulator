@@ -9,7 +9,7 @@
   "tabs": {
     "data": "Data quality",
     "draw": "Drawing",
-    "dataset": "Data & builds",
+    "dataset": "Scene & Building Data",
     "observations": "Observations"
   },
   "fill": {
@@ -247,7 +247,7 @@
     "noModel": "OpenStreetMap heights only",
     "heightModel": "Height model",
     "seed": "Seed",
-    "modelNote": "A height model fills missing heights with estimates for simulation experiments; they are never observations.",
+    "modelNote": "Model-generated heights are assumptions only. Known heights are preserved.",
     "addFootprints": "Add footprints from {name}",
     "startBuild": "Build scene",
     "needSnapshot": "A snapshot is needed first.",
@@ -269,6 +269,14 @@
     "osmTimestamp": "OSM data timestamp",
     "cancelDownload": "Cancel download",
     "downloadPhase": {"downloading":"Downloading data","validating":"Validating source","saving":"Saving snapshot","cancelling":"Cancelling at the next checkpoint"},
+    "includeObservations": "Include recorded manual observations",
+    "policyNote": "Documented and observed heights and storey estimates follow the existing source-priority policy. Without a model, missing heights remain provisional placeholders.",
+    "useHeightSource": "Use height source {name}",
+    "rebuild": "Rebuild as new version",
+    "cancelBuild": "Cancel scene build",
+    "reusedBuild": "Reused an identical version after verifying its files.",
+    "versionNote": "Select a version to preview its footprints or 3D extrusions. Previous scenes and simulation results are unchanged.",
+    "models": {"synthetic_urban":"Synthetic baseline (assumption)","synthetic_urban_low":"Synthetic low (assumption)","synthetic_urban_high":"Synthetic high (assumption)"},
     "buildRunning": "A scene build of this area is running: builds run one at a time."
   },
   "build": {
@@ -277,6 +285,7 @@
       "running": "Building…",
       "completed": "Built",
       "failed": "Failed",
+      "cancelled": "Cancelled",
       "interrupted": "Interrupted"
     },
     "started": "Started {when}",

@@ -519,3 +519,49 @@ def test_overpass_error_payload_never_becomes_snapshot(studio, monkeypatch):
     r = studio.post(f"{P}/{NAME}/snapshots/fetch", json={"confirm": True}, headers=H)
     assert r.status_code == 502
     assert studio.get(f"{P}/{NAME}/snapshot").status_code == 404
+
+
+
+def test_versioned_build_reuses_only_verified_outputs_and_force_new_preserves_original(studio, area_root):
+    from bns.storage import for_root
+    from bns.geospatial import scene_versions
+
+    create(studio)
+    assert upload(studio, tiny_snapshot()).status_code == 201
+    first = build(studio, {"versioned": True})
+    assert first["fingerprint"] and "+v-" in first["variant"]
+    ws = for_root(area_root)
+    scene = ws.scenes / NAME / first["variant"]
+    original = scene_versions.scene_files(scene)
+    hit = studio.post(f"{P}/{NAME}/builds", json={"versioned": True}, headers=H).json()
+    assert hit["reused"] and hit["id"] == first["id"]
+    second = build(studio, {"versioned": True, "force_new": True})
+    assert second["variant"] != first["variant"] and second["fingerprint"] == first["fingerprint"]
+    assert scene_versions.scene_files(scene) == original
+    assert scene_versions.scene_files(ws.scenes / NAME / second["variant"]) == original
+    # Corruption is simulated only in this test's temporary fixture, not in the user's workspace.
+    (scene / "quality_report.json").write_text("{}")
+    (ws.scenes / NAME / second["variant"] / "quality_report.json").write_text("{}")
+    third = build(studio, {"versioned": True})
+    assert third["variant"] not in (first["variant"], second["variant"])
+    assert third["fingerprint"] == first["fingerprint"]
+
+
+def test_versioned_cancel_and_retry(studio, area_root):
+    import time
+
+    create(studio)
+    assert upload(studio, tiny_snapshot()).status_code == 201
+    script = area_root / "scripts" / "build_dataset.py"
+    original = script.read_bytes()
+    script.write_text("import time\ntime.sleep(60)\n")
+    response = studio.post(f"{P}/{NAME}/builds", json={"versioned": True}, headers=H)
+    assert response.status_code == 202, response.text
+    build_id = response.json()["id"]
+    r = studio.post(f"{P}/builds/{build_id}/cancel", headers=H)
+    assert r.status_code == 200, r.text
+    done = studio.app.state.dataset_builds.wait(build_id, timeout=20)
+    assert done["state"] == "cancelled", done
+    script.write_bytes(original)
+    retry = build(studio, {"versioned": True})
+    assert retry["variant"] != done["variant"]
