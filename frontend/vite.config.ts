@@ -5,6 +5,7 @@ import tailwindcss from '@tailwindcss/vite'
 import vue from '@vitejs/plugin-vue'
 import { defineConfig } from 'vite'
 import vuetify from 'vite-plugin-vuetify'
+import VueDevTools from 'vite-plugin-vue-devtools'
 
 import { chunkGroups } from './build/chunks.ts'
 
@@ -13,7 +14,7 @@ import { chunkGroups } from './build/chunks.ts'
 const backend = process.env.BNS_STUDIO_BACKEND ?? 'http://127.0.0.1:8600'
 
 export default defineConfig({
-  plugins: [vue(), vuetify({ autoImport: true, styles: { configFile: 'src/styles/vuetify-settings.scss' } }), tailwindcss()],
+  plugins: [VueDevTools(), vue(), vuetify({ autoImport: true, styles: { configFile: 'src/styles/vuetify-settings.scss' } }), tailwindcss()],
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
   server: {
     host: '127.0.0.1',
