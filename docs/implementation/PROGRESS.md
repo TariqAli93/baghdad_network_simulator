@@ -750,4 +750,4 @@ No datasets, run outputs, historical evidence, or unrelated obsolete-code candid
 improvement is claimed. A single complete create-to-report user journey, full browser suite, offline map operation,
 and full final regression pass remain unverified. Release readiness is **Blocked**; do not label Tasks 06–14 Done or
 call this a release candidate until their gates pass. Checkpoint commits `38702df` and `11af4ad` are recorded on the
-branch; the PR is to remain unmerged.
+branch; review PR #4 is open against `master` and remains unmerged.
