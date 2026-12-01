@@ -39,6 +39,7 @@ from bns_studio.api.common import (
 from bns_studio.errors import ApiError
 from bns_studio.services import analysis as an
 from bns_studio.services import planning as pl
+from bns_studio.services import objective_planning as op
 
 # recorded English status texts are translated by the core's catalogue, never re-translated in the browser
 _AR = i18n.translator("ar")
@@ -748,6 +749,49 @@ def get_reevaluation_grid(evaluation_id: str, layer: str, request: Request,
 
 
 # ---------------------------------------------------------------- planning: automatic planning of a design
+class ObjectiveCandidatesIn(BaseModel):
+    project_id: str
+    config: dict[str, Any]
+    carrier_ids: list[str] = Field(min_length=1, max_length=12)
+    limit: int = Field(24, ge=1, le=128)
+    seed: int = Field(42, ge=0, le=4294967295)
+
+
+class ObjectiveSearchIn(BaseModel):
+    project_id: str
+    token: str = Field(min_length=8, max_length=100)
+    config: dict[str, Any]
+    objective: Literal["coverage", "sinr", "rate", "min_sites", "balanced"]
+    min_sites: int = Field(1, ge=1, le=128)
+    max_sites: int = Field(12, ge=1, le=128)
+    spacing: float = Field(ge=0, le=2000)
+    target: float = Field(gt=0, le=1)
+    suitable_roofs: bool = True
+    max_power_dbm: float | None = Field(None, allow_inf_nan=False)
+    budget: int = Field(150, ge=1, le=2000)
+    finalists: int = Field(5, ge=1, le=20)
+    stride: int = Field(4, ge=1, le=64)
+    seed: int = Field(42, ge=0, le=4294967295)
+    weights: list[float] = Field(default_factory=lambda: [1, 1, 1], min_length=3, max_length=3)
+
+
+@router.post("/planning/objectives/candidates")
+def objective_candidates(body: ObjectiveCandidatesIn, request: Request) -> dict:
+    return op.prepare(root(request), request.app.state.db, body.project_id, body.config,
+                      body.carrier_ids, body.limit, body.seed)
+
+
+@router.post("/planning/objectives/search")
+def objective_search(body: ObjectiveSearchIn, request: Request) -> dict:
+    return op.run(root(request), request.app.state.db, body.project_id, body.token, body.config,
+                  body.model_dump(exclude={"project_id", "token", "config"}))
+
+
+@router.post("/planning/objectives/cancel")
+def cancel_objective_search(project_id: str, token: str) -> dict:
+    return op.cancel(project_id, token)
+
+
 @router.post("/planning/auto/status", response_model=AutoPlanStatus)
 def get_auto_plan_status(body: DesignCarrierIn, request: Request) -> AutoPlanStatus:
     """Whether the design can be planned on the carrier from the cache (more than one transmitter; every trace of

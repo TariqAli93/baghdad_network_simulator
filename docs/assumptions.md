@@ -355,3 +355,18 @@ supervisor.
 | Roof snapping | each lattice point to the nearest free eligible roof (R-tree) within √3·R/2, closest point–roof pairs first, one roof per point, no two stations (including the design's existing rooftop stations) closer than the site rule's spacing (125 m); a point without one is reported with the reason, and whether it lies inside the area. The stations are a suggestion the user edits (origin "plan", automatic placement), never an optimised or minimal set | *provisional* |
 | Candidate eligibility and Poisson-disk pool | eligible roofs are the site rule's (`configs/site_rule.yaml`: minimum roof height and area, observed or storey-based heights, synthetic heights only on a Synthetic Urban Model dataset, never a monument, memorial or artwork); thinned by dart throwing in the site rule's order (tallest roof first) over a grid hash of cell r/√2, so every kept roof is at least r from the others and every dropped one closer than r to a kept one (identical to the site rule's own spacing pass); the count is reported against the 20–40 target, the spacing is the user's to adjust | *provisional* |
 | Line-of-sight profile | straight line from the antenna to the point over flat ground at 0 m (the scene's ground plane) and the dataset's buildings as flat-roofed prisms of their current heights (each with its height class and source); exact entry and exit from the footprints; first Fresnel radius √(λ d1 d2 / (d1 + d2)) on horizontal distances; "Fresnel clear" when the surface stays 0.6 r1 below the line everywhere; the knife-edge parameter ν = h √(2 (d1 + d2) / (λ d1 d2)) (the small-angle form of `bns.validation.analytic.fresnel_nu`) and the ITU-R P.526 J(ν) at the worst point are indicative only; the station's own roof is flagged (own-roof shadow). Geometry: received power comes from the ray tracer | *provisional* |
+
+
+### Objective-driven subset planning (Task 11, provisional algorithm choices)
+
+The candidate roof pool uses the existing site rule; a bounded seeded sample is not a claim of optimal siting.
+The search considers physical station subsets with fixed configured carrier membership and radio values. Preliminary
+metrics use every Nth outdoor cell in row-major order; finalist metrics use all outdoor cells of the same cached
+ray-traced grid. Coverage is the minimum across selected carriers (each carrier's existing coverage definition),
+SINR is the minimum of their outdoor fifth percentiles, rate is the minimum median Shannon upper bound. A carrier
+without transmitters has zero coverage/rate and unavailable SINR. The balanced score is the weighted average of
+coverage, q/(1+q) for worst-carrier median spectral efficiency q (bit/s/Hz), and 1-count/max_sites. The minimum-site
+objective ranks target-feasible subsets first by count, then coverage; infeasible subsets are explicitly labelled.
+These are configurable planning preferences, not validated radio parameters. Beam width four, bounded seeded subset
+exploration, candidate and trial limits are computational heuristics; results are never globally optimal by claim.
+No new ray tracing is done in this search; missing traces must be acquired through the existing simulation workflow.

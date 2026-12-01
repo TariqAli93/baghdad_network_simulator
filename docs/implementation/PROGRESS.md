@@ -17,7 +17,7 @@ file after an interruption.
 | 08 | Build and manage versioned 3D simulation scenes | In progress (tests blocked) | 07 | see git log |
 | 09 | Complete study area lifecycle management | In progress (tests blocked) | 08 | see git log |
 | 10 | Improve manual network planning | In progress (tests blocked) | 09 | see git log |
-| 11 | Reports and exports per project | Not started (brief pending) | 08 | — |
+| 11 | Implement objective-driven automatic network planning | In progress (tests blocked) | 10 | see git log |
 | 12 | Project archive | Not started (brief pending) | 07 | — |
 | 13 | Explicit legacy import into projects | Not started (brief pending) | 02 | — |
 | 14 | Launcher, distribution, documentation | Not started (brief pending) | 01–13 | — |
@@ -601,3 +601,27 @@ not per-station overrides of the same carrier ID. Existing carrier editor suppor
 Duplicate is coordinate-based; map-click duplication and universal unsaved-plan switching safeguards
 remain to be verified/completed. Existing scientific validations and spacing rules are unchanged.
 This is a partial implementation, not accepted; run focused tests and fix failures before Done. Stop at Task 10.
+
+
+## Task 11 — Objective-driven automatic network planning (In progress, 2026-12-01)
+
+Reviewed existing rooftop generation, Poisson/hex distribution, greedy and genetic algorithms, Sionna trace jobs,
+radio and spectral overlap evaluation. Added a project-scoped Studio objective planner with candidate preparation
+from the existing eligible roof pool and a bounded deterministic beam/subset search on configured station records.
+Supports coverage, worst-carrier outdoor P5 SINR, worst-carrier median Shannon rate, coverage-constrained station
+count and weighted balance. Enforces selected count/spacing, optional roof suitability and per-carrier power cap;
+preserves mixed carrier membership and recomputes co-channel and overlapping-carrier interference for each subset.
+Subsampled cached ray-traced grids provide preliminary scores and full-grid evaluation reranks the shortlist.
+Reports excluded candidates, target violations, selected IDs, settings, scene fingerprint and source labels; apply
+is an explicit undoable edit of the unchanged working configuration. Process-local cancellation checks between
+trials; previous greedy/genetic tools remain available. Assumptions recorded in docs/assumptions.md.
+
+Limitations: this is a coherent partial implementation. No automatic tracing of uncached candidates or higher-ray-
+count/profile refinement; users must simulate candidate stations first. Full-grid scores are cache-based at the
+existing fidelity, not new independent ray tracing. No joint power/frequency/sector optimization; constraints use
+fixed user-configured carrier values. The genetic algorithm is inspected but not integrated into the new constrained
+objective search because its current fitness is coverage/count only and unconstrained. Search budget bounds trial
+counts, not memory/elapsed time; cancellation is cooperative and not restart-durable. Objective proposal settings
+are returned, not persisted as a separate immutable result record. Unit tests added; repository and representative
+real simulation tests, OpenAPI regeneration, frontend typecheck/lint and browser checks remain unexecuted due to
+previous checkout/dependency blockers. No actual coverage/SINR/rate values produced here. Stop at Task 11.
