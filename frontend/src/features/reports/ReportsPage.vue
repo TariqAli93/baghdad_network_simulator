@@ -44,7 +44,7 @@ const runId = ref<string | null>(null)
 watch(
   list,
   (l) => {
-    if (l.length && !l.some((r) => r.run_id === runId.value)) runId.value = l[0]!.run_id
+    if (!l.some((r) => r.run_id === runId.value)) runId.value = l[0]?.run_id ?? null
   },
   { immediate: true },
 )

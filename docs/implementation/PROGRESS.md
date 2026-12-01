@@ -19,7 +19,7 @@ file after an interruption.
 | 10 | Improve manual network planning | In progress (tests blocked) | 09 | see git log |
 | 11 | Implement objective-driven automatic network planning | In progress (tests blocked) | 10 | see git log |
 | 12 | Hybrid station placement and network plan comparison | In progress (tests blocked) | 11 | see git log |
-| 13 | Explicit legacy import into projects | Not started (brief pending) | 02 | — |
+| 13 | Integrate project-driven simulation execution and results | In progress (tests blocked) | 12 | see git log |
 | 14 | Launcher, distribution, documentation | Not started (brief pending) | 01–13 | — |
 | 15 | Final regression and acceptance | Not started (brief pending) | all | — |
 
@@ -649,3 +649,25 @@ map inside the dialog. Comparison recomputes current cached metrics, not histori
 run comparison is separate, with no new historical run comparison integration. Comparison endpoint is synchronous and
 has no explicit cancel control. Need integration tests for independent persistence, lock records and cancel/apply, and
 verify runtime compatibility before Done. Stop at Task 12.
+
+
+## Task 13 — Project-driven simulation execution and results (In progress, 2026-12-01)
+
+Reused existing durable job manager, supervisor, isolated workers, cache, writer and result/report readers.
+Project-owned requests check plan ownership, active project/area, selected scene version, technical design,
+requested transmitters, outdoor receiver cells and versioned scene integrity. Queue records target, experiment
+digest, area geometry, scene file hashes, dataset manifest hash, research configuration contents/hashes, grid,
+profile, engine, mechanisms and seeds. Worker verifies before tracing and before publication; drift refuses the
+old request. Legacy request hash unchanged when no snapshot. Manifest contains execution snapshot and is published
+last; run folder timestamps include microseconds. Run API maps prefer original recorded geometry; import/list
+and project run filters prefer recorded ownership. Existing coverage, power, SINR, Shannon and mapped rate
+readers unchanged. Snapshot identity/geometry unit test added.
+
+Limitations: Git DNS failure confirmed in this session; pnpm absent. No full repository, engine, backend or frontend
+tests run; OpenAPI/client generation pending. Snapshot captures config and file hashes, not a separate frozen scene
+workspace; changed inputs refuse queued/resumed jobs, and external concurrent writes during tracing remain a race.
+Legacy unowned requests retain previous behavior. Existing job recovery/cancel reused; cancellation during evaluation
+checked before publication. Historical map projection restored in run API, but report/reopen-as-editable paths are
+not fully audited. Legacy runs without geometry still use current config. Project list filtering is not universal API
+authorization and unowned runs may fall back to area matching. Experiment-level Analysis/Reports filter and end-to-end
+acceptance remain pending. No actual simulation results produced. Stop at Task 13.

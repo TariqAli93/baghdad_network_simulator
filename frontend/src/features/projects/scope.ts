@@ -73,7 +73,8 @@ export function useProjectExperiments() {
 }
 
 export function useProjectRuns(options?: { staleTime?: number }) {
+  const ui = useUiStore()
   const { names } = useActiveProject()
   const q = useListRuns({ query: { staleTime: options?.staleTime ?? 15_000 } })
-  return { ...q, data: computed(() => ofScope(q.data.value, names.value)) } as Scoped<typeof q, NonNullable<typeof q.data.value>[number]>
+  return { ...q, data: computed(() => ofProject(q.data.value as (NonNullable<typeof q.data.value>[number] & { project_id?: string | null })[] | undefined, names.value, ui.projectId)) } as Scoped<typeof q, NonNullable<typeof q.data.value>[number]>
 }

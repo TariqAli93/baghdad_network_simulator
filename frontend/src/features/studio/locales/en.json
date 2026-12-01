@@ -603,5 +603,10 @@
     "compareNote": "Full-grid cached evaluation, not recorded simulation results. Use Analysis for actual recorded run comparisons.",
     "incompatible": "Plans have incompatible scientific scopes; performance metrics are not compared.",
     "constraints": "Constraint violations"
+  },
+  "execution": {
+    "area": "Open a saved network plan in the active study area.",
+    "scene": "Scene version differs. Select the plan’s scene or rebind and save the plan.",
+    "snapshot": "Simulation inputs are pinned at queueing. Changed inputs refuse the old job."
   }
 }

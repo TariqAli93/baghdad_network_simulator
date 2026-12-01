@@ -182,9 +182,15 @@ class JobManager:
             from bns_studio.database import models as models
             from bns_studio.errors import ApiError
             from bns_studio.services.area_lifecycle import require_available
+            from bns_studio.services import projects
             experiment = request.get("experiment") or {}
             owner = s.scalar(select(models.Experiment.project_id).where(models.Experiment.legacy_id == legacy_id))
+            pinned = ((request.get("execution_snapshot") or {}).get("ownership") or {}).get("project_id")
             try:
+                if pinned and pinned != owner:
+                    raise ApiError(409, "project_mismatch", "The original network plan no longer belongs to this project")
+                if owner:
+                    projects.require_active(projects._get(s, owner))
                 require_available(s, experiment.get("area", ""), owner)
             except ApiError as exc:
                 raise JobError(409, "area_inactive", exc.message) from exc

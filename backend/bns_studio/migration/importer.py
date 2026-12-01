@@ -1056,8 +1056,12 @@ class Importer:
         area_name = (manifest.get("area") or {}).get("name")
         exp = manifest.get("experiment") if isinstance(manifest.get("experiment"), dict) else {}
         legacy_exp = exp.get("id") if exp else None
+        recorded_owner = ((manifest.get("execution_snapshot") or {}).get("ownership") or {}).get("project_id")
+        exp_owner = s.scalar(select(m.Experiment.project_id).where(m.Experiment.legacy_id == legacy_exp)) if legacy_exp else None
+        owner = (recorded_owner if s.get(m.Project, recorded_owner) is not None else None) if recorded_owner else (
+            exp_owner or self.area_rows.get(area_name, (None, None))[0])
         row = m.Run(
-            run_key=folder.name, project_id=self.area_rows.get(area_name, (None, None))[0],
+            run_key=folder.name, project_id=owner,
             experiment_id=s.scalar(select(m.Experiment.id).where(m.Experiment.legacy_id == legacy_exp))
             if legacy_exp else None, legacy_experiment_id=legacy_exp, kind=kind,
             source="workspace" if run.is_workspace else "script", manifest_generation=generation(manifest),

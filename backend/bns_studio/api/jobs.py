@@ -20,6 +20,7 @@ from bns_studio.errors import ApiError
 from bns_studio.jobs import JobError, JobManager, RequestError, Supervisor, instance_id
 from bns_studio.jobs import requests as rq
 from bns_studio.jobs.states import STATES
+from bns_studio.services import run_readiness
 
 router = APIRouter(prefix="/api/v1/jobs", tags=["jobs"])
 JOB_REF = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}|\d{8}T\d{12}Z")
@@ -29,6 +30,9 @@ assert set(get_args(JobState)) == set(STATES)
 
 class JobRequest(BaseModel):
     kind: str = Field("workspace_run", pattern="^workspace_run$")
+    project_id: str | None = Field(None, max_length=36)
+    area_revision: str | None = Field(None, max_length=64)
+    scene_version: str | None = Field(None, max_length=128)
     experiment_id: str | None = Field(None, description="a saved experiment (outputs/experiments)")
     experiment: dict | None = Field(None, description="an unsaved configuration, as bns.app.experiments writes it")
     carriers: list[str] = Field(..., min_length=1)
@@ -144,6 +148,7 @@ def create_job(body: JobRequest, request: Request,
         stored = rq.resolve(request.app.state.settings.root, experiment_id=body.experiment_id,
                             experiment=body.experiment, carriers=body.carriers,
                             coverage_target=body.coverage_target, kind=body.kind)
+        stored = run_readiness.prepare(m.root, m.db, stored, body.project_id, body.area_revision, body.scene_version)
         job, _ = m.submit(stored, idempotency_key, not_before=body.not_before)
     except (JobError, RequestError) as exc:
         raise _api_error(exc) from exc
