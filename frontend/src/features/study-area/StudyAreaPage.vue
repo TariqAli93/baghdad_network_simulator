@@ -16,7 +16,7 @@ import { useTheme } from 'vuetify'
 
 import { useListTileArchives } from '@/api/generated/tiles/tiles'
 import { pickBasemap } from '@/features/map/basemap'
-import { areaKey, namedPlaces, placeName } from '@/features/map/places'
+import { areaKey, namedPlaces, placeName, type WorldMapStatus } from '@/features/map/places'
 import { useValidateGeometry } from '@/api/generated/geometry/geometry'
 import ExplainedAction from '@/components/ExplainedAction.vue'
 import Segmented from '@/components/Segmented.vue'
@@ -53,6 +53,12 @@ const viewKey = computed(() => studyAreaViewKey(ui.projectId))
 const tileCatalog = useListTileArchives({ query: { staleTime: Infinity, gcTime: Infinity, retry: false } })
 const basemap = computed(() => pickBasemap(tileCatalog.data.value?.archives))
 const worldMap = ref(false)
+const worldStatus = ref<WorldMapStatus>('off')
+const worldRetry = ref(0)
+function toggleWorld(): void {
+  worldMap.value = !worldMap.value
+  worldStatus.value = worldMap.value ? 'loading' : 'off'
+}
 const lastSuggested = ref("")
 const lastKey = ref("")
 const basemapUnavailable = computed(() => {
@@ -448,7 +454,7 @@ const noAreas = computed(() => d.areas.isSuccess.value && !d.areas.data.value?.l
       <div class="sa__tools">
         <Segmented v-model="store.fill" :options="fillOptions" :label="t('studyArea.fill.label')" size="sm" testid="area-fill" />
         <Segmented v-model="store.view3d" :options="viewOptions" :label="t('studyArea.view.toggle')" size="sm" testid="area-view" />
-        <button type="button" class="at-btn at-btn--secondary at-btn--sm" :aria-pressed="worldMap" data-testid="world-map-toggle" @click="worldMap = !worldMap">{{ t(worldMap ? "studyArea.mapOffline" : "studyArea.mapWorld") }}</button>
+        <button type="button" class="at-btn at-btn--secondary at-btn--sm" :aria-pressed="worldMap" data-testid="world-map-toggle" @click="toggleWorld">{{ t(worldMap ? "studyArea.mapOffline" : "studyArea.mapWorld") }}</button>
         <span class="sa__sep" aria-hidden="true" />
         <div class="sa__group" role="group" :aria-label="t('studyArea.tools.label')">
           <button
@@ -482,6 +488,8 @@ const noAreas = computed(() => d.areas.isSuccess.value && !d.areas.data.value?.l
       :key="viewKey"
       :view-key="viewKey"
       :world-map="worldMap"
+      :world-retry="worldRetry"
+      @world-status="(status) => (worldStatus = status)"
       place-labels
       :buildings="d.featureCollection.value"
       :receiver-box="d.area.value?.receiver_box ?? null"
@@ -533,7 +541,14 @@ const noAreas = computed(() => d.areas.isSuccess.value && !d.areas.data.value?.l
         </StateBlock>
       </div>
       <div v-else-if="noVariant" class="sa__chip"><StateBlock kind="empty" :title="t('studyArea.noBuildings')" :text="t('studyArea.noBuildingsText')" compact plain /></div>
-      <p v-if="worldMap" class="sa__chip sa__note">{{ t("studyArea.worldMapNote") }}</p>
+      <p v-if="worldMap && worldStatus === 'ready'" class="sa__chip sa__note">{{ t("studyArea.worldMapNote") }}</p>
+      <p v-else-if="worldMap && worldStatus !== 'error'" class="sa__chip sa__note" role="status" data-testid="world-map-loading">{{ t(worldStatus === 'retrying' ? 'studyArea.worldMapRetrying' : 'studyArea.worldMapLoading') }}</p>
+      <div v-else-if="worldMap" class="sa__chip" data-testid="world-map-error">
+        <StateBlock kind="error" :title="t('studyArea.worldMapFailed')" :text="t('studyArea.worldMapFailedText')" compact plain>
+          <button type="button" class="at-btn at-btn--secondary at-btn--sm" @click="worldRetry++">{{ t('common.retry') }}</button>
+          <button type="button" class="at-btn at-btn--quiet at-btn--sm" @click="toggleWorld">{{ t('studyArea.mapOffline') }}</button>
+        </StateBlock>
+      </div>
       <p v-if="basemapUnavailable" class="sa__chip sa__note" role="status" data-testid="basemap-unavailable">{{ t('studyArea.basemapUnavailable') }}</p>
       <p v-if="d.area.value?.creation?.method === 'drawn'" class="sa__chip sa__note">{{ t('studyArea.create.outlineOnly') }}</p>
       <p v-if="store.view3d" class="sa__chip sa__note"><Ruler :size="14" aria-hidden="true" />{{ t('studyArea.view.note') }}</p>

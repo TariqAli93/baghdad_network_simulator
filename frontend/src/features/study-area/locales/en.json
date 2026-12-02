@@ -503,5 +503,9 @@
   },
   "mapWorld": "World map (online)",
   "mapOffline": "Offline map",
-  "worldMapNote": "OpenFreeMap / OpenStreetMap online tiles. Draw anywhere; suggested names depend on available place data."
+  "worldMapNote": "OpenFreeMap / OpenStreetMap online tiles. Draw anywhere; suggested names depend on available place data.",
+  "worldMapLoading": "Loading the world map…",
+  "worldMapRetrying": "The first tile route did not load. Trying the alternate route…",
+  "worldMapFailed": "Unable to load the world map",
+  "worldMapFailedText": "Check internet access to tiles.openfreemap.org, then retry or use the offline map. Study boundaries and data are unchanged."
 }

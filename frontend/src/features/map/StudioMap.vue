@@ -172,6 +172,7 @@ const props = withDefaults(
     insets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
     controls: true,
     worldMap: false,
+    worldRetry: 0,
     placeLabels: false,
   },
 );

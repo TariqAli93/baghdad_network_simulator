@@ -830,3 +830,16 @@ No engine or repository test suite executed in this environment; release gate un
 ## Student-facing Arabic terminology (2026-12-02)
 
 Replaced literal planning/search, genetic algorithm and simulation labels with descriptions of their actual purpose. Objective planner now explains the candidate cap, objective, spacing, fractional coverage target, transmit-power filter, preliminary evaluation cap and reproducible random seed. Advanced settings are grouped separately without changing defaults, request values, or scientific algorithms. Clarified result metrics, balanced weights, and common exclusion reasons in both languages. Scoped review of Studio and Planning translations; no whole-app translation or browser audit. Tests/typecheck not run in this environment. Release gate unchanged.
+
+
+## Online world-map loading and recovery (2026-12-02)
+
+Reported blank world basemap after switching from local PMTiles. Use OpenFreeMap's documented direct
+vector tile templates, beginning with its equivalent backup_planet route (recommended upstream for
+blocked /planet paths), then try the standard planet route once after a 12-second initial timeout.
+Source maxzoom 14 allows overzoom; use the typed theme Palette. Display loading, alternate-route,
+error and retry states; actual loaded tile events mark readiness, not metadata alone. Preserve map
+camera, drawing and other local overlays, local archive mode, and the existing narrow CSP. Both routes
+use the same provider; this is not a guarantee against outages or network blocking. Added source and
+layer unit tests. Actual provider reachability/browser rendering on the owner's PC and repository test
+suite not verified here. No changes to scientific inputs or local datasets. Release gate unchanged.
