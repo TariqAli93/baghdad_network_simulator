@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import random
 import threading
-from dataclasses import asdict, replace
+from dataclasses import replace
 
 from bns.app import distribution, objective_planning, workspace as ws
 from bns.optimization import objectives
@@ -51,12 +51,12 @@ def prepare(base, db, project_id, config, carrier_ids, limit, seed):
                        "No suitable rooftop candidates in this scene. Check building heights and the site rule, "
                        "or provide explicitly configured manual stations.")
     # Dataclass carrier memberships are tuples; the configuration validator expects JSON lists.
-    proposal = {**config, "stations": dz.plain([asdict(s) for s in stations])}
+    proposal = {**config, "stations": dz.station_dicts(stations)}
     _, errors, _ = dz.parse(base, proposal)
     if errors:
         raise dz.DesignError(errors)
     positions = planning._lonlat(d, [s.x for s in added], [s.y for s in added]) if added else []
-    return dz.plain({"stations": [asdict(s) for s in added], "eligible_roofs": len(roofs),
+    return dz.plain({"stations": dz.station_dicts(added), "eligible_roofs": len(roofs),
                      "positions": [{"id": s.station_id, "lon": lon, "lat": lat}
                                    for s, (lon, lat) in zip(added, positions, strict=True)],
                      "note": "Unscored candidate sites. Trace all candidates before objective search."})
@@ -127,7 +127,7 @@ def run(base, db, project_id, token, config, settings):
         except objective_planning.CacheMissing as exc:
             # A trace-only queued job uses exactly the eligible network and the same scientific inputs.
             # Never save this candidate configuration over the original experiment.
-            trace_config = {**config, "carriers": d.carriers, "stations": [asdict(s) for s in candidates]}
+            trace_config = {**config, "carriers": d.carriers, "stations": dz.station_dicts(candidates)}
             raise ApiError(409, "traces_missing", str(exc), {
                 "missing": exc.missing, "jobs": exc.jobs, "trace_config": dz.plain(trace_config),
                 "carriers": carriers,
@@ -142,7 +142,7 @@ def run(base, db, project_id, token, config, settings):
             p["selected"] = sorted(selected)
             raw = {s["station_id"]: s for s in config["stations"]}
             p["stations"] = [raw[s.station_id] if s.station_id in locked else
-                             asdict(replace(s, enabled=s.station_id in selected)) for s in stations]
+                             dz.station_dicts([replace(s, enabled=s.station_id in selected)])[0] for s in stations]
             p["locked_ids"] = list(locked)
         if event.is_set():
             raise objectives.Cancelled()

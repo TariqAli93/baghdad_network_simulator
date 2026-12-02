@@ -1168,7 +1168,12 @@ def _context(root: Path, e: xp.Experiment) -> ws.Context:
         raise ApiError(422, "experiment_unavailable", relative(root, str(exc))) from exc
 
 
-def _station_dicts(stations: list[ws.Station]) -> list[dict]:
+def station_dicts(stations: list[ws.Station]) -> list[dict]:
+    """Serialize core stations for configuration validation and API responses.
+
+    Core carrier membership is an immutable tuple; JSON configuration requires a list or null.
+    Preserve empty explicit memberships, inherited memberships, and every radio value.
+    """
     return json.loads(json.dumps([asdict(s) for s in stations], ensure_ascii=False))
 
 
@@ -1221,11 +1226,11 @@ def rule_stations(root: Path, config: dict, count: int) -> dict:
     ctx = _context(root, e)
     total = rule_roofs(ctx)
     if count == 0:
-        return {"stations": _station_dicts(stations), "rule_roofs": total, "placed": 0}
+        return {"stations": station_dicts(stations), "rule_roofs": total, "placed": 0}
     if total == 0:
         raise ApiError(409, "no_rule_roofs", "The site rule accepts no roof in the receiver area.", {"rule_roofs": 0})
     placed = da.rule_stations(ctx, da.template(ctx, e.template), count)
-    return {"stations": _station_dicts(placed), "rule_roofs": total, "placed": len(placed)}
+    return {"stations": station_dicts(placed), "rule_roofs": total, "placed": len(placed)}
 
 
 def rule_roof_positions(root: Path, config: dict) -> dict:
@@ -1247,7 +1252,7 @@ def apply_template(root: Path, config: dict) -> dict:
     """"Apply to all": the new-station template's values on every station (da.apply_template)."""
     e, stations = working(root, config)
     ctx = _context(root, e)
-    return {"stations": _station_dicts(da.apply_template(stations, da.template(ctx, e.template)))}
+    return {"stations": station_dicts(da.apply_template(stations, da.template(ctx, e.template)))}
 
 
 def reset_to_baseline(root: Path, config: dict) -> dict:
@@ -1296,7 +1301,7 @@ def station_carriers(root: Path, config: dict, station_id: str | list[str], op: 
                 raise ApiError(422, "invalid_request", f"Unknown station operation {op!r}")
         except ValueError as exc:
             raise ApiError(422, "invalid_request", str(exc)) from exc
-    done = _station_dicts(out)
+    done = station_dicts(out)
     return {"station": done[0], "stations": done, "listed": listed}
 
 

@@ -801,3 +801,15 @@ validation is unchanged; no data, radio settings or scientific calculations are 
 regression test for empty and existing plans with explicit carriers and separated the enabled-carrier
 labels in the dialog. Git checkout DNS failure and missing pnpm reconfirmed; repository tests not run.
 Release gate unchanged.
+
+
+## Manual station placement carrier serialization regression (2026-12-02)
+
+The owner reported HTTP 422 from POST /experiments/{id}/placement (same explicit carrier tuple/list
+error as candidate generation). Reuse a single station_dicts serializer at the configuration boundary
+for placement (add, move, duplicate), rule roofs, template and import responses, carrier edits,
+objective candidates, and planning responses. Validation still rejects invalid incoming JSON shapes;
+null, empty list, and explicit per-carrier settings retain their distinct meanings. Added isolated
+handler regression cases for all three placement modes and all three membership modes. Existing
+scene-backed duplicate/persistence tests remain. No scientific changes or data writes. Direct Git DNS
+failure reconfirmed; full repository tests cannot run here. Release gate unchanged.

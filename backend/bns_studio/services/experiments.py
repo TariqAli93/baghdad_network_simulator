@@ -427,10 +427,6 @@ def _stations(config: dict) -> list[ws.Station]:
     return [ws.Station.from_dict(d) for d in config.get("stations") or []]
 
 
-def _as_dicts(stations: list[ws.Station]) -> list[dict]:
-    return json.loads(json.dumps([asdict(s) for s in stations], ensure_ascii=False))
-
-
 def carrier_edit(root: Path, config: dict, op: str, *, carrier_id: str | None = None, preset: str | None = None,
                  frequency_hz: float | None = None, bandwidth_hz: float | None = None) -> dict:
     """The workspace's carrier actions on a configuration, by the core's rules (refusals: CarrierError codes):
@@ -512,7 +508,7 @@ def carrier_edit(root: Path, config: dict, op: str, *, carrier_id: str | None = 
         raise ApiError(404, "not_found", f"No preset {preset!r}", {"preset": preset}) from exc
     except (TypeError, ValueError) as exc:
         raise ApiError(422, "invalid_request", str(exc)) from exc
-    return {"carriers": json.loads(json.dumps(new, ensure_ascii=False)), "stations": _as_dicts(stations)}
+    return {"carriers": json.loads(json.dumps(new, ensure_ascii=False)), "stations": dz.station_dicts(stations)}
 
 
 # ---------------------------------------------------------------- a saved run opened as an experiment

@@ -380,7 +380,7 @@ def place_station(experiment_id: str, body: PlacementRequest, request: Request) 
                 known = {c["id"] for c in e.carriers if c.get("selected", True)}
                 if len(set(body.carrier_ids)) != len(body.carrier_ids) or not set(body.carrier_ids) <= known:
                     raise ApiError(422, "unknown_carrier", "Choose distinct enabled carriers from this experiment")
-                placed = replace(placed, carriers=tuple(ws.new_carrier(placed, c) for c in body.carrier_ids))
+                placed = ws.with_carriers(placed, body.carrier_ids)
         if body.mount != "auto" and placed.mount != body.mount:
             raise ApiError(422, "placement_mount_mismatch", "Choose a point matching the selected mounting type")
         if placed.mount == ws.HYPOTHETICAL and body.ground_height_m is not None:
@@ -394,13 +394,14 @@ def place_station(experiment_id: str, body: PlacementRequest, request: Request) 
         raise dz.DesignError([dz.height_issue(placed.antenna_height_m, top, "template.hypothetical_height_m")])
     # Reuse the normal technical checks for the candidate, without blocking a repair of another station.
     candidate = e.to_dict()
-    candidate["stations"] = [asdict(s) for s in stations if s.station_id != placed.station_id] + [asdict(placed)]
+    placed_dict = dz.station_dicts([placed])[0]
+    candidate["stations"] = dz.station_dicts([s for s in stations if s.station_id != placed.station_id]) + [placed_dict]
     _, errors, _ = dz.parse(base, candidate)
     hard = [issue for issue in errors if issue.station == placed.station_id]
     if hard:
         raise dz.DesignError(hard)
     [(lon, lat)] = to_wgs84(area, [placed.x], [placed.y])
-    return Placement(station=asdict(placed), lon=lon, lat=lat, template=asdict(template))
+    return Placement(station=placed_dict, lon=lon, lat=lat, template=asdict(template))
 
 
 # ------------------------------------------------------------------ writes (through bns.app.experiments, mirrored)

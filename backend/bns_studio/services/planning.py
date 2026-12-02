@@ -346,7 +346,7 @@ def auto_plan(base: Path, config: dict, carrier_id: str, target: float, max_site
     kept = planning.apply_plan(d.stations, patch, d.carriers)
     return {**asdict(p), "stopped_because_ar": ar(p.stopped_because), "method": GREEDY_NOTE,
             "label": CACHE_LABEL, "radio": asdict(d.radio), "patch": patch,
-            "kept_stations": dz.plain([asdict(s) for s in kept]),
+            "kept_stations": dz.station_dicts(kept),
             "note": "greedy heuristic over the design's stations only; never a minimum site count"}
 
 
@@ -359,7 +359,7 @@ def auto_apply(base: Path, config: dict, patch: dict) -> dict:
     except planning.PlanningError as exc:
         raise ApiError(409, "plan_not_applicable", str(exc), {"stations": sorted(patch)}) from exc
     changed = [a.station_id for a, b in zip(d.stations, kept, strict=True) if a != b]
-    return {"stations": dz.plain([asdict(s) for s in kept]), "changed": changed}
+    return {"stations": dz.station_dicts(kept), "changed": changed}
 
 
 
@@ -531,7 +531,7 @@ def distribute(base: Path, config: dict, carrier_id: str, *, model: str, los: bo
                         "building_id": p["roof"].building_id if p["roof"] else None, "distance_m": p["distance_m"],
                         "reason": p["reason"], "inside_area": p["inside_area"]}
                        for p, (lo, la) in zip(pts, ll, strict=True)],
-            "stations": [dz.plain(asdict(s)) for s in out.stations],
+            "stations": dz.station_dicts(out.stations),
             "positions": [{"station_id": s.station_id, "lon": lo, "lat": la, "building_id": s.building_id}
                           for s, (lo, la) in zip(out.stations, st_ll, strict=True)],
             "added": len(out.stations), "unplaced": sum(1 for p in pts if p["roof"] is None),
