@@ -58,7 +58,6 @@ import {
   namedPlaces,
   WORLD_ATTRIBUTION,
   WORLD_SOURCE,
-  WORLD_URL,
   worldLayers,
 } from "@/features/map/places";
 import {
@@ -424,11 +423,7 @@ function setBasemap(): void {
   const m = map.value;
   if (!m || !loaded) return;
   const archive = basemap.value;
-  const url = props.worldMap
-    ? WORLD_URL
-    : archive
-      ? sourceUrl(archive.url)
-      : null;
+  const url = archive ? sourceUrl(archive.url) : null;
   if (url !== basemapUrl) {
     removeBasemapLayers();
     if (m.getSource(BASEMAP_SOURCE)) m.removeSource(BASEMAP_SOURCE);
