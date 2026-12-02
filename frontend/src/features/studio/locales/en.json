@@ -59,7 +59,7 @@
     "noEstimate": "No recorded trace time for this resolution yet: no estimate.",
     "allCached": "Every trace is cached: the run evaluates and records the results only.",
     "scope": "Carriers",
-    "scopeAll": "All selected carriers ({n})",
+    "scopeAll": "All transmitting carriers ({n})",
     "scopeShown": "The shown carrier only",
     "progress": "{done} of {total} traces",
     "completed": "Run completed: {run}",
@@ -72,7 +72,12 @@
     "later": "Start later",
     "startAt": "Start at (this computer's time)",
     "schedule": "Schedule",
-    "awake": "The computer must stay awake and the studio server running until then: a browser cannot keep a computer awake or restart a stopped server. A stopped server starts the job when it runs again."
+    "awake": "The computer must stay awake and the studio server running until then: a browser cannot keep a computer awake or restart a stopped server. A stopped server starts the job when it runs again.",
+    "included": "Carriers to simulate",
+    "excluded": "Carriers without a transmitter",
+    "excludedNote": "Excluded from this run only. Network settings are unchanged.",
+    "noTransmitting": "No selected carrier has an enabled transmitter. Enable a station and carrier, or choose another scope.",
+    "scopeChanged": "The plan changed while saving. Review the carriers and start again."
   },
   "panel": {
     "display": "Display"

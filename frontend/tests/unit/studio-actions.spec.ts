@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { Job } from '@/api/generated/model'
-import { importedStations, jobRequest, progressView, refusalText, retryAllowance, scheduleIso, stillCurrent } from '@/features/studio/actions'
+import { importedStations, jobRequest, progressView, refusalText, retryAllowance, scheduleIso, simulationCarriers, stillCurrent } from '@/features/studio/actions'
 import { signature, type ExperimentConfig, type StationRecord } from '@/features/studio/store'
 
 const job = (over: Partial<Job>): Job =>
@@ -99,5 +99,41 @@ describe('station import (A4)', () => {
     expect(importedStations(null, signature(sent), [station('S2')])).toEqual({ ok: false, reason: 'outdated' })
     expect(importedStations(sent, signature(sent), [])).toEqual({ ok: false, reason: 'empty' })
     expect(importedStations(sent, signature(sent), [station('S1')])).toEqual({ ok: false, reason: 'ids_taken' })
+  })
+})
+
+
+describe('simulation carrier scope', () => {
+  const ids = ['lte_1800', 'nr_3500', 'c6g_8000', 'c6g_15000', 'nr_28000']
+  const station = (id: string, carrier: string, enabled = true) => ({
+    station_id: id, enabled, carriers: [{ carrier_id: carrier, enabled: true }],
+  }) as unknown as StationRecord
+  const config = (stations: StationRecord[]) => ({
+    carriers: ids.map(id => ({ id, selected: true })), stations,
+  }) as unknown as ExperimentConfig
+
+  it('excludes the fifth unserved carrier, without mutating the network or inventing a result', () => {
+    const c = config(ids.slice(0, 4).map((id, i) => station('S' + i, id)))
+    const before = JSON.stringify(c)
+    const scope = simulationCarriers(c, 'all', null)
+    expect(scope.transmitting.map(c => c.id)).toEqual(ids.slice(0, 4))
+    expect(scope.omitted.map(c => c.id)).toEqual(['nr_28000'])
+    expect(jobRequest('plan', scope.transmitting.map(c => c.id), null).carriers).toEqual(ids.slice(0, 4))
+    expect(JSON.stringify(c)).toBe(before)
+  })
+
+  it('blocks an empty or disabled explicit membership and respects disabled stations', () => {
+    const c = config([station('S1', ids[0]!, false), { ...station('S2', ids[1]!), carriers: [] },
+      { ...station('S3', ids[2]!), carriers: [{ carrier_id: ids[2]!, enabled: false }] as StationRecord['carriers'] }])
+    expect(simulationCarriers(c, 'all', null).transmitting).toEqual([])
+    expect(simulationCarriers(c, 'shown', ids[0]!).omitted.map(c => c.id)).toEqual([ids[0]])
+  })
+
+  it('supports inherited membership and does not request deselected carriers', () => {
+    const c = config([{ ...station('S1', ids[0]!), carriers: null }])
+    c.carriers[4]!.selected = false
+    expect(simulationCarriers(c, 'all', null).transmitting.map(c => c.id)).toEqual(ids.slice(0, 4))
+    expect(simulationCarriers(c, 'shown', ids[4]!).transmitting).toEqual([])
+    expect(simulationCarriers(c, 'shown', ids[2]!).transmitting.map(c => c.id)).toEqual([ids[2]])
   })
 })

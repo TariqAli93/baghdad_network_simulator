@@ -15,7 +15,7 @@ import type { Job } from '@/api/generated/model'
 import { ApiError } from '@/api/http'
 import Segmented from '@/components/Segmented.vue'
 import Toggle from '@/components/Toggle.vue'
-import { jobRequest, retryAllowance, scheduleIso } from '@/features/studio/actions'
+import { jobRequest, retryAllowance, scheduleIso, simulationCarriers } from '@/features/studio/actions'
 import { useDesign } from '@/features/studio/design'
 import { useLifecycle } from '@/features/studio/lifecycle'
 import { useStudioStore } from '@/features/studio/store'
@@ -42,9 +42,12 @@ const busy = ref(false)
 
 const traces = computed(() => design.traces.value)
 const shown = computed(() => design.shownTraces.value)
-const counts = computed(() => (scope.value === 'all' ? traces.value?.all : shown.value) ?? null)
 const blocked = computed(() => design.errors.value.length > 0)
-const carriers = computed(() => (scope.value === 'all' ? studio.selectedCarriers.map((c) => c.id) : studio.carrier ? [studio.carrier] : []))
+const all = computed(() => simulationCarriers(studio.config, 'all', studio.carrier))
+const displayed = computed(() => simulationCarriers(studio.config, 'shown', studio.carrier))
+const selection = computed(() => scope.value === 'all' ? all.value : displayed.value)
+const carriers = computed(() => selection.value.transmitting.map(c => c.id))
+const counts = computed(() => carriers.value.length ? ((scope.value === 'all' ? traces.value?.all : shown.value) ?? null) : null)
 /** the coverage target the run records (the research baseline's, from the backend): passed with the job */
 const target = computed(() => traces.value?.coverage_target ?? null)
 const allowance = computed(() => retryAllowance(traces.value?.retry_rate, traces.value?.max_retry_rate))
@@ -53,21 +56,34 @@ const later = ref(false)
 const startAt = ref('')
 const notBefore = computed(() => (later.value ? scheduleIso(startAt.value) : null))
 const scopes = computed(() => [
-  { value: 'all' as const, label: t('studio.run.scopeAll', { n: studio.selectedCarriers.length }) },
-  { value: 'shown' as const, label: t('studio.run.scopeShown'), disabled: !studio.carrier, title: studio.carrier ? t('studio.run.scopeShown') : t('studio.reasons.noShownCarrier') },
+  { value: 'all' as const, label: t('studio.run.scopeAll', { n: all.value.transmitting.length }), disabled: busy.value || !all.value.transmitting.length },
+  { value: 'shown' as const, label: t('studio.run.scopeShown'), disabled: busy.value || !displayed.value.transmitting.length,
+    title: !displayed.value.transmitting.length ? t('studio.run.noTransmitting') : t('studio.run.scopeShown') },
 ])
-const startReason = computed(() => (scopeError.value ? scopeError.value : blocked.value ? t('studio.run.blocked') : !carriers.value.length ? t('studio.reasons.noCarrier') : later.value && !notBefore.value ? t('studio.run.needsTime') : null))
+const startReason = computed(() => (scopeError.value ? scopeError.value : blocked.value ? t('studio.run.blocked') : !carriers.value.length ? t('studio.run.noTransmitting') : later.value && !notBefore.value ? t('studio.run.needsTime') : null))
 
 async function start(): Promise<void> {
   if (!studio.config || !carriers.value.length || startReason.value) return
   const project = ui.projectId
   const experimentId = studio.config.experiment_id
+  const requested = [...carriers.value]
+  const requestedScope = scope.value
+  const requestedShown = studio.carrier
+  const coverageTarget = target.value
+  const scheduled = notBefore.value
   busy.value = true
   try {
     if (studio.dirty && !(await life.save())) return
     const before = new Set((client.getQueryData<Job[]>(getListJobsQueryKey({ limit: 20 })) ?? []).map((j) => j.job_id))
     if (!studio.config || studio.config.experiment_id !== experimentId || ui.projectId !== project || scopeError.value) return
-    const body = { ...jobRequest(experimentId, carriers.value, target.value, notBefore.value),
+    // The queue resolves the saved plan, not the unsaved working copy. Recheck that
+    // the plan saved during this dialog still has exactly the carrier scope we displayed.
+    const savedScope = simulationCarriers(studio.saved?.config ?? null, requestedScope, requestedShown)
+    if (studio.dirty || JSON.stringify(savedScope.transmitting.map(c => c.id)) !== JSON.stringify(requested)) {
+      emit('failed', t('studio.run.scopeChanged'))
+      return
+    }
+    const body = { ...jobRequest(experimentId, requested, coverageTarget, scheduled),
       project_id: project, area_revision: ui.activeArea, scene_version: studio.config.variant }
     const job = await createJob(body)
     void client.invalidateQueries({ queryKey: getListJobsQueryKey() })
@@ -91,8 +107,15 @@ async function start(): Promise<void> {
       <div class="sd__group">
         <p class="sd__label">{{ t('studio.run.scope') }}</p>
         <Segmented v-model="scope" :options="scopes" :label="t('studio.run.scope')" block testid="simulate-scope" />
+        <p v-if="selection.transmitting.length" class="at-note" data-testid="simulate-included">
+          {{ t('studio.run.included') }}: <bdi>{{ selection.transmitting.map(c => c.label ?? c.id).join(' · ') }}</bdi>
+        </p>
+        <p v-if="selection.omitted.length" class="at-callout at-callout--warn" role="note" data-testid="simulate-excluded">
+          {{ t('studio.run.excluded') }}: <bdi>{{ selection.omitted.map(c => c.label ?? c.id).join(' · ') }}</bdi>.
+          {{ t('studio.run.excludedNote') }}
+        </p>
       </div>
-      <div class="sd__facts">
+      <div v-if="carriers.length" class="sd__facts">
         <p v-if="counts" class="sd__strong num" data-testid="simulate-traces" :data-missing="counts.missing">
           {{ counts.missing ? t('studio.run.traces', { missing: counts.missing, cached: counts.cached, jobs: counts.jobs }) : t('studio.run.allCached') }}
         </p>

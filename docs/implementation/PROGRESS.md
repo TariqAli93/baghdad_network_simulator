@@ -813,3 +813,15 @@ null, empty list, and explicit per-carrier settings retain their distinct meanin
 handler regression cases for all three placement modes and all three membership modes. Existing
 scene-backed duplicate/persistence tests remain. No scientific changes or data writes. Direct Git DNS
 failure reconfirmed; full repository tests cannot run here. Release gate unchanged.
+
+
+## Simulation dialog — unserved carrier scope (2026-12-02)
+
+Reported 422 on starting a mixed network with five selected carriers and four transmitting carriers.
+The dialog now partitions selected carriers using the shared station membership predicate, names
+included/excluded carriers, and queues only those with an enabled transmitter. A shown carrier must
+be selected and transmitting. No carrier selection or station setting is changed; a run records only
+its requested carriers, with the existing interference logic and backend readiness validation intact.
+After save, recheck the saved configuration's requested scope before queueing. If no carrier can
+transmit, block start with a localized explanation. Added focused frontend scope regression cases.
+No engine or repository test suite executed in this environment; release gate unchanged.

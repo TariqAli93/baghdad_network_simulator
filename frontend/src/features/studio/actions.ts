@@ -30,7 +30,7 @@ import {
 } from '@/api/generated/experiments/experiments'
 import type { ExperimentWritten, Job, JobRequest, StationCarriersInField } from '@/api/generated/model'
 import { ApiError } from '@/api/http'
-import { clone, signature, useStudioStore, type CarrierRecord, type ExperimentConfig, type StationRecord } from '@/features/studio/store'
+import { clone, onCarrier, signature, useStudioStore, type CarrierRecord, type ExperimentConfig, type StationRecord } from '@/features/studio/store'
 import { useUiStore } from '@/stores/ui'
 
 /**
@@ -66,7 +66,17 @@ export function applyStations(studio: { config: ExperimentConfig | null; edit: (
   return out
 }
 
-/** the job a Simulate or a Run again queues: the selected carriers (or the shown one) and the run's coverage target */
+/** Partition requested selected carriers using the same membership rule as the station inspector.
+ * A carrier without an enabled transmitter is not a simulation result. Never edit the network configuration here.
+ */
+export function simulationCarriers(config: ExperimentConfig | null, scope: 'all' | 'shown', shown: string | null) {
+  const selected = (config?.carriers ?? []).filter(c => c.selected !== false && (scope === 'all' || c.id === shown))
+  const transmitting = selected.filter(c => config?.stations.some(s => onCarrier(s, c.id) !== null))
+  const omitted = selected.filter(c => !transmitting.includes(c))
+  return { transmitting, omitted }
+}
+
+/** the job a Simulate or a Run again queues: the requested carriers and the run's coverage target */
 export function jobRequest(experimentId: string, carriers: string[], coverageTarget: number | null | undefined, notBefore?: string | null): JobRequest {
   const body: JobRequest = { kind: 'workspace_run', experiment_id: experimentId, carriers: [...carriers] }
   // the target a run records (the research baseline's, from the backend); never invented here
