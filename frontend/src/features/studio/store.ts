@@ -106,7 +106,7 @@ export interface WriteBase {
 
 const LIMIT = 200
 /** tools another screen can open in the Studio: automatic planning (results drawer), station distribution (network) */
-export type StudioRequest = 'autoplan' | 'distribute'
+export type StudioRequest = 'objective' | 'autoplan' | 'distribute'
 
 export type StationField = 'tx_power_dbm' | 'sectors' | 'azimuth_deg' | 'downtilt_deg'
 

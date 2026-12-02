@@ -73,7 +73,7 @@ function onPlanKey(e: KeyboardEvent, i: number): void {
       <!-- the recorded plans of this project -->
       <AnSection id="pl-plans" :title="t('planning.recorded')" dense>
         <StateBlock v-if="!d.areaPlans.value.length" kind="empty" :title="t('planning.state.noPlans')" :text="t('planning.noPlans')" compact data-testid="plan-empty">
-          <button type="button" class="at-btn at-btn--secondary at-btn--sm" @click="emit('studio', 'autoplan')"><Play :size="14" aria-hidden="true" />{{ t('planning.run') }}</button>
+          <button type="button" class="at-btn at-btn--secondary at-btn--sm" @click="emit('studio', 'objective')"><Play :size="14" aria-hidden="true" />{{ t('planning.run') }}</button>
           <button type="button" class="at-btn at-btn--quiet at-btn--sm" @click="emit('studio', 'distribute')"><Sparkles :size="14" aria-hidden="true" />{{ t('planning.approximate') }}</button>
         </StateBlock>
         <ul v-else role="listbox" :aria-label="t('planning.plans')" class="pp__plans">

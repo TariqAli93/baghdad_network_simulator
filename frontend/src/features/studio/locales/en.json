@@ -190,7 +190,7 @@
     "candidate": "candidate",
     "logAxisNote": "Logarithmic axis: cells with a zero rate are not drawn.",
     "rasterFailed": "The result grid could not be drawn",
-    "autoplan": "Automatic planning",
+    "autoplan": "Refine stations (cached)",
     "servingShareStation": "Serving share by station",
     "planBusy": "The design kept changing while the plan was applied: keep the plan again."
   },
@@ -592,7 +592,8 @@
     "requiredSettings": "Enable carriers and enter valid spacing, coverage target (0–1), and search limits.",
     "preparing": "Preparing candidate stations",
     "tracing": "Computing missing path gains (no simulation result published)",
-    "traceFailed": "Trace job ended: {state}. Search again to reuse completed traces."
+    "traceFailed": "Trace job ended: {state}. Search again to reuse completed traces.",
+    "noDesign": "Open or create a network plan in Studio, then enable the required carriers."
   },
   "hybrid": {
     "lock": "Lock manual stations",

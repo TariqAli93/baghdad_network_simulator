@@ -15,6 +15,7 @@
 import { useQuery, useQueryClient } from '@tanstack/vue-query'
 import { BarChart3, Box, CircleDot, Compass, Copy, Crosshair, Map as MapIcon, Maximize2, Minus, MousePointer2, Move, Play, Plus, RadioTower, Antenna, Ruler, Save, Square, TowerControl, X } from '@lucide/vue'
 import { computed, onBeforeUnmount, onMounted, ref, watch, type Component } from 'vue'
+import { Waypoints } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { useTheme } from 'vuetify'
@@ -31,6 +32,7 @@ import { useScreenActive } from '@/composables/screen'
 import { useShortcuts } from '@/composables/shortcuts'
 import { scaleFor, useRasterImage } from '@/features/map/raster'
 import StudioMap, { type BearingHandle, type MapTool, type StationMarker } from '@/features/map/StudioMap.vue'
+import ObjectivePlanner from '@/features/planning/ObjectivePlanner.vue'
 import { PREVIEW_LAYERS, usePreview, type DragPosition, type PreviewConfig, type PreviewLayer } from '@/features/preview/preview'
 import { useDesignActions } from '@/features/studio/actions'
 import '@/features/studio/atlasTexts'
@@ -77,6 +79,14 @@ const d = useStudioData()
 const actions = useDesignActions()
 const queryClient = useQueryClient()
 const active = useScreenActive()
+const objectiveOpen = ref(false)
+// A single planner instance belongs to Studio, not any station sheet or results view.
+watch([active, () => studio.request], ([shown, request]) => {
+  if (shown && request === 'objective') {
+    studio.request = null
+    objectiveOpen.value = true
+  }
+}, { immediate: true })
 const route = useRoute()
 const router = useRouter()
 const theme = useTheme()
@@ -535,6 +545,7 @@ provideCommands(() => [
   { id: 'inspect-centre', label: t('studio.keyboard.inspectCentre'), hint: 'I', icon: Crosshair, run: inspectCentre },
   { id: 'results-sheet', label: t('studio.keyboard.results'), hint: 'B', icon: BarChart3, run: () => (layout.resultsOpen = !layout.resultsOpen) },
   { id: 'save', label: t('studio.lifecycle.save'), hint: 'Ctrl+S', icon: Save, run: () => void life.save() },
+  { id: 'objective-planning', label: t('studio.objective.open'), icon: Waypoints, run: () => (objectiveOpen.value = true) },
   { id: 'run', label: t('studio.run.title'), hint: 'Ctrl+Enter', icon: Play, run: simulate },
   ...studio.selectedCarriers.map((c, i) => ({ id: `carrier-${c.id}`, label: `${t('studio.carrier')}: ${ghz(c.frequency_hz)} GHz`, hint: i < 5 ? String(i + 1) : undefined, icon: Crosshair, run: () => (studio.carrier = c.id) })),
 ])
@@ -563,6 +574,7 @@ const failed = computed(() => !!studio.experimentId && d.experiment.isError.valu
       <div class="studio__row">
         <StageRail :stage="layout.stage" :states="states" :issues="issues" @stage="goStage" />
         <span class="studio__grow" />
+        <ObjectivePlanner v-model="objectiveOpen" />
         <ExplainedAction :reason="reasons.simulate.value">
           <template #default="{ disabled }">
             <button type="button" class="at-btn at-btn--primary studio__simulate" :disabled="disabled" :title="`${t('studio.run.button')} (Ctrl+Enter)`" data-testid="simulate" @click="simulate">

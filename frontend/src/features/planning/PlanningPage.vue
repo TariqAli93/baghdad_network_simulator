@@ -226,7 +226,7 @@ const commands = () => [
   { id: 'plan-candidates', label: t('planning.showCandidates'), hint: 'C', icon: CircleDot, run: () => (store.showCandidates = !store.showCandidates) },
   { id: 'plan-3d', label: t('planning.view.toggle'), hint: 'P', icon: Box, run: () => (store.view3d = !store.view3d) },
   ...TABS.map((tab) => ({ id: `plan-tool-${tab}`, label: `${t('planning.drawer.label')}: ${t(`planning.drawer.${tab}`)}`, icon: Wrench, run: () => openTool(tab) })),
-  { id: 'plan-auto-studio', label: t('planning.run'), icon: Play, run: () => planInStudio('autoplan') },
+  { id: 'plan-auto-studio', label: t('planning.run'), icon: Play, run: () => planInStudio('objective') },
   { id: 'plan-distribute-studio', label: t('planning.approximate'), icon: Sparkles, run: () => planInStudio('distribute') },
 ]
 function openTool(tab: DrawerTab): void {
@@ -267,7 +267,7 @@ const classificationResult = computed(() => (d.plan.value ? (d.classification.va
         <button type="button" class="at-tool" :title="t('planning.approximateHint')" aria-describedby="pl-hint-approx" data-testid="plan-approximate" @click="planInStudio('distribute')">
           <Sparkles :size="16" aria-hidden="true" /><span>{{ t('planning.approximate') }}</span>
         </button>
-        <button type="button" class="at-btn at-btn--secondary at-btn--sm" :title="t('planning.runHint')" aria-describedby="pl-hint-run" data-testid="plan-run" @click="planInStudio('autoplan')">
+        <button type="button" class="at-btn at-btn--secondary at-btn--sm" :title="t('planning.runHint')" aria-describedby="pl-hint-run" data-testid="plan-run" @click="planInStudio('objective')">
           <Play :size="15" aria-hidden="true" /><span>{{ t('planning.run') }}</span>
         </button>
         <span id="pl-hint-approx" class="tw:sr-only">{{ t('planning.approximateHint') }}</span>

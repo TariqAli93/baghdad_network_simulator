@@ -87,3 +87,23 @@ test('the line-of-sight profile from a station to a point clicked on the map: ch
   await drawer.getByTestId('profile-close').click()
   await expect(drawer.getByTestId('los-profile')).toHaveCount(0)
 })
+
+
+test('objective planning is a Studio-wide action, not a station source', async ({ page }) => {
+  await openDemo(page)
+  await openStage(page, 'stations')
+  const launch = page.getByTestId('objective-planner-open')
+  await expect(page.getByTestId('station-sources').getByTestId('objective-planner-open')).toHaveCount(0)
+  await expect(page.getByTestId('command-sheet').getByTestId('objective-planner-open')).toBeVisible()
+  await expect(launch).toHaveCount(1)
+  await openStage(page, 'carriers')
+  await launch.click()
+  await expect(page.getByTestId('objective-planner-dialog')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByTestId('objective-planner-dialog')).toBeHidden()
+  await expect(page.getByTestId('dirty-state')).toHaveAttribute('data-dirty', 'false')
+  await page.goto('/planning')
+  await page.getByTestId('plan-run').click()
+  await expect(page).toHaveURL(/\/studio(?:\?|$)/)
+  await expect(page.getByTestId('objective-planner-dialog')).toBeVisible()
+})

@@ -780,3 +780,14 @@ a normal simulation. Locked settings and explicit preview/apply remain intact. A
 repeat search to reuse cache; the UI orchestration itself is not persisted. Added focused job/hash tests.
 Git checkout DNS failure and missing pnpm confirmed in this session; no tests or engine/browser run
 executed here. Generated API contract not regenerated; integration and release readiness remain blocked.
+
+
+## Post-audit planning navigation (2026-12-02)
+
+Removed the objective planner from Stations / Station Sources. A single Studio-wide dialog is mounted
+in the main command row and can be opened from the command palette or Network Planning's Automatic
+Planning action (including its empty state). Manual station actions and approximate placement remain
+in Stations. Existing cached SINR refinement remains available under Results with a distinct bilingual
+label; algorithms, job handling, and scientific calculations are unchanged. Added a browser navigation
+regression test using the existing demo fixture. Git checkout DNS failed and pnpm is not installed here;
+frontend typecheck, lint and browser tests were not run. Release gate unchanged.

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { Waypoints } from '@lucide/vue'
 import { useQueryClient } from '@tanstack/vue-query'
 import { getListExperimentsQueryKey, saveExperimentAs } from '@/api/generated/experiments/experiments'
 import { useProjectExperiments } from '@/features/projects/scope'
@@ -25,7 +26,7 @@ const comparison = ref<{ comparable: boolean; plans: { id: string; name: string;
 const preview = ref<Proposal | null>(null)
 const savedSettings = ref<Record<string, unknown> | null>(null)
 let generation = 0
-const opened = ref(false)
+const opened = defineModel<boolean>({ required: true })
 const objective = ref('coverage')
 const minSites = ref(1)
 const maxSites = ref(12)
@@ -211,12 +212,14 @@ const percent = (v: number) => (v * 100).toFixed(1) + '%'
 </script>
 
 <template>
-  <section class="at-sec">
-    <h3 class="at-sec__title">{{ t('studio.objective.title') }}</h3>
-    <button type="button" class="at-btn at-btn--secondary at-btn--sm" @click="opened = true">{{ t('studio.objective.open') }}</button>
-    <v-dialog v-model="opened" max-width="680" :persistent="busy">
-      <div class="at-dialog objective">
-        <h2>{{ t('studio.objective.title') }}</h2>
+  <div class="objective-launcher">
+    <button type="button" class="at-btn at-btn--secondary at-btn--sm" data-testid="objective-planner-open" @click="opened = true">
+      <Waypoints :size="15" aria-hidden="true" />{{ t('studio.objective.open') }}
+    </button>
+    <v-dialog v-model="opened" max-width="680" :persistent="busy" aria-labelledby="objective-planner-title">
+      <div class="at-dialog objective" data-testid="objective-planner-dialog">
+        <h2 id="objective-planner-title">{{ t('studio.objective.title') }}</h2>
+        <p v-if="!studio.config" class="at-note" role="status">{{ t('studio.objective.noDesign') }}</p>
         <p class="at-note">{{ t('studio.objective.note') }}</p>
         <details>
           <summary>{{ t('studio.hybrid.lock') }}</summary>
@@ -304,7 +307,7 @@ const percent = (v: number) => (v * 100).toFixed(1) + '%'
         </details>
       </div>
     </v-dialog>
-  </section>
+  </div>
 </template>
 <style scoped>
 .objective { display: grid; gap: 12px; max-height: 86vh; overflow: auto; }

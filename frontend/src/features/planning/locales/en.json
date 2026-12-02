@@ -28,7 +28,7 @@
   "gridError": "The planning grid of this run could not be loaded.",
   "showCandidates": "Show candidate roofs",
   "run": "Automatic planning",
-  "runHint": "Opens the Simulation Studio's automatic planning for the experiment open there: the SINR greedy over its stations from cached traces, up to the coverage target; the plan is kept as one undoable edit. A heuristic, never a minimum.",
+  "runHint": "Opens objective-driven planning for the active Studio design: generate candidates, trace missing path gains, and review proposals before applying.",
   "approximate": "Approximate placement",
   "approximateHint": "Opens the Simulation Studio's station distribution for the experiment open there: a hexagonal layout from the TR 38.901 link budget, snapped to eligible roofs. An approximate suggestion, not ray-traced and not an optimised set.",
   "mapNote": "Recorded greedy result: sector bearings are not drawn",
@@ -154,7 +154,7 @@
     "noneTitle": "No re-evaluation yet"
   },
   "auto": {
-    "title": "Automatic planning",
+    "title": "Refine existing stations (cached)",
     "fromCache": "from the cache",
     "heuristic": "SINR greedy over the design's stations (every station a candidate, every other sector interferes): a heuristic, never a minimum site count.",
     "noDesign": "No design or carrier.",
