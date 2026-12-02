@@ -825,3 +825,8 @@ its requested carriers, with the existing interference logic and backend readine
 After save, recheck the saved configuration's requested scope before queueing. If no carrier can
 transmit, block start with a localized explanation. Added focused frontend scope regression cases.
 No engine or repository test suite executed in this environment; release gate unchanged.
+
+
+## Student-facing Arabic terminology (2026-12-02)
+
+Replaced literal planning/search, genetic algorithm and simulation labels with descriptions of their actual purpose. Objective planner now explains the candidate cap, objective, spacing, fractional coverage target, transmit-power filter, preliminary evaluation cap and reproducible random seed. Advanced settings are grouped separately without changing defaults, request values, or scientific algorithms. Clarified result metrics, balanced weights, and common exclusion reasons in both languages. Scoped review of Studio and Planning translations; no whole-app translation or browser audit. Tests/typecheck not run in this environment. Release gate unchanged.

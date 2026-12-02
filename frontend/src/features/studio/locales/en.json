@@ -580,8 +580,8 @@
     "spacing": "Minimum spacing",
     "target": "Coverage target",
     "power": "Maximum carrier power (optional)",
-    "budget": "Evaluation budget",
-    "seed": "Seed",
+    "budget": "Maximum preliminary layouts",
+    "seed": "Repeatable search number (seed)",
     "roofs": "Only rule-suitable rooftops",
     "search": "Start automatic planning",
     "cancel": "Cancel search",
@@ -598,7 +598,33 @@
     "preparing": "Preparing candidate stations",
     "tracing": "Computing missing path gains (no simulation result published)",
     "traceFailed": "Trace job ended: {state}. Search again to reuse completed traces.",
-    "noDesign": "Open or create a network plan in Studio, then enable the required carriers."
+    "noDesign": "Open or create a network plan in Studio, then enable the required carriers.",
+    "limitHelp": "Maximum number of new sites to examine before selecting the final stations. Fewer suitable rooftops may be available.",
+    "spacingHelp": "Minimum horizontal separation between any pair of selected stations.",
+    "targetHelp": "For example, 0.95 means 95% of outdoor receiver cells meet the coverage criterion. Required for the minimize-stations objective.",
+    "powerHelp": "Excludes stations exceeding this configured transmit-power limit; does not change their power.",
+    "budgetHelp": "150 allows up to 150 distinct preliminary layouts on sampled receiver cells, followed by full-grid evaluation of finalists. More evaluations may improve the search but take longer.",
+    "seedHelp": "Controls random candidate and layout choices. Use the same number and inputs to repeat the search. This is not a station or ray count.",
+    "roofsHelp": "Exclude sites that fail the study’s rooftop eligibility rule.",
+    "advanced": "Advanced search settings (optional)",
+    "coverageWeight": "Coverage importance",
+    "efficiencyWeight": "Spectral efficiency importance",
+    "countWeight": "Importance of reducing station count",
+    "sinrMetric": "SINR, 5th percentile",
+    "rateMetric": "Median theoretical Shannon rate",
+    "goalHelp": {
+      "coverage": "Prioritize the highest fraction of outdoor cells meeting the coverage criterion.",
+      "sinr": "Prioritize the 5th percentile SINR, reflecting weaker receiver cells.",
+      "rate": "Prioritize the median theoretical Shannon rate, not guaranteed throughput.",
+      "min_sites": "Find the smallest tested station subset meeting the coverage target.",
+      "balanced": "Balance coverage, spectral efficiency and fewer stations using the weights below."
+    },
+    "exclusion": {
+      "rooftop_rule": "Site fails rooftop eligibility",
+      "no_enabled_carrier": "No selected transmitting carrier",
+      "power_limit": "Transmit power exceeds limit",
+      "coverage_target": "Coverage target not met"
+    }
   },
   "hybrid": {
     "lock": "Lock manual stations",

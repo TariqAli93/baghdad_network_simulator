@@ -228,7 +228,7 @@ const percent = (v: number) => (v * 100).toFixed(1) + '%'
         </details>
         <details open>
           <summary>{{ t('studio.objective.candidates') }}</summary>
-          <label>{{ t('studio.objective.limit') }}<input v-model.number="limit" type="number" min="1" max="128" :disabled="busy" /></label>
+          <label>{{ t('studio.objective.limit') }}<input v-model.number="limit" type="number" min="1" max="128" :disabled="busy" aria-describedby="objective-limit-help" /><small id="objective-limit-help" class="at-note">{{ t('studio.objective.limitHelp') }}</small></label>
           <p class="at-note">{{ t('studio.objective.carriersNote') }}</p>
           <p v-if="!carrierIds.length" role="alert">{{ t('studio.objective.noCarriers') }}</p>
           <div class="obj-carriers" dir="ltr">
@@ -243,19 +243,24 @@ const percent = (v: number) => (v * 100).toFixed(1) + '%'
         <fieldset :disabled="busy">
           <label>{{ t('studio.objective.goal') }}<select v-model="objective">
             <option v-for="o in ['coverage','sinr','rate','min_sites','balanced']" :key="o" :value="o">{{ t('studio.objective.' + o) }}</option>
-          </select></label>
+          </select><small class="at-note">{{ t('studio.objective.goalHelp.' + objective) }}</small></label>
           <div class="obj-grid">
             <label>{{ t('studio.objective.min') }}<input v-model.number="minSites" type="number" min="1" max="128" /></label>
             <label>{{ t('studio.objective.max') }}<input v-model.number="maxSites" type="number" min="1" max="128" /></label>
-            <label>{{ t('studio.objective.spacing') }} (m)<input v-model.number="spacing" type="number" min="0" /></label>
-            <label>{{ t('studio.objective.target') }} (0–1)<input v-model.number="target" type="number" min="0.01" max="1" step="0.01" /></label>
-            <label>{{ t('studio.objective.power') }} (dBm)<input v-model.number="power" type="number" /></label>
-            <label>{{ t('studio.objective.budget') }}<input v-model.number="budget" type="number" min="1" max="2000" /></label>
-            <label>{{ t('studio.objective.seed') }}<input v-model.number="seed" type="number" min="0" /></label>
+            <label>{{ t('studio.objective.spacing') }} (m)<input v-model.number="spacing" type="number" min="0" max="2000" aria-describedby="objective-spacing-help" /><small id="objective-spacing-help" class="at-note">{{ t('studio.objective.spacingHelp') }}</small></label>
+            <label>{{ t('studio.objective.target') }} (0–1)<input v-model.number="target" type="number" min="0.01" max="1" step="0.01" aria-describedby="objective-target-help" /><small id="objective-target-help" class="at-note">{{ t('studio.objective.targetHelp') }}</small></label>
           </div>
-          <label><span><input v-model="suitable" type="checkbox" /> {{ t('studio.objective.roofs') }}</span></label>
+          <label><span><input v-model="suitable" type="checkbox" /> {{ t('studio.objective.roofs') }}</span><small class="at-note">{{ t('studio.objective.roofsHelp') }}</small></label>
+          <details class="obj-advanced">
+            <summary>{{ t('studio.objective.advanced') }}</summary>
+            <div class="obj-grid">
+              <label>{{ t('studio.objective.power') }} (dBm)<input v-model.number="power" type="number" aria-describedby="objective-power-help" /><small id="objective-power-help" class="at-note">{{ t('studio.objective.powerHelp') }}</small></label>
+              <label>{{ t('studio.objective.budget') }}<input v-model.number="budget" type="number" min="1" max="2000" aria-describedby="objective-budget-help" /><small id="objective-budget-help" class="at-note">{{ t('studio.objective.budgetHelp') }}</small></label>
+              <label>{{ t('studio.objective.seed') }}<input v-model.number="seed" type="number" min="0" max="4294967295" aria-describedby="objective-seed-help" /><small id="objective-seed-help" class="at-note">{{ t('studio.objective.seedHelp') }}</small></label>
+            </div>
+          </details>
           <div v-if="objective === 'balanced'" class="obj-grid">
-            <label v-for="(label, i) in ['coverage','rate','min_sites']" :key="label">{{ t('studio.objective.'+label) }}<input v-model.number="weights[i]" type="number" min="0" step="0.1" /></label>
+            <label v-for="(label, i) in ['coverageWeight','efficiencyWeight','countWeight']" :key="label">{{ t('studio.objective.'+label) }}<input v-model.number="weights[i]" type="number" min="0" step="0.1" /></label>
           </div>
         </fieldset>
         <p v-if="!valid && !busy" class="at-note">{{ t('studio.objective.requiredSettings') }}</p>
@@ -271,15 +276,15 @@ const percent = (v: number) => (v * 100).toFixed(1) + '%'
         <template v-if="result">
           <p>{{ t('studio.objective.evaluations', { n: result.evaluations, full: result.full_evaluations }) }}</p>
           <p v-if="!result.proposals.length">{{ t('studio.objective.none') }}</p>
-          <p v-for="e in result.excluded" :key="e.station">{{ e.station }}: {{ e.reasons.join(', ') }}</p>
+          <p v-for="e in result.excluded" :key="e.station">{{ e.station }}: {{ e.reasons.map(reason => t('studio.objective.exclusion.' + reason, reason)).join(' · ') }}</p>
           <article v-for="(p, i) in result.proposals" :key="i" class="obj-result">
             <strong>{{ p.selected.join(', ') }}</strong>
             <table><thead><tr><th></th><th>{{ t('studio.objective.estimate') }}</th><th>{{ t('studio.objective.full') }}</th></tr></thead>
               <tbody><tr><td>{{ t('studio.objective.coverage') }}</td><td>{{ percent(p.estimated.coverage) }}</td><td>{{ percent(p.full.coverage) }}</td></tr>
-              <tr><td>SINR P5 (dB)</td><td>{{ p.estimated.sinr_p5_db?.toFixed(1) ?? '—' }}</td><td>{{ p.full.sinr_p5_db?.toFixed(1) ?? '—' }}</td></tr>
-              <tr><td>{{ t('studio.objective.rate') }} (Mbps)</td><td>{{ (p.estimated.rate_median_bps / 1e6).toFixed(2) }}</td><td>{{ (p.full.rate_median_bps / 1e6).toFixed(2) }}</td></tr></tbody>
+              <tr><td>{{ t('studio.objective.sinrMetric') }} (dB)</td><td>{{ p.estimated.sinr_p5_db?.toFixed(1) ?? '—' }}</td><td>{{ p.full.sinr_p5_db?.toFixed(1) ?? '—' }}</td></tr>
+              <tr><td>{{ t('studio.objective.rateMetric') }} (Mbps)</td><td>{{ (p.estimated.rate_median_bps / 1e6).toFixed(2) }}</td><td>{{ (p.full.rate_median_bps / 1e6).toFixed(2) }}</td></tr></tbody>
             </table>
-            <p v-if="p.violations.length" role="alert">{{ p.violations.join(', ') }}</p>
+            <p v-if="p.violations.length" role="alert">{{ p.violations.map(reason => t('studio.objective.exclusion.' + reason, reason)).join(' · ') }}</p>
             <button class="at-btn at-btn--secondary" :disabled="busy || key !== resultKey" @click="showProposal(p)">{{ t('studio.hybrid.preview') }}</button>
             <template v-if="preview === p">
               <p>{{ t('studio.hybrid.lock') }}: {{ p.locked_ids.join(', ') || '—' }}</p>
@@ -316,6 +321,9 @@ const percent = (v: number) => (v * 100).toFixed(1) + '%'
 .objective label { display: grid; gap: 4px; padding-block: 4px; }
 .objective input:not([type=checkbox]), .objective select { width: 100%; border: 1px solid rgb(var(--v-theme-border)); padding: 6px; border-radius: 6px; color: inherit; }
 .obj-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+.obj-advanced { margin-block: 8px; }
+.obj-advanced summary { cursor: pointer; font-weight: 600; }
+.objective label small { font-weight: 400; line-height: 1.5; }
 .obj-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .obj-carriers { display: flex; flex-wrap: wrap; gap: 6px; }
 .obj-result { display: grid; gap: 8px; padding: 10px; border: 1px solid rgb(var(--v-theme-border)); border-radius: 6px; }
