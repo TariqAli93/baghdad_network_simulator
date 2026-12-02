@@ -764,6 +764,7 @@ class ObjectiveSearchIn(BaseModel):
     config: dict[str, Any]
     objective: Literal["coverage", "sinr", "rate", "min_sites", "balanced"]
     locked_ids: list[str] = Field(default_factory=list, max_length=128)
+    failed_trace_keys: list[str] = Field(default_factory=list, max_length=128)
     min_sites: int = Field(1, ge=1, le=128)
     max_sites: int = Field(12, ge=1, le=128)
     spacing: float = Field(ge=0, le=2000)

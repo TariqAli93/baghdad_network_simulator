@@ -857,3 +857,18 @@ zero substitution, automatic engine changes or new cache keys. Valid zeros remai
 values. Added regression cases for invalid numbers, retrace preservation and staged batch rejection.
 Actual source of nonfinite output on the owner's machine is not established without its worker log.
 Full repository and Sionna RT tests not run in this environment; release gate unchanged.
+
+
+## Objective planning recovery after nonfinite candidate trace (2026-12-02)
+
+Owner reported a fresh worker result with one nonfinite cell at 1.8 GHz, not merely a stale cache.
+The objective planner now recognizes the specific failed numeric-validation diagnostic and retries
+search with the failed trace key. The backend resolves that key against jobs of the exact candidate
+pool and excludes every affected unlocked site whose trace is still missing; unrelated keys are
+refused. Preserve original station records, require carrier service and minimum site count, and refuse
+if a locked site fails. The UI uses distinct trace-job idempotency keys for bounded rounds, reuses
+committed traces, displays exclusions, and records them in proposal provenance. Other job errors remain
+fatal. Normal simulations continue to reject invalid maps; no numerical repair or auto engine switch.
+Added key-mapping regression test. The worker's underlying numerical failure is not diagnosed without
+scene and engine reproduction, and no repository/engine or browser tests were run here. Release gate
+unchanged.

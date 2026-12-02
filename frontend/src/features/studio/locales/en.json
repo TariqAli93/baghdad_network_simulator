@@ -623,8 +623,11 @@
       "rooftop_rule": "Site fails rooftop eligibility",
       "no_enabled_carrier": "No selected transmitting carrier",
       "power_limit": "Transmit power exceeds limit",
-      "coverage_target": "Coverage target not met"
-    }
+      "coverage_target": "Coverage target not met",
+      "invalid_path_gain": "Invalid propagation result"
+    },
+    "invalidTraceNotice": "Propagation failed for {n} trace(s). Search continues with evaluable sites.",
+    "invalidTraceNote": "Affected stations are excluded from this search only. Invalid gains are not replaced by zero, and locked stations are not altered."
   },
   "hybrid": {
     "lock": "Lock manual stations",

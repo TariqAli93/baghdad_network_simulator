@@ -11,7 +11,8 @@ import { useUiStore } from '@/stores/ui'
 
 interface Metrics { coverage: number; sinr_p5_db: number | null; rate_median_bps: number; outdoor_cells: number }
 interface Proposal { locked_ids: string[]; selected: string[]; stations: StationRecord[]; estimated: Metrics; full: Metrics; violations: string[] }
-interface Answer { proposals: Proposal[]; evaluations: number; full_evaluations: number; excluded: { station: string; reasons: string[] }[]; constraints_note: string }
+interface Exclusion { station: string; reasons: string[]; trace_keys?: string[] }
+interface Answer { proposals: Proposal[]; evaluations: number; full_evaluations: number; excluded: Exclusion[]; constraints_note: string }
 const { t } = useI18n()
 const studio = useStudioStore()
 const ui = useUiStore()
@@ -40,6 +41,9 @@ const limit = ref(24)
 const carrierIds = computed(() => studio.selectedCarriers.map(c => c.id))
 const phase = ref<"idle" | "preparing" | "tracing" | "searching">("idle")
 const traceProgress = ref<{ done: number; total: number; state: string } | null>(null)
+const failedTraces = ref<string[]>([])
+const traceExclusions = ref<Exclusion[]>([])
+type TraceOutcome = { status: 'ready' | 'cancelled' } | { status: 'invalid'; key: string; message: string }
 interface TraceJob { job_id: string; state: string; done: number; total: number; error: string | null }
 const weights = ref([1, 1, 1])
 const result = ref<Answer | null>(null)
@@ -60,6 +64,7 @@ function discard(): void {
   generation++
   result.value = null; resultKey.value = ''; preview.value = null; staged.value = []; stagedPositions.value = []
   studio.planPreview = []
+  failedTraces.value = []; traceExclusions.value = []
 }
 watch(key, () => { discard(); locked.value = []; comparison.value = null; compareIds.value = []; void cancel() })
 watch([limit, seed], () => { if (!busy.value) discard() })
@@ -91,31 +96,37 @@ async function prepare(): Promise<void> {
   catch (e) { if (current(before, attempt)) error.value = e instanceof Error ? e.message : String(e) }
   finally { busy.value = false; phase.value = 'idle' }
 }
-async function traceCandidates(e: ApiError, project: string, before: string, attempt: number, token: string): Promise<boolean> {
+async function traceCandidates(e: ApiError, project: string, before: string, attempt: number, token: string, round: number): Promise<TraceOutcome> {
   const config = e.details.trace_config as ExperimentConfig | undefined
   const carriers = e.details.carriers as string[] | undefined
   if (!config || !carriers?.length) throw e
-  if (!current(before, attempt)) return false
+  if (!current(before, attempt)) return { status: 'cancelled' }
   phase.value = 'tracing'
   let job = await request<TraceJob>({ url: '/api/v1/jobs', method: 'POST',
-    headers: { 'Idempotency-Key': 'objective-trace-' + token },
+    headers: { 'Idempotency-Key': 'objective-trace-' + token + '-' + round },
     data: { kind: 'workspace_run', trace_only: true, project_id: project, experiment: config,
       area_revision: config.area, scene_version: config.variant, carriers, coverage_target: target.value },
   })
   if (!current(before, attempt)) {
     await request({ url: '/api/v1/jobs/' + job.job_id + '/cancel', method: 'POST' })
-    return false
+    return { status: 'cancelled' }
   }
   active.value = { project, token, traceJob: job.job_id }
   for (;;) {
-    if (!current(before, attempt)) return false
+    if (!current(before, attempt)) return { status: 'cancelled' }
     traceProgress.value = { state: job.state, done: job.done, total: job.total }
-    if (job.state === 'completed') return true
+    if (job.state === 'completed') return { status: 'ready' }
     if (!['queued', 'running', 'cancelling'].includes(job.state)) {
-      throw new Error(job.error || t('studio.objective.traceFailed', { state: job.state }))
+      // Only the specific numerical validation error emitted by propagation.py is recoverable.
+      // Other job failures (engine crashes, cancellation, IO, etc.) remain fatal.
+      const message = job.error ?? ''
+      const match = job.state === 'failed' && /^Path gain (?:contains NaN or infinite values|must lie between 0 \(no path\) and 1)/.test(message)
+        ? /trace key: ([0-9a-f]{64})\./.exec(message) : null
+      if (match?.[1]) return { status: 'invalid', key: match[1], message }
+      throw new Error(message || t('studio.objective.traceFailed', { state: job.state }))
     }
     await new Promise<void>(resolve => setTimeout(resolve, 1000))
-    if (!current(before, attempt)) return false
+    if (!current(before, attempt)) return { status: 'cancelled' }
     job = await request<TraceJob>({ url: '/api/v1/jobs/' + job.job_id, method: 'GET' })
   }
 }
@@ -133,22 +144,38 @@ async function run(): Promise<void> {
     suitable_roofs: suitable.value, budget: budget.value, seed: seed.value, weights: [...weights.value], locked_ids: [...locked.value] }
   try {
     traceProgress.value = null
+    failedTraces.value = []; traceExclusions.value = []
     if (!await preparePool(cfg, project, before, attempt)) return
     const payload = { project_id: project, token, config: { ...clone(cfg), stations: [...clone(cfg.stations), ...clone(staged.value)] }, ...settings }
-    const search = () => request<Answer>({ url: '/api/v1/planning/objectives/search', method: 'POST', data: payload })
-    phase.value = 'searching'
-    let out: Answer
-    try { out = await search() }
-    catch (e) {
-      if (!(e instanceof ApiError) || e.code !== 'traces_missing') throw e
-      if (!await traceCandidates(e, project, before, attempt, token)) return
-      if (!current(before, attempt)) return
-      active.value = { project, token }
+    let round = 0
+    let completedForScope = false
+    // Every failed trace must exclude a new station or end the search. Bound the loop by the pool.
+    const maxRounds = payload.config.stations.length + 1
+    while (current(before, attempt)) {
       phase.value = 'searching'
-      out = await search()
+      active.value = { project, token }
+      try {
+        const out = await request<Answer>({ url: '/api/v1/planning/objectives/search', method: 'POST',
+          data: { ...payload, failed_trace_keys: [...failedTraces.value] } })
+        if (!current(before, attempt)) return
+        traceExclusions.value = out.excluded.filter(x => x.reasons.includes('invalid_path_gain'))
+        result.value = out; resultKey.value = before
+        savedSettings.value = { ...settings, failed_trace_keys: [...failedTraces.value], excluded: clone(out.excluded) }
+        break
+      } catch (e) {
+        if (!current(before, attempt)) return
+        if (!(e instanceof ApiError) || e.code !== 'traces_missing') throw e
+        traceExclusions.value = ((e.details.excluded ?? []) as Exclusion[]).filter(x => x.reasons.includes('invalid_path_gain'))
+        if (completedForScope || round >= maxRounds) throw e
+        const traced = await traceCandidates(e, project, before, attempt, token, ++round)
+        if (!current(before, attempt) || traced.status === 'cancelled') return
+        if (traced.status === 'invalid') {
+          if (failedTraces.value.includes(traced.key)) throw new Error(traced.message)
+          failedTraces.value = [...failedTraces.value, traced.key]
+          completedForScope = false
+        } else completedForScope = true
+      }
     }
-    if (!current(before, attempt)) return
-    result.value = out; resultKey.value = before; savedSettings.value = settings
   } catch (e) { if (current(before, attempt)) error.value = e instanceof Error ? e.message : String(e) }
   finally { busy.value = false; active.value = null; phase.value = 'idle' }
 }
@@ -272,6 +299,11 @@ const percent = (v: number) => (v * 100).toFixed(1) + '%'
         <p v-if="busy" role="status">{{ t(phase === "preparing" ? "studio.objective.preparing" : phase === "tracing" ? "studio.objective.tracing" : "studio.objective.running") }}
           <span v-if="phase === 'tracing' && traceProgress">{{ traceProgress.state }} · {{ traceProgress.done }}/{{ traceProgress.total }}</span>
         </p>
+        <div v-if="failedTraces.length" class="at-callout at-callout--warn" role="status" data-testid="objective-trace-exclusions">
+          <p>{{ t('studio.objective.invalidTraceNotice', { n: failedTraces.length }) }}</p>
+          <p v-if="traceExclusions.length"><bdi>{{ traceExclusions.map(x => x.station).join(', ') }}</bdi></p>
+          <p>{{ t('studio.objective.invalidTraceNote') }}</p>
+        </div>
         <p v-if="error" role="alert" class="at-note at-note--bad">{{ error }}</p>
         <template v-if="result">
           <p>{{ t('studio.objective.evaluations', { n: result.evaluations, full: result.full_evaluations }) }}</p>

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import random
+import re
 import threading
 from dataclasses import replace
 
@@ -62,6 +63,30 @@ def prepare(base, db, project_id, config, carrier_ids, limit, seed):
                      "note": "Unscored candidate sites. Trace all candidates before objective search."})
 
 
+def failed_trace_stations(ctx, candidates, carriers, keys, cache):
+    """Resolve failed worker keys against this exact candidate design, not client-supplied station IDs.
+
+    Exclusion is a search constraint, not a modification of the original plan or a replacement
+    for a missing propagation map. A now-valid trace must not exclude its station.
+    """
+    if not keys:
+        return {}
+    if len(keys) != len(set(keys)) or any(not re.fullmatch(r"[0-9a-f]{64}", k) for k in keys):
+        raise ApiError(422, "invalid_failed_trace", "Invalid or duplicate failed trace keys")
+    by_key = {}
+    for jobs in ws.jobs(ctx, candidates, carriers).values():
+        for sj in jobs:
+            by_key.setdefault(sj.job.key(), set()).add(candidates[sj.station].station_id)
+    if not set(keys) <= set(by_key):
+        raise ApiError(422, "invalid_failed_trace", "A failed trace does not belong to this candidate design")
+    out = {}
+    for key in keys:
+        if not cache.has(key):
+            for sid in sorted(by_key[key]):
+                out.setdefault(sid, []).append(key)
+    return out
+
+
 def run(base, db, project_id, token, config, settings):
     event = threading.Event()
     with _LOCK:
@@ -111,26 +136,36 @@ def run(base, db, project_id, token, config, settings):
                            {"excluded": exclusions})
         # Only eligible stations need cached path gains; preserve their original IDs and settings.
         candidates = [s for s, ok in zip(stations, eligible, strict=True) if ok]
+        cache = dz.trace_cache(base)
+        rejected = failed_trace_stations(d.ctx, candidates, d.selected, settings.get("failed_trace_keys", []), cache)
+        blocked_locked = sorted(set(locked).intersection(rejected))
+        if blocked_locked:
+            raise ApiError(422, "locked_station_trace_failed",
+                           "A locked station has invalid propagation data; unlock it or correct its location/engine",
+                           {"stations": blocked_locked, "failed_traces": rejected})
+        for sid, keys in rejected.items():
+            exclusions.append({"station": sid, "reasons": ["invalid_path_gain"], "trace_keys": keys})
+        candidates = [s for s in candidates if s.station_id not in rejected]
         carriers = [c["id"] for c in d.selected]
         missing_carriers = [cid for cid in carriers if not ws.transmitting(candidates, cid)]
         if missing_carriers:
             raise ApiError(422, "no_transmitter", "Some selected carriers have no eligible transmitting candidate",
-                           {"carriers": missing_carriers})
+                           {"carriers": missing_carriers, "excluded": exclusions})
         if len(candidates) < settings["min_sites"]:
             raise ApiError(422, "no_eligible_candidates", "Fewer eligible candidates than the minimum site count",
-                           {"eligible": len(candidates), "minimum": settings["min_sites"]})
+                           {"eligible": len(candidates), "minimum": settings["min_sites"], "excluded": exclusions})
         if event.is_set():
             raise objectives.Cancelled()
         try:
             preliminary, full, traces = objective_planning.evaluate_factory(
-                d.ctx, candidates, d.selected, d.radio, dz.trace_cache(base), settings["stride"], event.is_set)
+                d.ctx, candidates, d.selected, d.radio, cache, settings["stride"], event.is_set)
         except objective_planning.CacheMissing as exc:
             # A trace-only queued job uses exactly the eligible network and the same scientific inputs.
             # Never save this candidate configuration over the original experiment.
             trace_config = {**config, "carriers": d.carriers, "stations": dz.station_dicts(candidates)}
             raise ApiError(409, "traces_missing", str(exc), {
                 "missing": exc.missing, "jobs": exc.jobs, "trace_config": dz.plain(trace_config),
-                "carriers": carriers,
+                "carriers": carriers, "excluded": exclusions,
             }) from exc
         opts = {k: settings[k] for k in ("objective", "min_sites", "max_sites", "spacing", "target",
                                          "budget", "finalists", "seed", "weights")}

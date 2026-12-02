@@ -394,3 +394,10 @@ finite linear gain range [0,1]. Invalid data is not equivalent to no path (zero)
 entries with the original inputs; if a fresh worker still produces invalid numbers, refuse that
 run and report diagnostic context. Preserve replaced invalid files separately. No changes to
 propagation settings, numerical formulas, cache keys, or valid historical results.
+
+
+For objective-driven planning only, a candidate with a failed numerical path-gain trace may be excluded
+from the search with the failed key recorded. All remaining candidates must have valid full-grid gains;
+locked stations may not be excluded and the requested carrier coverage scope is unchanged. A restricted
+candidate pool is not proof of global optimality. No invalid cell is imputed, masked from the receiver
+population, or silently treated as no coverage. Normal recorded simulations still require valid maps.
