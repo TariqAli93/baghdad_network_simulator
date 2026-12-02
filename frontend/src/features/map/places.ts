@@ -1,9 +1,23 @@
 /** Named settlement points from the loaded basemap tiles, never a fabricated reverse-geocoding result. */
-import type { Map as MlMap, LayerSpecification } from 'maplibre-gl'
+import type { Map as MlMap, LayerSpecification, VectorSourceSpecification } from 'maplibre-gl'
+import type { Palette } from '@/styles/tokens'
 import { distance } from '@/features/map/geo'
 
 export const WORLD_SOURCE = 'world-basemap'
-export const WORLD_URL = 'https://tiles.openfreemap.org/planet/latest'
+// OpenFreeMap documents the equivalent backup_planet route for browsers that block /planet.
+export const WORLD_TILES = [
+  'https://tiles.openfreemap.org/backup_planet/latest/{z}/{x}/{y}.pbf',
+  'https://tiles.openfreemap.org/planet/latest/{z}/{x}/{y}.pbf',
+] as const
+export type WorldMapStatus = 'off' | 'loading' | 'retrying' | 'ready' | 'error'
+
+/** Explicit tile templates avoid a separate remote TileJSON request and keep requests on the CSP-allowed host.
+ * OpenMapTiles stores detail through z14; MapLibre overzooms it for street-level area selection.
+ */
+export function worldSource(attempt: number): VectorSourceSpecification {
+  return { type: 'vector', tiles: [WORLD_TILES[attempt] ?? WORLD_TILES[0]],
+    minzoom: 0, maxzoom: 14, attribution: WORLD_ATTRIBUTION }
+}
 export const WORLD_ATTRIBUTION = 'OpenFreeMap · OpenMapTiles · © OpenStreetMap contributors (ODbL)'
 
 export interface Place {
@@ -46,7 +60,7 @@ export function areaKey(name: string, suffix: string): string {
   return `${/^[a-z]/.test(base) ? base : 'area'}_${suffix}`
 }
 
-export function worldLayers(p: Record<string, string>): LayerSpecification[] {
+export function worldLayers(p: Palette): LayerSpecification[] {
   const fill = (id: string, layer: string, color: string) => ({ id, type: 'fill', source: WORLD_SOURCE, 'source-layer': layer, paint: { 'fill-color': color } })
   const line = (id: string, layer: string, color: string, width: number) => ({ id, type: 'line', source: WORLD_SOURCE, 'source-layer': layer, paint: { 'line-color': color, 'line-width': width } })
   return [

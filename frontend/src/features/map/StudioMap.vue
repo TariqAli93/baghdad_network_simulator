@@ -41,7 +41,7 @@ import {
   sourceUrl,
 } from '@/features/map/basemap'
 import { distance, metresPerDegree, offset, wedge } from '@/features/map/geo'
-import { namedPlaces, WORLD_ATTRIBUTION, WORLD_SOURCE, WORLD_URL, worldLayers } from '@/features/map/places'
+import { namedPlaces, WORLD_ATTRIBUTION, WORLD_SOURCE, WORLD_TILES, worldLayers, worldSource, type WorldMapStatus } from '@/features/map/places'
 import { placeLabels as placeBoxes, type LabelSide } from '@/features/map/labels'
 import { perfEnabled, perfMark } from '@/lib/perf'
 import { useUiStore } from '@/stores/ui'
@@ -112,6 +112,7 @@ const props = withDefaults(
     /** the zoom, north and fit buttons at the free map's end edge */
     controls?: boolean
     worldMap?: boolean
+    worldRetry?: number
     placeLabels?: boolean
   }>(),
   {
@@ -139,12 +140,14 @@ const props = withDefaults(
     insets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
     controls: true,
     worldMap: false,
+    worldRetry: 0,
     placeLabels: false,
   },
 )
 
 const emit = defineEmits<{
   ready: [map: MlMap]
+  worldStatus: [status: WorldMapStatus]
   building: [id: string | null]
   /** additive: Shift, Ctrl or Cmd was held (toggle the station in a multi-selection) */
   station: [id: string, additive: boolean]
@@ -193,6 +196,9 @@ const basemap = computed(() => pickBasemap(tileCatalog.data.value?.archives))
 const attributionHtml = computed(() => escapeHtml(mergeAttribution(props.attribution, props.worldMap ? WORLD_ATTRIBUTION : basemap.value?.attribution)))
 let basemapUrl: string | null = null
 let basemapIds: string[] = []
+let worldAttempt = 0
+let worldStatus: WorldMapStatus = 'off'
+let worldTimer: ReturnType<typeof setTimeout> | null = null
 let placeMarks: maplibregl.Marker[] = []
 let placeSignature = ""
 
@@ -293,12 +299,42 @@ function setData(id: string, data: FeatureCollection): void {
   ;(map.value?.getSource(id) as GeoJSONSource | undefined)?.setData(data as never)
 }
 
+function stopWorldTimer(): void {
+  if (worldTimer !== null) clearTimeout(worldTimer)
+  worldTimer = null
+}
+function reportWorld(status: WorldMapStatus): void {
+  worldStatus = status
+  emit('worldStatus', status)
+}
+function retryWorld(): void {
+  stopWorldTimer()
+  worldAttempt = 0
+  if (props.worldMap) {
+    // Force a fresh source while preserving camera, drawing layers and simulation overlays.
+    basemapUrl = null
+    setBasemap()
+  }
+}
+function awaitWorldTiles(): void {
+  stopWorldTimer()
+  reportWorld(worldAttempt ? 'retrying' : 'loading')
+  worldTimer = setTimeout(() => {
+    worldTimer = null
+    if (!props.worldMap || !map.value || worldStatus === 'ready') return
+    if (worldAttempt + 1 < WORLD_TILES.length) {
+      worldAttempt++
+      setBasemap()
+    } else reportWorld('error')
+  }, 12000)
+}
+
 /** adds, replaces or removes the basemap source; its layers follow the theme (below every studio layer) */
 function setBasemap(): void {
   const m = map.value
   if (!m || !loaded) return
   const archive = basemap.value
-  const url = props.worldMap ? WORLD_URL : archive ? sourceUrl(archive.url) : null
+  const url = props.worldMap ? (WORLD_TILES[worldAttempt] ?? WORLD_TILES[0]) : archive ? sourceUrl(archive.url) : null
   if (url !== basemapUrl) {
     removeBasemapLayers()
     if (m.getSource(BASEMAP_SOURCE)) m.removeSource(BASEMAP_SOURCE)
@@ -306,7 +342,10 @@ function setBasemap(): void {
     clearPlaceMarks()
     basemapUrl = null
     if (!url) return
-    m.addSource(props.worldMap ? WORLD_SOURCE : BASEMAP_SOURCE, { type: 'vector', url, attribution: props.worldMap ? WORLD_ATTRIBUTION : undefined })
+    if (props.worldMap) {
+      awaitWorldTiles()
+      m.addSource(WORLD_SOURCE, worldSource(worldAttempt))
+    } else m.addSource(BASEMAP_SOURCE, { type: 'vector', url })
     basemapUrl = url
   }
   if (!basemapUrl) return
@@ -644,6 +683,21 @@ onMounted(() => {
   placeControls()
 
   m.on('idle', refreshPlaces)
+  m.on('sourcedata', (event) => {
+    // Metadata alone is not evidence that the map loaded. A vector tile must actually arrive.
+    const e = event as { sourceId?: string; sourceDataType?: string; tile?: { state?: string } }
+    if (props.worldMap && e.sourceId === WORLD_SOURCE && e.sourceDataType === 'content' && e.tile?.state === 'loaded') {
+      stopWorldTimer()
+      if (worldStatus !== 'ready') reportWorld('ready')
+    }
+  })
+  m.on('error', (event) => {
+    const e = event as { sourceId?: string; error?: Error }
+    if (props.worldMap && (e.sourceId === WORLD_SOURCE || e.error?.message.includes('tiles.openfreemap.org'))) {
+      // During initial loading the bounded retry timer handles failure; later failures are visible too.
+      if (worldStatus === 'ready') reportWorld('error')
+    }
+  })
   m.on('load', () => {
     perfMark('map-load', { view: props.viewKey })
     m.addSource('area', { type: 'geojson', data: areaFeatures() as never })
@@ -707,6 +761,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  stopWorldTimer()
   if (frame) cancelAnimationFrame(frame)
   for (const marker of markers.values()) marker.remove()
   markers.clear()
@@ -725,7 +780,14 @@ watch(() => [props.receiverBox, props.clipBox], () => {
   if (!fitted) fitArea(false)
 })
 watch(() => [ui.lang, attributionHtml.value], placeControls)
-watch([basemap, () => props.worldMap], setBasemap)
+watch(basemap, () => { if (!props.worldMap) setBasemap() })
+watch(() => props.worldMap, (online) => {
+  stopWorldTimer()
+  worldAttempt = 0
+  if (!online) reportWorld('off')
+  setBasemap()
+})
+watch(() => props.worldRetry, retryWorld)
 watch(() => ui.lang, refreshPlaces)
 watch(() => [props.fill, props.categoryColors, props.heightRange, props.heightLut, plated.value], applyTheme, { deep: true })
 watch(() => theme.current.value.dark, () => {
