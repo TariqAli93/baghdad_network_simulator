@@ -380,3 +380,10 @@ no ranking is produced for differing scientific scopes. This is a planning polic
 Study-area UX revision: earlier provisional creation-size refusal (100–4000 m / 4 km²) is now advisory only.
 This is an input workflow change, not an extension of convergence evidence. Technical projection/geometry and
 execution resource constraints still apply; the simulation continues to use its enclosing rectangle.
+
+
+Objective planning workflow revision: candidate generation and trace-only queue use existing site rules,
+selected carriers, experiment profile and path-gain keys. Cache misses compute real traces; no approximate
+propagation substitution, no change to optimization objective definitions and no candidate run published
+as a scientific result. The search remains a bounded heuristic; accept a proposal and run a normal
+simulation for recorded results.

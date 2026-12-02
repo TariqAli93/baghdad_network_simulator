@@ -765,3 +765,18 @@ before creation. Names are persisted in project study-area metadata; no scientif
 Tests added/updated for size warnings and name selection. No full tests run here: direct Git DNS failure and
 pnpm absent. Live map tile availability, rendering, label accuracy, browser workflow and large-area engine
 resource usage remain unverified. Task 15 release gate unchanged; PR not merged.
+
+
+## Post-audit objective planning — automatic candidate preparation and trace queue (2026-12-02)
+
+Search no longer depends on the operator first staging candidate stations. The planner uses all enabled
+network carriers, generates unused suitable rooftop candidates (bounded by existing station count), and
+keeps the pool separate from the active plan. Empty roofs or unserved carriers return specific refusals.
+On a cache miss the existing search service returns the exact eligible trace configuration; the UI queues
+an inline, project-scoped trace-only job through the existing supervisor and isolated ray-tracing workers,
+polls progress, then retries the same search. Trace-only jobs retain their cache, logs, immutable input
+snapshot, cancellation and recovery; they do not publish a run folder or result. Their hash differs from
+a normal simulation. Locked settings and explicit preview/apply remain intact. A restarted browser can
+repeat search to reuse cache; the UI orchestration itself is not persisted. Added focused job/hash tests.
+Git checkout DNS failure and missing pnpm confirmed in this session; no tests or engine/browser run
+executed here. Generated API contract not regenerated; integration and release readiness remain blocked.

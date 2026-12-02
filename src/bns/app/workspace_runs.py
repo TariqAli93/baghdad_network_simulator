@@ -110,7 +110,8 @@ class RunState:
     def execution(self) -> str:
         if self.running:
             return "Running"
-        if self.finished and self.output:
+        if self.finished and (self.output or (self.request.get("trace_only") is True and self.workload is not None
+                                              and self.done >= self.total and not self.error and not self.cancelled)):
             return "Completed"
         return "Cancelled" if self.cancelled else "Failed"
 
@@ -146,7 +147,7 @@ class RunState:
 
 
 def start(root: Path, experiment: dict, carrier_ids: list[str], *, target: float | None = None,
-          execution_snapshot: dict | None = None) -> Path:
+          execution_snapshot: dict | None = None, trace_only: bool = False) -> Path:
     """Start a run of `experiment` (a bns.app.experiments configuration) for the given carriers."""
     root = Path(root)
     folder = folder_root(root) / datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
@@ -154,6 +155,8 @@ def start(root: Path, experiment: dict, carrier_ids: list[str], *, target: float
     request = {"experiment": experiment, "carriers": list(carrier_ids), "coverage_target": target}
     if execution_snapshot is not None:
         request["execution_snapshot"] = execution_snapshot
+    if trace_only:
+        request["trace_only"] = True
     (folder / "run.json").write_text(json.dumps(request, indent=1, ensure_ascii=False), encoding="utf-8")
     argv = [sys.executable, str(root / SCRIPT), "--request", str(folder / "run.json"),
             "--cancel-file", str(folder / "cancel")]
@@ -164,6 +167,7 @@ def start(root: Path, experiment: dict, carrier_ids: list[str], *, target: float
     (folder / "request.json").write_text(json.dumps({
         "experiment": {"id": experiment.get("experiment_id"), "name": experiment.get("name")},
         "carriers": list(carrier_ids), "argv": argv, "pid": proc.pid,
+        **({"trace_only": True} if trace_only else {}),
         "started_utc": datetime.now(timezone.utc).isoformat()}, indent=2, ensure_ascii=False), encoding="utf-8")
     return folder
 

@@ -28,6 +28,8 @@ class RequestError(ValueError):
 def canonical(request: dict) -> str:
     """Key-sorted compact JSON of the effective input (the source of the configuration is not part of it)."""
     effective = {k: request.get(k) for k in HASHED}
+    if request.get('trace_only'):
+        effective['trace_only'] = True
     if request.get('execution_snapshot') is not None:
         effective['execution_snapshot'] = request['execution_snapshot']
     return json.dumps(effective, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
@@ -90,7 +92,8 @@ def from_legacy(folder: Path) -> dict:
         experiment = data.get("experiment") or {}
         return {"kind": KIND, "experiment_id": experiment.get("experiment_id"), "experiment": experiment,
                 "carriers": list(data.get("carriers") or []), "coverage_target": data.get("coverage_target"),
-                **({"execution_snapshot": data["execution_snapshot"]} if data.get("execution_snapshot") else {})}
+                **({"execution_snapshot": data["execution_snapshot"]} if data.get("execution_snapshot") else {}),
+                **({"trace_only": True} if data.get("trace_only") else {})}
     summary = json.loads((folder / "request.json").read_text(encoding="utf-8"))
     return {"kind": KIND, "experiment_id": (summary.get("experiment") or {}).get("id"), "experiment": None,
             "carriers": list(summary.get("carriers") or []), "coverage_target": None}

@@ -30,6 +30,7 @@ assert set(get_args(JobState)) == set(STATES)
 
 class JobRequest(BaseModel):
     kind: str = Field("workspace_run", pattern="^workspace_run$")
+    trace_only: bool = Field(False, description="Compute missing path gains; do not publish a scientific result")
     project_id: str | None = Field(None, max_length=36)
     area_revision: str | None = Field(None, max_length=64)
     scene_version: str | None = Field(None, max_length=128)
@@ -148,6 +149,10 @@ def create_job(body: JobRequest, request: Request,
         stored = rq.resolve(request.app.state.settings.root, experiment_id=body.experiment_id,
                             experiment=body.experiment, carriers=body.carriers,
                             coverage_target=body.coverage_target, kind=body.kind)
+        if body.trace_only:
+            if not body.project_id or body.experiment is None:
+                raise ApiError(422, "invalid_request", "Trace-only jobs require a project and an inline candidate plan")
+            stored["trace_only"] = True
         stored = run_readiness.prepare(m.root, m.db, stored, body.project_id, body.area_revision, body.scene_version)
         job, _ = m.submit(stored, idempotency_key, not_before=body.not_before)
     except (JobError, RequestError) as exc:

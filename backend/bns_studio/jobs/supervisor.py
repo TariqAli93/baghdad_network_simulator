@@ -126,7 +126,8 @@ def terminate_tree(pid: int, started_utc: str) -> bool:
 def outcome(run: wr.RunState) -> tuple[str, str | None] | None:
     """(terminal state, error) from the run's log, or None while it has no final line."""
     if run.finished:
-        if run.output:
+        if run.output or (run.request.get("trace_only") is True and run.workload is not None
+                          and run.done >= run.total and not run.error and not run.cancelled):
             return st.COMPLETED, None
         return st.FAILED, "the run finished without writing a run folder (no OUTPUT line)"
     if run.cancelled:
@@ -277,6 +278,8 @@ class Supervisor:
             return None
         try:
             extra = {"execution_snapshot": request["execution_snapshot"]} if request.get("execution_snapshot") else {}
+            if request.get("trace_only"):
+                extra["trace_only"] = True
             folder = wr.start(self.root, request["experiment"], list(request["carriers"]),
                               target=request.get("coverage_target"), **extra)
             started = json.loads((Path(folder) / "request.json").read_text(encoding="utf-8"))

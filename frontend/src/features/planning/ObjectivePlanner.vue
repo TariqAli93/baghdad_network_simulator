@@ -4,8 +4,8 @@ import { useQueryClient } from '@tanstack/vue-query'
 import { getListExperimentsQueryKey, saveExperimentAs } from '@/api/generated/experiments/experiments'
 import { useProjectExperiments } from '@/features/projects/scope'
 import { useI18n } from 'vue-i18n'
-import { request } from '@/api/http'
-import { clone, signature, useStudioStore, type StationRecord } from '@/features/studio/store'
+import { ApiError, request } from '@/api/http'
+import { clone, signature, useStudioStore, type ExperimentConfig, type StationRecord } from '@/features/studio/store'
 import { useUiStore } from '@/stores/ui'
 
 interface Metrics { coverage: number; sinr_p5_db: number | null; rate_median_bps: number; outdoor_cells: number }
@@ -36,42 +36,87 @@ const budget = ref(150)
 const seed = ref(42)
 const suitable = ref(true)
 const limit = ref(24)
-const carrierIds = ref<string[]>([])
+const carrierIds = computed(() => studio.selectedCarriers.map(c => c.id))
+const phase = ref<"idle" | "preparing" | "tracing" | "searching">("idle")
+const traceProgress = ref<{ done: number; total: number; state: string } | null>(null)
+interface TraceJob { job_id: string; state: string; done: number; total: number; error: string | null }
 const weights = ref([1, 1, 1])
 const result = ref<Answer | null>(null)
 const resultKey = ref('')
 const busy = ref(false)
 const error = ref('')
 const notice = ref('')
-const active = ref<{ project: string; token: string } | null>(null)
+const active = ref<{ project: string; token: string; traceJob?: string } | null>(null)
 const key = computed(() => studio.config ? signature(studio.config) + ':' + ui.projectId : '')
-const valid = computed(() => !!ui.projectId && !!studio.config && spacing.value !== null && spacing.value >= 0
-  && target.value !== null && target.value > 0 && target.value <= 1 && minSites.value >= 1 && maxSites.value >= minSites.value)
+const valid = computed(() => !!ui.projectId && !!studio.config && carrierIds.value.length > 0 && carrierIds.value.length <= 12
+  && typeof spacing.value === "number" && Number.isFinite(spacing.value) && spacing.value >= 0 && spacing.value <= 2000
+  && typeof target.value === "number" && target.value > 0 && target.value <= 1 && Number.isInteger(minSites.value)
+  && Number.isInteger(maxSites.value) && minSites.value >= 1 && maxSites.value >= minSites.value && maxSites.value <= 128
+  && Number.isInteger(limit.value) && limit.value >= 1 && limit.value <= 128
+  && Number.isInteger(budget.value) && budget.value >= 1 && budget.value <= 2000
+  && Number.isInteger(seed.value) && seed.value >= 0 && seed.value <= 4294967295)
 function discard(): void {
   generation++
   result.value = null; resultKey.value = ''; preview.value = null; staged.value = []; stagedPositions.value = []
   studio.planPreview = []
 }
 watch(key, () => { discard(); locked.value = []; comparison.value = null; compareIds.value = []; void cancel() })
+watch([limit, seed], () => { if (!busy.value) discard() })
 watch(opened, (v) => { if (!v) discard() })
-watch(opened, (v) => { if (v) carrierIds.value = studio.carrier ? [studio.carrier] : [] })
+function current(before: string, attempt: number): boolean {
+  return key.value === before && attempt === generation
+}
+async function preparePool(cfg: ExperimentConfig, project: string, before: string, attempt: number): Promise<boolean> {
+  phase.value = 'preparing'
+  const r = await request<{ stations: StationRecord[]; positions: { id: string; lon: number; lat: number }[] }>({
+    url: '/api/v1/planning/objectives/candidates', method: 'POST',
+    data: { project_id: project, config: clone(cfg), carrier_ids: [...carrierIds.value], limit: limit.value, seed: seed.value },
+  })
+  if (!current(before, attempt)) return false
+  result.value = null; preview.value = null
+  staged.value = r.stations; stagedPositions.value = r.positions
+  studio.planPreview = r.positions.map((x) => ({ ...x, kind: 'candidate' as const }))
+  notice.value = t('studio.objective.prepared', { n: r.stations.length, total: cfg.stations.length + r.stations.length })
+  return true
+}
 async function prepare(): Promise<void> {
   const cfg = studio.config
   const project = ui.projectId
+  if (!cfg || !project || !carrierIds.value.length || busy.value) return
   const before = key.value
   const attempt = ++generation
-  if (!cfg || !project || !carrierIds.value.length || busy.value) return
   busy.value = true; error.value = ''; notice.value = ''
-  try {
-    const r = await request<{ stations: StationRecord[]; positions: { id: string; lon: number; lat: number }[] }>({ url: '/api/v1/planning/objectives/candidates', method: 'POST',
-      data: { project_id: project, config: clone(cfg), carrier_ids: carrierIds.value, limit: limit.value, seed: seed.value } })
-    if (key.value !== before || attempt !== generation) return
-    result.value = null; preview.value = null
-    staged.value = r.stations; stagedPositions.value = r.positions
-    studio.planPreview = r.positions.map((x) => ({ ...x, kind: 'candidate' as const }))
-    notice.value = t('studio.hybrid.staged', { n: r.stations.length })
-  } catch (e) { error.value = e instanceof Error ? e.message : String(e) }
-  finally { busy.value = false }
+  try { await preparePool(cfg, project, before, attempt) }
+  catch (e) { if (current(before, attempt)) error.value = e instanceof Error ? e.message : String(e) }
+  finally { busy.value = false; phase.value = 'idle' }
+}
+async function traceCandidates(e: ApiError, project: string, before: string, attempt: number, token: string): Promise<boolean> {
+  const config = e.details.trace_config as ExperimentConfig | undefined
+  const carriers = e.details.carriers as string[] | undefined
+  if (!config || !carriers?.length) throw e
+  if (!current(before, attempt)) return false
+  phase.value = 'tracing'
+  let job = await request<TraceJob>({ url: '/api/v1/jobs', method: 'POST',
+    headers: { 'Idempotency-Key': 'objective-trace-' + token },
+    data: { kind: 'workspace_run', trace_only: true, project_id: project, experiment: config,
+      area_revision: config.area, scene_version: config.variant, carriers, coverage_target: target.value },
+  })
+  if (!current(before, attempt)) {
+    await request({ url: '/api/v1/jobs/' + job.job_id + '/cancel', method: 'POST' })
+    return false
+  }
+  active.value = { project, token, traceJob: job.job_id }
+  for (;;) {
+    if (!current(before, attempt)) return false
+    traceProgress.value = { state: job.state, done: job.done, total: job.total }
+    if (job.state === 'completed') return true
+    if (!['queued', 'running', 'cancelling'].includes(job.state)) {
+      throw new Error(job.error || t('studio.objective.traceFailed', { state: job.state }))
+    }
+    await new Promise<void>(resolve => setTimeout(resolve, 1000))
+    if (!current(before, attempt)) return false
+    job = await request<TraceJob>({ url: '/api/v1/jobs/' + job.job_id, method: 'GET' })
+  }
 }
 async function run(): Promise<void> {
   const cfg = studio.config
@@ -86,12 +131,25 @@ async function run(): Promise<void> {
     spacing: spacing.value, target: target.value, max_power_dbm: power.value === null || String(power.value) === '' ? null : power.value,
     suitable_roofs: suitable.value, budget: budget.value, seed: seed.value, weights: [...weights.value], locked_ids: [...locked.value] }
   try {
-    const out = await request<Answer>({ url: '/api/v1/planning/objectives/search', method: 'POST',
-      data: { project_id: project, token, config: { ...clone(cfg), stations: [...clone(cfg.stations), ...clone(staged.value)] }, ...settings } })
-    if (before !== key.value || attempt !== generation) return
+    traceProgress.value = null
+    if (!await preparePool(cfg, project, before, attempt)) return
+    const payload = { project_id: project, token, config: { ...clone(cfg), stations: [...clone(cfg.stations), ...clone(staged.value)] }, ...settings }
+    const search = () => request<Answer>({ url: '/api/v1/planning/objectives/search', method: 'POST', data: payload })
+    phase.value = 'searching'
+    let out: Answer
+    try { out = await search() }
+    catch (e) {
+      if (!(e instanceof ApiError) || e.code !== 'traces_missing') throw e
+      if (!await traceCandidates(e, project, before, attempt, token)) return
+      if (!current(before, attempt)) return
+      active.value = { project, token }
+      phase.value = 'searching'
+      out = await search()
+    }
+    if (!current(before, attempt)) return
     result.value = out; resultKey.value = before; savedSettings.value = settings
-  } catch (e) { if (before === key.value) error.value = e instanceof Error ? e.message : String(e) }
-  finally { busy.value = false; active.value = null }
+  } catch (e) { if (current(before, attempt)) error.value = e instanceof Error ? e.message : String(e) }
+  finally { busy.value = false; active.value = null; phase.value = 'idle' }
 }
 async function cancel(): Promise<void> {
   const job = active.value
@@ -99,7 +157,8 @@ async function cancel(): Promise<void> {
   generation++
   result.value = null; preview.value = null; studio.planPreview = []
   try {
-    await request({ url: '/api/v1/planning/objectives/cancel', method: 'POST', params: { project_id: job.project, token: job.token } })
+    if (job.traceJob) await request({ url: '/api/v1/jobs/' + job.traceJob + '/cancel', method: 'POST' })
+    else await request({ url: '/api/v1/planning/objectives/cancel', method: 'POST', params: { project_id: job.project, token: job.token } })
   } catch (e) { error.value = e instanceof Error ? e.message : String(e) }
 }
 onBeforeUnmount(() => { discard(); void cancel() })
@@ -164,10 +223,12 @@ const percent = (v: number) => (v * 100).toFixed(1) + '%'
           <p class="at-note">{{ t('studio.hybrid.lockNote') }}</p>
           <label v-for="s in studio.stations.filter((x) => x.enabled)" :key="s.station_id"><span><input v-model="locked" type="checkbox" :value="s.station_id" :disabled="busy" /> {{ s.station_id }}</span></label>
         </details>
-        <details>
+        <details open>
           <summary>{{ t('studio.objective.candidates') }}</summary>
-          <label>{{ t('studio.objective.limit') }}<input v-model.number="limit" type="number" min="1" max="128" /></label>
-          <label v-for="c in studio.selectedCarriers" :key="c.id"><span><input v-model="carrierIds" type="checkbox" :value="c.id" /> {{ c.label ?? c.id }}</span></label>
+          <label>{{ t('studio.objective.limit') }}<input v-model.number="limit" type="number" min="1" max="128" :disabled="busy" /></label>
+          <p class="at-note">{{ t('studio.objective.carriersNote') }}</p>
+          <p v-if="!carrierIds.length" role="alert">{{ t('studio.objective.noCarriers') }}</p>
+          <span v-for="c in studio.selectedCarriers" :key="c.id">{{ c.label ?? c.id }}</span>
           <button class="at-btn at-btn--secondary" :disabled="busy || !carrierIds.length" @click="prepare">{{ t('studio.objective.prepare') }}</button>
           <p v-if="notice" role="status">{{ notice }}</p>
           <p v-if="staged.length">{{ staged.map((s) => s.station_id + " · " + s.building_id).join(", ") }}</p>
@@ -192,12 +253,15 @@ const percent = (v: number) => (v * 100).toFixed(1) + '%'
             <label v-for="(label, i) in ['coverage','rate','min_sites']" :key="label">{{ t('studio.objective.'+label) }}<input v-model.number="weights[i]" type="number" min="0" step="0.1" /></label>
           </div>
         </fieldset>
+        <p v-if="!valid && !busy" class="at-note">{{ t('studio.objective.requiredSettings') }}</p>
         <div class="obj-actions">
           <button class="at-btn at-btn--primary" :disabled="!valid || busy" @click="run">{{ t('studio.objective.search') }}</button>
           <button v-if="busy && active" class="at-btn at-btn--secondary" @click="cancel">{{ t('studio.objective.cancel') }}</button>
           <button class="at-btn at-btn--quiet" :disabled="busy" @click="opened = false">{{ t('common.cancel') }}</button>
         </div>
-        <p v-if="busy" role="status">{{ t('studio.objective.running') }}</p>
+        <p v-if="busy" role="status">{{ t(phase === "preparing" ? "studio.objective.preparing" : phase === "tracing" ? "studio.objective.tracing" : "studio.objective.running") }}
+          <span v-if="phase === 'tracing' && traceProgress">{{ traceProgress.state }} · {{ traceProgress.done }}/{{ traceProgress.total }}</span>
+        </p>
         <p v-if="error" role="alert" class="at-note at-note--bad">{{ error }}</p>
         <template v-if="result">
           <p>{{ t('studio.objective.evaluations', { n: result.evaluations, full: result.full_evaluations }) }}</p>

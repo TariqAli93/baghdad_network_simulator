@@ -99,6 +99,22 @@ def main() -> int:
         return 1
     trace_seconds = time.perf_counter() - trace_start
 
+    if request.get("trace_only") is True:
+        try:
+            if cancel and cancel():
+                emit("CANCELLED", "Committed traces stay cached.")
+                return 2
+            if not all(cache.has(k) for k in unique):
+                raise ValueError("Some required candidate traces were not committed")
+            run_snapshot.verify(ROOT, xp.context(ROOT, experiment), request["experiment"], request["carriers"],
+                                target, snapshot)
+        except Exception as exc:
+            emit("ERROR", str(exc))
+            return 1
+        emit("DONE", {"trace_only": True, "trace_seconds": round(trace_seconds, 1),
+                      "wall_seconds": round(time.perf_counter() - started, 1)})
+        return 0
+
     emit("EVALUATING")
     memo: dict = {}
 

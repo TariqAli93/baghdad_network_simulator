@@ -1,6 +1,7 @@
 """Objective-driven planning requests, scoped to the active project and scene."""
 from __future__ import annotations
 
+import random
 import threading
 from dataclasses import asdict, replace
 
@@ -28,23 +29,27 @@ def prepare(base, db, project_id, config, carrier_ids, limit, seed):
     known = {c["id"] for c in d.selected}
     if not carrier_ids or not set(carrier_ids) <= known or len(set(carrier_ids)) != len(carrier_ids):
         raise ApiError(422, "unknown_carrier", "Choose distinct enabled carriers")
-    roofs = distribution.eligible_roofs(d.ctx)
-    # Seeded spatially unweighted candidate sample, never assume tallest roof is the best network.
-    import random
-
-    picked = sorted(random.Random(seed).sample(range(len(roofs)), min(limit, len(roofs))))
-    template = planning._template(d)
     stations = list(d.stations)
+    if len(stations) > 128:
+        raise ApiError(422, "candidate_limit", "At most 128 stations per objective search")
+    used = {s.building_id for s in stations}
+    roofs = [c for c in distribution.eligible_roofs(d.ctx) if c.building_id not in used]
+    # Sample only unused roofs, so a draw of occupied buildings cannot exhaust the candidate pool.
+    count = min(limit, len(roofs), 128 - len(stations))
+    picked = sorted(random.Random(seed).sample(range(len(roofs)), count))
+    template = planning._template(d)
     added = []
     for i in picked:
         c = roofs[i]
-        if any(s.building_id == c.building_id for s in stations):
-            continue
         c = replace(c, z=c.roof_height_m + template.mast_height_m)
         s = ws.from_candidate(d.ctx, c, template, ws.next_id(stations))
         s = ws.with_carriers(s, carrier_ids)
         stations.append(s)
         added.append(s)
+    if not stations:
+        raise ApiError(422, "no_eligible_candidates",
+                       "No suitable rooftop candidates in this scene. Check building heights and the site rule, "
+                       "or provide explicitly configured manual stations.")
     proposal = {**config, "stations": [asdict(s) for s in stations]}
     _, errors, _ = dz.parse(base, proposal)
     if errors:
@@ -66,8 +71,10 @@ def run(base, db, project_id, token, config, settings):
         d = dz.design(base, config)
         experiments.require_plan_scope(db, d.experiment.area, project_id=project_id,
                                        experiment_id=d.experiment.experiment_id)
-        if not d.selected or not d.stations:
-            raise ApiError(422, "plan_unavailable", "Select carriers and prepare candidate stations first")
+        if not d.selected:
+            raise ApiError(422, "unknown_carrier", "Enable at least one network carrier")
+        if not d.stations:
+            raise ApiError(422, "no_eligible_candidates", "No candidate stations; prepare the scene candidate pool")
         if len(d.stations) > 128 or len(d.selected) > 12:
             raise ApiError(422, "candidate_limit", "At most 128 candidates and 12 enabled carriers per search")
         locked = settings.get('locked_ids', [])
@@ -81,7 +88,8 @@ def run(base, db, project_id, token, config, settings):
         exclusions = []
         for s in stations:
             reasons = []
-            if settings["suitable_roofs"] and (s.mount != ws.ROOFTOP or not ws.meets_rule(d.ctx, d.ctx.building(s.building_id))):
+            building = d.ctx.building(s.building_id) if s.mount == ws.ROOFTOP else None
+            if settings["suitable_roofs"] and (building is None or not ws.meets_rule(d.ctx, building)):
                 reasons.append("rooftop_rule")
             tx = [ws.on_carrier(s, c["id"]) for c in d.selected]
             tx = [v for v in tx if v is not None]
@@ -102,8 +110,27 @@ def run(base, db, project_id, token, config, settings):
                            {"excluded": exclusions})
         # Only eligible stations need cached path gains; preserve their original IDs and settings.
         candidates = [s for s, ok in zip(stations, eligible, strict=True) if ok]
-        preliminary, full, traces = objective_planning.evaluate_factory(
-            d.ctx, candidates, d.selected, d.radio, dz.trace_cache(base), settings["stride"], event.is_set)
+        carriers = [c["id"] for c in d.selected]
+        missing_carriers = [cid for cid in carriers if not ws.transmitting(candidates, cid)]
+        if missing_carriers:
+            raise ApiError(422, "no_transmitter", "Some selected carriers have no eligible transmitting candidate",
+                           {"carriers": missing_carriers})
+        if len(candidates) < settings["min_sites"]:
+            raise ApiError(422, "no_eligible_candidates", "Fewer eligible candidates than the minimum site count",
+                           {"eligible": len(candidates), "minimum": settings["min_sites"]})
+        if event.is_set():
+            raise objectives.Cancelled()
+        try:
+            preliminary, full, traces = objective_planning.evaluate_factory(
+                d.ctx, candidates, d.selected, d.radio, dz.trace_cache(base), settings["stride"], event.is_set)
+        except objective_planning.CacheMissing as exc:
+            # A trace-only queued job uses exactly the eligible network and the same scientific inputs.
+            # Never save this candidate configuration over the original experiment.
+            trace_config = {**config, "carriers": d.carriers, "stations": [asdict(s) for s in candidates]}
+            raise ApiError(409, "traces_missing", str(exc), {
+                "missing": exc.missing, "jobs": exc.jobs, "trace_config": dz.plain(trace_config),
+                "carriers": carriers,
+            }) from exc
         opts = {k: settings[k] for k in ("objective", "min_sites", "max_sites", "spacing", "target",
                                          "budget", "finalists", "seed", "weights")}
         result = objectives.search([(s.x, s.y) for s in candidates], [True] * len(candidates),
@@ -127,8 +154,6 @@ def run(base, db, project_id, token, config, settings):
                                              "rate is worst median Shannon bound. No global optimality guarantee."})
     except objectives.Cancelled as exc:
         raise ApiError(409, "planning_cancelled", "Optimization cancelled") from exc
-    except objective_planning.CacheMissing as exc:
-        raise ApiError(409, "traces_missing", str(exc), {"missing": exc.missing, "jobs": exc.jobs}) from exc
     except ws.MissingTraces as exc:
         raise ApiError(409, "traces_missing", str(exc)) from exc
     except ValueError as exc:
