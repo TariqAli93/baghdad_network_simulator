@@ -20,7 +20,7 @@ from pathlib import Path
 import numpy as np
 
 from bns import runtime
-from bns.simulation.cache import PathGainCache
+from bns.simulation.cache import InvalidPathGain, PathGainCache
 from bns.simulation.jobs import PropagationJob
 
 
@@ -73,10 +73,17 @@ def _compute(jobs, cache, work_dir, on_progress, should_cancel, max_attempts, ba
         argv = [sys.executable, "-m", worker_module, "--jobs", str(spec), "--out", str(staging)]
         if threads:
             argv += ["--threads", str(threads)]
+        invalid = None
+
         def on_line(line: str) -> None:
+            nonlocal invalid
             try:
                 event = json.loads(line)
             except ValueError:
+                print(line, flush=True)
+                return
+            if event.get("event") == "invalid_path_gain":
+                invalid = event
                 print(line, flush=True)
                 return
             # "index" is the job's position in its batch, so a retried batch counts afresh
@@ -88,6 +95,17 @@ def _compute(jobs, cache, work_dir, on_progress, should_cancel, max_attempts, ba
                                  env=dict(os.environ), on_line=on_line, should_cancel=should_cancel,
                                  on_attempt=None if on_attempt is None else
                                  (lambda r, n=number, b=batch: on_attempt({**r, "batch": n, "jobs": len(b)})))
+        except runtime.Cancelled:
+            raise
+        except RuntimeError as exc:
+            if invalid is not None:
+                raise InvalidPathGain(
+                    f"{invalid['message']} Frequency: {invalid['frequency_hz'] / 1e9:g} GHz; "
+                    f"transmitter: {invalid['tx_position_m']} m; trace key: {invalid['key']}. "
+                    "No invalid trace was published. Check the scene and engine log; "
+                    "try a CPU run explicitly if using GPU."
+                ) from exc
+            raise
         finally:
             spec.unlink(missing_ok=True)
         cache.publish(finished, [job.key() for job in batch])

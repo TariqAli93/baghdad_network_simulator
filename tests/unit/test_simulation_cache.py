@@ -1,13 +1,14 @@
 """Propagation jobs, cache keys and the path-gain cache."""
 
 import dataclasses
+import hashlib
 import json
 
 import numpy as np
 import pytest
 
 from bns.geospatial.grid import Grid
-from bns.simulation.cache import PathGainCache, scene_fingerprint
+from bns.simulation.cache import InvalidPathGain, PathGainCache, scene_fingerprint
 from bns.simulation.jobs import Antenna, Mechanisms, PropagationJob
 
 ENGINE = {"sionna-rt": "2.2.0", "mitsuba": "3.9.1", "drjit": "1.5.0",
@@ -110,3 +111,47 @@ def test_publishing_a_key_that_was_not_staged_is_an_error(tmp_path):
 def test_job_round_trips_through_json():
     original = job(scene_dir="D:/scenes/x")
     assert PropagationJob.from_dict(json.loads(json.dumps(original.to_dict()))) == original
+
+
+@pytest.mark.parametrize("bad", [np.nan, np.inf, -np.inf, -0.1, 1.1])
+def test_invalid_numeric_output_is_never_staged(tmp_path, bad):
+    folder = tmp_path / "staging"
+    folder.mkdir()
+    with pytest.raises(InvalidPathGain):
+        PathGainCache.write_entry(folder, "key", np.array([[0.0, bad]]), {})
+    assert list(folder.iterdir()) == []
+
+
+def legacy_entry(data, meta, gain):
+    data.parent.mkdir(parents=True, exist_ok=True)
+    np.savez_compressed(data, path_gain=np.array(gain))
+    meta.write_text(json.dumps({"npz_sha256": hashlib.sha256(data.read_bytes()).hexdigest()}),
+                    encoding="utf-8")
+
+
+@pytest.mark.parametrize("bad", [np.nan, np.inf, -np.inf, -0.1, 1.1])
+def test_checksummed_invalid_legacy_entry_is_a_miss_and_preserved_on_retrace(tmp_path, bad):
+    cache = PathGainCache(tmp_path / "cache")
+    data, meta = cache.paths("key")
+    legacy_entry(data, meta, [[0.0, bad]])
+    old_data, old_meta = data.read_bytes(), meta.read_bytes()
+    assert cache.get("key") is None
+    assert not cache.has("key")
+    assert data.read_bytes() == old_data
+    cache.publish(staged(tmp_path, "key", [[0.0, 1e-9]]), ["key"])
+    assert cache.has("key")
+    np.testing.assert_array_equal(cache.get("key")[0], [[0.0, 1e-9]])
+    rejected = list((tmp_path / "cache-rejected" / "key").iterdir())
+    assert len(rejected) == 1
+    assert (rejected[0] / data.name).read_bytes() == old_data
+    assert (rejected[0] / meta.name).read_bytes() == old_meta
+
+
+def test_invalid_staged_batch_is_rejected_before_any_entry_is_published(tmp_path):
+    cache = PathGainCache(tmp_path / "cache")
+    folder = staged(tmp_path, "good", [[0.0, 1.0]])
+    legacy_entry(folder / "bad.npz", folder / "bad.json", [[np.nan]])
+    with pytest.raises(InvalidPathGain):
+        cache.publish(folder, ["good", "bad"])
+    assert not cache.has("good")
+    assert not cache.has("bad")

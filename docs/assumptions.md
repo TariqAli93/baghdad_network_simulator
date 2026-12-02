@@ -387,3 +387,10 @@ selected carriers, experiment profile and path-gain keys. Cache misses compute r
 propagation substitution, no change to optimization objective definitions and no candidate run published
 as a scientific result. The search remains a bounded heuristic; accept a proposal and run a normal
 simulation for recorded results.
+
+
+Path-gain cache acceptance: checksum-valid entries must also satisfy the radio evaluator's existing
+finite linear gain range [0,1]. Invalid data is not equivalent to no path (zero). Recompute missing
+entries with the original inputs; if a fresh worker still produces invalid numbers, refuse that
+run and report diagnostic context. Preserve replaced invalid files separately. No changes to
+propagation settings, numerical formulas, cache keys, or valid historical results.

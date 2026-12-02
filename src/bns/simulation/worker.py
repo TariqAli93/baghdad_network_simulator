@@ -35,7 +35,7 @@ def main() -> int:
     import psutil
 
     from bns.propagation.sionna_engine import Propagation, open_scene, path_gain_map
-    from bns.simulation.cache import PathGainCache
+    from bns.simulation.cache import InvalidPathGain, PathGainCache
     from bns.simulation.jobs import PropagationJob
 
     jobs = [PropagationJob.from_dict(d) for d in specs]
@@ -56,13 +56,19 @@ def main() -> int:
                                orientation_rad=job.antenna.orientation_rad)
         seconds = time.perf_counter() - start
         memory = psutil.Process().memory_info()
-        PathGainCache.write_entry(args.out, job.key(), result.mean, {
-            "job": job.to_dict(), "seconds": round(seconds, 3),
-            "seconds_per_seed": [round(s, 3) for s in result.seconds_per_seed],
-            "worker_peak_commit_gb": round(memory.peak_pagefile / 2**30, 3),
-            "worker_peak_working_set_gb": round(memory.peak_wset / 2**30, 3),
-            "runtime": info, "versions": runtime.versions(),
-        })
+        try:
+            PathGainCache.write_entry(args.out, job.key(), result.mean, {
+                "job": job.to_dict(), "seconds": round(seconds, 3),
+                "seconds_per_seed": [round(s, 3) for s in result.seconds_per_seed],
+                "worker_peak_commit_gb": round(memory.peak_pagefile / 2**30, 3),
+                "worker_peak_working_set_gb": round(memory.peak_wset / 2**30, 3),
+                "runtime": info, "versions": runtime.versions(),
+            })
+        except InvalidPathGain as exc:
+            print(json.dumps({"event": "invalid_path_gain", "key": job.key(),
+                              "frequency_hz": job.frequency_hz, "tx_position_m": job.tx_position_m,
+                              "message": str(exc)}), flush=True)
+            raise
         print(json.dumps({"event": "job_done", "index": index + 1, "total": len(jobs),
                           "key": job.key(), "seconds": round(seconds, 3)}), flush=True)
     return 0

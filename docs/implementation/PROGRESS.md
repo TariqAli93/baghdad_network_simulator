@@ -843,3 +843,17 @@ camera, drawing and other local overlays, local archive mode, and the existing n
 use the same provider; this is not a guarantee against outages or network blocking. Added source and
 layer unit tests. Actual provider reachability/browser rendering on the owner's PC and repository test
 suite not verified here. No changes to scientific inputs or local datasets. Release gate unchanged.
+
+
+## Reject invalid path-gain cache entries (2026-12-02)
+
+Reported NaN/infinite path gain in automatic planning. Existing cache checks covered file integrity
+but not numeric validity, so a checksummed invalid trace could be repeatedly reused. Apply the
+radio evaluator's existing finite [0,1] linear-gain requirement when reading, staging and publishing
+trace maps. Invalid legacy entries count as missing and are retraced through the current queue;
+if replaced, the original files are copied to a sibling pathgain-rejected directory. Refuse a new
+invalid worker result with frequency, transmitter coordinates and job key in the error; no clipping,
+zero substitution, automatic engine changes or new cache keys. Valid zeros remain legitimate no-path
+values. Added regression cases for invalid numbers, retrace preservation and staged batch rejection.
+Actual source of nonfinite output on the owner's machine is not established without its worker log.
+Full repository and Sionna RT tests not run in this environment; release gate unchanged.
