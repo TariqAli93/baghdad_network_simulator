@@ -1,0 +1,19 @@
+{
+  "area": {
+    "name": "area_db13d7f2",
+    "lat": 33.3575621,
+    "lon": 44.4096524
+  },
+  "bbox_south_west_north_east": [
+    33.34391582111751,
+    44.39022421122651,
+    33.37120530804965,
+    44.42908665292795
+  ],
+  "query": "[out:json][timeout:120][bbox:33.343916,44.390224,33.371205,44.429087];(way[\"building\"];relation[\"building\"];);out geom;",
+  "endpoint": "https://overpass-api.de/api/interpreter",
+  "fetched_utc": "2026-12-02T08:32:54+00:00",
+  "osm_base_utc": "2026-12-02T08:31:21Z",
+  "sha256": "aa4243536d3c989ebbe97e5cd20f234997a5bbd919be0db6fec1bd90d5520dc0",
+  "licence": "OpenStreetMap contributors, ODbL 1.0"
+}

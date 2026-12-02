@@ -1,0 +1,248 @@
+{
+  "area": {
+    "name": "area_98225272",
+    "role": "provisional study area",
+    "approved": false
+  },
+  "buildings": 2496,
+  "missing_height_buildings": 2361,
+  "conflicting_buildings": 0,
+  "buildings_with_alternative_sources": 25,
+  "height_categories": {
+    "by_count": {
+      "observed": 36,
+      "estimated": 99,
+      "placeholder": 2361
+    },
+    "by_count_percent": {
+      "observed": 1.4423076923076923,
+      "estimated": 3.9663461538461537,
+      "placeholder": 94.59134615384616
+    },
+    "by_area_percent": {
+      "observed": 4.86704508506621,
+      "estimated": 10.386903072224287,
+      "placeholder": 84.7460518427095
+    }
+  },
+  "height_sources": {
+    "by_count": {
+      "model:synthetic_urban_high:large_commercial": 34,
+      "osm:building:levels": 99,
+      "model:synthetic_urban_high:apartments": 131,
+      "model:synthetic_urban_high:commercial": 944,
+      "osm:height": 36,
+      "model:synthetic_urban_high:standard_residential": 734,
+      "model:synthetic_urban_high:small_residential": 518
+    },
+    "by_area_percent": {
+      "model:synthetic_urban_high:apartments": 13.39174820356241,
+      "model:synthetic_urban_high:commercial": 36.81488514211688,
+      "model:synthetic_urban_high:large_commercial": 12.741299434574513,
+      "model:synthetic_urban_high:small_residential": 12.308764220786422,
+      "model:synthetic_urban_high:standard_residential": 9.489354841669282,
+      "osm:building:levels": 10.386903072224289,
+      "osm:height": 4.86704508506621
+    }
+  },
+  "height_statistics": {
+    "observed": {
+      "min_m": 0.44,
+      "median_m": 40.0,
+      "max_m": 96.0
+    },
+    "estimated": {
+      "min_m": 3.0,
+      "median_m": 48.0,
+      "max_m": 51.0
+    },
+    "placeholder": {
+      "min_m": 3.0,
+      "median_m": 12.0,
+      "max_m": 36.0
+    }
+  },
+  "height_model": {
+    "name": "synthetic_urban_high",
+    "kind": "synthetic_urban",
+    "params": {
+      "version": "synthetic-urban-1",
+      "scenario": "high",
+      "mode_position": 1.0,
+      "storey_height_m": 3.0,
+      "neighbour_radius_m": 60.0,
+      "neighbour_weight": 0.4,
+      "large_commercial_min_area_m2": 1500.0,
+      "classes": {
+        "small_residential": {
+          "floors": [
+            1,
+            2
+          ]
+        },
+        "standard_residential": {
+          "floors": [
+            2,
+            4
+          ]
+        },
+        "commercial": {
+          "floors": [
+            2,
+            6
+          ]
+        },
+        "apartments": {
+          "floors": [
+            3,
+            8
+          ]
+        },
+        "large_commercial": {
+          "floors": [
+            4,
+            12
+          ]
+        },
+        "high_rise": {
+          "floors": [
+            10,
+            20
+          ]
+        }
+      },
+      "tag_classes": {
+        "small_residential": [
+          "house",
+          "detached",
+          "semidetached_house",
+          "bungalow",
+          "hut",
+          "shed",
+          "garage",
+          "garages",
+          "cabin",
+          "kiosk",
+          "roof",
+          "carport",
+          "service",
+          "toilets"
+        ],
+        "standard_residential": [
+          "residential",
+          "terrace"
+        ],
+        "apartments": [
+          "apartments",
+          "dormitory"
+        ],
+        "commercial": [
+          "commercial",
+          "retail",
+          "office",
+          "shop",
+          "supermarket",
+          "hotel",
+          "warehouse",
+          "industrial",
+          "public",
+          "civic",
+          "government",
+          "school",
+          "college",
+          "university",
+          "hospital",
+          "mosque",
+          "church",
+          "train_station",
+          "transportation"
+        ],
+        "high_rise": [
+          "tower",
+          "skyscraper"
+        ]
+      },
+      "area_classes": [
+        [
+          80.0,
+          "small_residential"
+        ],
+        [
+          300.0,
+          "standard_residential"
+        ],
+        [
+          1000.0,
+          "commercial"
+        ],
+        [
+          3000.0,
+          "apartments"
+        ],
+        [
+          Infinity,
+          "large_commercial"
+        ]
+      ]
+    },
+    "approved": false,
+    "seed": 42,
+    "synthetic": {
+      "algorithm": "synthetic-urban-1",
+      "scenario": "high",
+      "buildings": 2496,
+      "synthetic_buildings": 2361,
+      "synthetic_percent": 94.59134615384616,
+      "remaining_placeholders": 0,
+      "classes": {
+        "apartments": 131,
+        "commercial": 944,
+        "large_commercial": 34,
+        "small_residential": 518,
+        "standard_residential": 734
+      }
+    }
+  },
+  "height_warnings": [
+    {
+      "building_id": "way/591660855",
+      "warning": "height=30 m contradicts building:levels=3"
+    }
+  ],
+  "footprint_area_m2": 1418375.6819250442,
+  "built_share_of_receiver_area_percent": 11.653512109359841,
+  "parse": {
+    "buildings_read": 2584,
+    "relations_read": 24,
+    "relations_with_missing_members": 0,
+    "skipped": {},
+    "duplicate_pairs": 10
+  },
+  "cleaning": {
+    "buildings_split_into_pieces": 0,
+    "dropped_small": 33,
+    "overlaps_resolved": 326,
+    "buildings_outside_area_or_too_small": 88,
+    "footprints_before_merge": 2496,
+    "solids_after_merge": 2122,
+    "different_height_contacts": 411
+  },
+  "mesh": {
+    "vertices": 32464,
+    "triangles": 44532,
+    "degenerate_triangles": 0,
+    "rim_edges": 16236,
+    "wedges": 32459,
+    "flat_shared_edges": 26221,
+    "non_manifold_edges": 0,
+    "roof_triangles_facing_down": 0
+  },
+  "fit_for_research": false,
+  "not_fit_reasons": [
+    "the area is a provisional study area, not the study district",
+    "94.6 % of buildings have placeholder heights"
+  ],
+  "fitness_notes": [],
+  "observation_worklist": null,
+  "osm_snapshot_sha256": "3f46db992e8cd37a55847d0e682c9b23710ebb733677a50f5d205458983c6796"
+}

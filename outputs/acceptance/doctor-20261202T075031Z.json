@@ -1,0 +1,166 @@
+{
+  "machine": {
+    "processor": "Intel64 Family 6 Model 191 Stepping 2, GenuineIntel",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "memory_gb": 31.8,
+    "logical_cpus": 16
+  },
+  "time_utc": "2026-12-02T07:50:31+00:00",
+  "results": [
+    {
+      "check": "Python",
+      "status": "PASS",
+      "detail": "3.13.9"
+    },
+    {
+      "check": "package sionna-rt",
+      "status": "PASS",
+      "detail": "2.2.0 (required 2.2.0)"
+    },
+    {
+      "check": "package mitsuba",
+      "status": "PASS",
+      "detail": "3.9.1 (required 3.9.1)"
+    },
+    {
+      "check": "package drjit",
+      "status": "PASS",
+      "detail": "1.5.0 (required 1.5.0)"
+    },
+    {
+      "check": "package itur",
+      "status": "PASS",
+      "detail": "0.4.0 (required 0.4.0)"
+    },
+    {
+      "check": "LLVM",
+      "status": "PASS",
+      "detail": "C:\\Program Files\\LLVM\\bin\\LLVM-C.dll"
+    },
+    {
+      "check": "memory",
+      "status": "PASS",
+      "detail": "31.8 GB total, 17.3 GB available (target laptop: 16 GB)"
+    },
+    {
+      "check": "CPU",
+      "status": "PASS",
+      "detail": "Intel64 Family 6 Model 191 Stepping 2, GenuineIntel; 16 logical CPUs; 6 performance cores (hybrid: 16 CPU sets)"
+    },
+    {
+      "check": "disk",
+      "status": "PASS",
+      "detail": "415 GB free on the project drive (5 GB recommended)"
+    },
+    {
+      "check": "power plan",
+      "status": "PASS",
+      "detail": "Ultimate Performance"
+    },
+    {
+      "check": "GPU (optional)",
+      "status": "INFO",
+      "detail": "skipped (--quick)"
+    },
+    {
+      "check": "OSM snapshot tahrir_bab_al_sharqi",
+      "status": "PASS",
+      "detail": "SHA-256 matches"
+    },
+    {
+      "check": "OSM snapshot tahrir_bab_al_sharqi_v2",
+      "status": "PASS",
+      "detail": "SHA-256 matches"
+    },
+    {
+      "check": "dataset tahrir_bab_al_sharqi_v2/osm",
+      "status": "PASS",
+      "detail": "built"
+    },
+    {
+      "check": "dataset tahrir_bab_al_sharqi_study/osm+fp_3d_globfp",
+      "status": "PASS",
+      "detail": "built"
+    },
+    {
+      "check": "dataset tahrir_bab_al_sharqi_study/synthetic_urban-seed42+fp_3d_globfp",
+      "status": "PASS",
+      "detail": "built"
+    },
+    {
+      "check": "dataset tahrir_bab_al_sharqi_study/synthetic_urban_low-seed42+fp_3d_globfp",
+      "status": "PASS",
+      "detail": "built"
+    },
+    {
+      "check": "dataset tahrir_bab_al_sharqi_study/synthetic_urban_high-seed42+fp_3d_globfp",
+      "status": "PASS",
+      "detail": "built"
+    },
+    {
+      "check": "kernel cache",
+      "status": "PASS",
+      "detail": "D:\\dev_projects\\baghdad_network_simulator\\data\\cache\\drjit (776 files; empty means first traces compile, slower)"
+    },
+    {
+      "check": "path-gain cache",
+      "status": "PASS",
+      "detail": "2286 cached maps"
+    },
+    {
+      "check": "radio configuration",
+      "status": "PASS",
+      "detail": "loads; 14 research-baseline parameter(s); other values run as custom experiments"
+    },
+    {
+      "check": "studio package fastapi",
+      "status": "PASS",
+      "detail": "0.165.0"
+    },
+    {
+      "check": "studio package sqlalchemy",
+      "status": "PASS",
+      "detail": "2.1.9"
+    },
+    {
+      "check": "studio package alembic",
+      "status": "PASS",
+      "detail": "1.20.1"
+    },
+    {
+      "check": "studio package uvicorn",
+      "status": "PASS",
+      "detail": "0.54.0"
+    },
+    {
+      "check": "studio frontend",
+      "status": "PASS",
+      "detail": "D:\\dev_projects\\baghdad_network_simulator\\frontend\\dist\\index.html"
+    },
+    {
+      "check": "studio port 8600",
+      "status": "PASS",
+      "detail": "free"
+    },
+    {
+      "check": "studio database integrity",
+      "status": "PASS",
+      "detail": "[('ok',)]"
+    },
+    {
+      "check": "studio database foreign keys",
+      "status": "PASS",
+      "detail": "[]"
+    },
+    {
+      "check": "studio database schema",
+      "status": "PASS",
+      "detail": "0009 (expected 0009); normal startup handles supported upgrades with backup"
+    },
+    {
+      "check": "offline basemap",
+      "status": "PASS",
+      "detail": "tahrir_bab_al_sharqi_study.pmtiles: readable header and metadata"
+    }
+  ]
+}
