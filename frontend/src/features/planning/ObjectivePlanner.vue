@@ -231,7 +231,9 @@ const percent = (v: number) => (v * 100).toFixed(1) + '%'
           <label>{{ t('studio.objective.limit') }}<input v-model.number="limit" type="number" min="1" max="128" :disabled="busy" /></label>
           <p class="at-note">{{ t('studio.objective.carriersNote') }}</p>
           <p v-if="!carrierIds.length" role="alert">{{ t('studio.objective.noCarriers') }}</p>
-          <span v-for="c in studio.selectedCarriers" :key="c.id">{{ c.label ?? c.id }}</span>
+          <div class="obj-carriers" dir="ltr">
+            <span v-for="c in studio.selectedCarriers" :key="c.id" class="at-tag">{{ c.label ?? c.id }}</span>
+          </div>
           <button class="at-btn at-btn--secondary" :disabled="busy || !carrierIds.length" @click="prepare">{{ t('studio.objective.prepare') }}</button>
           <p v-if="notice" role="status">{{ notice }}</p>
           <p v-if="staged.length">{{ staged.map((s) => s.station_id + " · " + s.building_id).join(", ") }}</p>
@@ -315,6 +317,7 @@ const percent = (v: number) => (v * 100).toFixed(1) + '%'
 .objective input:not([type=checkbox]), .objective select { width: 100%; border: 1px solid rgb(var(--v-theme-border)); padding: 6px; border-radius: 6px; color: inherit; }
 .obj-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
 .obj-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.obj-carriers { display: flex; flex-wrap: wrap; gap: 6px; }
 .obj-result { display: grid; gap: 8px; padding: 10px; border: 1px solid rgb(var(--v-theme-border)); border-radius: 6px; }
 .obj-result td, .obj-result th { padding: 4px; text-align: start; }
 </style>

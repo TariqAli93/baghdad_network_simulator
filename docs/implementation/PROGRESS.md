@@ -791,3 +791,13 @@ in Stations. Existing cached SINR refinement remains available under Results wit
 label; algorithms, job handling, and scientific calculations are unchanged. Added a browser navigation
 regression test using the existing demo fixture. Git checkout DNS failed and pnpm is not installed here;
 frontend typecheck, lint and browser tests were not run. Release gate unchanged.
+
+
+## Objective candidate carrier serialization regression (2026-12-02)
+
+Corrected the reported S1 carrier-type validation error: convert the generated dataclass station list to
+JSON-compatible values before design validation, including explicit mixed-carrier memberships. Strict
+validation is unchanged; no data, radio settings or scientific calculations are altered. Added a
+regression test for empty and existing plans with explicit carriers and separated the enabled-carrier
+labels in the dialog. Git checkout DNS failure and missing pnpm reconfirmed; repository tests not run.
+Release gate unchanged.

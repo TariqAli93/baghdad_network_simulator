@@ -50,7 +50,8 @@ def prepare(base, db, project_id, config, carrier_ids, limit, seed):
         raise ApiError(422, "no_eligible_candidates",
                        "No suitable rooftop candidates in this scene. Check building heights and the site rule, "
                        "or provide explicitly configured manual stations.")
-    proposal = {**config, "stations": [asdict(s) for s in stations]}
+    # Dataclass carrier memberships are tuples; the configuration validator expects JSON lists.
+    proposal = {**config, "stations": dz.plain([asdict(s) for s in stations])}
     _, errors, _ = dz.parse(base, proposal)
     if errors:
         raise dz.DesignError(errors)
