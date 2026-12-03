@@ -130,9 +130,9 @@ function activate(): void {
 </script>
 
 <template>
-  <button type="button" class="at-btn at-btn--secondary at-btn--sm" @click="open">{{ t('studyArea.manage.title') }}</button>
+  <button type="button" class="at-btn at-btn--secondary at-btn--sm" data-testid="area-manage" @click="open">{{ t('studyArea.manage.title') }}</button>
   <v-dialog v-model="opened" max-width="620">
-    <div class="at-dialog al">
+    <div class="at-dialog al" data-testid="area-manage-dialog">
       <h2>{{ t('studyArea.manage.title') }}</h2>
       <p v-if="listing.isLoading.value">{{ t('studyArea.manage.loading') }}</p>
       <p v-if="listing.isError.value" role="alert">{{ String(listing.error.value) }}</p>
@@ -151,20 +151,20 @@ function activate(): void {
           <button class="at-btn at-btn--secondary at-btn--sm" :disabled="busy" @click="act('archive')">{{ t('studyArea.manage.archive') }}</button>
         </div>
         <button v-else class="at-btn at-btn--secondary at-btn--sm" :disabled="busy" @click="act('restore')">{{ t('studyArea.manage.restore') }}</button>
-        <details v-if="area.lifecycle === 'active'">
+        <details v-if="area.lifecycle === 'active'" data-testid="area-geometry">
           <summary>{{ t('studyArea.manage.geometry') }}</summary>
           <p class="at-note">{{ t('studyArea.manage.revisionNote') }}</p>
-          <label>{{ t('studyArea.manage.newKey') }}<input v-model="name" placeholder="area_revision_2" :disabled="busy" /></label>
+          <label>{{ t('studyArea.manage.newKey') }}<input v-model="name" placeholder="area_revision_2" dir="ltr" :disabled="busy" data-testid="area-new-key" /></label>
           <div class="al-grid">
-            <label>Latitude<input v-model.number="lat" type="number" step="any" /></label>
-            <label>Longitude<input v-model.number="lon" type="number" step="any" /></label>
-            <label>Width (m)<input v-model.number="width" type="number" /></label>
-            <label>Height (m)<input v-model.number="height" type="number" /></label>
-            <label>{{ t('studyArea.manage.margin') }} (m)<input v-model.number="margin" type="number" /></label>
+            <label>{{ t('studyArea.manage.lat') }}<input v-model.number="lat" type="number" step="any" dir="ltr" data-testid="area-geom-lat" /></label>
+            <label>{{ t('studyArea.manage.lon') }}<input v-model.number="lon" type="number" step="any" dir="ltr" data-testid="area-geom-lon" /></label>
+            <label>{{ t('studyArea.manage.width') }}<input v-model.number="width" type="number" dir="ltr" data-testid="area-geom-width" /></label>
+            <label>{{ t('studyArea.manage.height') }}<input v-model.number="height" type="number" dir="ltr" data-testid="area-geom-height" /></label>
+            <label>{{ t('studyArea.manage.margin') }} (m)<input v-model.number="margin" type="number" dir="ltr" data-testid="area-geom-margin" /></label>
           </div>
           <div class="al-actions">
-            <button class="at-btn at-btn--secondary at-btn--sm" :disabled="busy || !name.trim()" @click="act('duplicate')">{{ t('studyArea.manage.duplicate') }}</button>
-            <button class="at-btn at-btn--primary at-btn--sm" :disabled="busy || !name.trim()" @click="act('revise')">{{ t('studyArea.manage.revise') }}</button>
+            <button class="at-btn at-btn--secondary at-btn--sm" :disabled="busy || !name.trim()" data-testid="area-duplicate" @click="act('duplicate')">{{ t('studyArea.manage.duplicate') }}</button>
+            <button class="at-btn at-btn--primary at-btn--sm" :disabled="busy || !name.trim()" data-testid="area-revise" @click="act('revise')">{{ t('studyArea.manage.revise') }}</button>
           </div>
         </details>
         <section v-if="dependencies.data.value">

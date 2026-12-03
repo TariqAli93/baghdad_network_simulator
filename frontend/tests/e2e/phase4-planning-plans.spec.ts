@@ -1,4 +1,5 @@
-import { expect, test, type APIRequestContext } from '@playwright/test'
+import { type APIRequestContext } from '@playwright/test'
+import { expect, test } from './fixtures'
 
 /**
  * Phase 4 Network Planning in the browser: a saved site plan with its rule, per-band results, selection history,
@@ -15,7 +16,7 @@ async function firstPlan(request: APIRequestContext) {
 }
 
 test.beforeEach(async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('bns-studio.ui.v1', JSON.stringify({ lang: 'en' })))
+  await page.addInitScript(() => localStorage.setItem('bns-studio.ui.v1', JSON.stringify({ ...JSON.parse(localStorage.getItem('bns-studio.ui.v1') ?? '{}'), lang: 'en' })))
 })
 
 test('a saved plan shows its rule, history, sites vs frequency and the uncovered map', async ({ page, request }) => {

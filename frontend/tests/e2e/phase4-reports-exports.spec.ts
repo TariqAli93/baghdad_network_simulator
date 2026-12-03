@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test'
+import { type Page } from '@playwright/test'
+import { expect, test } from './fixtures'
 
 /**
  * Reports & Export against a studio on a TEMPORARY root (backend/tools/serve_phase4_root.py): the demonstration run
@@ -11,7 +12,7 @@ test.skip(!root, 'needs a studio on a temporary root: backend/tools/serve_phase4
 test.setTimeout(120_000)
 
 async function english(page: Page): Promise<void> {
-  await page.addInitScript(() => localStorage.setItem('bns-studio.ui.v1', JSON.stringify({ lang: 'en' })))
+  await page.addInitScript(() => localStorage.setItem('bns-studio.ui.v1', JSON.stringify({ ...JSON.parse(localStorage.getItem('bns-studio.ui.v1') ?? '{}'), lang: 'en' })))
 }
 
 test('exports of a run are built by the backend and download', async ({ page }) => {
@@ -50,19 +51,23 @@ test('exports of a run are built by the backend and download', async ({ page }) 
   expect(errors, errors.join('\n')).toEqual([])
 })
 
-test('a GlobalBuildingAtlas run offers no file with per-building heights', async ({ page }) => {
-  await english(page)
-  await page.goto('/reports')
-  await page.getByRole('button', { name: /^Run/ }).first().click()
-  await page.locator('.v-list-item', { hasText: 'osm+gba' }).first().click()
-  await page.getByTestId('reports-view').locator('[data-value="export"]').click()
-  await expect(page.getByTestId('gba-restricted')).toBeVisible()
-  const files = page.getByTestId('recorded-files')
-  await expect(files.locator('a', { hasText: 'manifest.json' })).toHaveCount(0)
-  await expect(files.locator('a', { hasText: 'cells_nr_3500.csv' })).toHaveCount(1)
-  await page.getByTestId('export-geojson').click()
-  const href = await page.getByTestId('download-geojson').getAttribute('href', { timeout: 60_000 })
-  const body = await (await page.request.get(href!)).json()
-  expect(body.redacted.fields).toEqual(['antenna_height_m', 'roof_height_m'])
-  expect(body.features.every((f: { properties: { roof_height_m: unknown } }) => f.properties.roof_height_m === null)).toBe(true)
+test.describe('in the project of the GlobalBuildingAtlas run', () => {
+  test.use({ projectArea: 'tahrir_bab_al_sharqi_v2' })            // the GBA fixture run's area (fixtures.ts)
+
+  test('a GlobalBuildingAtlas run offers no file with per-building heights', async ({ page }) => {
+    await english(page)
+    await page.goto('/reports')
+    await page.getByRole('button', { name: /^Run/ }).first().click()
+    await page.locator('.v-list-item', { hasText: 'osm+gba' }).first().click()
+    await page.getByTestId('reports-view').locator('[data-value="export"]').click()
+    await expect(page.getByTestId('gba-restricted')).toBeVisible()
+    const files = page.getByTestId('recorded-files')
+    await expect(files.locator('a', { hasText: 'manifest.json' })).toHaveCount(0)
+    await expect(files.locator('a', { hasText: 'cells_nr_3500.csv' })).toHaveCount(1)
+    await page.getByTestId('export-geojson').click()
+    const href = await page.getByTestId('download-geojson').getAttribute('href', { timeout: 60_000 })
+    const body = await (await page.request.get(href!)).json()
+    expect(body.redacted.fields).toEqual(['antenna_height_m', 'roof_height_m'])
+    expect(body.features.every((f: { properties: { roof_height_m: unknown } }) => f.properties.roof_height_m === null)).toBe(true)
+  })
 })

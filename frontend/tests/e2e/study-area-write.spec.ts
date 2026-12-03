@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test'
+import { type Page } from '@playwright/test'
+import { expect, test } from './fixtures'
 
 /**
  * The Study Area write flow against a server on a TEMPORARY repository root (backend/tools/serve_temp_root.py):
@@ -11,7 +12,7 @@ test.skip(!fixtures, 'needs a studio on a temporary root: backend/tools/serve_te
 test.setTimeout(180_000)
 
 async function english(page: Page): Promise<void> {
-  await page.addInitScript(() => localStorage.setItem('bns-studio.ui.v1', JSON.stringify({ lang: 'en' })))
+  await page.addInitScript(() => localStorage.setItem('bns-studio.ui.v1', JSON.stringify({ ...JSON.parse(localStorage.getItem('bns-studio.ui.v1') ?? '{}'), lang: 'en' })))
 }
 const input = (page: Page, id: string) => page.getByTestId(id).locator('input').first()
 

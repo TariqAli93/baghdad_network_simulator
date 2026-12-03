@@ -1,4 +1,5 @@
-import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
+import { type APIRequestContext, type Page } from '@playwright/test'
+import { expect, STUDY_AREA, test } from './fixtures'
 
 import { openStage, setField } from './studio-helpers'
 
@@ -20,11 +21,13 @@ async function token(request: APIRequestContext): Promise<string> {
   return ((await (await request.get('/api/v1/session')).json()) as { csrf_token: string }).csrf_token
 }
 
-async function openOn(page: Page, id: string): Promise<void> {
-  await page.addInitScript((exp) => {
-    localStorage.setItem('bns-studio.ui.v1', JSON.stringify({ lang: 'en' }))
-    sessionStorage.setItem('bns-studio.experiment', exp)
-  }, id)
+/** both tabs inside the study district's project (a context of its own does not get the `page` fixture's project) */
+async function openOn(page: Page, id: string, projectId: string | null): Promise<void> {
+  await page.addInitScript(([exp, project, area]) => {
+    const saved = JSON.parse(localStorage.getItem('bns-studio.ui.v1') ?? '{}')
+    localStorage.setItem('bns-studio.ui.v1', JSON.stringify({ ...saved, lang: 'en', ...(project ? { projectId: project, activeArea: area } : {}) }))
+    sessionStorage.setItem('bns-studio.experiment', exp!)
+  }, [id, projectId, STUDY_AREA] as const)
   await page.goto('/studio')
   await expect(page.getByTestId('dirty-state')).toHaveAttribute('data-dirty', 'false', { timeout: 20_000 })
 }
@@ -35,22 +38,23 @@ async function edit(page: Page): Promise<void> {
   await expect(page.getByTestId('dirty-state')).toHaveAttribute('data-dirty', 'true')
 }
 
-test('two tabs editing one experiment: one save wins, the other gets the conflict dialog', async ({ browser, request }) => {
+test('two tabs editing one experiment: one save wins, the other gets the conflict dialog', async ({ browser, request, baseURL, studyProject }) => {
   test.setTimeout(120_000)
   const csrf = await token(request)
   const copy = await request.post('/api/v1/experiments', { headers: { 'X-CSRF-Token': csrf }, data: { duplicate_of: DEMO, name: `E2E two tabs ${Date.now()}` } })
   expect(copy.status()).toBe(201)
   const id = ((await copy.json()) as { experiment_id: string }).experiment_id
-  const context = await browser.newContext()
+  const context = await browser.newContext({ baseURL })
   try {
     const [a, b] = [await context.newPage(), await context.newPage()]
     const streams = { a: 0, b: 0 }
     a.on('response', (r) => r.url().includes('/api/v1/events') && !r.url().includes('since') && streams.a++)
     b.on('response', (r) => r.url().includes('/api/v1/events') && !r.url().includes('since') && streams.b++)
-    await openOn(a, id)
-    await openOn(b, id)
-    expect(streams.a).toBeGreaterThan(0)
-    expect(streams.b).toBeGreaterThan(0) // each tab its own event stream
+    await openOn(a, id, studyProject)
+    await openOn(b, id, studyProject)
+    // each tab its own event stream (opened by the shell, possibly just after the design has loaded)
+    await expect.poll(() => streams.a).toBeGreaterThan(0)
+    await expect.poll(() => streams.b).toBeGreaterThan(0)
 
     await edit(a)
     await edit(b)

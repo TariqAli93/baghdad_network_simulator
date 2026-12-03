@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures'
 
 /**
  * Project archives against a studio on a TEMPORARY root (backend/tools/serve_phase5_root.py): export the study
@@ -13,7 +13,7 @@ test('export, inspect and import a project archive; a tampered one is refused', 
   const projects = (await (await request.get('/api/v1/projects')).json()) as { id: string; legacy_area: string | null }[]
   const project = projects.find((p) => p.legacy_area === 'tahrir_bab_al_sharqi_study')
   test.skip(!project, 'the temporary root has no database project for the study district')
-  await page.addInitScript(() => localStorage.setItem('bns-studio.ui.v1', JSON.stringify({ lang: 'en' })))
+  await page.addInitScript(() => localStorage.setItem('bns-studio.ui.v1', JSON.stringify({ ...JSON.parse(localStorage.getItem('bns-studio.ui.v1') ?? '{}'), lang: 'en' })))
   await page.goto('/projects')
   await page.locator(`[data-project="${project!.id}"]`).click()
   await page.getByRole('button', { name: 'Export', exact: true }).click()

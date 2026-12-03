@@ -35,6 +35,7 @@ import numpy as np
 
 from bns import runtime
 from bns.analysis import classification, metrics
+from bns.app import resources
 from bns.geospatial import sites as site_rules
 from bns.optimization.greedy import greedy_sinr_site_selection
 from bns.reporting import export
@@ -99,6 +100,12 @@ def main() -> int:
     cache = PathGainCache(for_root(ROOT).pathgain_cache)
     work = ex.workload(all_jobs, cache, exp.profile.rays_per_site, exp.profile.cell_size_m)
     print(f"WORKLOAD {json.dumps(work)}", flush=True)
+    # what the plan needs (bns.app.resources): every candidate's maps stay loaded; the greedy evaluates one
+    # carrier's candidate stack at a time
+    need = resources.for_jobs(cells=int(np.prod(exp.grid.shape)), has=cache.has,
+                              jobs_by_carrier={sid: [j for _, j in js] for sid, js in jobs.items()})
+    if not resources.gate(need, for_root(ROOT).pathgain_cache, lambda line: print(line, flush=True)):
+        return 1
     cancel = (lambda: args.cancel_file.exists()) if args.cancel_file else None
     t0 = time.perf_counter()
     try:

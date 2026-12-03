@@ -2,7 +2,8 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { expect, test, type APIRequestContext } from '@playwright/test'
+import { type APIRequestContext } from '@playwright/test'
+import { expect, test } from './fixtures'
 
 /**
  * Phase 5 Network Planning: the genetic algorithm seeded with the greedy on a saved plan (in the browser: both arms on
@@ -14,7 +15,8 @@ import { expect, test, type APIRequestContext } from '@playwright/test'
  * its own data folder (BNS_STUDIO_URL; BNS_STUDIO_DATA, BNS_EXPERIMENTS_DIR temporary, BNS_STUDIO_AUTO_IMPORT=0).
  */
 const here = dirname(fileURLToPath(import.meta.url))
-const EXPERIMENTS = resolve(here, '..', '..', '..', 'outputs', 'experiments')
+// the experiments of the server under test (playwright.config.ts sets it to the seeded workspace's folder)
+const EXPERIMENTS = process.env.BNS_EXPERIMENTS_DIR ?? resolve(here, '..', '..', '..', 'outputs', 'experiments')
 const SHOTS = process.env.BNS_E2E_SHOTS
 
 type Config = Record<string, unknown> & { stations: Record<string, unknown>[]; area?: string }
@@ -39,7 +41,7 @@ async function plans(request: APIRequestContext) {
 }
 
 test.beforeEach(async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('bns-studio.ui.v1', JSON.stringify({ lang: 'en' })))
+  await page.addInitScript(() => localStorage.setItem('bns-studio.ui.v1', JSON.stringify({ ...JSON.parse(localStorage.getItem('bns-studio.ui.v1') ?? '{}'), lang: 'en' })))
 })
 
 test('the genetic algorithm is compared with the greedy on the plan shown, and is reproducible', async ({ page, request }) => {

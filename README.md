@@ -79,7 +79,9 @@ Open http://127.0.0.1:8600. Keep the server console open and use Ctrl+C for grac
 Closing the browser does not stop simulations.
 
 Tests: `uv run pytest`, `uv run pytest -m engine`, and in `frontend/`, `pnpm typecheck`, `pnpm lint`,
-`pnpm test`, `pnpm e2e`.
+`pnpm test`, `pnpm e2e`. `pnpm e2e` needs `pnpm build` first; it starts its own studio servers on isolated
+workspaces under the temporary folder (one seeded from the committed research data) and never touches your
+projects, database or experiments (`frontend/playwright.config.ts`).
 
 Git must not convert line endings in `data/raw/`; `.gitattributes` takes care of it.
 

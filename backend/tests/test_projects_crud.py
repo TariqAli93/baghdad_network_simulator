@@ -253,6 +253,42 @@ def test_area_lifecycle_revisions_and_reference_protection(studio, area_root):
     assert studio.get(f"{P}/{other['id']}/areas/{original['id']}/dependencies").status_code == 404
 
 
+def test_an_archived_area_refuses_building_data_and_observation_writes(studio, area_root):
+    """Task 07/09: an archived area keeps its records readable but takes no new building data or observation; it
+    is refused (409 area_inactive) before any file is written, and works again once restored."""
+    from area_tree import tiny_snapshot
+
+    from bns.storage import for_root
+
+    pid = _new(studio, "Archived area writes")["id"]
+    assert studio.post("/api/v1/study-areas", json=tiny_area_body("frozen_area", project_id=pid),
+                       headers=H).status_code == 201
+    base = f"{P}/{pid}/areas"
+    [area] = studio.get(base).json()
+    archived = studio.post(f"{base}/{area['id']}/lifecycle/archive", json={"revision": area["revision"]}, headers=H)
+    assert archived.status_code == 200, archived.text
+    raw = for_root(area_root).raw / "osm"
+    attempts = [
+        studio.post("/api/v1/study-areas/frozen_area/snapshots?format=overpass_json", headers=H,
+                    files={"file": ("tiny.json", tiny_snapshot(), "application/json")}),
+        studio.post("/api/v1/study-areas/frozen_area/snapshots/fetch", json={"confirm": True}, headers=H),
+        studio.post("/api/v1/study-areas/frozen_area/snapshots/reuse", json={"source": "tahrir_bab_al_sharqi_v2"},
+                    headers=H),
+        studio.post("/api/v1/study-areas/frozen_area/observations", headers=H,
+                    json={"variant": "osm", "building_id": "way/900001", "height_m": 12.0, "method_class": "measured",
+                          "source": "laser rangefinder"}),
+    ]
+    for r in attempts:
+        assert r.status_code == 409 and r.json()["error"]["code"] == "area_inactive", r.text
+    assert not list(raw.glob("frozen_area*"))
+    restored = studio.post(f"{base}/{area['id']}/lifecycle/restore", json={"revision": archived.json()["revision"]},
+                           headers=H)
+    assert restored.status_code == 200
+    up = studio.post("/api/v1/study-areas/frozen_area/snapshots?format=overpass_json", headers=H,
+                     files={"file": ("tiny.json", tiny_snapshot(), "application/json")})
+    assert up.status_code == 201, up.text
+
+
 def test_unused_area_delete_keeps_tombstone_and_configuration(studio, area_root):
     from bns.storage import for_root
 

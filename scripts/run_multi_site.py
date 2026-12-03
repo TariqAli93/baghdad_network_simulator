@@ -32,6 +32,7 @@ import psutil
 from bns import runtime
 from bns.analysis import metrics
 from bns.analysis.classification import AUTOMATIC_PLACEMENT, MANUAL_PLACEMENT
+from bns.app import resources
 from bns.core.units import linear_to_db
 from bns.optimization.greedy import greedy_sinr_site_selection
 from bns.reporting import export
@@ -176,6 +177,13 @@ def main() -> int:
     cache = PathGainCache(for_root(ROOT).pathgain_cache)
     work = ex.workload(all_jobs, cache, exp.profile.rays_per_site, exp.profile.cell_size_m)
     print(f"WORKLOAD {json.dumps(work)}", flush=True)
+    # what the run needs (bns.app.resources): beside the maps, every site alone is kept per carrier (its SINR) and,
+    # while one carrier is evaluated, every site's full result (about eight [y, x] arrays each)
+    need = resources.for_jobs(cells=int(np.prod(exp.grid.shape)), has=cache.has,
+                              jobs_by_carrier={sid: [j for _, j in js] for sid, js in jobs.items()},
+                              kept_maps=len(placed) * (len(exp.scenarios) + 8))
+    if not resources.gate(need, for_root(ROOT).pathgain_cache, lambda line: print(line, flush=True)):
+        return 1
 
     trace_start = time.perf_counter()
     cancel = (lambda: args.cancel_file.exists()) if args.cancel_file else None

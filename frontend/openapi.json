@@ -17691,6 +17691,12 @@
             ],
             "title": "Category"
           },
+          "cells_available": {
+            "default": false,
+            "description": "its cells.csv is on this computer (git-ignored, so absent from a clean checkout): GET .../cells answers only then",
+            "title": "Cells Available",
+            "type": "boolean"
+          },
           "created_utc": {
             "anyOf": [
               {

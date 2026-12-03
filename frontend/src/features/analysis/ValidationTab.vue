@@ -271,7 +271,7 @@ const errorText = computed(() => (validation.error.value ? errorMessage(validati
             </div>
             <Chart :option="rmseOption" height="240px" :export-name="`tr38901-rmse-${store.trModel}`" :label="t('analysis.validation.tr.rmseChart', { model: store.trModel ?? '' })" />
           </figure>
-          <ValidationPathLoss :folder="folder.folder" :band-label="bandLabel" />
+          <ValidationPathLoss :folder="folder.folder" :available="!!folder.cells_available" :band-label="bandLabel" />
 
           <div class="vt__reasons">
             <h4 class="vt__h">{{ t('analysis.validation.tr.reasons') }}</h4>

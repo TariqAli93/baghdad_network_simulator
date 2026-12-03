@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test'
+import { type Page } from '@playwright/test'
+import { expect, test } from './fixtures'
 
 import { freeMapPoint, openStage, showCarrier } from './studio-helpers'
 
@@ -11,7 +12,7 @@ import { freeMapPoint, openStage, showCarrier } from './studio-helpers'
  */
 async function openDemo(page: Page): Promise<void> {
   await page.addInitScript(() => {
-    localStorage.setItem('bns-studio.ui.v1', JSON.stringify({ lang: 'en' }))
+    localStorage.setItem('bns-studio.ui.v1', JSON.stringify({ ...JSON.parse(localStorage.getItem('bns-studio.ui.v1') ?? '{}'), lang: 'en' }))
     sessionStorage.setItem('bns-studio.experiment', 'demo-research-baseline-network')
   })
   await page.goto('/studio')

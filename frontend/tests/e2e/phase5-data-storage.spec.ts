@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test'
+import { type Page } from '@playwright/test'
+import { expect, test } from './fixtures'
 
 /**
  * Data management against a studio on a TEMPORARY root (backend/tools/serve_phase5_root.py): storage use, a safe
@@ -10,7 +11,7 @@ test.skip(!root, 'needs a studio on a temporary root: backend/tools/serve_phase5
 test.setTimeout(120_000)
 
 async function openData(page: Page): Promise<void> {
-  await page.addInitScript(() => localStorage.setItem('bns-studio.ui.v1', JSON.stringify({ lang: 'en' })))
+  await page.addInitScript(() => localStorage.setItem('bns-studio.ui.v1', JSON.stringify({ ...JSON.parse(localStorage.getItem('bns-studio.ui.v1') ?? '{}'), lang: 'en' })))
   await page.goto('/projects')
   await page.getByRole('button', { name: 'Settings' }).first().click()
   await page.getByTestId('open-data').click()

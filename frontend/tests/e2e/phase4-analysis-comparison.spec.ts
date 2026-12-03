@@ -1,4 +1,5 @@
-import { expect, test, type APIRequestContext } from '@playwright/test'
+import { type APIRequestContext } from '@playwright/test'
+import { expect, test } from './fixtures'
 
 /**
  * Phase 4 Analysis › Comparison in the browser: one run (band table, CDFs from the core, network vs each site alone),
@@ -23,7 +24,7 @@ async function networkRuns(request: APIRequestContext): Promise<RunItem[]> {
 }
 
 test.beforeEach(async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('bns-studio.ui.v1', JSON.stringify({ lang: 'en' })))
+  await page.addInitScript(() => localStorage.setItem('bns-studio.ui.v1', JSON.stringify({ ...JSON.parse(localStorage.getItem('bns-studio.ui.v1') ?? '{}'), lang: 'en' })))
 })
 
 test('?runs=a,b opens the across-runs view with the core’s comparability check', async ({ page, request }) => {

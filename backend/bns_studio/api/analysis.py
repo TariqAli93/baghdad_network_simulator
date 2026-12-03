@@ -476,6 +476,8 @@ class Tr38901Folder(BaseModel):
     applicability_reasons: dict[str, list[str]]
     los_share: dict[str, float | None]
     bs_position_m: dict[str, list[float] | None]
+    cells_available: bool = Field(False, description="its cells.csv is on this computer (git-ignored, so absent from "
+                                                     "a clean checkout): GET .../cells answers only then")
 
 
 class MatlabCase(BaseModel):
@@ -936,7 +938,7 @@ def _tr38901(folder: Path) -> Tr38901Folder:
     return Tr38901Folder(folder=folder.name, created_utc=manifest.get("created_utc"), category=manifest.get("category"),
                          area=manifest.get("area"), profile=manifest.get("profile"),
                          recorded_label=manifest.get("label"), bands=bands, applicability_reasons=reasons,
-                         los_share=share, bs_position_m=position)
+                         los_share=share, bs_position_m=position, cells_available=(folder / "cells.csv").is_file())
 
 
 @router.get("/validation", response_model=ValidationOut)

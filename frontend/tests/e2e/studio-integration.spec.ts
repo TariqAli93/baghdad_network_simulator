@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures'
 
 import { openStage, resultsView } from './studio-helpers'
 
@@ -8,7 +8,7 @@ import { openStage, resultsView } from './studio-helpers'
  * experiment has one station, so the planning states why it needs two; nothing is saved.
  */
 test('the Studio offers automatic planning and the source of each radio value', async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('bns-studio.ui.v1', JSON.stringify({ lang: 'en' })))
+  await page.addInitScript(() => localStorage.setItem('bns-studio.ui.v1', JSON.stringify({ ...JSON.parse(localStorage.getItem('bns-studio.ui.v1') ?? '{}'), lang: 'en' })))
   await page.goto('/studio')
   await expect(page.getByTestId('dirty-state')).toBeVisible({ timeout: 20_000 })
 
@@ -47,7 +47,7 @@ test('keeping an automatic plan in the Studio is one undoable edit', async ({ pa
   }
   test.skip(!pick, 'no experiment with two or more fully cached stations on one carrier on this server')
   await page.addInitScript((id) => {
-    localStorage.setItem('bns-studio.ui.v1', JSON.stringify({ lang: 'en' }))
+    localStorage.setItem('bns-studio.ui.v1', JSON.stringify({ ...JSON.parse(localStorage.getItem('bns-studio.ui.v1') ?? '{}'), lang: 'en' }))
     sessionStorage.setItem('bns-studio.experiment', id)
   }, pick!.id)
   await page.goto('/studio')

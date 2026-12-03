@@ -593,6 +593,16 @@ def _area_name(area: str) -> str:
     return area
 
 
+def _writable(request: Request, area: str) -> str:
+    """The area's name for a write of building data or observations: an archived or deleted area keeps its records
+    readable but takes nothing new (409 area_inactive, area_lifecycle.require_available), checked before any file is
+    written. Legacy areas without a project record stay usable."""
+    name = _area_name(area)
+    with request.app.state.db.session() as s:
+        require_available(s, name)
+    return name
+
+
 @router.get("/{area}/snapshot", response_model=SnapshotOut)
 def get_snapshot(area: str, request: Request) -> SnapshotOut:
     """The area's stored OpenStreetMap snapshot (404 when it has none yet)."""
@@ -610,7 +620,8 @@ async def upload_snapshot(area: str, request: Request, file: Annotated[UploadFil
                           ) -> SnapshotOut:
     """Store a local OpenStreetMap file as the area's NEW snapshot (never overwrites; 409 when one exists). The
     file name is recorded as text only; an .osm file is converted (bns.geospatial.osm_xml) and kept beside it."""
-    base, name = root(request), _area_name(area)
+    base = root(request)
+    name = await run_in_threadpool(_writable, request, area)
     raw = await file.read(svc.OSM_MAX_BYTES + 1)
     info = await run_in_threadpool(svc.import_snapshot, base, name, raw, format, file.filename, request.app.state.db)
     return SnapshotOut(**info)
@@ -620,7 +631,7 @@ async def upload_snapshot(area: str, request: Request, file: Annotated[UploadFil
 def fetch_snapshot(area: str, body: FetchIn, request: Request) -> SnapshotOut:
     """Download the area's buildings from the Overpass API (explicit user action, `confirm: true`) as its new
     snapshot. 502 `overpass_failed` when no endpoint answers."""
-    return SnapshotOut(**svc.fetch_snapshot(root(request), _area_name(area), request.app.state.db))
+    return SnapshotOut(**svc.fetch_snapshot(root(request), _writable(request, area), request.app.state.db))
 
 
 @router.get("/{area}/snapshots/fetch")
@@ -644,7 +655,8 @@ def compatible_snapshots(area: str, request: Request) -> list[dict]:
 
 @router.post("/{area}/snapshots/reuse", status_code=201, response_model=SnapshotOut)
 def reuse_snapshot(area: str, body: ReuseSnapshotIn, request: Request) -> SnapshotOut:
-    return SnapshotOut(**svc.reuse_snapshot(root(request), _area_name(area), body.source, request.app.state.db))
+    return SnapshotOut(**svc.reuse_snapshot(root(request), _writable(request, area), body.source,
+                                            request.app.state.db))
 
 
 # ------------------------------------------------------------------ builds of one area
@@ -804,7 +816,7 @@ def list_observations(area: str, request: Request) -> list[ObservationOut]:
 def create_observation(area: str, body: ObservationCreate, request: Request) -> ObservationOut:
     """Record an observation of a building's height. The scene's recorded heights never change: an observation
     enters a dataset only through "apply" (a new observation file and a new variant)."""
-    base, name = root(request), _area_name(area)
+    base, name = root(request), _writable(request, area)
     checked(body.variant, VARIANT_ID, "dataset variant")
     checked(body.building_id, BUILDING_ID, "building")
     if body.building_id not in _load(scene_dir(base, name, body.variant))["by_id"]:
@@ -818,15 +830,15 @@ def create_observation(area: str, body: ObservationCreate, request: Request) -> 
 def update_observation(area: str, observation_id: str, body: ObservationUpdate, request: Request) -> ObservationOut:
     """Change an observation (409 `revision_conflict` with the current one when it changed since it was read)."""
     values = body.model_dump(exclude={"revision"})
-    return ObservationOut(**svc.update_observation(_db(request), root(request), _area_name(area), observation_id,
-                                                   body.revision, values))
+    return ObservationOut(**svc.update_observation(_db(request), root(request), _writable(request, area),
+                                                   observation_id, body.revision, values))
 
 
 @router.delete("/{area}/observations/{observation_id}", status_code=204)
 def delete_observation(area: str, observation_id: str, request: Request,
                        revision: int = Query(description="the revision that was read")) -> Response:
     """Remove an observation (its values stay in the audit log)."""
-    svc.delete_observation(_db(request), root(request), _area_name(area), observation_id, revision)
+    svc.delete_observation(_db(request), root(request), _writable(request, area), observation_id, revision)
     return Response(status_code=204)
 
 
@@ -839,9 +851,10 @@ async def attach_observation_photo(area: str, observation_id: str, request: Requ
     /api/v1/artifacts/{photo_artifact_id}) and linked to the observation. 409 when the observation changed."""
     from bns_studio.api.artifacts import store
 
+    name = await run_in_threadpool(_writable, request, area)
     raw = await file.read(svc.MAX_PHOTO_BYTES + 1)
     out = await run_in_threadpool(svc.attach_photo, _db(request), root(request), store(request.app),
-                                  _area_name(area), observation_id, revision, raw, file.filename)
+                                  name, observation_id, revision, raw, file.filename)
     return ObservationOut(**out)
 
 
@@ -849,7 +862,7 @@ async def attach_observation_photo(area: str, observation_id: str, request: Requ
 def detach_observation_photo(area: str, observation_id: str, request: Request,
                              revision: int = Query(description="the revision that was read")) -> ObservationOut:
     """Unlink the photograph; its artifact stays (photographs are never deleted)."""
-    return ObservationOut(**svc.detach_photo(_db(request), root(request), _area_name(area), observation_id,
+    return ObservationOut(**svc.detach_photo(_db(request), root(request), _writable(request, area), observation_id,
                                              revision))
 
 

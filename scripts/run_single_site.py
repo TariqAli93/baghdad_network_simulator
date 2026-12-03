@@ -32,6 +32,7 @@ import yaml
 from bns import runtime
 from bns.analysis import classification
 from bns.analysis.radio_system import RadioSystem
+from bns.app import resources
 from bns.core.units import linear_to_db
 from bns.geospatial import heights as ht
 from bns.geospatial import pipeline, sites
@@ -193,6 +194,10 @@ def main() -> int:
     jobs = {sc["id"]: site_jobs(scene_dir, sc["frequency_hz"], position, antennas, grid, config,
                                 profile.rays_per_site) for sc in scenarios}
     cache = PathGainCache(for_root(ROOT).pathgain_cache)
+    # what the run needs (bns.app.resources): the sectors of every band stay loaded, one band is evaluated at a time
+    need = resources.for_jobs(cells=int(np.prod(grid.shape)), jobs_by_carrier=jobs, has=cache.has)
+    if not resources.gate(need, for_root(ROOT).pathgain_cache, lambda line: print(line, flush=True)):
+        return 1
     trace_start = time.perf_counter()
     maps = prop.compute([j for js in jobs.values() for j in js], cache,
                         work_dir=for_root(ROOT).work_dir,

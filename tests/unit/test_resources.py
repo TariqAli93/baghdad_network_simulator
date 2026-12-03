@@ -107,6 +107,35 @@ def test_errors_only_and_a_summary_for_the_api():
     assert out["basis"]
 
 
+class _Job:
+    def __init__(self, key):
+        self._key = key
+
+    def key(self):
+        return self._key
+
+
+def test_the_scripts_estimate_counts_their_own_jobs():
+    """run_multi_site, plan_sites and run_single_site keep every traced map of the run (prop.compute returns them
+    all) and stack one carrier's sectors at a time; a job shared by two carriers is one map and one trace."""
+    jobs = {"a": [_Job("k1"), _Job("k2"), _Job("k3")], "b": [_Job("k3"), _Job("k4")]}
+    e = rs.for_jobs(cells=100, jobs_by_carrier=jobs, has=lambda k: k in {"k1"}, kept_maps=7)
+    assert e == rs.estimate(cells=100, evaluation_sectors={"a": 3, "b": 2}, to_trace=3, loaded_maps=4,
+                            station_layers=7)
+
+
+def test_a_script_gate_reports_and_refuses_only_errors(tmp_path, monkeypatch):
+    """Command-line runs (run_workspace, run_multi_site, run_single_site, plan_sites) print the estimate as one
+    RESOURCES line, warnings as WARNING lines and a refusal as an ERROR line (the run log's error), then stop."""
+    lines: list[str] = []
+    monkeypatch.setattr(rs, "machine", lambda folder: _machine(total=16 * GB, available=2 * GB))
+    assert rs.gate(_need(memory=4 * GB), tmp_path, lines.append) is True
+    assert lines[0].startswith("RESOURCES {") and lines[1].startswith("WARNING ")
+    lines.clear()
+    assert rs.gate(_need(memory=20 * GB), tmp_path, lines.append) is False
+    assert lines[0].startswith("RESOURCES ") and lines[-1].startswith("ERROR ") and "20.0 GB" in lines[-1]
+
+
 def test_the_machine_is_read_from_the_operating_system(tmp_path):
     m = rs.machine(tmp_path)
     assert m.memory_total_bytes and m.memory_total_bytes > 0

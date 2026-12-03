@@ -22,7 +22,7 @@ import psutil
 
 from bns import runtime
 from bns.app import experiments as xp
-from bns.app import run_record, run_snapshot
+from bns.app import resources, run_record, run_snapshot
 from bns.app import workspace as ws
 from bns.app import workspace_runs as wr
 from bns.simulation import propagation as prop
@@ -68,6 +68,10 @@ def main() -> int:
     missing = [j for k, j in unique.items() if not cache.has(k)]
     workload = {"jobs": len(unique), "cached": len(unique) - len(missing), "to_trace": len(missing)}
     emit("WORKLOAD", workload)
+    # what the run needs (bns.app.resources; the studio checked it when queueing, a command-line run here)
+    need = resources.for_run(ctx, stations, experiment.carriers, request["carriers"], cache.has)
+    if not resources.gate(need, for_root(ROOT).pathgain_cache, emit):
+        return 1
     expected, basis = wr.expected_trace_seconds(cache, missing)
     size = wr.batch_size(expected) if missing else None
     emit("PLAN", {"batch_size": size, "expected_seconds": expected, "basis": basis})

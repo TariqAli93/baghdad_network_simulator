@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures'
 
 /**
  * Phase 4 Analysis › Scientific validation in the browser: the categories apart, engine experiments E1–E5, the
@@ -15,7 +15,7 @@ const here = dirname(fileURLToPath(import.meta.url))
 const CASE = resolve(here, '..', '..', '..', 'validation', 'matlab', 'uma-tahrir_bab_al_sharqi_v2-osm')
 
 test.beforeEach(async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('bns-studio.ui.v1', JSON.stringify({ lang: 'en' })))
+  await page.addInitScript(() => localStorage.setItem('bns-studio.ui.v1', JSON.stringify({ ...JSON.parse(localStorage.getItem('bns-studio.ui.v1') ?? '{}'), lang: 'en' })))
 })
 
 test('engine experiments, recorded notes and the scope of every run', async ({ page, request }) => {

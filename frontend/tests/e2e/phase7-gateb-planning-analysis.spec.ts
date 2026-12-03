@@ -1,6 +1,7 @@
 /// <reference lib="dom" />
 // (page.evaluate callbacks run in the browser and use the DOM)
-import { expect, test, type Locator, type Page } from '@playwright/test'
+import { type Locator, type Page } from '@playwright/test'
+import { expect, test } from './fixtures'
 
 /**
  * Phase 7 gate B, Network Planning and Analysis in Atlas (docs/web-studio/phase7-gateb-planning-analysis.md): at the
@@ -13,7 +14,7 @@ type Box = { x: number; y: number; width: number; height: number }
 
 async function open(page: Page, path: string, lang: 'ar' | 'en', w = 1366, h = 768): Promise<void> {
   await page.setViewportSize({ width: w, height: h })
-  await page.addInitScript((l) => localStorage.setItem('bns-studio.ui.v1', JSON.stringify({ lang: l })), lang)
+  await page.addInitScript((l) => localStorage.setItem('bns-studio.ui.v1', JSON.stringify({ ...JSON.parse(localStorage.getItem('bns-studio.ui.v1') ?? '{}'), lang: l })), lang)
   await page.goto(path)
   await expect(page.locator('main')).toBeVisible()
 }

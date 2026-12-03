@@ -876,3 +876,76 @@ Remaining / not done:
 
 Task 15 release readiness: **Blocked**. The backend, unit, lint, type and engine checks and the three end-to-end
 workflows pass. Still open: the full browser suite, the tracked studio data, and the per-task gates 06–14.
+
+### Follow-up: isolated browser suite, CLI resource checks (same branch, 2026-12-03)
+
+- **Browser suite on isolated workspaces** (`frontend/playwright.config.ts`, `backend/tools/e2e_server.py`,
+  `backend/tools/seed_e2e_workspace.py`, `frontend/tests/e2e/fixtures.ts`):
+  - `pnpm e2e` now starts its own studio servers under `<temp>/bns-e2e`, never on the user's data. Seven kinds:
+    `seeded`, `work`, `pristine`, `lifecycle`, `phase4`, `phase5`, `temp`. Each spec file is routed to one kind.
+  - `BNS_STUDIO_URL=<url>` keeps the former mode: every spec runs against one running studio.
+  - `seeded` holds:
+    - the committed runs and validation records;
+    - the research dataset reports and the scenes they use;
+    - the cache entries those runs, the TR 38.901 comparison and the pinned experiments need;
+    - the three pinned experiments (`tests/fixtures`);
+    - the valid site plans of the research areas on this computer. They are git-ignored; every committed site plan
+      is invalidated.
+
+    It is seeded once into `seeded/template`. Every server start copies it to a new working folder (52 MB, about
+    1 s), so what one run writes never reaches the next. The first run of this follow-up found the opposite: the
+    kept workspace still had experiments and a draft from earlier runs, and the Studio opened them.
+  - `phase4` imports its projects whenever no import report exists. A root made before the import was added had
+    none, so every Phase 4 spec redirected to Projects.
+  - The 28 older specs use the shared `test`: each page opens the study district's project.
+  - A click or fill on a missing control now fails after 30 s (`actionTimeout`), not after the spec's whole budget
+    (up to 15 min).
+- **Specs updated to the current interface:**
+  - a station placed by coordinates has its own carriers (Task 10). Its bearing is
+    `station-carrier-<id>-azimuth_deg`, and Simulate runs the shown carrier only (`studio-gate`,
+    `studio-lifecycle`);
+  - Export sits on the area's row (`phase7-functional-completion`);
+  - the planning specs read the server's experiments (`BNS_EXPERIMENTS_DIR`), not the owner's empty
+    `outputs/experiments`;
+  - autoplan moves a station that is on the planned carrier;
+  - the "Run again" check makes its own station-less experiment and deletes it after;
+  - the multi-tab spec waits for each tab's event stream instead of reading the count once (a race).
+- **Defects fixed:**
+  - *New project*: the name field was not focused when the dialog opened. `autofocus` only acts on page load, and
+    `v-dialog` focused its container. It is now focused on `after-enter` (`ProjectFormDialog.vue`).
+  - *TR 38.901 path-loss figure*: on a computer without the comparison's `cells.csv` (git-ignored) it requested
+    the cells anyway and logged a 404. The API now reports `cells_available`, and the figure says the cells are
+    not on this computer (`analysis.py`, `ValidationPathLoss.vue`).
+  - *Archived or deleted areas*: they accepted snapshot uploads, fetch and reuse, and observation writes. These are
+    now refused with `409 area_inactive` before any file is written. Regression test:
+    `test_an_archived_area_refuses_building_data_and_observation_writes`.
+  - *Manage study areas*: the geometry labels were English-only. They are now translated (ar/en), and the fields
+    have test ids.
+- **Resource check for command-line runs:** `run_workspace.py`, `run_multi_site.py`, `run_single_site.py` and
+  `plan_sites.py` check before tracing (`resources.for_jobs`, `resources.gate`, tests in `test_resources.py`). They
+  print a `RESOURCES` line and `WARNING` lines, and on a refusal an `ERROR` line, then exit 1. Scene builds still
+  have no check. `scripts/measure_build_resources.py` measures a build's peak memory, time and disk, but it has not
+  been run, so no build check exists yet.
+- **`scripts/untrack_studio_data.py`:** lists the tracked snapshots and dataset reports of the areas created in the
+  studio: 60 files of 9 areas, none of the research data. `--apply` runs `git rm --cached` on them; the files stay
+  on disk. It was not applied: untracking is the owner's decision.
+
+Verification (executed 2026-12-03, this computer):
+- Full browser suite (`pnpm -C frontend exec playwright test`, isolated servers): **117 passed, 1 failed,
+  1 skipped** (6.6 min). The failure was the multi-tab race, fixed above. `concurrency-multitab` then passed
+  3 times out of 3 (`--repeat-each 3`). The skip is the job menu check: the seeded workspace has no job.
+  - The `studio-gate` real run (three new 1.8 GHz preview traces, Sionna RT on the CPU) completed through the
+    event stream: 1.3 min.
+- `uv run pytest`: **1,685 passed, 0 failed, 28 skipped**, 10 deselected (10 min 5 s).
+- Frontend: `pnpm test` 330 passed; `pnpm typecheck` clean; `pnpm lint` 0 problems; `pnpm build` passed.
+- `uv run ruff check backend scripts src tests`: clean.
+- Not run again: `uv run pytest -m engine`. No engine code changed; the scripts only gained the check before
+  tracing.
+
+Remaining / not done:
+- Untracking the committed studio data: owner command `uv run python scripts/untrack_studio_data.py --apply`.
+- No resource check for scene builds (no measurement yet).
+- Tasks 06–14 keep their recorded statuses.
+
+Task 15 release readiness: still **Blocked**, now only by the tracked studio data and the per-task gates 06–14.
+The full browser suite passes.

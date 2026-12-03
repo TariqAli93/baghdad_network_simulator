@@ -21,6 +21,7 @@ limits, never scientific ones (CLAUDE.md: only technical problems stop a run).
 
 from __future__ import annotations
 
+import json
 import shutil
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -95,6 +96,15 @@ def for_run(ctx, stations, experiment_carriers: list[dict], requested: list[str]
                     station_layers=sum(len(ws.transmitting(enabled, c["id"])) for c in evaluated))
 
 
+def for_jobs(*, cells: int, jobs_by_carrier: dict, has, kept_maps: int = 0) -> Estimate:
+    """The estimate of an experiment script (run_multi_site, plan_sites, run_single_site): every traced map stays
+    loaded (bns.simulation.propagation.compute returns them all), one carrier's sector stack is evaluated at a time,
+    and `kept_maps` [y, x] maps are kept beside the results (for example every site alone)."""
+    unique = {j.key() for js in jobs_by_carrier.values() for j in js}
+    return estimate(cells=cells, evaluation_sectors={c: len(js) for c, js in jobs_by_carrier.items()},
+                    to_trace=sum(1 for k in unique if not has(k)), loaded_maps=len(unique), station_layers=kept_maps)
+
+
 def _existing(path: Path) -> Path:
     path = Path(path).absolute()
     while not path.exists() and path.parent != path:
@@ -157,3 +167,14 @@ def errors(issues: list[Issue]) -> list[Issue]:
 def summary(need: Estimate, have: Machine, issues: list[Issue]) -> dict:
     """The estimate, the machine and the issues, as the API returns them."""
     return {**asdict(need), "machine": asdict(have), "issues": [asdict(i) for i in issues], "basis": BASIS}
+
+
+def gate(need: Estimate, folder: Path, emit) -> bool:
+    """The check of a command-line run before it traces: one `RESOURCES {json}` line, a `WARNING` line per warning,
+    and for what this computer cannot provide an `ERROR` line (the run log's error) and False: the script stops."""
+    have = machine(folder)
+    issues = check(need, have)
+    emit("RESOURCES " + json.dumps(summary(need, have, issues)))
+    for i in issues:
+        emit(("ERROR " if i.severity == "error" else "WARNING ") + i.message)
+    return not errors(issues)
