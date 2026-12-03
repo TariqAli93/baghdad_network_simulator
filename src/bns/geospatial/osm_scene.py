@@ -27,8 +27,7 @@ from shapely.geometry.polygon import orient
 from shapely.ops import unary_union
 
 from bns.geospatial.grid import footprint_mask
-from bns.geospatial.heights import (ESTIMATED, OBSERVED, PLACEHOLDER, HeightPolicy,
-                                    height_from_osm_tags)
+from bns.geospatial.heights import ESTIMATED, OBSERVED, PLACEHOLDER, HeightPolicy, height_from_osm_tags
 from bns.geospatial.study_area import local_transformer  # noqa: F401  (used by Phase 0 scripts)
 
 HEIGHT_FROM_TAG = "tag:height"
@@ -95,7 +94,7 @@ def read_overpass_buildings(overpass_json: dict, transformer: Transformer,
             skipped["fewer than 3 distinct nodes"] += 1
             continue
         xs, ys = transformer.transform([p["lon"] for p in geometry], [p["lat"] for p in geometry])
-        polygon = Polygon(zip(xs, ys))
+        polygon = Polygon(zip(xs, ys, strict=False))
         height, source, warning = resolve_height(tags, settings)
         if warning:
             warnings.append({"osm_id": element["id"], "warning": warning})
@@ -202,7 +201,7 @@ def merge_solids(separated: list[Building], settings: SceneSettings) -> tuple[li
         return merged, dict(stats)
     tree = shapely.STRtree([b.polygon for b in merged])
     contacts = 0
-    for i, j in zip(*tree.query([b.polygon for b in merged], predicate="touches")):
+    for i, j in zip(*tree.query([b.polygon for b in merged], predicate="touches"), strict=False):
         if i < j and merged[i].polygon.intersection(merged[j].polygon).length > 0.5:
             contacts += 1
     stats["different_height_contacts"] = contacts

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures'
 
 /**
  * An observation photograph against a studio on a TEMPORARY root (backend/tools/serve_phase5_root.py): record an
@@ -18,7 +18,7 @@ const JPEG = Buffer.from(
 test('an observation gets a method and a photograph', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(String(e)))
-  await page.addInitScript(() => localStorage.setItem('bns-studio.ui.v1', JSON.stringify({ lang: 'en' })))
+  await page.addInitScript(() => localStorage.setItem('bns-studio.ui.v1', JSON.stringify({ ...JSON.parse(localStorage.getItem('bns-studio.ui.v1') ?? '{}'), lang: 'en' })))
   await page.goto('/study-area')
   await page.getByTestId('tab-observations').click()
   await page.getByTestId('find-building').locator('input').first().fill('way/919688856')

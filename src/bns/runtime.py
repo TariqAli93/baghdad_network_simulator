@@ -287,7 +287,7 @@ def gpu_description() -> str | None:
     import subprocess
     try:
         out = subprocess.run(["nvidia-smi", "--query-gpu=name,driver_version,memory.total",
-                              "--format=csv,noheader"], capture_output=True, text=True, timeout=20)
+                              "--format=csv,noheader"], capture_output=True, text=True, timeout=20, check=False)
     except (OSError, subprocess.SubprocessError):
         return None
     lines = out.stdout.strip().splitlines() if out.returncode == 0 else []
@@ -312,7 +312,8 @@ def probe_gpu(timeout_s: float = 180.0) -> tuple[bool, str]:
     if desc is None:
         return False, "No NVIDIA GPU or driver found (nvidia-smi unavailable); the CPU backend is used."
     try:
-        out = subprocess.run([sys.executable, "-c", _PROBE], capture_output=True, text=True, timeout=timeout_s)
+        out = subprocess.run([sys.executable, "-c", _PROBE], capture_output=True, text=True, timeout=timeout_s,
+                             check=False)
     except subprocess.TimeoutExpired:
         return False, f"GPU found ({desc}) but the CUDA probe timed out after {timeout_s:.0f} s."
     if out.returncode == 0 and "GPU-OK" in out.stdout:
@@ -442,7 +443,8 @@ def power_plan() -> dict | None:
     import subprocess
 
     try:
-        out = subprocess.run(["powercfg", "/getactivescheme"], capture_output=True, text=True, timeout=10)
+        out = subprocess.run(["powercfg", "/getactivescheme"], capture_output=True, text=True, timeout=10,
+                             check=False)
     except (OSError, subprocess.SubprocessError):
         return None
     return parse_power_plan(out.stdout)

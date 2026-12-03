@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test'
+import { type Page } from '@playwright/test'
+import { expect, test } from './fixtures'
 
 /**
  * Phase 7 functional completion audit: the Projects screen's project register end to end, on TEMPORARY roots only.
@@ -13,7 +14,7 @@ const phase5 = process.env.BNS_E2E_PHASE5_ROOT
 test.setTimeout(180_000)
 
 async function english(page: Page): Promise<void> {
-  await page.addInitScript(() => localStorage.setItem('bns-studio.ui.v1', JSON.stringify({ lang: 'en' })))
+  await page.addInitScript(() => localStorage.setItem('bns-studio.ui.v1', JSON.stringify({ ...JSON.parse(localStorage.getItem('bns-studio.ui.v1') ?? '{}'), lang: 'en' })))
 }
 const input = (page: Page, id: string) => page.getByTestId(id).locator('input').first()
 
@@ -67,6 +68,8 @@ test.describe('the project register on a temporary root (areas)', () => {
 
 test.describe('the project register on a temporary root (archives)', () => {
   test.skip(!phase5, 'needs a studio on a temporary root: backend/tools/serve_phase5_root.py (BNS_E2E_PHASE5_ROOT)')
+  // the isolated harness (playwright.config.ts) serves that root on its own port
+  if (process.env.BNS_E2E_PHASE5_URL) test.use({ baseURL: process.env.BNS_E2E_PHASE5_URL })
 
   test('Projects › Export builds the archive; Projects › Import checks it and imports it (nothing to write)', async ({ page, request }) => {
     const areas = (await (await request.get('/api/v1/study-areas')).json()) as Area[]

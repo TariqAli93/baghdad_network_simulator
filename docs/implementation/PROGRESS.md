@@ -21,26 +21,20 @@ file after an interruption.
 | 12 | Hybrid station placement and network plan comparison | In progress (tests blocked) | 11 | see git log |
 | 13 | Integrate project-driven simulation execution and results | In progress (tests blocked) | 12 | see git log |
 | 14 | Complete portable project import and export | In progress (tests blocked) | 13 | see git log |
-| 15 | Final regression and acceptance | In progress (audit complete; release blocked) | all | — |
+| 15 | Final regression and acceptance | In progress (master audit fixes on `fix/master-audit-c122a7e`; release blocked) | all | — |
 
 ## Open blockers and known issues
 
-- **Pre-existing test failure (not caused by this branch):**
-  `backend/tests/test_installation.py::test_single_supported_launcher_and_removed_legacy_ui` fails on this
-  computer because the untracked folders `app/__pycache__/` and `tests/app/__pycache__/` (bytecode left by the
-  retired Streamlit UI) still exist; the test asserts `app` and `tests/app` are gone. Nothing tracked is involved.
-  Fix by the owner: delete those two `__pycache__` folders (not done here: no deletions without the owner).
-- **Pre-existing i18n test failures** (`tests/unit/test_i18n.py`, two tests): see Task 00 baseline. Owner
-  decision needed: remove or translate the four test areas in `configs/study_area.yaml`; update the `t()` scan.
-- `ruff check scripts` reports pre-existing findings in `scripts/launcher*.py` (import order, line length); the
-  files are left as they were apart from the Task 01 change. The latest `uv run ruff check backend --statistics`
-  reports 56 findings (28 E501, 13 F811, 10 I001, 4 F401, 1 W293). The changed
-  `backend/bns_studio/services/areas.py` is clean; `backend/tests/test_areas_data.py` has two findings (I001, F401).
+- Resolved on `fix/master-audit-c122a7e` (2026-12-03, see "Master audit fixes" below): the installation test
+  (stale `app/__pycache__`, `tests/app/__pycache__` bytecode removed), both i18n tests, the experiment-fixture
+  failures (tests now read committed copies in `tests/fixtures/`, never `outputs/experiments`) and every Ruff
+  finding in `backend scripts src tests`.
+- **Owner action needed:** the studio-created areas' raw snapshots and dataset reports committed in `093b34b` and
+  earlier are still tracked (this session could not run `git rm --cached`; see the master audit section).
 - **The owner moved 12 experiments to `outputs/experiments/.deleted/` on 2026-11-30 at 23:37–23:38** (the audit
-  log names actor `local`, via the live studio on 8600; recoverable, nothing destroyed). The current checkout has
-  no `outputs/experiments/demo-research-baseline-network.json` and Git does not track that path. Tests built on
-  `backend/tests/migration_tree.py` skip on this computer when historical experiment fixtures are absent. The
-  workspace migration tests use their own fixture and run. No owner data was restored or changed here.
+  log names actor `local`, via the live studio on 8600; recoverable, nothing destroyed); commit `b5ed971` then
+  removed the tracked demonstration from Git. The owner's files were only read (two acceptance experiments copied
+  into `tests/fixtures/`); nothing in `outputs/experiments` was restored or changed.
 - `GET /api/v1/runs` lists the run folders under the project's `outputs/runs` (file discovery, read-only). On a
   computer that already holds research runs they remain listed on an otherwise empty workspace; scoping runs to
   projects is Task 07/08 work.
@@ -770,3 +764,221 @@ before creation. Names are persisted in project study-area metadata; no scientif
 Tests added/updated for size warnings and name selection. No full tests run here: direct Git DNS failure and
 pnpm absent. Live map tile availability, rendering, label accuracy, browser workflow and large-area engine
 resource usage remain unverified. Task 15 release gate unchanged; PR not merged.
+
+
+## Master audit fixes at `c122a7e` (branch `fix/master-audit-c122a7e`, 2026-12-03)
+
+Branch from master `c122a7e`; not merged, not pushed.
+
+Baseline at `c122a7e` (this computer, before any change):
+- `uv run pytest`: **51 failed, 1,591 passed, 46 skipped**, 10 deselected (11 min 51 s).
+- Frontend: `pnpm test` 330 passed; `vue-tsc -b` clean; `eslint .` 0 errors, 6 warnings.
+- `uv run ruff check backend scripts src tests`: **324 findings**.
+
+Fixes:
+- **Pre-execution resource check** (`src/bns/app/resources.py`, test-first: `tests/unit/test_resources.py`,
+  `backend/tests/test_run_resources.py`). Study-area creation is unchanged (size limits stay warnings). Before a job
+  is queued, `POST /jobs` and `/jobs/{id}/resume` estimate the run from array arithmetic:
+  - memory: the evaluation's float64 stacks. A measured peak of 7.2–10.3 sector stacks (tracemalloc); the test
+    keeps the estimate above the measurement. It also counts the maps memoised for the whole run and the layers
+    per carrier and per station;
+  - disk: new cache entries and the recorded layers.
+  More memory than the computer has, or more disk than is free, refuses the job (`422 insufficient_resources`).
+  Low free memory and more than half of the free disk are warnings. Trace status returns `resources`, and the
+  Simulate dialog shows the estimate and the issues (en/ar).
+  The carrier selection of a run moved into `workspace.run_scope`, shared by `run_workspace.py` and the
+  estimate (behaviour unchanged). Documented in `docs/simulation-workspace.md` §8.4.
+- **Defects found by tests that the missing fixture had masked:**
+  - placement of a station at coordinates with explicit carriers was always refused ("carriers must be a list");
+  - automatic-planning candidate preparation was always refused for the same reason (`asdict` keeps a tuple; both
+    now store the JSON form via `dz.plain`; regression test `test_objective_candidates.py`);
+  - saving a plan with an unknown area answered 409 instead of the 422 validation error (validation now runs before
+    the lifecycle check).
+- **Installation:** removed the stale bytecode folders `app/__pycache__` and `tests/app/__pycache__` (only `.pyc`
+  files of the retired Streamlit UI, no sources).
+- **i18n:**
+  - the literal-key scan now finds the Python code's real calls (`tr(...)`, `translate(lang, ...)`), not only
+    `t(...)`; every key it finds exists in both languages;
+  - the area translations test passes because of the move below.
+- **Experiment-related failures (42):** tests read committed copies (`backend/tests/pinned.py`:
+  `tests/fixtures/` holds the demonstration and, new, the two acceptance experiments copied byte for byte from
+  the owner's `.deleted` folder). They never read the owner's `outputs/experiments`. Other test fixes:
+  - `test_areas` expects research plus user areas (`load_area_configs`);
+  - the difference-layer test pairs runs within one area.
+- **Contract:** regenerated `frontend/openapi.json` and the Orval client (`pnpm gen:api`).
+- **Ruff:** 324 → 0.
+  - safe autofixes;
+  - wrapped long lines without text changes;
+  - `check=False` and `strict=False` made explicit (behaviour unchanged);
+  - fixture `# noqa: F811`;
+  - B023 closures bound explicitly; each is used within its own iteration, so behaviour is unchanged.
+- **Dataset portability, duplication, clutter:**
+  - The eight areas created in the studio (`ertretre`, `zxczxczx`, `zxczxczxc`, `hdhdhdhd`, `karrada`, `fds`,
+    `vbcbcv`, `dora`) moved verbatim from the tracked `configs/study_area.yaml` to the workspace user-area file
+    (`outputs/studio/areas/study_area.yaml`, git-ignored). That file is where the studio writes areas since
+    Task 06; both files are read together.
+  - The script verified that the merged 21 areas are identical before and after. Backups are in
+    `outputs/studio/backups/move-studio-areas-20261203T063554Z/`.
+  - Note: the next legacy import records these areas under their new file key (audit noise only).
+  - `.gitignore` now keeps studio-created raw snapshots (`data/raw/osm/*` except the research snapshots) and dataset
+    reports (`outputs/datasets/*` except the research areas) out of Git. Those committed datasets referenced area
+    definitions that exist only in the git-ignored user file, so they were orphans in any other checkout.
+  - Byte-identical duplicates found: `area_4bc33828.json` is a copy of `area_75b4d80c.json` (8.96 MB, a "reused"
+    snapshot). `dora.json` and `vbcbcv.json` are identical to `tahrir_bab_al_sharqi_v2.json` (0.83 MB each).
+    Git stores one blob each, so only the working tree duplicates them.
+  - **Blocked:** this session's permissions refused `git rm --cached` and `git update-index --force-remove`, so
+    those files are still tracked. Owner command (keeps the files on disk):
+    `git rm -r --cached data/raw/osm/area_* data/raw/osm/{dora,karrada,vbcbcv}.* outputs/datasets/{area_*,dora,karrada,vbcbcv}`.
+    A later checkout or merge that deletes them from the index removes them from that working tree. They stay
+    recoverable from `c122a7e`.
+- **Frontend formatting:**
+  - `eslint --fix` resolved the six warnings;
+  - `StudioMap.vue`, the one file in a different style (double quotes, semicolons; from `093b34b`), now uses the
+    repository style. Compiled with `@vue/compiler-sfc` and esbuild, the script and styles are **byte-identical**
+    before and after.
+- **Browser specs:**
+  - new `create-to-report.spec.ts` and `online-map.spec.ts`, both opt-in and run only on an empty workspace;
+  - `offline.spec.ts` rewritten for the project-first flow: it opens a project and an area first. It writes
+    records, so it is now opt-in (`BNS_E2E_EMPTY_WORKSPACE=1`) and never touches the owner's studio.
+
+Verification (executed 2026-12-03, this computer):
+- `uv run pytest`: **1,682 passed, 0 failed, 28 skipped**, 10 deselected (10 min 58 s).
+- `uv run pytest -m engine` (real Sionna RT, CPU, after the Ruff edits to the engine-side files): **7 passed**
+  (51.8 s).
+- Frontend:
+  - `pnpm test` 330 passed;
+  - `pnpm typecheck` clean;
+  - `pnpm lint` 0 problems;
+  - `pnpm build` passed.
+- `uv run ruff check backend scripts src tests`: clean.
+- Browser, on a studio started with a temporary empty `BNS_WORKSPACE` (port 8662/8663, offline tiles from
+  `data/tiles`):
+  - **create-to-report passed**: project → area entered as centre and size → OSM file import → scene build →
+    plan with one rooftop station on 1.8 GHz → Simulate with real ray tracing (three preview traces) → results →
+    report exported (48 s fresh). It passed again on the cached path (16 s);
+  - **offline passed**: all eight screens with the internet cut off, no external request;
+  - **online world map passed**: OpenFreeMap TileJSON and tiles answer 200, no CSP refusal, no tile requests after
+    switching back to offline.
+- Full Playwright suite on that (reused) workspace: **32 passed, 48 failed, 39 skipped** (23 min).
+  - 46 failures are older specs (Phases 4–7 and `screens`, `studio-*`, `study-area-validation`). They assume
+    the pre-project-first state: the demonstration experiment, the study district's data, or screens reachable
+    without an open project.
+  - `project-first` needs a never-used workspace.
+  - `create-to-report` failed only because its traces were already cached (fixed: it accepts the cached path).
+
+Remaining / not done:
+- Untracking the committed studio data (blocked command, above).
+- 46 older browser specs need updating to the project-first flow (or a seeded fixture workspace) before the full
+  browser suite can pass. This blocks Task 15.
+- Resource estimate scope: runs started outside the studio API (CLI scripts) are not checked; scene builds have
+  no resource check (no measurement exists to base one on).
+- Tasks 06–14 keep their recorded statuses: this work verified the main end-to-end path, not each task's gate.
+
+Task 15 release readiness: **Blocked**. The backend, unit, lint, type and engine checks and the three end-to-end
+workflows pass. Still open: the full browser suite, the tracked studio data, and the per-task gates 06–14.
+
+### Follow-up: isolated browser suite, CLI resource checks (same branch, 2026-12-03)
+
+- **Browser suite on isolated workspaces** (`frontend/playwright.config.ts`, `backend/tools/e2e_server.py`,
+  `backend/tools/seed_e2e_workspace.py`, `frontend/tests/e2e/fixtures.ts`):
+  - `pnpm e2e` now starts its own studio servers under `<temp>/bns-e2e`, never on the user's data. Seven kinds:
+    `seeded`, `work`, `pristine`, `lifecycle`, `phase4`, `phase5`, `temp`. Each spec file is routed to one kind.
+  - `BNS_STUDIO_URL=<url>` keeps the former mode: every spec runs against one running studio.
+  - `seeded` holds:
+    - the committed runs and validation records;
+    - the research dataset reports and the scenes they use;
+    - the cache entries those runs, the TR 38.901 comparison and the pinned experiments need;
+    - the three pinned experiments (`tests/fixtures`);
+    - the valid site plans of the research areas on this computer. They are git-ignored; every committed site plan
+      is invalidated.
+
+    It is seeded once into `seeded/template`. Every server start copies it to a new working folder (52 MB, about
+    1 s), so what one run writes never reaches the next. The first run of this follow-up found the opposite: the
+    kept workspace still had experiments and a draft from earlier runs, and the Studio opened them.
+  - `phase4` imports its projects whenever no import report exists. A root made before the import was added had
+    none, so every Phase 4 spec redirected to Projects.
+  - The 28 older specs use the shared `test`: each page opens the study district's project.
+  - A click or fill on a missing control now fails after 30 s (`actionTimeout`), not after the spec's whole budget
+    (up to 15 min).
+- **Specs updated to the current interface:**
+  - a station placed by coordinates has its own carriers (Task 10). Its bearing is
+    `station-carrier-<id>-azimuth_deg`, and Simulate runs the shown carrier only (`studio-gate`,
+    `studio-lifecycle`);
+  - Export sits on the area's row (`phase7-functional-completion`);
+  - the planning specs read the server's experiments (`BNS_EXPERIMENTS_DIR`), not the owner's empty
+    `outputs/experiments`;
+  - autoplan moves a station that is on the planned carrier;
+  - the "Run again" check makes its own station-less experiment and deletes it after;
+  - the multi-tab spec waits for each tab's event stream instead of reading the count once (a race).
+- **Defects fixed:**
+  - *New project*: the name field was not focused when the dialog opened. `autofocus` only acts on page load, and
+    `v-dialog` focused its container. It is now focused on `after-enter` (`ProjectFormDialog.vue`).
+  - *TR 38.901 path-loss figure*: on a computer without the comparison's `cells.csv` (git-ignored) it requested
+    the cells anyway and logged a 404. The API now reports `cells_available`, and the figure says the cells are
+    not on this computer (`analysis.py`, `ValidationPathLoss.vue`).
+  - *Archived or deleted areas*: they accepted snapshot uploads, fetch and reuse, and observation writes. These are
+    now refused with `409 area_inactive` before any file is written. Regression test:
+    `test_an_archived_area_refuses_building_data_and_observation_writes`.
+  - *Manage study areas*: the geometry labels were English-only. They are now translated (ar/en), and the fields
+    have test ids.
+- **Resource check for command-line runs:** `run_workspace.py`, `run_multi_site.py`, `run_single_site.py` and
+  `plan_sites.py` check before tracing (`resources.for_jobs`, `resources.gate`, tests in `test_resources.py`). They
+  print a `RESOURCES` line and `WARNING` lines, and on a refusal an `ERROR` line, then exit 1. Scene builds still
+  have no check. `scripts/measure_build_resources.py` measures a build's peak memory, time and disk, but it has not
+  been run, so no build check exists yet.
+- **`scripts/untrack_studio_data.py`:** lists the tracked snapshots and dataset reports of the areas created in the
+  studio: 60 files of 9 areas, none of the research data. `--apply` runs `git rm --cached` on them; the files stay
+  on disk. It was not applied: untracking is the owner's decision.
+
+Verification (executed 2026-12-03, this computer):
+- Full browser suite (`pnpm -C frontend exec playwright test`, isolated servers): **117 passed, 1 failed,
+  1 skipped** (6.6 min). The failure was the multi-tab race, fixed above. `concurrency-multitab` then passed
+  3 times out of 3 (`--repeat-each 3`). The skip is the job menu check: the seeded workspace has no job.
+  - The `studio-gate` real run (three new 1.8 GHz preview traces, Sionna RT on the CPU) completed through the
+    event stream: 1.3 min.
+- `uv run pytest`: **1,685 passed, 0 failed, 28 skipped**, 10 deselected (10 min 5 s).
+- Frontend: `pnpm test` 330 passed; `pnpm typecheck` clean; `pnpm lint` 0 problems; `pnpm build` passed.
+- `uv run ruff check backend scripts src tests`: clean.
+- Not run again: `uv run pytest -m engine`. No engine code changed; the scripts only gained the check before
+  tracing.
+
+Remaining / not done:
+- Untracking the committed studio data: owner command `uv run python scripts/untrack_studio_data.py --apply`.
+- No resource check for scene builds (no measurement yet).
+- Tasks 06–14 keep their recorded statuses.
+
+Task 15 release readiness: still **Blocked**, now only by the tracked studio data and the per-task gates 06–14.
+The full browser suite passes.
+
+## Launcher `--dev` follow-up (2026-12-03)
+
+- Added `--dev` to the standard launcher. It skips production frontend-build checks, requires installed
+  Node/pnpm dependencies, starts the backend and `pnpm dev`, points Vite's API proxy at the selected backend
+  port, waits for both health endpoints, and opens the Vite URL only after readiness.
+- The BAT now defaults to `--dev` only when launched without arguments; explicitly supplied diagnostic,
+  maintenance, and production arguments keep their existing behavior.
+- The backend receives `BNS_STUDIO_DEV_ORIGIN=http://127.0.0.1:5173`, matching the browser origin used by Vite.
+  If `--dev` finds an existing backend that rejects this origin, it reports that the backend must be restarted
+  rather than silently presenting a broken UI.
+- Ctrl+C shuts down the backend gracefully and stops the Vite process tree. Production startup, setup/build
+  bootstrap, and diagnostics remain unchanged. README launcher usage documents the development mode.
+- Verification: focused launcher/backend tests **35 passed**; Ruff clean; the real dev entry path was exercised
+  with an isolated temporary database. Vite's proxied `/api/v1/health` returned `status: ok`, and both ports
+  were closed after shutdown.
+- CORS regression: reproduced the running backend's `403 origin_not_allowed` for Vite's origin before the fix;
+  after the fix, the configured-origin security test passes. Combined security/launcher tests: **37 passed**;
+  Ruff clean. The existing user-started servers were not stopped; restart them to apply the new dev-origin setting.
+
+## Offline basemap coverage follow-up (2026-12-03)
+
+- The owner confirmed a 30 km context around `tahrir_bab_al_sharqi_study` and approved downloading the offline
+  tiles. The previous archive covered only the study clip box plus 3 km.
+- Created `data/tiles/baghdad_30km.pmtiles` beside the existing archive without replacing it, using the same
+  Protomaps build (`20261129`) at max zoom 15. The archive is 14,268,182 bytes with 5,067 addressed tiles;
+  its generated `.pmtiles.json` record includes the source, bounds, checksum and extraction details.
+- The running API lists the new archive first and reports it valid, with bounds
+  `[44.080339, 33.051213, 44.738739, 33.603903]`. A zoom-15 tile at `(44.6, 33.5)`, outside the old archive,
+  is present in the new archive (561 bytes) and absent in the old one; the active backend serves the new archive.
+- Verification: `frontend/tests/unit/map-basemap.spec.ts` **6 passed**. Refresh the browser to reload the tile
+  catalog; the existing backend does not need a restart. Coverage outside the new 30 km margin remains unavailable.
+- The PMTiles archive is ignored by Git; its provenance JSON remains untracked locally. No application code changed.

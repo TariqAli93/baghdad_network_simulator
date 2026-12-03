@@ -1,10 +1,11 @@
-import { expect, test, type Page } from '@playwright/test'
+import { type Page } from '@playwright/test'
+import { expect, test } from './fixtures'
 
 const SCREENS = ['/projects', '/study-area', '/studio', '/planning', '/analysis/comparison', '/analysis/validation', '/roadmap', '/reports']
 
 // before any page script runs (the studio rewrites its own preferences while it is open)
 async function setLanguage(page: Page, lang: 'ar' | 'en'): Promise<void> {
-  await page.addInitScript((l) => localStorage.setItem('bns-studio.ui.v1', JSON.stringify({ lang: l })), lang)
+  await page.addInitScript((l) => localStorage.setItem('bns-studio.ui.v1', JSON.stringify({ ...JSON.parse(localStorage.getItem('bns-studio.ui.v1') ?? '{}'), lang: l })), lang)
 }
 
 for (const lang of ['ar', 'en'] as const) {
@@ -71,7 +72,7 @@ test('the status bar says so when the event stream is lost', async ({ page }) =>
 test('the job menu lists jobs with their states and the run log shows a job of the experiment', async ({ page, request }) => {
   const jobs = (await (await request.get('/api/v1/jobs?limit=20')).json()) as { state: string }[]
   test.skip(!jobs.length, 'no jobs on this computer')
-  await page.addInitScript(() => localStorage.setItem('bns-studio.ui.v1', JSON.stringify({ lang: 'en' })))
+  await page.addInitScript(() => localStorage.setItem('bns-studio.ui.v1', JSON.stringify({ ...JSON.parse(localStorage.getItem('bns-studio.ui.v1') ?? '{}'), lang: 'en' })))
   await page.goto('/studio')
   await page.locator('header button.job').click()
   await expect(page.locator('.v-overlay__content li').first()).toBeVisible()

@@ -475,6 +475,10 @@
   "basemapUnavailable": "Offline basemap unavailable here. You can draw or enter coordinates; no map landmarks are available.",
   "areasError": "The study areas could not be loaded.",
   "manage": {
+    "lat": "Centre latitude (°N)",
+    "lon": "Centre longitude (°E)",
+    "width": "Width, east-west (m)",
+    "height": "Height, north-south (m)",
     "title": "Manage study areas",
     "loading": "Loading",
     "active": "Active",

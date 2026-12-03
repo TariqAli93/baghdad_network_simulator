@@ -36,7 +36,8 @@ job = PropagationJob.from_dict(spec["job"])
 proc = psutil.Process()
 t = time.perf_counter()
 scene = open_scene(Path(job.scene_dir) / "scene.xml", job.frequency_hz, job.antenna.polarization, job.antenna.pattern)
-print(json.dumps({"event": "scene", "seconds": round(time.perf_counter() - t, 2), "threads": info.get("threads")}), flush=True)
+print(json.dumps({"event": "scene", "seconds": round(time.perf_counter() - t, 2), "threads": info.get("threads")}),
+      flush=True)
 for k in range(spec["repeats"]):
     c0, t0 = sum(proc.cpu_times()[:2]), time.perf_counter()
     path_gain_map(scene, job.tx_position_m, job.grid, Propagation(**vars(job.mechanisms)), job.rays_per_site,
@@ -82,7 +83,7 @@ def main() -> int:
           f"{'cold' if args.cold else 'project'} kernel cache, logical CPUs {os.cpu_count()}", flush=True)
     for attempt in range(1, args.attempts + 1):
         proc = subprocess.run([sys.executable, "-c", CHILD, json.dumps(spec)], env=env, cwd=ROOT,
-                              capture_output=True, text=True)
+                              capture_output=True, text=True, check=False)
         for line in proc.stdout.splitlines():
             print(line, flush=True)
         crashes = sum("JIT session error" in ln for ln in proc.stderr.splitlines())

@@ -121,7 +121,7 @@ def test_the_gas_model_works_offline_after_installation():
             "socket.socket.connect = refuse\nsocket.create_connection = refuse\n"
             "from bns.propagation import atmosphere as atm\n"
             "print(round(atm.gas_specific_attenuation_p676_db_per_km(6e9), 6), atm.gas_model()['implementation'])\n")
-    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=300)
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=300, check=False)
     assert out.returncode == 0, out.stderr[-2000:]
     assert "ITU-Rpy" in out.stdout
 

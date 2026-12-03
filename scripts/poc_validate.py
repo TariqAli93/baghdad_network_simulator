@@ -169,11 +169,11 @@ def e2_ground_reflection(out: Path) -> dict:
         lam = wavelength(f)
         friis = an.cell_averaged_friis(tx, xs, ys, h_r, grid.cell_size_m, f)
         spreading = an.cell_average(
-            lambda x, y: (lam / (4 * np.pi)) ** 2 / (x**2 + y**2 + (h_t + h_r) ** 2),
+            lambda x, y, lam=lam: (lam / (4 * np.pi)) ** 2 / (x**2 + y**2 + (h_t + h_r) ** 2),
             xs, ys, grid.cell_size_m)
         for pol, mode in (("V", "TM"), ("H", "TE")):
             ref_total = an.cell_average(
-                lambda x, y: an.two_ray_noncoherent_gain(
+                lambda x, y, f=f, eta=eta, mode=mode: an.two_ray_noncoherent_gain(
                     np.hypot(x, y), h_t, h_r, f, eta, settings.ground_thickness_m, mode),
                 xs, ys, grid.cell_size_m)
             scene = open_scene(scene_dir / "scene.xml", f, polarization=pol)
@@ -276,11 +276,11 @@ def e3_diffraction(out: Path) -> dict:
     for sc in scenarios():
         f = sc["frequency_hz"]
 
-        def direct_gain(x, y):
+        def direct_gain(x, y, f=f):
             return free_space_path_gain(np.sqrt((x - tx[0]) ** 2 + (y - tx[1]) ** 2
                                                 + (h_r - tx[2]) ** 2), f)
 
-        def knife_edge(x, y):
+        def knife_edge(x, y, f=f):
             diffracted, direct = an.edge_path_lengths(tx, (x, y, h_r), edge_x, edge_z)
             nu = an.fresnel_nu(diffracted, direct, f, in_shadow=x < shadow_boundary_x)
             return free_space_path_gain(direct, f) * an.knife_edge_gain(nu)

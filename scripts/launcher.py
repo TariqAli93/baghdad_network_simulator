@@ -4,20 +4,28 @@ No PowerShell or project dependencies are needed to inspect the installation.
 Normal startup never downloads packages, rebuilds the UI or deletes research data.
 Readiness covers software only (Windows, uv, the locked Python runtime, LLVM, the frontend build): the
 studio starts on an empty workspace, and study areas, scenes and datasets are prepared from the application.
+Use --dev to run the API beside Vite with hot module replacement, without building the frontend.
 """
 from __future__ import annotations
 
 import argparse
-from contextvars import ContextVar
 import hashlib
+import json
 import os
 import re
 import shutil
+import signal
 import struct
 import subprocess
 import sys
+import time
+import urllib.error
+import urllib.request
+import webbrowser
+from contextvars import ContextVar
 from dataclasses import dataclass
 from pathlib import Path
+
 
 def project_root(path: Path) -> Path:
     """Find a project beside the executable or one directory above its bundle."""
@@ -55,6 +63,7 @@ PORT_PROBE = (
     "import sys;p=int(sys.argv[1]);"
     "sys.exit(0 if _port_available(p) else 10 if _studio_running(p) else 2)"
 )
+DEV_PORT = 5173
 
 
 @dataclass(frozen=True)
@@ -196,7 +205,7 @@ def built_frontend() -> bool:
         return False
 
 
-def inspect_environment(*, force_build=False) -> list[Check]:
+def inspect_environment(*, force_build=False, dev=False) -> list[Check]:
     checks = []
     supported = os.name == "nt" and sys.getwindowsversion().major >= 10 and struct.calcsize("P") == 8
     checks.append(Check("windows", "PASS" if supported else "BLOCKED", "Windows 10/11 x64 required"))
@@ -214,20 +223,30 @@ def inspect_environment(*, force_build=False) -> list[Check]:
     else:
         detail = ((probe.stderr or "").strip()[-500:] if probe is not None else "No project Python environment")
     checks.append(Check("python", "PASS" if runtime_ok else "MISSING",
-                        "Python 3.13 x64 and locked runtime" if runtime_ok else detail or "Locked dependencies need sync"))
+                        "Python 3.13 x64 and locked runtime" if runtime_ok
+                        else detail or "Locked dependencies need sync"))
     llvm = llvm_path()
     checks.append(Check("llvm", "PASS" if llvm else ("BLOCKED" if os.environ.get("DRJIT_LIBLLVM_PATH") else "MISSING"),
-                        str(llvm) if llvm else "LLVM-C.dll not found; requires LLVM 18.1.8 or a valid DRJIT_LIBLLVM_PATH"))
-    custom = os.environ.get("BNS_STUDIO_STATIC")
-    built = built_frontend() and not force_build
-    checks.append(Check("frontend", "PASS" if built else ("BLOCKED" if custom else "MISSING"),
-                        "Production Vue build ready" if built else "Production build missing, unverified or stale"))
-    if not built and not custom:
+                        str(llvm) if llvm
+                        else "LLVM-C.dll not found; requires LLVM 18.1.8 or a valid DRJIT_LIBLLVM_PATH"))
+    if dev:
         node, pnpm = tool_version("node"), tool_version("pnpm")
         checks.append(Check("node", "PASS" if node and node >= (22, 12, 0) else "MISSING", "Node.js 22.12+"))
         checks.append(Check("pnpm", "PASS" if pnpm and pnpm[0] == 10 else "MISSING", "pnpm 10.x"))
+        dependencies = (FRONTEND / "node_modules" / "vite" / "package.json").is_file()
+        checks.append(Check("frontend dependencies", "PASS" if dependencies else "MISSING",
+                            "Vite dependencies installed" if dependencies else "Run pnpm install"))
     else:
-        checks.append(Check("build tools", "INFO", "Node.js and pnpm not needed for a ready frontend"))
+        custom = os.environ.get("BNS_STUDIO_STATIC")
+        built = built_frontend() and not force_build
+        checks.append(Check("frontend", "PASS" if built else ("BLOCKED" if custom else "MISSING"),
+                            "Production Vue build ready" if built else "Production build missing, unverified or stale"))
+        if not built and not custom:
+            node, pnpm = tool_version("node"), tool_version("pnpm")
+            checks.append(Check("node", "PASS" if node and node >= (22, 12, 0) else "MISSING", "Node.js 22.12+"))
+            checks.append(Check("pnpm", "PASS" if pnpm and pnpm[0] == 10 else "MISSING", "pnpm 10.x"))
+        else:
+            checks.append(Check("build tools", "INFO", "Node.js and pnpm not needed for a ready frontend"))
     # Research data (study areas, scenes, datasets, basemaps) is never a startup requirement.
     tiles = Path(os.environ.get("BNS_STUDIO_TILES", str(ROOT / "data/tiles")))
     has_map = any(p.is_file() for p in tiles.glob("*.pmtiles"))
@@ -262,7 +281,7 @@ def install_winget(package, *arguments):
     refresh_path()
 
 
-def repair(checks):
+def repair(checks, *, dev=False):
     """Only called after the user explicitly approves the listed operations."""
     keys = {item.key for item in checks if item.status == "MISSING"}
     if "uv" in keys:
@@ -282,6 +301,12 @@ def repair(checks):
         if not uv:
             raise LaunchError("uv is not available after installation. Reopen the launcher.")
         require([uv, "sync", "--frozen", "--python", "3.13"], allow_python_download=True)
+    if dev and "frontend dependencies" in keys:
+        pnpm = tool("pnpm")
+        node_version, pnpm_version = tool_version("node"), tool_version("pnpm")
+        if not node_version or node_version < (22, 12, 0) or not pnpm_version or pnpm_version[0] != 10:
+            raise LaunchError("Frontend development tools are still missing or incompatible.")
+        require([pnpm, "install", "--frozen-lockfile"], cwd=FRONTEND)
     if "frontend" in keys:
         pnpm = tool("pnpm")
         if not pnpm:
@@ -305,7 +330,7 @@ def port_state(port):
 
 def prepare(args) -> bool:
     print("\n== Environment check ==")
-    checks = inspect_environment(force_build=args.build)
+    checks = inspect_environment(force_build=args.build, dev=args.dev)
     display(checks)
     missing = pending(checks)
     if args.check:
@@ -324,9 +349,9 @@ def prepare(args) -> bool:
     if not confirm("Install or repair these missing requirements?"):
         print("Installation declined. Application not started.")
         return False
-    repair(checks)
+    repair(checks, dev=args.dev)
     print("\n== Rechecking environment ==")
-    checks = inspect_environment()
+    checks = inspect_environment(dev=args.dev)
     display(checks)
     if pending(checks):
         print("Requirements remain incomplete. Application not started.")
@@ -340,10 +365,166 @@ def python_command(*args):
     return run([PYTHON, *args]).returncode
 
 
+def _http_ready(url: str, *, vite: bool) -> bool:
+    try:
+        with urllib.request.urlopen(url, timeout=1) as response:
+            body = response.read(65536)
+    except (OSError, ValueError):
+        return False
+    if vite:
+        return response.status == 200 and b"/@vite/client" in body
+    try:
+        return "studio_version" in json.loads(body.decode("utf-8"))
+    except (UnicodeDecodeError, ValueError):
+        return False
+
+
+def _backend_allows_dev_origin(port: int) -> bool:
+    request = urllib.request.Request(
+        f"http://127.0.0.1:{port}/api/v1/jobs",
+        data=b"{}",
+        headers={
+            "Origin": f"http://127.0.0.1:{DEV_PORT}",
+            "Sec-Fetch-Site": "same-origin",
+            "Content-Type": "application/json",
+        },
+        method="POST",
+    )
+    try:
+        urllib.request.urlopen(request, timeout=2)
+    except urllib.error.HTTPError as exc:
+        try:
+            response = json.loads(exc.read().decode("utf-8"))
+        except (UnicodeDecodeError, ValueError):
+            return False
+        return response.get("error", {}).get("code") == "csrf_token"
+    except OSError as exc:
+        raise LaunchError(f"Cannot verify the running backend's dev origin: {exc}") from exc
+    return False
+
+
+def wait_for_dev_servers(backend_process, vite_process, backend_port: int, timeout: float = 120) -> None:
+    deadline = time.monotonic() + timeout
+    while True:
+        for label, process in (("backend", backend_process), ("Vite", vite_process)):
+            if process is not None and process.poll() is not None:
+                raise LaunchError(f"The {label} process exited with code {process.returncode} before becoming ready.")
+        if _http_ready(f"http://127.0.0.1:{backend_port}/api/v1/health", vite=False) and _http_ready(
+                f"http://127.0.0.1:{DEV_PORT}/", vite=True):
+            return
+        if time.monotonic() >= deadline:
+            raise LaunchError("Development servers did not become ready within 120 seconds.")
+        time.sleep(0.25)
+
+
+def _kill_process_tree(label, process) -> None:
+    taskkill = shutil.which("taskkill") or "taskkill"
+    result = subprocess.run([taskkill, "/PID", str(process.pid), "/T", "/F"],
+                            check=False, capture_output=True, text=True, timeout=10)
+    if result.returncode and process.poll() is None:
+        raise LaunchError(f"Could not stop the {label} process tree: "
+                          f"{(result.stderr or result.stdout).strip()}")
+
+
+def _stop_dev_processes(processes) -> None:
+    running = [(label, process) for label, process in processes if process.poll() is None]
+    signal_failures = {}
+    for label, process in reversed(running):
+        try:
+            if os.name == "nt":
+                if label == "Vite":
+                    # Ctrl+Break on pnpm.cmd prompts to terminate its batch job; taskkill targets only this tree.
+                    _kill_process_tree(label, process)
+                    continue
+                process.send_signal(signal.CTRL_BREAK_EVENT)
+            else:
+                os.killpg(process.pid, signal.SIGINT)
+        except ProcessLookupError:
+            pass
+        except (OSError, LaunchError) as exc:
+            signal_failures[label] = exc
+
+    for label, process in reversed(running):
+        try:
+            process.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            if os.name == "nt":
+                _kill_process_tree(label, process)
+            else:
+                os.killpg(process.pid, signal.SIGTERM)
+                try:
+                    process.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    os.killpg(process.pid, signal.SIGKILL)
+            try:
+                process.wait(timeout=5)
+            except subprocess.TimeoutExpired as exc:
+                raise LaunchError(f"The {label} process did not stop.") from exc
+        if label in signal_failures and process.poll() is None:
+            raise LaunchError(f"Could not request graceful shutdown of {label}: {signal_failures[label]}")
+
+
+def run_dev(port: int, *, no_browser: bool = False) -> int:
+    if port == DEV_PORT:
+        raise LaunchError(f"The backend and Vite cannot both use port {DEV_PORT}.")
+    vite_state = port_state(DEV_PORT)
+    if vite_state != 0:
+        raise LaunchError(f"Vite's development port {DEV_PORT} is occupied.")
+    backend_state = port_state(port)
+    if backend_state is None:
+        raise LaunchError("Cannot verify that the backend port is available.")
+    if backend_state == 2:
+        raise LaunchError(f"Backend port {port} is occupied by another program.")
+    if backend_state == 10 and not _backend_allows_dev_origin(port):
+        raise LaunchError(
+            f"The backend already running on port {port} refuses Vite's origin. Stop it, then restart --dev."
+        )
+
+    processes = []
+    process_options = {}
+    if os.name == "nt":
+        process_options["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP
+    else:
+        process_options["start_new_session"] = True
+    try:
+        backend_process = None
+        if backend_state == 0:
+            print(f"Starting backend on http://127.0.0.1:{port}/", flush=True)
+            backend_env = env()
+            backend_env["BNS_STUDIO_DEV_ORIGIN"] = f"http://127.0.0.1:{DEV_PORT}"
+            backend_process = subprocess.Popen(
+                [str(PYTHON), "-m", "bns_studio", "--port", str(port), "--no-browser"],
+                cwd=ROOT, env=backend_env, **process_options)
+            processes.append(("backend", backend_process))
+
+        print(f"Starting Vite on http://127.0.0.1:{DEV_PORT}/", flush=True)
+        pnpm = tool("pnpm")
+        if not pnpm:
+            raise LaunchError("pnpm is unavailable. Recheck the frontend development requirements.")
+        frontend_env = env()
+        frontend_env["BNS_STUDIO_BACKEND"] = f"http://127.0.0.1:{port}"
+        vite_process = subprocess.Popen([pnpm, "dev"], cwd=FRONTEND, env=frontend_env, **process_options)
+        processes.append(("Vite", vite_process))
+
+        wait_for_dev_servers(backend_process, vite_process, port)
+        url = f"http://127.0.0.1:{DEV_PORT}/"
+        print(f"Development studio ready: {url}", flush=True)
+        if not no_browser:
+            webbrowser.open(url)
+        while True:
+            for label, process in processes:
+                code = process.poll()
+                if code is not None:
+                    raise LaunchError(f"The {label} process exited with code {code}.")
+            time.sleep(0.25)
+    finally:
+        _stop_dev_processes(processes)
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     actions = parser.add_mutually_exclusive_group()
-    for flag in ("check", "setup", "build", "doctor", "migrate", "benchmark", "research", "menu"):
+    for flag in ("check", "setup", "build", "doctor", "migrate", "benchmark", "research", "menu", "dev"):
         actions.add_argument("--" + flag, action="store_true")
     parser.add_argument("--port", type=int, default=int(os.environ.get("BNS_STUDIO_PORT", "8600")))
     parser.add_argument("--no-browser", action="store_true")
@@ -372,7 +553,8 @@ def main(argv=None) -> int:
         if args.doctor:
             return python_command("scripts/doctor.py", "--save", *(["--quick"] if args.quick else []))
         if args.migrate:
-            if not args.dry_run and not confirm("Import legacy records with a database backup (stop the Studio first)?"):
+            if not args.dry_run and not confirm(
+                    "Import legacy records with a database backup (stop the Studio first)?"):
                 return 1
             return python_command("scripts/launcher_tasks.py", "migrate",
                                   *(["--dry-run"] if args.dry_run else []),
@@ -393,6 +575,8 @@ def main(argv=None) -> int:
             return 1
         if args.check or args.setup or args.build:
             return 0
+        if args.dev:
+            return run_dev(args.port, no_browser=args.no_browser)
         # Retain the proven server lifecycle, loopback, health and port-conflict implementation.
         return python_command("-m", "bns_studio", "--port", str(args.port),
                               *(["--no-browser"] if args.no_browser else []))

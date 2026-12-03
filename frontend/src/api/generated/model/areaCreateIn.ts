@@ -13,6 +13,8 @@ export interface AreaCreateIn {
   copied_from?: string | null;
   /** @maxLength 2000 */
   description?: string;
+  /** Editable human-readable place name */
+  display_name?: string | null;
   /** buildings kept beyond the receivers */
   margin_m?: number;
   /** ^[a-z][a-z0-9_]{2,47}$, unique */

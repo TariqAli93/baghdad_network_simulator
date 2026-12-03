@@ -76,7 +76,8 @@ def _itu_table() -> dict:
     path = Path(next(iter(spec.submodule_search_locations))) / "rt" / "radio_materials" / "itu.py"
     tree = ast.parse(path.read_text(encoding="utf-8"))
     for node in ast.walk(tree):
-        if isinstance(node, ast.Assign) and any(getattr(t, "id", "") == "ITU_MATERIALS_PROPERTIES" for t in node.targets):
+        if isinstance(node, ast.Assign) and any(getattr(t, "id", "") == "ITU_MATERIALS_PROPERTIES"
+                                                for t in node.targets):
             return ast.literal_eval(node.value)
     raise RuntimeError(f"No ITU material table in {path}.")
 

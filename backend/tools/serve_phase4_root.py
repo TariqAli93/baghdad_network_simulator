@@ -41,6 +41,16 @@ def main() -> int:
         src = PROJECT_ROOT / "outputs" / "runs" / "development" / DEMO
         if src.is_dir():
             shutil.copytree(src, root / "outputs" / "runs" / "development" / DEMO)
+    # one project per area with data, imported once (its report in studio/migrations says it ran; a root made before
+    # this import gets it at its next start): every screen works inside an open project since project-driven Task 04
+    if not (base / "studio" / "migrations").is_dir():
+        from bns_studio.database import Database, upgrade
+        from bns_studio.migration.importer import run_import
+
+        db = Database(base / "studio" / "bns.sqlite")
+        upgrade(db)
+        run_import(root, db, base / "studio" / "migrations")
+        db.dispose()
     os.environ["BNS_STUDIO_AUTO_IMPORT"] = "0"
 
     import uvicorn

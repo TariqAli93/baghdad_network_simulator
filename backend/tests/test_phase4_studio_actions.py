@@ -2,8 +2,8 @@
 the dataset and candidate-6G fields of the validation, traced k/n per station, the coverage target of a run, the
 distributions of an evaluation and "duplicate as candidate 6G".
 
-Every test works in a temporary experiments folder (BNS_EXPERIMENTS_DIR): the real outputs/experiments files are only
-read (copied into it). Nothing is traced and no job is created."""
+Every test works in a temporary experiments folder (BNS_EXPERIMENTS_DIR) holding the committed demonstration and
+acceptance experiments (backend/tests/pinned.py). Nothing is traced and no job is created."""
 
 from __future__ import annotations
 
@@ -12,7 +12,9 @@ import shutil
 from dataclasses import asdict
 
 import numpy as np
+import pinned
 import pytest
+from pinned import MIXED
 from studio_data import EXPERIMENT, SCENE, STUDY_AREA, TOKEN, needs
 
 from bns.app import carriers as ca
@@ -25,9 +27,7 @@ from bns.simulation import experiment as ex
 from bns.simulation.cache import PathGainCache
 from bns_studio.api import runs as runs_api
 
-REAL = PROJECT_ROOT / "outputs" / "experiments"
 H = {"x-csrf-token": TOKEN}
-MIXED = "exp-20261127T200551-acceptance-mixed-generation-netw-43a0"
 CACHE = PathGainCache(PROJECT_ROOT / "data" / "cache" / "pathgain")
 
 
@@ -37,16 +37,13 @@ def folder(tmp_path, monkeypatch):
     out = tmp_path / "experiments"
     out.mkdir()
     for name in (EXPERIMENT, MIXED):
-        if (REAL / f"{name}.json").is_file():
-            shutil.copy2(REAL / f"{name}.json", out / f"{name}.json")
+        shutil.copy2(pinned.experiment_file(name), out / f"{name}.json")
     monkeypatch.setenv(xp.ENV, str(out))
     return out
 
 
 def _config(eid=EXPERIMENT) -> dict:
-    path = REAL / f"{eid}.json"
-    needs(path, f"the experiment {eid}")
-    return json.loads(path.read_text(encoding="utf-8"))
+    return json.loads(pinned.experiment_file(eid).read_text(encoding="utf-8"))
 
 
 def _ctx(config):

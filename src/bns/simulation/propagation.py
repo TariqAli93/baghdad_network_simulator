@@ -73,7 +73,7 @@ def _compute(jobs, cache, work_dir, on_progress, should_cancel, max_attempts, ba
         argv = [sys.executable, "-m", worker_module, "--jobs", str(spec), "--out", str(staging)]
         if threads:
             argv += ["--threads", str(threads)]
-        def on_line(line: str) -> None:
+        def on_line(line: str, done: int = done) -> None:      # traces committed before this batch
             try:
                 event = json.loads(line)
             except ValueError:

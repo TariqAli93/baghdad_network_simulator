@@ -48,6 +48,24 @@ def test_cross_origin_and_cross_site_state_changes_are_refused(client, settings)
     assert r.status_code == 404
 
 
+def test_configured_vite_origin_passes_origin_check_but_still_requires_csrf(settings):
+    from dataclasses import replace
+
+    from fastapi.testclient import TestClient
+
+    from bns_studio.main import create_app
+
+    dev_settings = replace(settings, dev_origins=("http://127.0.0.1:5173",))
+    with TestClient(create_app(dev_settings), base_url=f"http://127.0.0.1:{settings.port}") as dev_client:
+        response = dev_client.post("/api/v1/jobs", json={}, headers={
+            "origin": "http://127.0.0.1:5173",
+            "sec-fetch-site": "same-origin",
+        })
+
+    assert response.status_code == 403
+    assert response.json()["error"]["code"] == "csrf_token"
+
+
 def test_no_cors_is_granted(client):
     r = client.options("/api/v1/jobs", headers={"origin": "http://evil.example",
                                                 "access-control-request-method": "POST"})

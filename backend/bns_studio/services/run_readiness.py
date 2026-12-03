@@ -5,12 +5,26 @@ import json
 
 from sqlalchemy import select
 
-from bns.app import run_snapshot, workspace as ws
+from bns.app import run_snapshot
+from bns.app import workspace as ws
 from bns.geospatial.scene_versions import verified_manifest
 from bns.storage import for_root
 from bns_studio.database import models as m
 from bns_studio.errors import ApiError
-from bns_studio.services import area_lifecycle, design as dz, projects
+from bns_studio.services import area_lifecycle, projects
+from bns_studio.services import design as dz
+
+
+def require_resources(base, stored) -> dict:
+    """The pre-execution resource check of every queued job (bns.app.resources): refused (422 insufficient_resources)
+    only for what this computer cannot provide (memory it does not have, disk that is not free); warnings pass. A
+    study area of any size can still be created and edited: the check applies to running it."""
+    d = dz.design(base, stored["experiment"])
+    resources = dz.run_resources(base, d, list(stored["carriers"]))
+    refused = [i for i in resources["issues"] if i["severity"] == "error"]
+    if refused:          # a technical limit of this computer, never a scientific one
+        raise ApiError(422, "insufficient_resources", "; ".join(i["message"] for i in refused), resources)
+    return resources
 
 
 def prepare(base, db, stored, project_id=None, area_name=None, variant=None):
@@ -41,7 +55,8 @@ def prepare(base, db, stored, project_id=None, area_name=None, variant=None):
         raise ApiError(422, "invalid_carriers", "Choose distinct carriers to simulate")
     missing = [cid for cid in requested if not ws.transmitting(d.stations, cid)]
     if missing:
-        raise ApiError(422, "no_transmitter", "Enable a transmitting station for each requested carrier, or deselect it",
+        raise ApiError(422, "no_transmitter",
+                       "Enable a transmitting station for each requested carrier, or deselect it",
                        {"carriers": missing})
     if not d.ctx.exp.outdoor.any():
         raise ApiError(422, "no_outdoor_cells", "Choose a compatible receiver grid with outdoor cells")

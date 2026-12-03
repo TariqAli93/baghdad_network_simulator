@@ -32,7 +32,8 @@ def baseline_state(state: str | None) -> str:
 
 def radio_rows(root: Path) -> list[dict]:
     states = _states(root)
-    return [{"parameter": name, "value": e.get("value"), "unit": e.get("unit", ""), "definition": e.get("definition", ""),
+    return [{"parameter": name, "value": e.get("value"), "unit": e.get("unit", ""),
+             "definition": e.get("definition", ""),
              "configuration": baseline_state(states.get(f"radio.{name}")), "sources": ", ".join(e.get("sources") or [])}
             for name, e in (_yaml(root, "radio_system.yaml").get("parameters") or {}).items()]
 
@@ -102,7 +103,8 @@ def study_area_rows(root: Path, area_name: str) -> list[dict]:
     policy_state = baseline_state(states.get("height_policy"))
     c, size = a.get("center") or {}, a.get("receiver_area_m") or []
     obs = a.get("observations") or {}
-    methods = "; ".join(f"{p}: {' or '.join(m).replace('_', ' ')}" for p, m in (obs.get("method_requirements") or {}).items())
+    methods = "; ".join(f"{p}: {' or '.join(m).replace('_', ' ')}"
+                        for p, m in (obs.get("method_requirements") or {}).items())
     rows = [("Centre", f"{c.get('lat')} N, {c.get('lon')} E", area_state),
             ("Receiver area", " × ".join(f"{float(v):g}" for v in size) + " m", area_state),
             ("Building margin", f"{a.get('margin_m')} m", area_state),

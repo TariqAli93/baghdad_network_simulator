@@ -23,7 +23,7 @@ import json
 import sys
 import time
 from dataclasses import replace
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import numpy as np
@@ -32,6 +32,7 @@ import psutil
 from bns import runtime
 from bns.analysis import metrics
 from bns.analysis.classification import AUTOMATIC_PLACEMENT, MANUAL_PLACEMENT
+from bns.app import resources
 from bns.core.units import linear_to_db
 from bns.optimization.greedy import greedy_sinr_site_selection
 from bns.reporting import export
@@ -81,7 +82,8 @@ def figures(out: Path, exp, placed, maps: dict, curves: dict, alone: dict) -> li
             im = ax.imshow(np.where(outdoor, maps[sc["id"]][key], np.nan), origin="lower", extent=extent,
                            cmap=colours, vmin=vmin, vmax=vmax)
             mark(ax)
-            ax.set_title(f"{sc['label']}\n{sc['frequency_hz'] / 1e9:g} GHz, {sc['bandwidth_hz'] / 1e6:g} MHz", fontsize=9)
+            ax.set_title(f"{sc['label']}\n{sc['frequency_hz'] / 1e9:g} GHz, {sc['bandwidth_hz'] / 1e6:g} MHz",
+                         fontsize=9)
             ax.grid(False)
             ax.set_xlabel("x [m]")
         axes[0].set_ylabel("y [m]")
@@ -175,6 +177,13 @@ def main() -> int:
     cache = PathGainCache(for_root(ROOT).pathgain_cache)
     work = ex.workload(all_jobs, cache, exp.profile.rays_per_site, exp.profile.cell_size_m)
     print(f"WORKLOAD {json.dumps(work)}", flush=True)
+    # what the run needs (bns.app.resources): beside the maps, every site alone is kept per carrier (its SINR) and,
+    # while one carrier is evaluated, every site's full result (about eight [y, x] arrays each)
+    need = resources.for_jobs(cells=int(np.prod(exp.grid.shape)), has=cache.has,
+                              jobs_by_carrier={sid: [j for _, j in js] for sid, js in jobs.items()},
+                              kept_maps=len(placed) * (len(exp.scenarios) + 8))
+    if not resources.gate(need, for_root(ROOT).pathgain_cache, lambda line: print(line, flush=True)):
+        return 1
 
     trace_start = time.perf_counter()
     cancel = (lambda: args.cancel_file.exists()) if args.cancel_file else None
@@ -237,7 +246,7 @@ def main() -> int:
         }
 
     run_id = (f"multi_site-{exp.area.name}-{exp.variant}-{exp.profile.name}-{len(placed)}sites-"
-              f"{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}")
+              f"{datetime.now(UTC).strftime('%Y%m%dT%H%M%SZ')}")
     out = for_root(ROOT).runs / args.mode / run_id
     out.mkdir(parents=True)
     np.savez_compressed(out / "network.npz", x=exp.grid.x_centers, y=exp.grid.y_centers, outdoor=exp.outdoor,
@@ -268,13 +277,14 @@ def main() -> int:
                     "variant": all_jobs[0].engine["variant"],
                     "status": (exp.config.backends or {}).get(exp.backend, {}).get("status"),
                     "gpu": runtime.gpu_description() if exp.backend == "gpu" else None},
-        "created_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "created_utc": datetime.now(UTC).isoformat(timespec="seconds"),
         "area": {"name": exp.area.name, "role": exp.area.role, "approved": exp.area.approved, "variant": exp.variant,
                  "osm_snapshot_sha256": exp.quality["osm_snapshot_sha256"],
                  "scene_fingerprint": scene_fingerprint(exp.scene_dir),
                  "height_categories_percent": exp.quality["height_categories"]["by_count_percent"],
                  "height_model": {k: (exp.quality.get("height_model") or {}).get(k) for k in ("name", "kind", "seed")}
-                 | {"synthetic": ((exp.quality.get("height_model") or {}).get("synthetic") or {}).get("synthetic_percent")}
+                 | {"synthetic": ((exp.quality.get("height_model") or {}).get("synthetic") or {})
+                    .get("synthetic_percent")}
                  if exp.quality.get("height_model") else None,
                  "fit_for_research": exp.quality["fit_for_research"]},
         "site_rule": ({"buildings": args.buildings} if args.buildings else
@@ -307,8 +317,10 @@ def main() -> int:
                  f"{s.candidate_id} on {s.building_id}, roof {s.roof_height_m:g} m ({s.height_category}), "
                  f"antenna {s.z:g} m at ({s.x:.0f}, {s.y:.0f})" for s in placed),
              f"- {len(exp.antennas)} sectors per site; every sector of every site on one carrier; interference "
-             "activity " + f"{ex.radio_inputs(exp, exp.scenarios[0]).interference_activity:g}; co-located sectors interfere.",
-             f"- Profile {exp.profile.name}: {exp.profile.cell_size_m:g} m cells, {exp.profile.rays_per_site:.0e} rays per sector; "
+             "activity " + f"{ex.radio_inputs(exp, exp.scenarios[0]).interference_activity:g}; "
+             "co-located sectors interfere.",
+             f"- Profile {exp.profile.name}: {exp.profile.cell_size_m:g} m cells, "
+             f"{exp.profile.rays_per_site:.0e} rays per sector; "
              f"{int(exp.outdoor.sum())} outdoor cells.", "",
              "| Scenario | Coverage, all sites | Best single site | Median SINR | 5th-pct rate | Median rate | "
              "Interference-limited cells | Additions that lowered coverage | Greedy (SINR) |",

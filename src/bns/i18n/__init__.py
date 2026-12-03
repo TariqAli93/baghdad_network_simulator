@@ -19,7 +19,7 @@ from __future__ import annotations
 import re
 import string
 from datetime import datetime
-from functools import lru_cache
+from functools import cache
 from pathlib import Path
 
 import yaml
@@ -42,7 +42,7 @@ def _flatten(prefix: str, data, out: dict) -> None:
         out[prefix] = data
 
 
-@lru_cache(maxsize=None)
+@cache
 def catalog(lang: str) -> dict:
     """All strings of a language, flattened to dotted keys (plural entries stay dicts)."""
     out: dict = {}
@@ -179,7 +179,9 @@ def validate() -> dict:
     return report
 
 
-KEY_PATTERN = re.compile(r"""\bt\(\s*["']([a-z0-9_]+(?:\.[a-z0-9_]+)+)["']""")
+# literal keys in the code: t(...) and tr(...) (a translator) and translate(lang, ...) with a quoted key; keys built
+# at run time (f-strings, concatenation) are not literal and are checked where they are built
+KEY_PATTERN = re.compile(r"""(?:\b(?:t|tr)\(\s*|\btranslate\(\s*\w+\s*,\s*)["']([a-z0-9_]+(?:\.[a-z0-9_]+)+)["']""")
 
 
 _DEVIATIONS = (
@@ -262,7 +264,8 @@ def classification_texts(tr: Translator, c) -> tuple[str, str]:
     config = name(c.configuration)
     if c.deviations:
         config += f" ({list_separator(tr).join(deviation_text(tr, d) for d in c.deviations)})"
-    validation = tr("cls.validation_short.completed" if c.validation == cl.VALIDATED else "cls.validation_short.pending")
+    validation = tr("cls.validation_short.completed" if c.validation == cl.VALIDATED
+                    else "cls.validation_short.pending")
     placement = {cl.AUTOMATIC_PLACEMENT: "automatic", cl.MANUAL_PLACEMENT: "manual",
                  cl.HYPOTHETICAL_PLACEMENT: "hypothetical"}.get(getattr(c, "placement", ""))
     if placement:

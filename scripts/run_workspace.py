@@ -22,7 +22,7 @@ import psutil
 
 from bns import runtime
 from bns.app import experiments as xp
-from bns.app import run_record, run_snapshot
+from bns.app import resources, run_record, run_snapshot
 from bns.app import workspace as ws
 from bns.app import workspace_runs as wr
 from bns.simulation import propagation as prop
@@ -50,13 +50,9 @@ def main() -> int:
         stations, radio = xp.stations(experiment), xp.radio(experiment)
         # the network: every selected carrier transmits; results for the requested ones (that a station is on),
         # tracing also the carriers that overlap them (their interference is part of the result)
-        network_carriers = [c for c in experiment.carriers if c.get("selected", True)
-                            or c["id"] in set(request["carriers"])]
-        carriers = [c for c in network_carriers if c["id"] in set(request["carriers"]) and ws.transmitting(stations, c["id"])]
+        network_carriers, carriers, traced = ws.run_scope(experiment.carriers, request["carriers"], stations)
         if not carriers or not any(s.enabled for s in stations):
             raise ValueError("nothing to simulate: no carrier or no transmitting station")
-        traced = [c for c in network_carriers
-                  if any(c["id"] == r["id"] or ws.overlap(r, c) > 0 for r in carriers)]
         target = float(request.get("coverage_target") or ctx.exp.system.require("coverage_target", mode="development"))
         snapshot = request.get("execution_snapshot")
         run_snapshot.verify(ROOT, ctx, request["experiment"], request["carriers"], target, snapshot)
@@ -72,6 +68,10 @@ def main() -> int:
     missing = [j for k, j in unique.items() if not cache.has(k)]
     workload = {"jobs": len(unique), "cached": len(unique) - len(missing), "to_trace": len(missing)}
     emit("WORKLOAD", workload)
+    # what the run needs (bns.app.resources; the studio checked it when queueing, a command-line run here)
+    need = resources.for_run(ctx, stations, experiment.carriers, request["carriers"], cache.has)
+    if not resources.gate(need, for_root(ROOT).pathgain_cache, emit):
+        return 1
     expected, basis = wr.expected_trace_seconds(cache, missing)
     size = wr.batch_size(expected) if missing else None
     emit("PLAN", {"batch_size": size, "expected_seconds": expected, "basis": basis})
@@ -128,7 +128,8 @@ def main() -> int:
             emit("CANCELLED", "Evaluation finished; no run published. Committed traces stay cached.")
             return 2
         if snapshot is not None:
-            run_snapshot.verify(ROOT, xp.context(ROOT, experiment), request["experiment"], request["carriers"], target, snapshot)
+            run_snapshot.verify(ROOT, xp.context(ROOT, experiment), request["experiment"], request["carriers"], target,
+                                snapshot)
         out = run_record.write(ROOT, ctx, experiment.to_dict(), stations, carriers, radio, evaluations, more,
                                network_carriers=network_carriers,
                                job_records=job_records, workload=workload, target=target, timing=timing,

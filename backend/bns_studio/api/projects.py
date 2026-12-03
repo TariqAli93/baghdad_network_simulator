@@ -24,8 +24,8 @@ from sqlalchemy.orm import Session
 from bns_studio.api.common import RUN_ID, checked, root
 from bns_studio.database.models import Building, Experiment, Project, Run, SceneBuild, Station, StudyArea
 from bns_studio.errors import ApiError
-from bns_studio.services import history
 from bns_studio.services import area_lifecycle as als
+from bns_studio.services import history
 from bns_studio.services import projects as svc
 
 router = APIRouter(prefix="/api/v1/projects", tags=["projects"])
@@ -167,7 +167,8 @@ def _summaries(s: Session, projects: list[Project]) -> list[tuple[Project, list[
     if not ids:
         return []
     areas: dict[str, list[StudyArea]] = {}
-    for a in s.scalars(select(StudyArea).where(StudyArea.project_id.in_(ids), StudyArea.deleted_at.is_(None)).order_by(StudyArea.id)):
+    for a in s.scalars(select(StudyArea).where(StudyArea.project_id.in_(ids), StudyArea.deleted_at.is_(None))
+                       .order_by(StudyArea.id)):
         areas.setdefault(a.project_id, []).append(a)
     exp = _grouped(s, select(Experiment.project_id, func.count()).where(
         Experiment.project_id.in_(ids), Experiment.deleted.is_(False)).group_by(Experiment.project_id))

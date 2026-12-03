@@ -16,7 +16,7 @@ import argparse
 import json
 import sys
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import numpy as np
@@ -92,7 +92,7 @@ def main() -> int:
         results[b] = out
 
     folder = for_root(ROOT).runs / m["mode"] / (f"antenna_placement-{exp.area.name}-{m['profile']['name']}-"
-                                                       f"{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}")
+                                                       f"{datetime.now(UTC).strftime('%Y%m%dT%H%M%SZ')}")
     folder.mkdir(parents=True)
     record = {"label": exp.label, "kind": "antenna_placement", "source_run": m["run_id"], "site": site,
               "mast_height_m": z - site["roof_height_m"], "roof_area_m2": float(host.polygon.area),
@@ -104,17 +104,20 @@ def main() -> int:
     lines = [f"# {exp.label}", "", "## Controlled experiment: antenna position on the roof", "",
              f"Site {site['building_id']} (roof {site['roof_height_m']:g} m, {host.polygon.area:.0f} m², "
              f"{z - site['roof_height_m']:g} m mast, antennas at {z:g} m). Only the sector positions change: "
-             f"interior point ({x0:.0f}, {y0:.0f}) vs the roof edge in each sector's direction, {args.inset:g} m inside "
+             f"interior point ({x0:.0f}, {y0:.0f}) vs the roof edge in each sector's direction, "
+             f"{args.inset:g} m inside "
              "(distance interior → edge: " + ", ".join(f"{p['azimuth_deg']:.0f}°: {p['interior_to_edge_m']:.1f} m"
                                                         for p in placements.values()) + "). "
              f"Same sectors, downtilt, profile ({m['profile']['name']}), backend (CPU) and radio inputs.", "",
-             "| Band | Placement | Coverage | Uncovered within 250 m | Median SINR | 5th-pct SINR | 5th-pct rate | Median rate |",
+             "| Band | Placement | Coverage | Uncovered within 250 m | Median SINR | 5th-pct SINR | 5th-pct rate "
+             "| Median rate |",
              "|---|---|---|---|---|---|---|---|"]
     for b, out in results.items():
         for name, r in out.items():
             lines.append(f"| {scen[b]['label']} | {name} | {100 * r['coverage']:.1f} % | "
                          f"{100 * r['near_site_uncovered_share']:.1f} % | {r['sinr_median_db']:.1f} dB | "
-                         f"{r['sinr_p5_db']:.1f} dB | {r['rate_p5_mbps']:.1f} Mbit/s | {r['rate_median_mbps']:.0f} Mbit/s |")
+                         f"{r['sinr_p5_db']:.1f} dB | {r['rate_p5_mbps']:.1f} Mbit/s | "
+                         f"{r['rate_median_mbps']:.0f} Mbit/s |")
     lines += ["", "One site, one building, placeholder heights around it: evidence for the mechanism, not a general "
                   "result. Placement remains decision A4."]
     (folder / "summary.md").write_text("\n".join(lines) + "\n", encoding="utf-8")

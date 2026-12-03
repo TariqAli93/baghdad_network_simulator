@@ -9,12 +9,12 @@ Analytical cases on the toy scene; recorded cases on the repository's runs (skip
 run and one run of each manifest generation, each reopened, saved through bns.app.experiments and read back.
 """
 
-import json
 from dataclasses import asdict, replace
 from pathlib import Path
 
 import numpy as np
 import pytest
+from test_design_actions import LOW, MONUMENT, TALL, TALL2, _experiment, config
 
 from bns.app import carriers as ca
 from bns.app import experiments as xp
@@ -22,11 +22,11 @@ from bns.app import reopen as ro
 from bns.app import results
 from bns.app import workspace as ws
 from bns.simulation import experiment as ex
-from test_design_actions import LOW, MONUMENT, TALL, TALL2, _experiment, config
 
 ROOT = Path(__file__).resolve().parents[2]
 RUNS = ROOT / "outputs" / "runs"
-DEMO_RUN = "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-standard-1sites-ws-20261127T162816Z"
+DEMO_RUN = ("multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-standard-1sites-ws-"
+            "20261127T162816Z")
 # one recorded run of each manifest generation (bns_studio.migration.discover.generation)
 BY_GENERATION = {
     "workspace-mixed": "multi_site-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-4sites-ws-"
@@ -137,16 +137,19 @@ def test_a_script_run_reopens_with_its_sites_carriers_and_exact_job_keys(ctx, ex
                                             "rain_rate_mm_h"]                 # this manifest records the power only
     assert e.origin == {"opened_from_run": "multi_site-toy"} and e.name == "Opened"
     assert (e.area, e.variant, e.profile, e.backend) == ("toy", "osm", "standard", "cpu")
-    assert [c["id"] for c in e.carriers] == [c["id"] for c in ca.presets(ROOT)] and all(c["selected"] for c in e.carriers)
+    assert [c["id"] for c in e.carriers] == [c["id"] for c in ca.presets(ROOT)] and \
+        all(c["selected"] for c in e.carriers)
     stations = xp.stations(e)
     assert [(s.station_id, s.building_id, s.origin, s.source_run) for s in stations] == \
         [("S1", "way/1", ws.SITE_RULE, "multi_site-toy"), ("S2", "way/4", ws.SITE_RULE, "multi_site-toy")]
     assert sorted(keys_of(ctx, stations, e.carriers)) == sorted(j["key"] for j in m["jobs"])
-    assert e.radio == asdict(ws.RadioSettings.baseline(ctx)) and e.template == asdict(ws.StationTemplate.baseline(ctx))
+    assert e.radio == asdict(ws.RadioSettings.baseline(ctx)) and \
+        e.template == asdict(ws.StationTemplate.baseline(ctx))
 
 
 def test_a_run_from_before_2026_11_27_keeps_its_recorded_yaws(ctx, exp):
-    old = [replace(a, orientation_rad=(2 * np.pi * k / 3, a.orientation_rad[1], 0.0)) for k, a in enumerate(exp.antennas)]
+    old = [replace(a, orientation_rad=(2 * np.pi * k / 3, a.orientation_rad[1], 0.0))
+           for k, a in enumerate(exp.antennas)]
     m = script_manifest(exp, ["way/1"], antennas=old)          # yaw 0/120/240 = compass 90/330/210
     e, check = ro.from_run(ROOT, run_of(m), "Old", context=lambda root, x: ctx)
     [s] = xp.stations(e)
@@ -167,7 +170,8 @@ def test_a_workspace_run_reopens_as_its_recorded_design_for_the_carriers_it_simu
     traced = [carriers[1], near]                                    # requested nr_3500: its own and 3.55 GHz
     jobs = [{"scenario": c["id"], "key": sj.job.key(), "site": "S1"}
             for c in traced for sj in ws.jobs(ctx, [a, b], [c])[c["id"]]]
-    m = {"run_id": "multi_site-ws", "kind": "multi_site", "source": "workspace", "area": {"name": "toy", "variant": "osm"},
+    m = {"run_id": "multi_site-ws", "kind": "multi_site", "source": "workspace",
+         "area": {"name": "toy", "variant": "osm"},
          "profile": {"name": "standard"}, "backend": {"name": "cpu"}, "overrides": {"interference_activity": 0.5},
          "experiment": {"id": design.experiment_id, "name": design.name, "config": design.to_dict()},
          "scenarios": [{"id": "nr_3500", "label": presets[1]["label"], "frequency_hz": 3.5e9, "bandwidth_hz": 100e6}],
@@ -224,7 +228,8 @@ def test_a_dataset_that_cannot_be_loaded_is_refused(exp):
 
 
 def test_unevenly_spaced_sectors_are_refused(ctx, exp):
-    uneven = [replace(a, orientation_rad=(r, a.orientation_rad[1], 0.0)) for a, r in zip(exp.antennas, (0.0, 1.0, 2.5))]
+    uneven = [replace(a, orientation_rad=(r, a.orientation_rad[1], 0.0))
+              for a, r in zip(exp.antennas, (0.0, 1.0, 2.5), strict=False)]
     with pytest.raises(ro.Refused) as err:
         ro.from_run(ROOT, run_of(script_manifest(exp, ["way/1"], antennas=uneven)), "x", context=lambda root, x: ctx)
     assert err.value.code == "sectors_unsupported"
@@ -315,12 +320,14 @@ def test_a_workspace_run_reopens_with_its_designs_radio_values(ctx):
     radio = {**asdict(ws.RadioSettings.baseline(ctx)), "interference_activity": 0.5}
     design = config(ctx, [a], radio=radio)
     carriers = [c for c in design.carriers if c["selected"]]
-    m = {"run_id": "multi_site-ws", "kind": "multi_site", "source": "workspace", "area": {"name": "toy", "variant": "osm"},
+    m = {"run_id": "multi_site-ws", "kind": "multi_site", "source": "workspace",
+         "area": {"name": "toy", "variant": "osm"},
          "profile": {"name": "standard"}, "backend": {"name": "cpu"}, "overrides": {},          # nothing recorded there
          "experiment": {"id": design.experiment_id, "config": design.to_dict()},
          "scenarios": [{"id": c["id"], "label": c["label"], "frequency_hz": c["frequency_hz"],
                         "bandwidth_hz": c["bandwidth_hz"]} for c in carriers],
-         "jobs": [{"scenario": c["id"], "key": sj.job.key()} for c in carriers for sj in ws.jobs(ctx, [a], [c])[c["id"]]]}
+         "jobs": [{"scenario": c["id"], "key": sj.job.key()}
+                  for c in carriers for sj in ws.jobs(ctx, [a], [c])[c["id"]]]}
     e, check = ro.from_run(ROOT, run_of(m), "x", context=lambda root, x: ctx)
     assert e.radio == radio and set(check["radio"]["sources"].values()) == {"experiment"}
     assert check["radio"]["differs_from_baseline"] == ["interference_activity"]

@@ -397,7 +397,8 @@ async def inspect_archive(request: Request, file: Annotated[UploadFile, File()])
     differences = [name for name, version in (r.get("engine_versions") or {}).items()
                    if ar.engine_versions().get(name) != version]
     return ArchivePlan(schema_version=r["schema_version"], areas=r["project"].get("areas") or [r["project"]["area"]],
-                       compatibility=differences, sha256=a.sha256, bytes=a.bytes, area=r["project"]["area"], created_utc=r.get("created_utc"),
+                       compatibility=differences, sha256=a.sha256, bytes=a.bytes, area=r["project"]["area"],
+                       created_utc=r.get("created_utc"),
                        commit=r.get("commit"), runs=r.get("runs") or [], experiments=r.get("experiments") or [],
                        write=plan.files, skip=len(plan.skip),
                        conflicts=plan.conflicts, observations_new=len(plan.observations),

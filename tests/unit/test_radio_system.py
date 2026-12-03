@@ -3,8 +3,7 @@
 import pytest
 import yaml
 
-from bns.analysis.radio_system import (RadioSystem, UndecidedParameter, UnapprovedParameter,
-                                       DEVELOPMENT_LABEL)
+from bns.analysis.radio_system import DEVELOPMENT_LABEL, RadioSystem, UnapprovedParameter, UndecidedParameter
 
 
 def entry(value, status="candidate", **extra):

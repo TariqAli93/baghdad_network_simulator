@@ -55,8 +55,7 @@ def test_roof_edge_placement_and_pattern_boresight_use_the_same_azimuth():
 
 def test_a_different_sector_yaw_is_a_different_propagation_job():
     from bns.geospatial.grid import Grid
-    from bns.simulation.jobs import PropagationJob
-    from bns.simulation.jobs import Mechanisms
+    from bns.simulation.jobs import Mechanisms, PropagationJob
 
     grid = Grid((0.0, 0.0), (100.0, 100.0), 10.0, 1.5)
     mech = Mechanisms(max_depth=2, los=True, specular_reflection=True, diffraction=True, refraction=False,

@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test'
+import { type Page } from '@playwright/test'
+import { expect, test } from './fixtures'
 
 /**
  * Phase 7 gate B: 6G Roadmap and Reports & Export in Atlas (docs/web-studio/phase7-gateb-roadmap-reports.md). Read
@@ -10,7 +11,7 @@ async function open(page: Page, path: string, lang: 'ar' | 'en'): Promise<string
   const problems: string[] = []
   page.on('pageerror', (e) => problems.push(String(e)))
   page.on('response', (r) => r.status() >= 500 && problems.push(`${r.status()} ${r.url()}`))
-  await page.addInitScript((l) => localStorage.setItem('bns-studio.ui.v1', JSON.stringify({ lang: l })), lang)
+  await page.addInitScript((l) => localStorage.setItem('bns-studio.ui.v1', JSON.stringify({ ...JSON.parse(localStorage.getItem('bns-studio.ui.v1') ?? '{}'), lang: l })), lang)
   await page.goto(path)
   return problems
 }

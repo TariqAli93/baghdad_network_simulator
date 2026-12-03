@@ -26,6 +26,7 @@ from bns_studio.jobs import JobError, JobManager, RequestError, Supervisor
 from bns_studio.jobs import requests as rq
 from bns_studio.jobs import supervisor as supmod
 from bns_studio.main import create_app
+from bns_studio.services import run_readiness
 from bns_studio.settings import Settings
 
 
@@ -464,6 +465,9 @@ def api(tmp_path, runs, monkeypatch):
         return r
 
     monkeypatch.setattr(rq, "resolve", resolve)
+    # the resolved experiments above are stand-ins without a scene: the resource check of a real design is
+    # tested in test_run_resources.py
+    monkeypatch.setattr(run_readiness, "require_resources", lambda root, stored: {})
     settings = Settings(root=runs.root, data_dir=tmp_path / "studio", static_dir=tmp_path / "dist",
                         session_token=TOKEN)
     app = create_app(settings)

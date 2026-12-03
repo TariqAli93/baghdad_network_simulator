@@ -16,11 +16,12 @@ import StateBlock from '@/components/StateBlock.vue'
 import { tooltip } from '@/features/analysis/chart'
 import { useAnalysisStore } from '@/features/analysis/store'
 
-const props = defineProps<{ folder: string; bandLabel: (id: string) => string }>()
+/** `available`: the comparison's cells.csv is on this computer (git-ignored; a clean installation has none) */
+const props = defineProps<{ folder: string; available: boolean; bandLabel: (id: string) => string }>()
 const { t } = useI18n()
 const store = useAnalysisStore()
 const theme = useTheme()
-const cells = useGetTr38901Cells(computed(() => props.folder), { query: { enabled: computed(() => !!props.folder), staleTime: Infinity } })
+const cells = useGetTr38901Cells(computed(() => props.folder), { query: { enabled: computed(() => !!props.folder && props.available), staleTime: Infinity } })
 const presentation = useGetPresentation({ query: { staleTime: Infinity } })
 
 type Group = { model: string; band: string; class: string; d2d_m: number[]; traced_db: (number | null)[]; model_db: (number | null)[] }
@@ -71,7 +72,8 @@ const option = computed<ChartOption>(() => {
       <figcaption class="pl__cap">{{ t('analysis.validation.pathloss.title', { model: store.trModel ?? '' }) }}</figcaption>
       <Segmented v-if="bands.length" :model-value="store.trBand ?? ''" :options="bandOptions" :label="t('analysis.validation.tr.band')" size="sm" testid="tr-band" @update:model-value="(b) => (store.trBand = b)" />
     </div>
-    <StateBlock v-if="cells.isPending.value" kind="loading" :title="t('analysis.validation.pathloss.loading')" compact plain />
+    <StateBlock v-if="!available" kind="empty" :title="t('analysis.validation.pathloss.none')" compact plain />
+    <StateBlock v-else-if="cells.isPending.value" kind="loading" :title="t('analysis.validation.pathloss.loading')" compact plain />
     <StateBlock v-else-if="cells.error.value" kind="empty" :title="t('analysis.validation.pathloss.none')" compact plain />
     <Chart v-else :option="option" height="280px" :export-name="`tr38901-pathloss-${store.trModel}-${store.trBand}`" :label="t('analysis.validation.pathloss.title', { model: store.trModel ?? '' })" />
     <p class="at-note">{{ t('analysis.validation.pathloss.note') }}</p>

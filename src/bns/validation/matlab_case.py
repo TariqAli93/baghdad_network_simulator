@@ -226,12 +226,15 @@ coordinates (`case.json`, `receivers.csv`).
 
 | Aspect | Sionna RT (project) | MATLAB SBR |
 |---|---|---|
-| Quantity | cell average over {grid.cell_size_m:g} m cells, non-coherent | point receiver; `run_case.m` sums ray powers non-coherently to match |
+| Quantity | cell average over {grid.cell_size_m:g} m cells, non-coherent | \
+point receiver; `run_case.m` sums ray powers non-coherently to match |
 | Reflections | up to {mech['max_depth']} | `MaxNumReflections` {mech['max_depth']} |
-| Diffraction | first-order, never combined with a reflection, randomly sampled wedges | `MaxNumDiffractions` 1 (UTD); may combine with reflections depending on release |
+| Diffraction | first-order, never combined with a reflection, randomly sampled wedges | \
+`MaxNumDiffractions` 1 (UTD); may combine with reflections depending on release |
 | Materials | ITU-R P.2040 concrete as a slab (buildings 0.2 m, ground 1.0 m) | ITU-R P.2040 concrete, half-space |
 | Transmission through walls | off | not modelled |
-| Ray launching | Fibonacci lattice, {manifest['profile']['rays_per_site']:.0e} rays | SBR angular separation "low" (about 0.2°) |
+| Ray launching | Fibonacci lattice, {manifest['profile']['rays_per_site']:.0e} rays | \
+SBR angular separation "low" (about 0.2°) |
 
 Agreement criterion (to be agreed with the supervisor, decision B1): for example median
 |difference| within the convergence floor of the profile (about 2 dB) in LOS cells.
@@ -341,7 +344,8 @@ def compare(spec: dict, receivers: dict[int, dict], rows: list[dict]) -> tuple[d
         for cls, name in ((1, "LOS"), (0, "NLOS")):
             sel = [r for r in sel_band if int(receivers[int(r["id"])]["los"]) == cls]
             reached = [r for r in sel if not _unreached(r["matlab_pathloss_db"])]
-            d = np.array([_finite(r["matlab_pathloss_db"]) - _finite(receivers[int(r["id"])][f"sionna_pathloss_db_{band}"])
+            d = np.array([_finite(r["matlab_pathloss_db"])
+                          - _finite(receivers[int(r["id"])][f"sionna_pathloss_db_{band}"])
                           for r in reached])
             s = {"n": len(sel), "reached": len(reached)}
             if d.size:

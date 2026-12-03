@@ -28,7 +28,8 @@ COMPARABLE = {
     "profile": lambda m: (m["profile"]["name"], m["profile"]["cell_size_m"], m["profile"]["rays_per_site"]),
     "propagation mechanisms": lambda m: json.dumps(m.get("mechanisms"), sort_keys=True),
     "antennas": lambda m: json.dumps([s.get("antennas") for s in m["stations"]] if m.get("stations")
-                                     else m.get("sectors_per_site") or m.get("site", {}).get("sectors"), sort_keys=True),
+                                     else m.get("sectors_per_site") or m.get("site", {}).get("sectors"),
+                                     sort_keys=True),
     "radio parameters": lambda m: json.dumps(m.get("radio_parameters"), sort_keys=True),
     "sensitivity overrides": lambda m: json.dumps(m.get("overrides_for_sensitivity") or {}, sort_keys=True),
     "backend": lambda m: (m.get("backend") or {}).get("name", "cpu"),
@@ -255,7 +256,8 @@ def comparison_cdf(values: np.ndarray, metric: str) -> dict:
 def site_positions(run: Run, scenario_id: str | None = None) -> list[tuple[float, float, float]]:
     """Transmitting site positions of a run's carrier (default: its first), rounded to 0.1 m and sorted."""
     sid = scenario_id or run.scenarios[0]["id"]
-    return sorted((round(float(s["x"]), 1), round(float(s["y"]), 1), round(float(s["z"]), 1)) for s in run.sites_for(sid))
+    return sorted((round(float(s["x"]), 1), round(float(s["y"]), 1), round(float(s["z"]), 1))
+                  for s in run.sites_for(sid))
 
 
 def same_sites(a: Run, b: Run) -> bool:

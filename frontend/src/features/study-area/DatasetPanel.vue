@@ -282,7 +282,7 @@ function openVariant(v: string): void {
       <p class="at-note">{{ t('studyArea.dataset.policyNote') }}</p>
       <details>
         <summary>{{ t('studyArea.dataset.advanced') }}</summary>
-      <LiveField v-if="heightModel" v-model="seed" kind="integer" :label="t('studyArea.dataset.seed')" :placeholder="String(options.data.value?.default_seed ?? 42)" testid="build-seed" />
+        <LiveField v-if="heightModel" v-model="seed" kind="integer" :label="t('studyArea.dataset.seed')" :placeholder="String(options.data.value?.default_seed ?? 42)" testid="build-seed" />
         <Toggle v-for="f in availableHeights" :key="f.key" :model-value="heightDatasets.includes(f.key)" :label="t('studyArea.dataset.useHeightSource', { name: f.name })" show-label @update:model-value="(on: boolean) => heightDatasets = on ? [...heightDatasets, f.key] : heightDatasets.filter((k) => k !== f.key)" />
       </details>
       <p v-if="heightModel" class="at-callout at-callout--warn">{{ t('studyArea.dataset.modelNote') }}</p>

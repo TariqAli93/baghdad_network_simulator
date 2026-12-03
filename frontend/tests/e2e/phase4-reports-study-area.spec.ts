@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures'
 
 /**
  * Study Area statistics (legacy Study area page) on a studio with the study district's dataset: read only (no write
@@ -11,7 +11,7 @@ test('the study area shows the dataset statistics from the core', async ({ page,
   test.skip(!study, 'no study district with a built dataset on this server')
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(String(e)))
-  await page.addInitScript(() => localStorage.setItem('bns-studio.ui.v1', JSON.stringify({ lang: 'en', activeProject: null })))
+  await page.addInitScript(() => localStorage.setItem('bns-studio.ui.v1', JSON.stringify({ ...JSON.parse(localStorage.getItem('bns-studio.ui.v1') ?? '{}'), lang: 'en' })))
   await page.goto('/study-area')
   const stats = page.getByTestId('area-statistics')
   await expect(stats).toBeVisible({ timeout: 30_000 })
@@ -27,7 +27,7 @@ test('the statistics rows are translated; configured values stay as recorded', a
   const areas = await (await request.get('/api/v1/study-areas')).json()
   const study = areas.find((a: { role: string; variants: string[] }) => a.role === 'study district' && a.variants.length)
   test.skip(!study, 'no study district with a built dataset on this server')
-  await page.addInitScript(() => localStorage.setItem('bns-studio.ui.v1', JSON.stringify({ lang: 'ar', activeProject: null })))
+  await page.addInitScript(() => localStorage.setItem('bns-studio.ui.v1', JSON.stringify({ ...JSON.parse(localStorage.getItem('bns-studio.ui.v1') ?? '{}'), lang: 'ar' })))
   await page.goto('/study-area')
   const stats = page.getByTestId('area-statistics')
   await expect(stats).toBeVisible({ timeout: 30_000 })

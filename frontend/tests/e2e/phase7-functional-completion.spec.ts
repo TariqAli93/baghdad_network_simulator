@@ -1,6 +1,7 @@
 /// <reference lib="dom" />
 // (page.evaluate callbacks run in the browser and use the DOM)
-import { expect, test, type Page } from '@playwright/test'
+import { type Page } from '@playwright/test'
+import { expect, test } from './fixtures'
 
 /**
  * Phase 7 functional completion audit (docs/web-studio/phase7-functional-completion-audit.md): regression checks of
@@ -12,8 +13,9 @@ const SCREENS = ['/projects', '/study-area', '/studio', '/planning', '/analysis/
 const PHASED_EN = /(available|arrives?|coming|comes)\s+(in|with)\s+(the\s+)?phases?\b|\bin phases? \d|not yet (served|exposed|available|implemented|built)|\bprototype\b|coming soon/i
 const PHASED_AR = /متاح في المرحلة|في المرحلتين|يأتي[^.]*في المرحلة|نموذج أولي|النموذج الأولي|لا تعرضها (هذه )?الواجهة بعد/
 
-async function open(page: Page, path: string, lang: 'ar' | 'en' = 'en', project = STUDY): Promise<void> {
-  await page.addInitScript(([l, a]) => localStorage.setItem('bns-studio.ui.v1', JSON.stringify({ lang: l, activeProject: a })), [lang, project])
+/** a screen inside the study district's project (opened by the fixture, fixtures.ts) */
+async function open(page: Page, path: string, lang: 'ar' | 'en' = 'en'): Promise<void> {
+  await page.addInitScript((l) => localStorage.setItem('bns-studio.ui.v1', JSON.stringify({ ...JSON.parse(localStorage.getItem('bns-studio.ui.v1') ?? '{}'), lang: l })), lang)
   await page.goto(path)
   await expect(page.locator('main')).toBeVisible()
 }
@@ -42,40 +44,43 @@ for (const lang of ['ar', 'en'] as const) {
   })
 }
 
-test('Projects › New project opens the Study Area’s new-area form; nothing is created', async ({ page }) => {
+// Projects is the entry point since project-driven Task 04: New project asks for the project's name (a project is
+// created empty; its study areas are added inside it), not the Study Area form of a project-less studio
+test('Projects › New project asks for a name; nothing is created until it is given', async ({ page }) => {
   const created: string[] = []
-  page.on('request', (r) => r.method() === 'POST' && /\/api\/v1\/study-areas$/.test(new URL(r.url()).pathname) && created.push(r.url()))
+  page.on('request', (r) => r.method() === 'POST' && /\/api\/v1\/(projects|study-areas)$/.test(new URL(r.url()).pathname) && created.push(r.url()))
   await open(page, '/projects')
   await page.getByTestId('project-new').click()
-  await expect(page).toHaveURL(/\/study-area/)
-  await expect(page.getByTestId('create-area-panel')).toBeVisible()
-  await expect(page.getByTestId('new-name').locator('input')).toBeFocused()
-  await expect(page.getByTestId('new-name').locator('input')).toHaveValue('')
-  // the create button says what is missing instead of being silently disabled
-  await expect(page.getByTestId('create-area').locator('xpath=..')).toHaveAttribute('data-reason', /name/)
+  await expect(page.getByTestId('project-form')).toBeVisible()
+  await expect(page.getByTestId('project-form-name')).toBeFocused()
+  await expect(page.getByTestId('project-form-name')).toHaveValue('')
+  await expect(page.getByTestId('project-form-submit')).toBeDisabled() // a project needs a name
+  await page.keyboard.press('Escape')
+  await expect(page.getByTestId('project-form')).toBeHidden()
   expect(created).toEqual([])
 })
 
-test('Projects › New project with this boundary fills the form with the project’s exact rectangle', async ({ page, request }) => {
+// The copy of an area's boundary is the area's own Duplicate / Revise (project-driven Task 09): the geometry fields
+// start with the area's exact rectangle, and nothing is written before a new key is given and the action chosen
+test('Study Area › Manage study areas starts the geometry from the area’s exact rectangle; nothing is created', async ({ page, request }) => {
   const areas = (await (await request.get('/api/v1/study-areas')).json()) as { name: string; center_lat: number; center_lon: number; receiver_area_m: number[]; margin_m: number }[]
   const study = areas.find((a) => a.name === STUDY)
   test.skip(!study, 'the study district is not configured on this server')
-  const created: string[] = []
-  page.on('request', (r) => r.method() === 'POST' && /\/api\/v1\/study-areas$/.test(new URL(r.url()).pathname) && created.push(r.url()))
-  await open(page, '/projects')
-  await page.getByTestId('project-same-boundary').click()
-  await expect(page).toHaveURL(/\/study-area/)
-  const input = (id: string) => page.getByTestId(id).locator('input').first()
-  await expect(input('num-lat')).toHaveValue(String(study!.center_lat))
-  await expect(input('num-lon')).toHaveValue(String(study!.center_lon))
-  await expect(input('num-width')).toHaveValue(String(study!.receiver_area_m[0]))
-  await expect(input('num-height')).toHaveValue(String(study!.receiver_area_m[1]))
-  await expect(input('new-margin')).toHaveValue(String(study!.margin_m))
-  await expect(input('new-name')).toHaveValue(new RegExp(`^${STUDY}_copy\\d*$`))
-  // the backend's proposal of the copy: the same simulated rectangle, flagged as overlapping the original
-  await expect(page.getByTestId('proposal-rectangle')).toContainText(`${study!.receiver_area_m[0]!.toFixed(1)} × ${study!.receiver_area_m[1]!.toFixed(1)} m`)
-  await expect(page.getByTestId('proposal')).toContainText(STUDY)
-  expect(created).toEqual([])
+  const writes: string[] = []
+  page.on('request', (r) => r.method() !== 'GET' && /\/api\/v1\/(projects\/[^/]+\/areas|study-areas)/.test(new URL(r.url()).pathname) && writes.push(r.url()))
+  await open(page, '/study-area')
+  await page.getByTestId('area-manage').click()
+  const dialog = page.getByTestId('area-manage-dialog')
+  await expect(dialog).toBeVisible()
+  await dialog.getByTestId('area-geometry').locator('summary').click()
+  await expect(dialog.getByTestId('area-geom-lat')).toHaveValue(String(study!.center_lat))
+  await expect(dialog.getByTestId('area-geom-lon')).toHaveValue(String(study!.center_lon))
+  await expect(dialog.getByTestId('area-geom-width')).toHaveValue(String(study!.receiver_area_m[0]))
+  await expect(dialog.getByTestId('area-geom-height')).toHaveValue(String(study!.receiver_area_m[1]))
+  await expect(dialog.getByTestId('area-geom-margin')).toHaveValue(String(study!.margin_m))
+  await expect(dialog.getByTestId('area-duplicate')).toBeDisabled() // a copy needs its own key first
+  await expect(dialog.getByTestId('area-revise')).toBeDisabled()
+  expect(writes).toEqual([])
 })
 
 test('Projects › Import and Export open the project archive panels with their rules', async ({ page }) => {
@@ -83,11 +88,14 @@ test('Projects › Import and Export open the project archive panels with their 
   await page.getByTestId('project-import').click()
   const imp = page.getByTestId('project-import-dialog')
   await expect(imp.getByTestId('archive-file')).toBeAttached()
-  await expect(imp.getByTestId('archive-area-rule')).toContainText('configured on this computer with the same definition')
+  // project-driven Task 14: a missing area is added with its archived definition; a conflict refuses the import
+  await expect(imp.getByTestId('archive-area-rule')).toContainText('Missing areas are added with their original definition')
+  await expect(imp.getByTestId('archive-area-rule')).toContainText('Conflicts refuse import')
   await expect(imp.getByTestId('archive-inspect').locator('xpath=..')).toHaveAttribute('data-reason', /\.bnsproj/)
   await page.keyboard.press('Escape')
   await expect(imp).toBeHidden()
-  await page.getByTestId('project-export').click()
+  // an archive holds one study area: Export is on the area's row of the open project (project-driven Task 14)
+  await page.getByRole('button', { name: 'Export', exact: true }).click()
   const exp = page.getByTestId('project-export-dialog')
   await expect(exp).toContainText(STUDY)
   await expect(exp.getByTestId('archive-export')).toBeEnabled()
@@ -186,17 +194,25 @@ test('a disabled Simulate says what is missing, and is available again after und
   await expect(page.getByTestId('simulate')).toBeEnabled()
 })
 
-test('Projects: Compare and Run again explain why they are unavailable', async ({ page, request }) => {
-  await open(page, '/projects')
-  const compare = page.getByTestId('runs-compare')
-  await expect(compare).toBeDisabled()
-  await expect(compare.locator('xpath=..')).toHaveAttribute('data-reason', /two or more runs/)
-  const list = (await (await request.get('/api/v1/experiments')).json()) as { experiment_id: string; area: string; enabled_stations: number }[]
-  const empty = list.find((e) => e.area === STUDY && e.enabled_stations === 0)
-  test.skip(!empty, 'no experiment without an enabled station in the study district on this server')
-  const run = page.locator(`[data-experiment="${empty!.experiment_id}"]`).getByTestId('experiment-run-again')
-  await expect(run).toBeDisabled()
-  await expect(run.locator('xpath=..')).toHaveAttribute('data-reason', /no enabled station/)
+test('Projects: Compare and Run again explain why they are unavailable', async ({ page, request, studyProject }) => {
+  test.skip(!studyProject, 'the study district has no project on this server')
+  // an experiment without a station, made for this check and deleted after it (a new experiment has no station)
+  const csrf = ((await (await request.get('/api/v1/session')).json()) as { csrf_token: string }).csrf_token
+  const headers = { 'X-CSRF-Token': csrf }
+  const made = await request.post('/api/v1/experiments', { headers, data: { name: `E2E no station ${Date.now()}`, area: STUDY, project_id: studyProject } })
+  expect(made.status(), await made.text()).toBe(201)
+  const empty = ((await made.json()) as { experiment_id: string }).experiment_id
+  try {
+    await open(page, '/projects')
+    const compare = page.getByTestId('runs-compare')
+    await expect(compare).toBeDisabled()
+    await expect(compare.locator('xpath=..')).toHaveAttribute('data-reason', /two or more runs/)
+    const run = page.locator(`[data-experiment="${empty}"]`).getByTestId('experiment-run-again')
+    await expect(run).toBeDisabled()
+    await expect(run.locator('xpath=..')).toHaveAttribute('data-reason', /no enabled station/)
+  } finally {
+    await request.delete(`/api/v1/experiments/${empty}`, { headers })
+  }
 })
 
 test('Reports lists the sections of every report without fake checkboxes', async ({ page }) => {

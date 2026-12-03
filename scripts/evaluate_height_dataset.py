@@ -141,7 +141,8 @@ def main() -> int:
         "",
         f"- Matched share of OSM buildings: {100 * len(result.matches) / len(buildings):.1f} %; "
         f"of OSM footprint area: "
-        f"{100 * sum(b.polygon.area for b in buildings if b.building_id in by_id) / sum(b.polygon.area for b in buildings):.1f} %.",
+        f"{100 * sum(b.polygon.area for b in buildings if b.building_id in by_id)
+           / sum(b.polygon.area for b in buildings):.1f} %.",
         f"- Overlap quality of one-to-one matches (IoU): {stats([m.iou for m in one], '', 2)}.",
         f"- Coverage of matched buildings: {stats([m.coverage for m in result.matches], '', 2)}.",
         f"- Footprint size, OSM: {stats([b.polygon.area for b in buildings], ' m²', 0)}.",

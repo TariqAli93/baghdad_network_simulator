@@ -57,6 +57,13 @@
     "traces": "{missing} traces to compute ({cached} of {jobs} cached)",
     "estimate": "Estimate: about {m} min (the run's own estimate, worker start-up and retries included)",
     "noEstimate": "No recorded trace time for this resolution yet: no estimate.",
+    "resources": "Memory for the results: about {memory} GB of {total} GB on this computer. Disk: up to {disk} GB ({free} GB free).",
+    "resource": {
+      "insufficient_memory": "This run needs about {need} GB of memory and this computer has {have} GB. Use a coarser profile, fewer stations or carriers, or a smaller study area.",
+      "insufficient_disk": "This run writes up to {need} GB and only {have} GB is free on the workspace drive. Free some space first.",
+      "memory_low": "This run needs about {need} GB of memory and {have} GB is free now. Close other programs before it starts.",
+      "disk_low": "This run writes up to {need} GB, more than half of the {have} GB free on the workspace drive."
+    },
     "allCached": "Every trace is cached: the run evaluates and records the results only.",
     "scope": "Carriers",
     "scopeAll": "All selected carriers ({n})",

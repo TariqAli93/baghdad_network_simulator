@@ -149,6 +149,7 @@ def create_job(body: JobRequest, request: Request,
                             experiment=body.experiment, carriers=body.carriers,
                             coverage_target=body.coverage_target, kind=body.kind)
         stored = run_readiness.prepare(m.root, m.db, stored, body.project_id, body.area_revision, body.scene_version)
+        run_readiness.require_resources(m.root, stored)
         job, _ = m.submit(stored, idempotency_key, not_before=body.not_before)
     except (JobError, RequestError) as exc:
         raise _api_error(exc) from exc
@@ -195,6 +196,9 @@ def resume_job(job_id: str, request: Request,
     carried over: a resumed job runs as soon as nothing else runs (schedule a new job for a later start)."""
     m = _manager(request)
     try:
+        previous = m.get(_ref(job_id))
+        if rq.complete(previous.request or {}):          # the same pre-execution resource check as a new job
+            run_readiness.require_resources(m.root, previous.request)
         job, _ = m.resume(_ref(job_id), idempotency_key)
     except JobError as exc:
         raise _api_error(exc) from exc

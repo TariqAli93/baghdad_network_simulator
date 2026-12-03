@@ -21,7 +21,7 @@ import shutil
 import sqlite3
 import subprocess
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 
@@ -149,7 +149,8 @@ def main() -> int:
               plan["name"] + (": ray tracing runs about 2x slower (docs/benchmarks.md, section 12)"
                               if plan["power_saver"] else ""))
     if not args.quick:
-        proc = subprocess.run([sys.executable, "-c", SMOKE], capture_output=True, text=True, cwd=ROOT, timeout=600)
+        proc = subprocess.run([sys.executable, "-c", SMOKE], capture_output=True, text=True, cwd=ROOT, timeout=600,
+                              check=False)
         line = proc.stdout.strip().splitlines()[-1:] if proc.returncode == 0 else []
         check("CPU ray-tracing variant", "PASS" if line else "FAIL",
               line[0] if line else (proc.stderr.strip().splitlines() or ["no output"])[-1][:300])
@@ -167,7 +168,8 @@ def main() -> int:
     for area, variant in DATASETS:
         scene = for_root(ROOT).scenes / area / variant / "scene.xml"
         check(f"dataset {area}/{variant}", "PASS" if scene.exists() else "WARN",
-              "built" if scene.exists() else "not built (optional): prepare it under Study Area or with scripts/build_dataset.py")
+              "built" if scene.exists()
+              else "not built (optional): prepare it under Study Area or with scripts/build_dataset.py")
     from bns import integrity
     files = integrity.verify(ROOT)
     if files is not None:                           # a delivery package (make_distribution.py) lists its files
@@ -196,10 +198,10 @@ def main() -> int:
     if args.save:
         out = ROOT / "outputs" / "acceptance"
         out.mkdir(parents=True, exist_ok=True)
-        path = out / f"doctor-{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}.json"
+        path = out / f"doctor-{datetime.now(UTC).strftime('%Y%m%dT%H%M%SZ')}.json"
         path.write_text(json.dumps({"machine": {"processor": platform.processor(), "platform": platform.platform(),
                                                 "memory_gb": round(total, 1), "logical_cpus": os.cpu_count()},
-                                    "time_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                                    "time_utc": datetime.now(UTC).isoformat(timespec="seconds"),
                                     "results": results}, indent=2), encoding="utf-8")
         print(f"Saved {path}")
     return 1 if failed else 0

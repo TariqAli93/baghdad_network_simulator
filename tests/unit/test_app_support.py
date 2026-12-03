@@ -1,7 +1,7 @@
 """Non-UI support of the application: finding saved runs and following a started run."""
 
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import numpy as np
 
@@ -58,7 +58,7 @@ def test_state_is_read_from_the_log_of_a_finished_run(tmp_path):
     folder = tmp_path / "run"
     folder.mkdir()
     (folder / "request.json").write_text(json.dumps({"pid": 999999999, "started_utc":
-                                                     datetime.now(timezone.utc).isoformat()}), encoding="utf-8")
+                                                     datetime.now(UTC).isoformat()}), encoding="utf-8")
     (folder / "log.txt").write_text('WORKLOAD {"jobs": 6, "cached": 2, "to_trace": 4, "estimate": null}\n'
                                     "PROGRESS 2/4 8.1 s\nPROGRESS 4/4 7.9 s\nOUTPUT D:/x/run-1\n", encoding="utf-8")
     s = control.state(folder)

@@ -21,7 +21,7 @@ import io
 import subprocess
 import sys
 import zipfile
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import yaml
@@ -45,18 +45,20 @@ def main() -> int:
     parser.add_argument("--ref", default="HEAD")
     parser.add_argument("--name", help="archive name without .zip (default: baghdad-network-simulator-<describe>)")
     args = parser.parse_args()
-    if subprocess.run(["git", "status", "--porcelain"], cwd=ROOT, capture_output=True, text=True).stdout.strip():
+    if subprocess.run(["git", "status", "--porcelain"], cwd=ROOT, capture_output=True, text=True,
+                      check=False).stdout.strip():
         print("Note: uncommitted changes exist; they are NOT in the archive (it holds exactly the commit).")
     commit = subprocess.run(["git", "rev-parse", "--short", args.ref], cwd=ROOT, capture_output=True, text=True,
                             check=True).stdout.strip()
     describe = subprocess.run(["git", "describe", "--tags", "--always", args.ref], cwd=ROOT, capture_output=True,
-                              text=True).stdout.strip() or commit
+                              text=True, check=False).stdout.strip() or commit
     config = yaml.safe_load((ROOT / "configs" / "distribution.yaml").read_text(encoding="utf-8"))
     patterns = config["restricted"] + (config.get("not_delivered") or [])
     # invalidated runs are not demonstration results: leave them out of the archive
     bad = (yaml.safe_load((ROOT / "configs" / "invalidated_runs.yaml").read_text(encoding="utf-8")) or {}).get("runs") \
         if (ROOT / "configs" / "invalidated_runs.yaml").exists() else {}
-    patterns = patterns + [{"pattern": f"outputs/runs/*/{rid}/*", "reason": "invalidated run (configs/invalidated_runs.yaml)"}
+    patterns = patterns + [{"pattern": f"outputs/runs/*/{rid}/*",
+                            "reason": "invalidated run (configs/invalidated_runs.yaml)"}
                            for rid in (bad or {})]
     raw = subprocess.run(["git", "archive", "--format=zip", args.ref], cwd=ROOT, capture_output=True, check=True).stdout
     source = zipfile.ZipFile(io.BytesIO(raw))
@@ -80,7 +82,7 @@ def main() -> int:
         for name, data in kept.items():
             z.writestr(PREFIX + name, data)
         note = [f"Baghdad Network Simulator {describe} (commit {commit})",
-                f"Built {datetime.now(timezone.utc).isoformat(timespec='seconds')} from the commit only (no git history).",
+                f"Built {datetime.now(UTC).isoformat(timespec='seconds')} from the commit only (no git history).",
                 "Start with START-HERE.txt. Every result carries its scientific classification (configuration, "
                 "dataset, validation); none is a validated research result yet, and none is a measurement.",
                 "Data licences and attribution: docs/licensing.md.",

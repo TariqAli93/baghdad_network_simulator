@@ -56,7 +56,8 @@ def test_delete_moves_the_configuration_aside_and_keeps_runs(tmp_path):
 
 def test_runs_of_an_experiment_come_from_the_runs_themselves(tmp_path):
     a = xp.save(tmp_path, config())
-    for name, owner in (("multi_site-1", a.experiment_id), ("multi_site-2", "other"), ("multi_site-3", a.experiment_id)):
+    for name, owner in (("multi_site-1", a.experiment_id), ("multi_site-2", "other"),
+                        ("multi_site-3", a.experiment_id)):
         run = tmp_path / "outputs" / "runs" / "development" / name
         run.mkdir(parents=True)
         (run / "manifest.json").write_text(json.dumps({"experiment": {"id": owner},

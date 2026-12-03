@@ -109,7 +109,7 @@ def test_outdoor_mask_excludes_every_cell_touching_a_building():
 
 def lonlat(area, points):
     t = area.transformer()
-    return [dict(zip(("lon", "lat"), t.transform(x, y, direction="INVERSE"))) for x, y in points]
+    return [dict(zip(("lon", "lat"), t.transform(x, y, direction="INVERSE"), strict=False)) for x, y in points]
 
 
 def way(area, osm_id, points, tags):
@@ -439,7 +439,10 @@ def test_build_dataset_with_an_external_dataset_records_every_source(tmp_path):
 
     data = {"elements": [way(AREA, 1, SQUARE, {"building": "yes", "height": "30"}),
                          way(AREA, 2, shifted(SQUARE, 60), {"building": "yes"})]}
-    ring = lambda pts: [[lon, lat] for lon, lat in ((p["lon"], p["lat"]) for p in lonlat(AREA, pts))]
+
+    def ring(pts):
+        return [[lon, lat] for lon, lat in ((p["lon"], p["lat"]) for p in lonlat(AREA, pts))]
+
     features = [{"type": "Feature", "properties": {"record": 11, "height_m": 70.0},
                  "geometry": {"type": "Polygon", "coordinates": [ring(SQUARE + [SQUARE[0]])]}},
                 {"type": "Feature", "properties": {"record": 12, "height_m": 14.0},
@@ -499,7 +502,8 @@ def test_placeholders_block_research_until_the_approved_worklist_is_complete():
                          receiver_size_m=(100.0, 100.0), margin_m=10.0)
     observed = ht.HeightRecord(20.0, ht.OBSERVED, "manual:obs.csv", "laser", "x")
     placeholder = ht.HeightRecord(9.0, ht.PLACEHOLDER, "placeholder", "none", "x")
-    blds = [ht.Building("way/1", box(0, 0, 10, 10), {}, observed), ht.Building("way/2", box(20, 0, 30, 10), {}, placeholder)]
+    blds = [ht.Building("way/1", box(0, 0, 10, 10), {}, observed),
+            ht.Building("way/2", box(20, 0, 30, 10), {}, placeholder)]
 
     def fit(**kw):
         r = quality_report(blds, district, {}, {}, {}, **kw)
@@ -589,7 +593,8 @@ def test_each_required_building_needs_an_observation_of_its_accepted_method_clas
 
     # P0-P2 need a measured or documented height; group S needs a storey-count survey record
     accepted = {"way/1": ("measured", "documented"), "way/2": ("measured", "documented"),
-                "way/3": ("storey_count", "measured", "documented"), "way/4": ("storey_count", "measured", "documented")}
+                "way/3": ("storey_count", "measured", "documented"),
+                "way/4": ("storey_count", "measured", "documented")}
     rows = [{"building_id": "way/1", "method_class": "measured", "height_m": "20"},
             {"building_id": "way/2", "method_class": "storey_count", "storeys": "5"},     # not enough for P0-P2
             {"building_id": "way/3", "method_class": "storey_count", "storeys": "4"},
@@ -613,8 +618,9 @@ def test_a_storey_count_is_never_classified_as_a_measured_height():
 
 
 def test_the_configured_requirements_separate_measured_groups_from_the_storey_survey():
-    import yaml
     from pathlib import Path
+
+    import yaml
 
     from bns.geospatial.pipeline import accepted_methods
 

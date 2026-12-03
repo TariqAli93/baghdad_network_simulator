@@ -48,7 +48,7 @@ def show(row: m.StudyArea, root: Path) -> dict:
 def require_revision(row: m.StudyArea, revision: int) -> None:
     if row.revision != revision:
         raise ApiError(409, "changed_elsewhere", "The area changed elsewhere; reload it")
-    
+
 
 def _event(s, row, action: str) -> None:
     s.flush()
@@ -155,7 +155,8 @@ def lifecycle(db, root, project_id, area_id, revision, action, running_build=Non
             raise ApiError(409, "area_busy", "Finish or cancel the area's active work first", deps)
         if action == "delete":
             if confirm != row.name or not deps["can_delete"]:
-                raise ApiError(409, "area_protected", "Only an unused area with exact key confirmation can be deleted", deps)
+                raise ApiError(409, "area_protected", "Only an unused area with exact key confirmation can be deleted",
+                               deps)
             row.deleted_at = m.utcnow()
             _clear_selection(s, row)
         elif action == "archive":
@@ -214,4 +215,5 @@ def require_available(s, name: str, project_id: str | None = None) -> None:
         if not rows:
             raise ApiError(409, "area_not_in_project", "Select a study area in the experiment's project")
     if rows and not any(state(row) == "active" for row in rows):
-        raise ApiError(409, "area_inactive", "Select or restore an active study area; historical results remain readable")
+        raise ApiError(409, "area_inactive",
+                       "Select or restore an active study area; historical results remain readable")

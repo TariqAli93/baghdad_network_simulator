@@ -1,7 +1,8 @@
 import { readdirSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { expect, test, type APIRequestContext, type Page, type Route } from '@playwright/test'
+import { type APIRequestContext, type Page, type Route } from '@playwright/test'
+import { expect, test } from './fixtures'
 
 /**
  * Phase 4, Projects parity (legacy History and Research status), against a studio server with its own data folder and
@@ -11,7 +12,6 @@ import { expect, test, type APIRequestContext, type Page, type Route } from '@pl
  */
 const EXPERIMENTS = process.env.BNS_EXPERIMENTS_DIR
 const DEMO = 'demo-research-baseline-network'
-const STUDY = 'tahrir_bab_al_sharqi_study'
 const MONUMENT_RUN = 'multi_site-tahrir_bab_al_sharqi_v2-osm-preview-4sites-20261126T113044Z'
 const created: string[] = []
 
@@ -19,8 +19,9 @@ async function token(request: APIRequestContext): Promise<string> {
   return ((await (await request.get('/api/v1/session')).json()) as { csrf_token: string }).csrf_token
 }
 
-async function projects(page: Page, area = STUDY): Promise<void> {
-  await page.addInitScript((a) => localStorage.setItem('bns-studio.ui.v1', JSON.stringify({ lang: 'en', activeProject: a })), area)
+/** the Projects screen of the open project: the fixture opens the project of `projectArea` (the study district by default) */
+async function projects(page: Page): Promise<void> {
+  await page.addInitScript(() => localStorage.setItem('bns-studio.ui.v1', JSON.stringify({ ...JSON.parse(localStorage.getItem('bns-studio.ui.v1') ?? '{}'), lang: 'en' })))
   await page.goto('/projects')
   // the project's experiments or runs show the page has loaded (Phase 7 gate B: the research status and the background
   // processes are studio-wide pages of the Projects index, opened by the tests that check them)
@@ -124,18 +125,22 @@ test('runs: compare two or more in Analysis, the report link, view in the Studio
   await expect(page).toHaveURL(/\/studio/)
 })
 
-test('a run the core refuses to reopen says why (a site on a monument)', async ({ page, request }) => {
-  test.setTimeout(60_000)
-  const csrf = await token(request)
-  const check = (await (await request.post('/api/v1/experiments/from-run/check', { data: { run_id: MONUMENT_RUN }, headers: { 'X-CSRF-Token': csrf } })).json()) as { reopenable: boolean; code: string }
-  test.skip(!check || check.reopenable === undefined, 'the monument run is not on this computer')
-  expect(check.code).toBe('monument')
-  await projects(page, 'tahrir_bab_al_sharqi_v2')
-  const row = page.locator(`[data-run="${MONUMENT_RUN}"]`)
-  await expect(row).toBeVisible({ timeout: 20_000 })
-  await row.getByTestId('run-reopen').click()
-  await expect(page.getByTestId('history-snack')).toContainText('monument')
-  await expect(page).toHaveURL(/\/projects/)
+test.describe('in the project of the development area', () => {
+  test.use({ projectArea: 'tahrir_bab_al_sharqi_v2' })            // the monument run's area (fixtures.ts)
+
+  test('a run the core refuses to reopen says why (a site on a monument)', async ({ page, request }) => {
+    test.setTimeout(60_000)
+    const csrf = await token(request)
+    const check = (await (await request.post('/api/v1/experiments/from-run/check', { data: { run_id: MONUMENT_RUN }, headers: { 'X-CSRF-Token': csrf } })).json()) as { reopenable: boolean; code: string }
+    test.skip(!check || check.reopenable === undefined, 'the monument run is not on this computer')
+    expect(check.code).toBe('monument')
+    await projects(page)
+    const row = page.locator(`[data-run="${MONUMENT_RUN}"]`)
+    await expect(row).toBeVisible({ timeout: 20_000 })
+    await row.getByTestId('run-reopen').click()
+    await expect(page.getByTestId('history-snack')).toContainText('monument')
+    await expect(page).toHaveURL(/\/projects/)
+  })
 })
 
 test('background processes: live jobs with cancel and log tail; the research status from the core', async ({ page, request }) => {

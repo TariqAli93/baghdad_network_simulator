@@ -77,7 +77,8 @@ def study_summary(root: Path) -> tuple[dict, dict]:
         dataset.update(buildings=q.get("buildings"), documented=cats.get("observed", 0) + cats.get("estimated", 0),
                        synthetic=syn.get("synthetic_buildings"), synthetic_percent=syn.get("synthetic_percent"),
                        plain_placeholders=syn.get("remaining_placeholders", cats.get("placeholder")),
-                       fit_for_research=bool(q.get("fit_for_research")), model=(q.get("height_model") or {}).get("name"))
+                       fit_for_research=bool(q.get("fit_for_research")),
+                       model=(q.get("height_model") or {}).get("name"))
     return info, dataset
 
 

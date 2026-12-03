@@ -13,6 +13,9 @@ const { t } = useI18n()
 const id = useId()
 const name = ref('')
 const description = ref('')
+// the name is where typing starts: focused once the dialog has opened (v-dialog would focus its container, and
+// `autofocus` only acts on page load)
+const nameField = ref<HTMLInputElement | null>(null)
 watch(
   () => props.open,
   (open) => {
@@ -29,13 +32,13 @@ function submit(): void {
 </script>
 
 <template>
-  <v-dialog :model-value="open" max-width="520" :aria-labelledby="`${id}-title`" @update:model-value="(v) => emit('update:open', v)">
+  <v-dialog :model-value="open" max-width="520" :aria-labelledby="`${id}-title`" @update:model-value="(v) => emit('update:open', v)" @after-enter="nameField?.focus()">
     <form class="at-dialog" :aria-labelledby="`${id}-title`" data-testid="project-form" @submit.prevent="submit">
       <h2 :id="`${id}-title`" class="at-dialog__title">{{ mode === 'create' ? t('projects.form.createTitle') : t('projects.form.editTitle') }}</h2>
       <p v-if="mode === 'create'" class="at-dialog__text">{{ t('projects.form.createNote') }}</p>
       <div class="pf__field">
         <label :for="`${id}-name`" class="pf__label">{{ t('projects.form.name') }}</label>
-        <input :id="`${id}-name`" v-model="name" class="pf__input" type="text" dir="auto" maxlength="200" autocomplete="off" autofocus data-testid="project-form-name" />
+        <input :id="`${id}-name`" ref="nameField" v-model="name" class="pf__input" type="text" dir="auto" maxlength="200" autocomplete="off" data-testid="project-form-name" />
       </div>
       <div class="pf__field">
         <label :for="`${id}-desc`" class="pf__label">{{ t('projects.form.description') }}</label>

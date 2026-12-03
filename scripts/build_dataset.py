@@ -22,10 +22,10 @@ import hashlib
 import json
 import re
 import shutil
-import tempfile
 import subprocess
 import sys
-from datetime import datetime, timezone
+import tempfile
+from datetime import UTC, datetime
 from pathlib import Path
 
 import yaml
@@ -175,9 +175,9 @@ def main() -> int:
 
     from bns.simulation.cache import scene_fingerprint
     manifest = {
-        "dataset": f"{area.name}/{variant}", "created_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "dataset": f"{area.name}/{variant}", "created_utc": datetime.now(UTC).isoformat(timespec="seconds"),
         "software_commit": subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True,
-                                          cwd=ROOT).stdout.strip() or "unknown",
+                                          cwd=ROOT, check=False).stdout.strip() or "unknown",
         "inputs": {"osm_snapshot": area.snapshot, "osm_snapshot_sha256": meta["sha256"],
                    "observations": None if not args.observations else {
                        "file": str(args.observations), "sha256": sha(args.observations)},

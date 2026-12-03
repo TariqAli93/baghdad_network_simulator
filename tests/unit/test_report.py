@@ -20,8 +20,8 @@ def test_report_of_a_historical_run_shows_its_classification_not_the_old_label(t
         "area": {"fit_for_research": False},
         "profile": {"name": "preview", "cell_size_m": 25, "rays_per_site": 1e8},
         "radio_parameters": {"tx_power_dbm": {"value": 46.0, "status": "candidate"}}}), encoding="utf-8")
-    (tmp_path / "summary.md").write_text("# DEVELOPMENT — NOT APPROVED FOR RESEARCH\n\n| x | y |\n|---|---|\n| 1 | 2 |\n",
-                                         encoding="utf-8")
+    (tmp_path / "summary.md").write_text(
+        "# DEVELOPMENT — NOT APPROVED FOR RESEARCH\n\n| x | y |\n|---|---|\n| 1 | 2 |\n", encoding="utf-8")
     (tmp_path / "fig.png").write_bytes(b"\x89PNG\r\n")
     page = build_html(tmp_path)
     assert "NOT APPROVED" not in page and "DEVELOPMENT" not in page

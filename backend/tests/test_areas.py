@@ -7,7 +7,7 @@ import pytest
 from shapely.geometry import Polygon
 from studio_data import SCENE, STUDY_AREA, VARIANT, needs
 
-from bns.geospatial.study_area import load_study_areas
+from bns.geospatial.study_area import load_area_configs, load_study_areas
 from bns.runtime import PROJECT_ROOT
 
 BASE = f"/api/v1/study-areas/{STUDY_AREA}/variants/{VARIANT}"
@@ -19,8 +19,10 @@ def _geojson():
 
 
 def test_study_areas_come_from_the_configuration(client):
+    """The research configuration and the workspace's user areas (bns.storage: both are read together)."""
     body = {a["name"]: a for a in client.get("/api/v1/study-areas").json()}
-    areas = load_study_areas(PROJECT_ROOT / "configs" / "study_area.yaml")
+    areas = load_area_configs(PROJECT_ROOT)
+    assert set(load_study_areas(PROJECT_ROOT / "configs" / "study_area.yaml")) <= set(body)
     assert set(body) == set(areas)
     a = body[STUDY_AREA]
     assert a["role"] == "study district" and a["approved"] is True

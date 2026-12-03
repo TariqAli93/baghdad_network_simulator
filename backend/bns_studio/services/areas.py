@@ -336,7 +336,8 @@ def proposal(root: Path, shape: dict, *, margin_m: float, name: str | None = Non
                                  width_m=rect.width_m, height_m=rect.height_m, min_side_m=MIN_SIDE_M))
         if max(rect.width_m, rect.height_m) > MAX_SIDE_M or km2 > MAX_KM2:
             warnings.append(_issue("too_large", f"Above the recommended {MAX_SIDE_M:g} m side or "
-                                 f"{MAX_KM2:g} km²; building acquisition and simulation can require more resources", width_m=rect.width_m, height_m=rect.height_m, area_km2=km2,
+                                 f"{MAX_KM2:g} km²; building acquisition and simulation can require more resources",
+                                 width_m=rect.width_m, height_m=rect.height_m, area_km2=km2,
                                  max_side_m=MAX_SIDE_M, max_km2=MAX_KM2))
         elif km2 < PROPOSED_MIN_KM2:
             warnings.append(_issue("below_proposed_minimum", f"{km2:.3f} km² is below the proposed minimum of "

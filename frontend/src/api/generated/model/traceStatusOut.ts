@@ -5,6 +5,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { CarrierTraces } from './carrierTraces';
+import type { RunResources } from './runResources';
 import type { TraceStatusOutProfile } from './traceStatusOutProfile';
 import type { TraceTotals } from './traceTotals';
 
@@ -23,6 +24,8 @@ export interface TraceStatusOut {
   /** the estimate never assumes a higher retry rate (workspace_runs.MAX_RETRY_RATE) */
   max_retry_rate?: number;
   profile: TraceStatusOutProfile;
+  /** pre-execution resource check of a run of every selected carrier */
+  resources?: RunResources | null;
   /** share of worker attempts that failed on this computer */
   retry_rate: number | null;
   seconds: number;

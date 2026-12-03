@@ -33,7 +33,8 @@ def limitations(lang: str = "en") -> list[str]:
 
 LIMITATIONS = limitations("en")
 
-_CSS = """body{font-family:"Noto Sans Arabic","Segoe UI",Tahoma,Arial,sans-serif;color:#1b1b19;max-width:1000px;margin:24px auto;padding:0 16px;
+_CSS = """body{font-family:"Noto Sans Arabic","Segoe UI",Tahoma,Arial,sans-serif;color:#1b1b19;max-width:1000px;\
+margin:24px auto;padding:0 16px;
 font-size:14px;line-height:1.45}h1{font-size:22px}h2{font-size:18px;margin-top:28px;border-bottom:1px solid #ddd}
 h3{font-size:15px}table{border-collapse:collapse;margin:8px 0;font-size:12px}td,th{border:1px solid #ccc;
 padding:3px 6px;text-align:start;vertical-align:top}th{background:#f1f0ec}.label{border-inline-start:4px solid #c96a12;
@@ -148,7 +149,7 @@ RESULT_FIGURES = ("network_*.png", "serving_site.png", "cdf.png", "coverage.png"
 def _gba_sources(path: str, mtime_ns: int, size: int) -> bool:
     data = json.loads(Path(path).read_text(encoding="utf-8"))
     if path.endswith("quality_report.json"):
-        names = list(((data.get("height_sources") or {}).get("by_count") or {}))
+        names = list((data.get("height_sources") or {}).get("by_count") or {})
     else:                                                # buildings.geojson: every height and alternative source
         names = []
         for f in data.get("features") or []:
@@ -336,7 +337,8 @@ def build_html(run_dir: Path, *, extra_markdown: dict[str, str] | None = None,
         """A recorded category name in the report language; unknown values stay as recorded."""
         return T(f"common.{group}.{value}") if tr.has(f"common.{group}.{value}") else value
 
-    workspace_devs = (manifest.get("classification") or {}).get("deviations")         if manifest.get("source") == "workspace" else None
+    workspace_devs = ((manifest.get("classification") or {}).get("deviations")
+                      if manifest.get("source") == "workspace" else None)
     if workspace_devs:                  # per-station and carrier values as well as the run-wide overrides
         deviations = "; ".join(workspace_devs)
     elif manifest.get("overrides"):

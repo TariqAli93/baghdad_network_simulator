@@ -2,7 +2,8 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { expect, test, type APIRequestContext } from '@playwright/test'
+import { type APIRequestContext } from '@playwright/test'
+import { expect, test } from './fixtures'
 
 import { field, openStage, setField } from './studio-helpers'
 
@@ -29,7 +30,7 @@ test('Simulate from the Studio: 3 preview traces at 1.8 GHz, followed to complet
   test.setTimeout(15 * 60_000)
   const csrf = await token(request)
   const headers = { 'X-CSRF-Token': csrf }
-  await page.addInitScript(() => localStorage.setItem('bns-studio.ui.v1', JSON.stringify({ lang: 'en' })))
+  await page.addInitScript(() => localStorage.setItem('bns-studio.ui.v1', JSON.stringify({ ...JSON.parse(localStorage.getItem('bns-studio.ui.v1') ?? '{}'), lang: 'en' })))
   await page.goto('/studio')
   await expect(page.getByTestId('dirty-state')).toBeVisible({ timeout: 20_000 })
 
@@ -47,10 +48,12 @@ test('Simulate from the Studio: 3 preview traces at 1.8 GHz, followed to complet
     const demo = (await (await request.get(`/api/v1/experiments/${DEMO}`)).json()) as { stations: { lon: number; lat: number }[] }
     const saved = (await (await request.get(`/api/v1/experiments/${id}`)).json()) as { config: Record<string, unknown> & { carriers: { id: string; selected: boolean }[] } }
     const only18 = { ...saved.config, carriers: saved.config.carriers.map((c) => ({ ...c, selected: c.id === 'lte_1800' })) }
-    const placed = (await (await request.post(`/api/v1/experiments/${id}/placement`, { headers, data: { ...demo.stations[0], config: only18 } })).json()) as { station: Record<string, unknown> }
+    const placed = (await (await request.post(`/api/v1/experiments/${id}/placement`, { headers, data: { ...demo.stations[0], config: only18 } })).json()) as { station: Record<string, unknown> & { carriers?: Record<string, unknown>[] | null } }
+    // the bearing of the station and of each of its own carriers (a station placed by coordinates has its own: Task 10)
+    const at = (b: number) => ({ ...placed.station, azimuth_deg: b, carriers: placed.station.carriers?.map((c) => ({ ...c, azimuth_deg: b })) ?? null })
     let bearing: number | null = null
     for (let b = 0; b < 120 && bearing === null; b += 7) {
-      const status = (await (await request.post('/api/v1/experiments/trace-status', { headers, data: { config: { ...only18, stations: [{ ...placed.station, azimuth_deg: b }] } } })).json()) as { carriers: { carrier_id: string; jobs: number; missing: number }[] }
+      const status = (await (await request.post('/api/v1/experiments/trace-status', { headers, data: { config: { ...only18, stations: [at(b)] } } })).json()) as { carriers: { carrier_id: string; jobs: number; missing: number }[] }
       const lte = status.carriers.find((c) => c.carrier_id === 'lte_1800')!
       if (lte.jobs === 3 && lte.missing === 3) bearing = b
     }
@@ -63,7 +66,15 @@ test('Simulate from the Studio: 3 preview traces at 1.8 GHz, followed to complet
     await page.getByTestId('add-at').click()
     await expect(page.getByTestId('station-list').locator('[data-station="S1"]')).toBeVisible()
     await page.getByTestId('station-editor').getByTestId('card-more').click()
-    await setField(page, 'station-azimuth_deg', String(bearing))
+    // placed by coordinates, it joins the shown carrier only (Task 10): the bearing is that carrier's value, set by the
+    // core (wait for its answer before going on; an unchanged value sends nothing)
+    const azimuth = field(page, 'station-carrier-lte_1800-azimuth_deg')
+    if (Number(await azimuth.inputValue()) !== bearing) {
+      const applied = page.waitForResponse((r) => r.url().includes('/station-carriers') && r.status() === 200)
+      await setField(page, 'station-carrier-lte_1800-azimuth_deg', String(bearing))
+      await applied
+    }
+    await expect(azimuth).toHaveValue(String(bearing))
     await openStage(page, 'carriers')
     for (const cid of ['nr_3500', 'c6g_8000', 'c6g_15000', 'nr_28000']) {
       await page.getByTestId(`carrier-on-${cid}`).click()
@@ -79,8 +90,9 @@ test('Simulate from the Studio: 3 preview traces at 1.8 GHz, followed to complet
     const jobResponse = page.waitForResponse((r) => r.url().endsWith('/api/v1/jobs') && r.request().method() === 'POST')
     await page.getByTestId('simulate-start').click()
     const job = (await (await jobResponse).json()) as { job_id: string }
-    const config = ((await (await request.get(`/api/v1/experiments/${id}`)).json()) as { config: { stations: { azimuth_deg: number }[]; carriers: { id: string; selected: boolean }[] } }).config
-    expect(config.stations[0]!.azimuth_deg).toBe(bearing)
+    const config = ((await (await request.get(`/api/v1/experiments/${id}`)).json()) as { config: { stations: { azimuth_deg: number; carriers: { carrier_id: string; azimuth_deg: number }[] | null }[]; carriers: { id: string; selected: boolean }[] } }).config
+    const s1 = config.stations[0]!
+    expect(s1.carriers?.find((c) => c.carrier_id === 'lte_1800')?.azimuth_deg ?? s1.azimuth_deg).toBe(bearing)
     expect(config.carriers.filter((c) => c.selected).map((c) => c.id)).toEqual(['lte_1800'])
 
     // running, then completed: the interface switches to the run when the job's completion event arrives

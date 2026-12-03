@@ -39,6 +39,7 @@ from shapely.geometry import Point
 from bns.app import carriers as ca
 from bns.app import design_actions as da
 from bns.app import experiments as xp
+from bns.app import resources as rs
 from bns.app import workspace as ws
 from bns.app import workspace_runs as wr
 from bns.geospatial import sites
@@ -820,6 +821,15 @@ def estimate_seconds(missing: int, expected: float | None, rate: float | None) -
     return state.remaining_seconds
 
 
+def run_resources(root: Path, d: Design, requested: list[str], reader: TraceCache | None = None) -> dict:
+    """bns.app.resources for a run of the requested carriers: the estimate, this computer and the issues (errors
+    refuse the job, warnings are shown)."""
+    reader = reader or trace_cache(root)
+    need = rs.for_run(d.ctx, d.stations, d.carriers, requested, reader.has)
+    have = rs.machine(for_root(root).pathgain_cache)
+    return rs.summary(need, have, rs.check(need, have))
+
+
 def trace_status(root: Path, config: dict) -> dict:
     t0 = time.perf_counter()
     d = design(root, config)
@@ -844,7 +854,7 @@ def trace_status(root: Path, config: dict) -> dict:
                          "complete": bool(st and st.complete), "estimate_seconds": estimate_seconds(n, expected, rate),
                          "per_station": [{"station_id": sid, "cached": k, "jobs": jn}
                                          for sid, (k, jn) in (per_station.get(c["id"]) or {}).items()]})
-    return {"carriers": carriers,
+    return {"carriers": carriers, "resources": run_resources(root, d, [c["id"] for c in selected], reader),
             "all": {"jobs": len(every), "cached": len(every) - len(missing_all), "missing": len(missing_all),
                     "estimate_seconds": estimate_seconds(len(missing_all), expected, rate)},
             "expected_trace_seconds": expected, "basis": basis,

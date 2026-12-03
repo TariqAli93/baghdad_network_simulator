@@ -143,7 +143,7 @@ def attenuation_map_db(tx_xyz, grid: Grid, specific_db_per_km: float) -> np.ndar
     return path_attenuation_db(specific_db_per_km, distance)
 
 
-def load_conditions(path) -> tuple["Conditions", list[dict]]:
+def load_conditions(path) -> tuple[Conditions, list[dict]]:
     """Baseline conditions and the rain cases of the sensitivity experiment.
 
     Each case is {"label", "conditions", "approved", "source"}.

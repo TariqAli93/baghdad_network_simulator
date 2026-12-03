@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures'
 
 /**
  * Phase 3 (U5): the approximate placement preview in the Studio. Turned on, it estimates the open design from the
@@ -6,7 +6,7 @@ import { expect, test } from '@playwright/test'
  * state or the inspector, and turning it off shows the design's own result again. Read-only: nothing is saved.
  */
 test('the approximate preview is labelled, answered by the backend and never shown as a result', async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('bns-studio.ui.v1', JSON.stringify({ lang: 'en' })))
+  await page.addInitScript(() => localStorage.setItem('bns-studio.ui.v1', JSON.stringify({ ...JSON.parse(localStorage.getItem('bns-studio.ui.v1') ?? '{}'), lang: 'en' })))
   await page.goto('/studio')
   await expect(page.getByTestId('dirty-state')).toBeVisible({ timeout: 20_000 })
 

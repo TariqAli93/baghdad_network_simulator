@@ -25,7 +25,6 @@ import sys
 import time
 from pathlib import Path
 
-
 from bns.analysis import metrics
 from bns.app import planning
 from bns.app.results import load_run
@@ -84,34 +83,42 @@ def main() -> int:
                                                      "loads": LOADS, "sourced": SOURCED, "results": results}, indent=1),
                                           encoding="utf-8")
     lines = [f"# {label}", "", f"## Coverage and interference sensitivity, run {run.run_id}", "",
-             f"{n_sites} candidate sites (all sectors on one carrier). Re-evaluated from cached path gain; nothing traced. "
+             f"{n_sites} candidate sites (all sectors on one carrier). "
+             "Re-evaluated from cached path gain; nothing traced. "
              "Coverage = share of outdoor cells with SINR at or above the threshold. **Bold** rows use only sourced "
              "candidate values (threshold −10 dB; load 1.0 or 0.5); every other row is a provisional sweep point.", "",
              "Terms: *coverage* is a SINR condition; *signal quality* is the SINR distribution; the *Shannon rate* is "
-             "the theoretical link capacity of one user with the whole carrier (upper bound); the *equal-share rate* is an "
+             "the theoretical link capacity of one user with the whole carrier (upper bound); "
+             "the *equal-share rate* is an "
              "illustrative split of each sector among the outdoor cells it serves, not network capacity and not user "
              "throughput.", ""]
     for sc in run.scenarios:
         lines += [f"### {sc['label']} ({sc['frequency_hz'] / 1e9:g} GHz, {sc['bandwidth_hz'] / 1e6:g} MHz)", "",
-                  "| Load | Threshold | Coverage: site 1 / all | Median SINR: site 1 / all | 5th-pct SINR: site 1 / all | "
-                  "5th-pct Shannon rate: site 1 / all | Illustrative equal-share 5th-pct rate: site 1 / all | Greedy sites (stop) |",
+                  "| Load | Threshold | Coverage: site 1 / all | Median SINR: site 1 / all "
+                  "| 5th-pct SINR: site 1 / all | "
+                  "5th-pct Shannon rate: site 1 / all | Illustrative equal-share 5th-pct rate: site 1 / all "
+                  "| Greedy sites (stop) |",
                   "|---|---|---|---|---|---|---|---|"]
         for c in results[sc["id"]]:
             a, b, g = c["site_1_alone"], c["all_sites"], c["greedy"]
             bold = "**" if c["sourced"] else ""
             lines.append(f"| {bold}{c['load']:g}{bold} | {bold}{c['threshold_db']:+g} dB{bold} | "
                          f"{100 * a['coverage']:.1f} / {100 * b['coverage']:.1f} % | "
-                         f"{a['sinr_median_db']:.1f} / {b['sinr_median_db']:.1f} dB | {a['sinr_p5_db']:.1f} / {b['sinr_p5_db']:.1f} dB | "
+                         f"{a['sinr_median_db']:.1f} / {b['sinr_median_db']:.1f} dB | "
+                         f"{a['sinr_p5_db']:.1f} / {b['sinr_p5_db']:.1f} dB | "
                          f"{a['rate_p5_mbps']:.1f} / {b['rate_p5_mbps']:.1f} | "
-                         f"{a['illustrative_equal_share_rate_p5_mbps']:.3f} / {b['illustrative_equal_share_rate_p5_mbps']:.3f} | "
+                         f"{a['illustrative_equal_share_rate_p5_mbps']:.3f} / "
+                         f"{b['illustrative_equal_share_rate_p5_mbps']:.3f} | "
                          f"{g['sites']} {g['selected']} ({g['stopped_because']}) |")
         lines.append("")
-    lines += [f"Rates in Mbit/s. Greedy target {100 * target:.0f} % of outdoor cells over these {n_sites} candidates only. "
+    lines += [f"Rates in Mbit/s. Greedy target {100 * target:.0f} % of outdoor cells over these {n_sites} "
+              "candidates only. "
               f"Computed in {time.perf_counter() - started:.0f} s."]
     (out / "sensitivity.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
-    from bns.reporting import plotstyle as style
     import matplotlib.pyplot as plt
+
+    from bns.reporting import plotstyle as style
     style.apply()
     fig, axes = plt.subplots(1, len(LOADS), figsize=(15, 4.2), sharey=True)
     for ax, load in zip(axes, LOADS, strict=True):

@@ -22,7 +22,7 @@ import csv
 import json
 import sys
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import numpy as np
@@ -90,7 +90,8 @@ def main() -> int:
                                         exp.profile.rays_per_site)[0]}
     jobs = [j for c in cases.values() for j in [*c["bands"].values(), c["los"]]]
     cache = PathGainCache(for_root(ROOT).pathgain_cache)
-    print(f"WORKLOAD {json.dumps(ex.workload(jobs, cache, exp.profile.rays_per_site, exp.profile.cell_size_m))}", flush=True)
+    print(f"WORKLOAD {json.dumps(ex.workload(jobs, cache, exp.profile.rays_per_site, exp.profile.cell_size_m))}",
+          flush=True)
     # one job per worker: a first-compile crash then repeats only the job that crashed
     maps = prop.compute(jobs, cache, work_dir=for_root(ROOT).work_dir, batch_size=1,
                         on_progress=lambda d, t, i: print(f"PROGRESS {d}/{t} {i.get('seconds')} s", flush=True))
@@ -99,7 +100,7 @@ def main() -> int:
     d2d = np.hypot(xs - x0, ys - y0)
     outdoor = exp.outdoor
     out = for_root(ROOT).validation / (f"tr38901-{exp.area.name}-{exp.variant}-{exp.profile.name}-"
-                                              f"{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}")
+                                              f"{datetime.now(UTC).strftime('%Y%m%dT%H%M%SZ')}")
     out.mkdir(parents=True)
     summary, rows = {}, []
     for scen, c in cases.items():
@@ -151,7 +152,8 @@ def main() -> int:
             sel = [r for r in rows if r[0] == scen and r[1] == sc["id"]]
             for cls, colour in (("NLOS", "#b9b8b0"), ("LOS", style.SCENARIO_COLORS[sc["id"]])):
                 pts = [r for r in sel if r[3] == cls]
-                ax.scatter([r[2] for r in pts], [r[4] for r in pts], s=3, color=colour, label=f"traced {cls}", alpha=0.6)
+                ax.scatter([r[2] for r in pts], [r[4] for r in pts], s=3, color=colour, label=f"traced {cls}",
+                           alpha=0.6)
             ax.plot(dline, m.pathloss_los(scen, dline, sc["frequency_hz"], c["pos"][2], h_ut), color=style.INK,
                     label="TR 38.901 LOS")
             ax.plot(dline, m.pathloss_nlos(scen, dline, sc["frequency_hz"], c["pos"][2], h_ut), color=style.INK,
@@ -182,10 +184,12 @@ def main() -> int:
     plt.close(fig)
 
     manifest = {"label": exp.label, "kind": "tr38901_validation", "category": "model-to-model comparison",
-                "created_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-                "area": {"name": exp.area.name, "variant": exp.variant, "scene_fingerprint": scene_fingerprint(exp.scene_dir),
+                "created_utc": datetime.now(UTC).isoformat(timespec="seconds"),
+                "area": {"name": exp.area.name, "variant": exp.variant,
+                         "scene_fingerprint": scene_fingerprint(exp.scene_dir),
                          "height_categories_percent": exp.quality["height_categories"]["by_count_percent"]},
-                "profile": exp.profile.__dict__, "grid": exp.grid.__dict__, "mechanisms": exp.config.mechanisms.__dict__,
+                "profile": exp.profile.__dict__, "grid": exp.grid.__dict__,
+                "mechanisms": exp.config.mechanisms.__dict__,
                 "backend": "cpu", "jobs": {scen: {"bands": {k: j.key() for k, j in c["bands"].items()},
                                                   "los_only": c["los"].key()} for scen, c in cases.items()},
                 "reference": "3GPP TR 38.901 V19.5.0 Tables 7.4.1-1 and 7.4.2-1 (docs/references.md 5.1)",
@@ -195,17 +199,25 @@ def main() -> int:
 
     lines = [f"# {exp.label}", "", "## Ray tracing vs 3GPP TR 38.901 (model-to-model comparison)", "",
              f"Isotropic antenna at ({x0:.0f}, {y0:.0f}) m, at least {args.clearance:g} m from any building; users at "
-             f"{h_ut:g} m; profile {exp.profile.name} ({exp.profile.cell_size_m:g} m cells, {exp.profile.rays_per_site:.0e} rays); "
-             f"mechanisms LOS + {exp.config.mechanisms.max_depth} reflections + first-order diffraction. LOS/NLOS from a "
+             f"{h_ut:g} m; profile {exp.profile.name} ({exp.profile.cell_size_m:g} m cells, "
+             f"{exp.profile.rays_per_site:.0e} rays); "
+             f"mechanisms LOS + {exp.config.mechanisms.max_depth} reflections + first-order diffraction. "
+             "LOS/NLOS from a "
              "line-of-sight-only trace. Error = traced − 3GPP path loss (positive: the ray tracer predicts more loss). "
-             "Cells closer than 10 m are outside the models and excluded; unreached cells are counted, not averaged.", "",
-             "**Applicability.** Base-station heights equal the models' (25 m, 10 m); 0.5-100 GHz and 10 m-5 km hold. "
-             f"Not matched: the district (provisional, {exp.quality['height_categories']['by_count_percent']['placeholder']:.0f} % "
-             "placeholder heights; UMi assumes the antenna below the rooftops, here most roofs are 9 m) and the statistical "
-             "nature of the models (generic layouts, shadow fading σ). Agreement within about σ is the most that can be "
+             "Cells closer than 10 m are outside the models and excluded; "
+             "unreached cells are counted, not averaged.", "",
+             "**Applicability.** Base-station heights equal the models' (25 m, 10 m); "
+             "0.5-100 GHz and 10 m-5 km hold. "
+             "Not matched: the district (provisional, "
+             f"{exp.quality['height_categories']['by_count_percent']['placeholder']:.0f} % "
+             "placeholder heights; UMi assumes the antenna below the rooftops, here most roofs are 9 m) "
+             "and the statistical "
+             "nature of the models (generic layouts, shadow fading σ). "
+             "Agreement within about σ is the most that can be "
              "expected; it is a plausibility check, not a validation against measurements.", ""]
     for scen in cases:
-        lines += [f"### {scen} (base station {cases[scen]['pos'][2]:g} m); LOS share of outdoor cells {100 * summary[scen]['los_share']:.0f} %", "",
+        lines += [f"### {scen} (base station {cases[scen]['pos'][2]:g} m); "
+                  f"LOS share of outdoor cells {100 * summary[scen]['los_share']:.0f} %", "",
                   "| Band | LOS cells: mean / std / RMSE | NLOS cells: mean / std / RMSE | σ LOS / NLOS | "
                   "Fitted exponent LOS / NLOS | Unreached |",
                   "|---|---|---|---|---|---|"]
@@ -213,21 +225,26 @@ def main() -> int:
             b = summary[scen]["bands"][sc["id"]]
 
             def f(s):
-                return "—" if s["n"] == 0 else f"{s['mean_db']:+.1f} / {s['std_db']:.1f} / {s['rmse_db']:.1f} dB (n={s['n']})"
+                return ("—" if s["n"] == 0
+                        else f"{s['mean_db']:+.1f} / {s['std_db']:.1f} / {s['rmse_db']:.1f} dB (n={s['n']})")
             lines.append(f"| {sc['label']} {sc['frequency_hz'] / 1e9:g} GHz | {f(b['LOS'])} | {f(b['NLOS'])} | "
                          f"{m.SIGMA_DB[(scen, 'LOS')]:g} / {m.SIGMA_DB[(scen, 'NLOS')]:g} dB | "
-                         f"{b['LOS'].get('pathloss_exponent', float('nan')):.2f} / {b['NLOS'].get('pathloss_exponent', float('nan')):.2f} | "
+                         f"{b['LOS'].get('pathloss_exponent', float('nan')):.2f} / "
+                         f"{b['NLOS'].get('pathloss_exponent', float('nan')):.2f} | "
                          f"{b['unreached_cells']} of {b['cells']} |")
         lines += ["", "| Distance | Cells | Traced LOS share | TR 38.901 LOS probability |", "|---|---|---|---|"]
         for r in summary[scen]["los_probability"]:
             if r["traced_los_share"] is not None:
-                lines.append(f"| {r['d_from_m']:.0f}-{r['d_to_m']:.0f} m | {r['cells']} | {100 * r['traced_los_share']:.0f} % | "
+                lines.append(f"| {r['d_from_m']:.0f}-{r['d_to_m']:.0f} m | {r['cells']} | "
+                             f"{100 * r['traced_los_share']:.0f} % | "
                              f"{100 * r['tr38901']:.0f} % |")
         lines.append("")
-    lines.append("Fitted exponent n from PL = A + 10 n log10(d3D) over the reached cells (TR 38.901 below the breakpoint: "
+    lines.append("Fitted exponent n from PL = A + 10 n log10(d3D) over the reached cells "
+                 "(TR 38.901 below the breakpoint: "
                  "UMa LOS 2.2, NLOS 3.91; UMi LOS 2.1, NLOS 3.53). Published measured exponents near 7-17 GHz: about "
                  "1.8-2.3 in line of sight and 2.6-2.7 without (docs/related-studies.md R4-R6).")
-    lines.append(f"Run time {time.perf_counter() - started:.0f} s. Figures: pathloss_UMa.png, pathloss_UMi.png, los_probability.png.")
+    lines.append(f"Run time {time.perf_counter() - started:.0f} s. "
+                 "Figures: pathloss_UMa.png, pathloss_UMi.png, los_probability.png.")
     (out / "summary.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     print(f"OUTPUT {out}", flush=True)
     return 0

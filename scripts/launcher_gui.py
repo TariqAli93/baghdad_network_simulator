@@ -9,14 +9,14 @@ import sys
 import threading
 import time
 import webbrowser
+from collections.abc import Callable
 from contextvars import ContextVar
 from datetime import datetime
 from pathlib import Path
 from tkinter import filedialog, messagebox
-from typing import Callable, cast
+from typing import cast
 
 import customtkinter as ctk  # type: ignore[reportMissingImports]
-
 import launcher as core
 
 BG = "#14171A"
@@ -136,7 +136,8 @@ class Launcher(ctk.CTk):
             row.grid(row=i, column=0, padx=3, pady=3, sticky="ew")
             row.grid_columnconfigure(0, weight=1)
             ctk.CTkLabel(row, text=LABELS.get(check.key, check.key), text_color=INK,
-                         font=("Segoe UI", 13, "bold"), anchor="w").grid(row=0, column=0, padx=12, pady=(7, 0), sticky="ew")
+                         font=("Segoe UI", 13, "bold"), anchor="w").grid(row=0, column=0, padx=12, pady=(7, 0),
+                                                                         sticky="ew")
             ctk.CTkLabel(row, text=check.status, text_color=COLORS.get(check.status, MUTED),
                          font=("Segoe UI", 12, "bold")).grid(row=0, column=1, padx=12, pady=(7, 0))
             ctk.CTkLabel(row, text=check.detail, text_color=MUTED, font=("Segoe UI", 12),
@@ -224,7 +225,8 @@ class Launcher(ctk.CTk):
         if missing:
             plan = "\n".join(f"• {LABELS.get(c.key, c.key)}: {c.detail}" for c in missing)
             if not messagebox.askyesno("Install missing requirements",
-                                       plan + "\n\nInstallation may download software and require administrator approval. "
+                                       plan + "\n\nInstallation may download software and require administrator "
+                                       "approval. "
                                        "Stop other Studio instances and workers first. Continue?", parent=self):
                 self.status.set("Installation declined — nothing installed")
                 return
@@ -305,8 +307,8 @@ class Launcher(ctk.CTk):
             process.stdin.flush()
             try:
                 process.wait(timeout=15)
-            except subprocess.TimeoutExpired:
-                raise core.LaunchError("The server has not stopped. No force termination was performed.")
+            except subprocess.TimeoutExpired as exc:
+                raise core.LaunchError("The server has not stopped. No force termination was performed.") from exc
             self.events.put(("stopped", None))
 
         self.start_work("Stopping local server...", task)

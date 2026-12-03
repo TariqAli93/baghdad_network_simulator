@@ -1,6 +1,7 @@
 """Execution is independent of scientific classification: every technically valid experiment loads
 and is classified; only technical problems stop it (the full loader, not only the interface)."""
 
+from datetime import UTC
 from pathlib import Path
 
 import pytest
@@ -56,14 +57,14 @@ def test_sites_and_jobs_can_be_prepared_on_the_provisional_area():
 
 def test_run_control_reports_execution_separately_from_classification(tmp_path):
     import json
-    from datetime import datetime, timezone
+    from datetime import datetime
 
     from bns.app import control
 
     folder = tmp_path / "run"
     folder.mkdir()
     (folder / "request.json").write_text(json.dumps({"pid": 999999999, "started_utc":
-                                                     datetime.now(timezone.utc).isoformat()}), encoding="utf-8")
+                                                     datetime.now(UTC).isoformat()}), encoding="utf-8")
     (folder / "log.txt").write_text("CLASS Preliminary Simulation · Research Baseline\nLIMITATION validation pending\n"
                                     "OUTPUT x\n", encoding="utf-8")
     s = control.state(folder)
@@ -72,5 +73,6 @@ def test_run_control_reports_execution_separately_from_classification(tmp_path):
     assert control.state(folder).execution == "Cancelled"
     (folder / "log.txt").write_text("ERROR No dataset\n", encoding="utf-8")
     assert control.state(folder).execution == "Failed"
-    argv = control.build_argv(tmp_path, {"area": "a", "variant": "v", "profile": "standard", "buildings": [], "sites": 1})
+    argv = control.build_argv(tmp_path, {"area": "a", "variant": "v", "profile": "standard", "buildings": [],
+                                         "sites": 1})
     assert "--mode" not in argv                                         # no mode to choose

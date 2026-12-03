@@ -27,8 +27,8 @@ EVALUATIONS = (("gba", "GlobalBuildingAtlas", "CC BY-NC 4.0"), ("3d_globfp", "3D
 AGGREGATES = {
     "gba": {"receiver_buildings": "count", "receiver_with_gba": "count", "receiver_area_share_with_gba": "share",
             "tagged_comparisons": "count", "tagged_mean_diff_m": "number", "tagged_rmse_m": "number"},
-    "3d_globfp": {"buildings": "count", "dataset_footprints": "count", "match_kinds": "counts", "osm_unmatched": "count",
-                  "external_unmatched": "count", "duplicates": "count"},
+    "3d_globfp": {"buildings": "count", "dataset_footprints": "count", "match_kinds": "counts",
+                  "osm_unmatched": "count", "external_unmatched": "count", "duplicates": "count"},
 }
 
 

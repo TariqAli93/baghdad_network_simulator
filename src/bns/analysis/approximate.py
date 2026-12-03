@@ -101,7 +101,7 @@ class BlockageMap:
     _blocking: dict = field(default_factory=dict, repr=False, compare=False)     # host label -> uint8 table
 
     @classmethod
-    def from_buildings(cls, buildings, resolution_m: float = RASTER_M, extent=None) -> "BlockageMap":
+    def from_buildings(cls, buildings, resolution_m: float = RASTER_M, extent=None) -> BlockageMap:
         """`extent` (minx, miny, maxx, maxy): ground the raster must cover besides the footprints (the scene), so
         that segments between points inside it need no bounds checks."""
         if resolution_m <= 0:
@@ -226,7 +226,8 @@ def scenario_for(antenna_height_m: float) -> str:
     return "UMa" if antenna_height_m >= UMA_MIN_ANTENNA_HEIGHT_M else "UMi"
 
 
-def path_loss_db(scenario: str, d2d, frequency_hz: float, h_bs: float, h_ut: float, los) -> tuple[np.ndarray, np.ndarray]:
+def path_loss_db(scenario: str, d2d, frequency_hz: float, h_bs: float, h_ut: float,
+                 los) -> tuple[np.ndarray, np.ndarray]:
     """TR 38.901 median path loss, LOS or NLOS per cell, and where d2D < 10 m was evaluated at 10 m."""
     d2d = np.asarray(d2d, dtype=float)
     clamped = d2d < MIN_DISTANCE_M
@@ -359,7 +360,8 @@ def _carrier(ctx: ws.Context, stations: list[ws.Station], carrier: dict, radio: 
                     pl, gain, los, clamped, notes)
 
 
-def _other_carriers(ctx, stations, carrier, carriers, radio, los_rule, blockage) -> tuple[list[dict], np.ndarray | None]:
+def _other_carriers(ctx, stations, carrier, carriers, radio, los_rule,
+                    blockage) -> tuple[list[dict], np.ndarray | None]:
     """Interference [y, x] in watts from transmitting carriers overlapping this one, with their overlap share (the
     approximate counterpart of bns.app.workspace.other_carriers)."""
     found, total = [], None

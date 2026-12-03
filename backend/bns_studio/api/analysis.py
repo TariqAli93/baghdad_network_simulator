@@ -38,9 +38,9 @@ from bns_studio.api.common import (
 )
 from bns_studio.errors import ApiError
 from bns_studio.services import analysis as an
-from bns_studio.services import planning as pl
 from bns_studio.services import objective_planning as op
 from bns_studio.services import plan_comparison as pc
+from bns_studio.services import planning as pl
 
 # recorded English status texts are translated by the core's catalogue, never re-translated in the browser
 _AR = i18n.translator("ar")
@@ -476,6 +476,8 @@ class Tr38901Folder(BaseModel):
     applicability_reasons: dict[str, list[str]]
     los_share: dict[str, float | None]
     bs_position_m: dict[str, list[float] | None]
+    cells_available: bool = Field(False, description="its cells.csv is on this computer (git-ignored, so absent from "
+                                                     "a clean checkout): GET .../cells answers only then")
 
 
 class MatlabCase(BaseModel):
@@ -936,7 +938,7 @@ def _tr38901(folder: Path) -> Tr38901Folder:
     return Tr38901Folder(folder=folder.name, created_utc=manifest.get("created_utc"), category=manifest.get("category"),
                          area=manifest.get("area"), profile=manifest.get("profile"),
                          recorded_label=manifest.get("label"), bands=bands, applicability_reasons=reasons,
-                         los_share=share, bs_position_m=position)
+                         los_share=share, bs_position_m=position, cells_available=(folder / "cells.csv").is_file())
 
 
 @router.get("/validation", response_model=ValidationOut)

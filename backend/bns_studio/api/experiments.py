@@ -299,7 +299,8 @@ class PlacementRequest(BaseModel):
     duplicate_station_id: str | None = Field(None, max_length=80)
     mount: Literal['auto', 'rooftop', 'hypothetical'] = 'auto'
     ground_height_m: float | None = Field(None, gt=0)
-    carrier_ids: list[str] | None = Field(None, description='Explicit carrier membership for a new station; null preserves legacy behavior')
+    carrier_ids: list[str] | None = Field(
+        None, description='Explicit carrier membership for a new station; null preserves legacy behavior')
     lon: float = Field(..., ge=-180, le=180)
     lat: float = Field(..., ge=-90, le=90)
     station: dict[str, Any] | None = Field(
@@ -393,14 +394,17 @@ def place_station(experiment_id: str, body: PlacementRequest, request: Request) 
     if placed.mount == ws.HYPOTHETICAL and top is not None and placed.antenna_height_m > top:
         raise dz.DesignError([dz.height_issue(placed.antenna_height_m, top, "template.hypothetical_height_m")])
     # Reuse the normal technical checks for the candidate, without blocking a repair of another station.
+    # As the experiment stores stations (JSON): asdict keeps a station's carrier memberships as a tuple, which the
+    # structure check rightly refuses ("a list of carriers or null"); dz.plain gives the stored form.
     candidate = e.to_dict()
-    candidate["stations"] = [asdict(s) for s in stations if s.station_id != placed.station_id] + [asdict(placed)]
+    candidate["stations"] = dz.plain([asdict(s) for s in stations if s.station_id != placed.station_id]
+                                     + [asdict(placed)])
     _, errors, _ = dz.parse(base, candidate)
     hard = [issue for issue in errors if issue.station == placed.station_id]
     if hard:
         raise dz.DesignError(hard)
     [(lon, lat)] = to_wgs84(area, [placed.x], [placed.y])
-    return Placement(station=asdict(placed), lon=lon, lat=lat, template=asdict(template))
+    return Placement(station=dz.plain(asdict(placed)), lon=lon, lat=lat, template=asdict(template))
 
 
 # ------------------------------------------------------------------ writes (through bns.app.experiments, mirrored)
@@ -685,8 +689,35 @@ class TraceTotals(BaseModel):
     estimate_seconds: float | None
 
 
+class ResourceIssue(BaseModel):
+    code: str = Field(description="insufficient_memory | insufficient_disk (errors) | memory_low | disk_low")
+    severity: Literal["error", "warning"] = Field(description="an error refuses the job (POST /jobs, 422)")
+    message: str
+    details: dict[str, Any] = {}
+
+
+class ResourceMachine(BaseModel):
+    memory_total_bytes: int | None
+    memory_available_bytes: int | None
+    disk_free_bytes: int | None = Field(description="free space on the drive of the path-gain cache")
+
+
+class RunResources(BaseModel):
+    """bns.app.resources: what a run of every selected carrier needs, checked before it is queued."""
+    cells: int
+    carriers: int
+    to_trace: int
+    memory_bytes: int = Field(description="estimated peak memory of the run's evaluation (float64 arrays)")
+    disk_bytes: int = Field(description="upper bound of what the run writes (new cache entries and its layers)")
+    machine: ResourceMachine
+    issues: list[ResourceIssue]
+    basis: str
+
+
 class TraceStatusOut(BaseModel):
     carriers: list[CarrierTraces]
+    resources: RunResources | None = Field(None, description="pre-execution resource check of a run of every "
+                                                             "selected carrier")
     all: TraceTotals = Field(description="unique jobs over every selected carrier (what simulating all traces)")
     expected_trace_seconds: float | None = Field(description="workspace_runs.expected_trace_seconds")
     basis: str | None = Field(description="scene | profile: which recorded traces the expectation is from")

@@ -7,9 +7,8 @@ from pathlib import Path
 import pytest
 import yaml
 
-from bns.geospatial.study_area import created_in_studio
-
 from bns import i18n
+from bns.geospatial.study_area import created_in_studio
 
 ROOT = Path(__file__).resolve().parents[2]
 ARABIC = re.compile(r"[؀-ۿ]")
@@ -23,8 +22,12 @@ def test_both_languages_have_the_same_keys_and_placeholders():
 
 
 def test_every_literal_key_used_by_the_app_exists():
+    """Every literal key the Python code translates (the report, exports, dashboard texts); the Vue interface keeps
+    its own catalogues (frontend/src/i18n). The i18n package itself only shows example keys in its docstring."""
     used = set()
     for path in [*(ROOT / "src" / "bns").rglob("*.py"), *(ROOT / "backend" / "bns_studio").rglob("*.py")]:
+        if path.is_relative_to(ROOT / "src" / "bns" / "i18n"):
+            continue
         used |= set(i18n.KEY_PATTERN.findall(path.read_text(encoding="utf-8")))
     assert used, "the scan finds the t() calls"
     for lang in i18n.LANGUAGES:
@@ -146,7 +149,8 @@ def test_recorded_status_texts_are_translated_only_when_recognised():
         assert ARABIC.search(i18n.recorded_text(ar, recorded)), recorded
         assert i18n.recorded_text(en, recorded) == recorded
     monument = ("Sites or candidates on monuments (Freedom Monument way/1154123513, Faeq Hassan mural "
-                "way/939812415) mapped as buildings; invalid for research interpretation (defect confirmed 2026-11-27).")
+                "way/939812415) mapped as buildings; invalid for research interpretation "
+                "(defect confirmed 2026-11-27).")
     assert ARABIC.search(i18n.recorded_text(ar, monument)) and "way/1154123513" in i18n.recorded_text(ar, monument)
     assert i18n.recorded_text(en, monument) == monument
     unknown = "something the run wrote that no catalogue entry describes"
@@ -175,7 +179,8 @@ def test_arabic_report_is_right_to_left_with_translated_headings(tmp_path):
     c = cl.Classification(cl.BASELINE, cl.ESTIMATED, cl.PENDING)
     (tmp_path / "manifest.json").write_text(json.dumps({
         "label": c.label, "classification": c.as_dict(), "run_id": "r3", "overrides": {},
-        "created_utc": "2026-11-27T01:31:03+00:00", "profile": {"name": "standard", "cell_size_m": 10, "rays_per_site": 1e9},
+        "created_utc": "2026-11-27T01:31:03+00:00",
+        "profile": {"name": "standard", "cell_size_m": 10, "rays_per_site": 1e9},
         "area": {"height_model": {"kind": "synthetic_urban", "name": "synthetic_urban", "seed": 42, "synthetic": 99.4}},
         "radio_parameters": {"tx_power_dbm": {"value": 46.0}}}), encoding="utf-8")
     (tmp_path / "summary.md").write_text("# Simulation Results\n\n| a | b |\n|---|---|\n| 1 | 2 |\n", encoding="utf-8")

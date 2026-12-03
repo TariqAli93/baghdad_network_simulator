@@ -5,11 +5,13 @@ from hashlib import sha256
 
 from sqlalchemy import select
 
-from bns.app import experiments as xp, objective_planning, plan_comparison
+from bns.app import experiments as xp
+from bns.app import objective_planning, plan_comparison
 from bns.app import workspace as ws
 from bns_studio.database import models as m
 from bns_studio.errors import ApiError
-from bns_studio.services import design as dz, experiments
+from bns_studio.services import design as dz
+from bns_studio.services import experiments
 
 
 def compare(base, db, project_id, ids, settings):

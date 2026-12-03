@@ -69,7 +69,8 @@ def _current(root: Path, name: str, area: dict) -> list[tuple[Path, dict, dict]]
 
     def built_for(t):
         rec = (t[2].get("inputs") or {}).get("required_observations") or {}
-        return list(rec.get("required_priorities") or []) == required and (rec.get("method_requirements") or None) == rules
+        return (list(rec.get("required_priorities") or []) == required
+                and (rec.get("method_requirements") or None) == rules)
     return [t for t in _datasets(root, name) if built_for(t)]
 
 
@@ -187,12 +188,14 @@ def _candidates(root: Path, areas: dict) -> Indicator:
                                      min_area_m2=values["min_roof_area_m2"], min_spacing_m=values["min_spacing_m"],
                                      categories=cats)
     data = {**values, "count": len(found), "target": target, "variant": dataset.data["variant"]}
-    heights = "observed, storey-based or synthetic heights" if "placeholder" in cats else "observed or storey-based heights"
+    heights = ("observed, storey-based or synthetic heights" if "placeholder" in cats
+               else "observed or storey-based heights")
     rule_text = (f"{dataset.data['variant']}: roof ≥ {values['min_roof_height_m']:g} m, "
                  f"≥ {values['min_roof_area_m2']:g} m², ≥ {values['min_spacing_m']:g} m apart, {heights}")
     if len(found) < target[0]:
         return Indicator("candidates", title, INCOMPLETE,
-                         f"{len(found)} candidates ({rule_text}); target {target[0]}-{target[1]}: needs the survey", data)
+                         f"{len(found)} candidates ({rule_text}); target {target[0]}-{target[1]}: needs the survey",
+                         data)
     note = "" if len(found) <= target[1] else "; above the target: refine the thresholds (documented, geometric)"
     return Indicator("candidates", title, READY, f"{len(found)} candidates ({rule_text}){note}", data)
 
@@ -252,7 +255,8 @@ def _convergence(root: Path) -> Indicator:
                          ", ".join(f"{n}: accepted on scene {r.get('scene_fingerprint', '?')[:12]}…, "
                                    f"{r.get('backend', 'cpu').upper()}" for n, r in records.items())
                          + " (applies only to runs on that scene, profile and backend)", records)
-    states = {n: (profiles[n].get("final_scene_convergence") if not isinstance(profiles[n].get("final_scene_convergence"), dict)
+    states = {n: (profiles[n].get("final_scene_convergence")
+                  if not isinstance(profiles[n].get("final_scene_convergence"), dict)
                   else profiles[n]["final_scene_convergence"].get("status")) or "not evaluated" for n in research}
     return Indicator("convergence", title, PENDING,
                      "measured on the provisional scene (docs/convergence.md); on the final scene: "
@@ -300,7 +304,8 @@ def b1_check(rows: dict, tolerance_db: float | None) -> tuple[bool, list[str]]:
 def b1_tolerance(root: Path) -> float | None:
     """The approved B1 tolerance (configs/approvals.yaml decisions.B1_validation.los_median_abs_tolerance_db); None
     when it is not configured: then no comparison meets B1 (one rule for the studio and the core, no default)."""
-    value = ((_yaml(root, "approvals.yaml").get("decisions") or {}).get("B1_validation") or {})         .get("los_median_abs_tolerance_db")
+    value = (((_yaml(root, "approvals.yaml").get("decisions") or {}).get("B1_validation") or {})
+             .get("los_median_abs_tolerance_db"))
     try:
         value = float(value)
     except (TypeError, ValueError):
@@ -344,11 +349,13 @@ def _matlab(root: Path) -> Indicator:
                                                    "(configs/approvals.yaml): none is judged", {"failing": failing})
     if failing:
         return Indicator("matlab", title, PENDING,
-                         f"{len(found)} comparison(s); LOS median beyond ±{tol:.1f} dB or missing in: " + ", ".join(failing),
+                         f"{len(found)} comparison(s); LOS median beyond ±{tol:.1f} dB or missing in: "
+                         + ", ".join(failing),
                          {"failing": failing})
     scoped = [e["case"] for e in found if e["scope_key"]]
     return Indicator("matlab", title, COMPLETED,
-                     f"{len(found)} comparison(s); LOS median within ±{tol:.1f} dB in every band (NLOS, RMSE reported); "
+                     f"{len(found)} comparison(s); LOS median within ±{tol:.1f} dB in every band "
+                     "(NLOS, RMSE reported); "
                      "applies only to runs with the same scene, grid, rays, engine, antennas and mechanisms as its "
                      "source run" + ("" if len(scoped) == len(found) else " (source run of some comparisons unknown: "
                                      "they apply to no run)"))

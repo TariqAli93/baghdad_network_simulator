@@ -526,8 +526,8 @@ def test_overpass_error_payload_never_becomes_snapshot(studio, monkeypatch):
 
 
 def test_versioned_build_reuses_only_verified_outputs_and_force_new_preserves_original(studio, area_root):
-    from bns.storage import for_root
     from bns.geospatial import scene_versions
+    from bns.storage import for_root
 
     create(studio)
     assert upload(studio, tiny_snapshot()).status_code == 201
@@ -551,7 +551,6 @@ def test_versioned_build_reuses_only_verified_outputs_and_force_new_preserves_or
 
 
 def test_versioned_cancel_and_retry(studio, area_root):
-    import time
 
     create(studio)
     assert upload(studio, tiny_snapshot()).status_code == 201

@@ -8,7 +8,8 @@ value of the approved configuration. `check` compares the configuration files wi
     not recorded  a new configuration item that is not part of the recorded baseline
 
 Nothing here asks for an approval or blocks a run: a configuration that differs from the
-baseline is simply classified and recorded as a custom experiment. Only scientific content is fingerprinted (values, units, definitions, constants);
+baseline is simply classified and recorded as a custom experiment. Only scientific content is
+fingerprinted (values, units, definitions, constants);
 comments and wording can be edited freely. A deliberate update of the baseline (e.g. a
 documented candidate-threshold refinement) is recorded with
 `scripts/research_baseline.py --record` and described in docs/approval-record.md.

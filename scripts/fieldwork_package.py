@@ -101,7 +101,8 @@ def main() -> int:
         for bid, n in shadowing_buildings(buildings, antennas, outdoor, rx_h).items():
             hits[bid] = hits.get(bid, 0) + n
     worklist_ids = {r["building_id"] for r in rows}
-    ranked = sorted(((n, bid) for bid, n in hits.items() if bid in worklist_ids and bid not in candidates), reverse=True)
+    ranked = sorted(((n, bid) for bid, n in hits.items() if bid in worklist_ids and bid not in candidates),
+                    reverse=True)
     total = sum(n for n, _ in ranked)
     p2, acc = set(), 0
     for n, bid in ranked:
@@ -186,7 +187,8 @@ def main() -> int:
     ax.plot(rx, ry, color="#c0392b", linestyle="--", linewidth=1)
     ax.set_aspect("equal")
     ax.set(xlabel="x east [m] (origin 33.3280 N, 44.4085 E)", ylabel="y north [m]",
-           xlim=(receiver.bounds[0] - 60, receiver.bounds[2] + 60), ylim=(receiver.bounds[1] - 60, receiver.bounds[3] + 60))
+           xlim=(receiver.bounds[0] - 60, receiver.bounds[2] + 60),
+           ylim=(receiver.bounds[1] - 60, receiver.bounds[3] + 60))
     counts = {k: sum(o["priority"] == k for o in out) for k in COLOURS}
     ax.legend(handles=[Patch(color=COLOURS[k], label=f"{k} ({counts[k]}): {WHY[k].split(':')[0]}") for k in COLOURS],
               loc="upper center", bbox_to_anchor=(0.5, -0.07), ncol=2, fontsize=8, frameon=False)

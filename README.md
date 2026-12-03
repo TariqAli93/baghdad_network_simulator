@@ -25,7 +25,8 @@ workspace, in the local Atlas Web Studio (Vue / FastAPI).
   `winget install --id LLVM.LLVM -e --version 18.1.8`
 - Optional: an NVIDIA GPU with a current driver for the GPU backend. Nothing extra is
   installed for it; without a GPU everything runs on the CPU.
-- Node.js 22.12+ and pnpm 10.x are required to build the interface, not for normal startup.
+- Node.js 22.12+ and pnpm 10.x are required for development mode and frontend builds;
+  production startup with a ready build does not need them.
 - Internet is needed for first installation and explicitly requested map/data downloads; the prepared application works offline.
 
 ## Graphical Windows launcher (review candidate)
@@ -41,16 +42,19 @@ Until the bundle passes Windows acceptance, the BAT entry point remains the supp
 Extract the delivery archive to a short local path, then double-click **Baghdad Network Simulator.bat**.
 The same file is used on the first and every subsequent launch.
 
-1. Inspect the software only: Windows/Python environment, locked dependencies, LLVM and the production frontend.
+1. Inspect the software only: Windows/Python environment, locked dependencies, LLVM and
+   the frontend requirements for the selected mode.
 2. Show missing or stale requirements and ask permission to install or repair them.
 3. Recheck the environment; refuse startup if anything mandatory is still missing.
-4. Start or reuse the existing local FastAPI server and open the browser after health readiness.
+4. Start or reuse the backend with the built frontend or Vite HMR, then open the browser
+   after readiness.
 
 Normal startup is offline and never installs or rebuilds a ready environment. The first launcher-managed
-build may be requested once to record its source fingerprint. Node.js/pnpm are build-only. Missing optional
-offline basemaps are reported; prepare them explicitly from the Studio while online. Study areas, scenes and
-datasets are not startup requirements: the studio starts on an empty workspace, and they are prepared explicitly
-in the application (Study Area › Data & builds) or with `scripts/build_dataset.py`. Legacy research records are
+build may be requested once to record its source fingerprint. Node.js/pnpm are only required for builds and
+development mode. Missing optional offline basemaps are reported; prepare them explicitly from the Studio while
+online. Study areas, scenes and datasets are not startup requirements: the studio starts on an empty workspace,
+and they are prepared explicitly in the application (Study Area › Data & builds) or with
+`scripts/build_dataset.py`. Legacy research records are
 imported only on request (Projects, or `--migrate`; `BNS_STUDIO_AUTO_IMPORT=1` restores the import at first start).
 Database upgrades remain guarded by the server. The Windows Package Manager may prompt for administrator approval;
 if it is absent, install the named tools manually and reopen the BAT file.
@@ -59,9 +63,11 @@ From Command Prompt (or prefix with `&` in PowerShell):
 
 ```bat
 "Baghdad Network Simulator.bat"
+"Baghdad Network Simulator.bat" --port 8600
 "Baghdad Network Simulator.bat" --check
 "Baghdad Network Simulator.bat" --setup
 "Baghdad Network Simulator.bat" --build
+"Baghdad Network Simulator.bat" --dev
 "Baghdad Network Simulator.bat" --doctor --quick
 "Baghdad Network Simulator.bat" --migrate --dry-run
 "Baghdad Network Simulator.bat" --benchmark
@@ -71,15 +77,22 @@ From Command Prompt (or prefix with `&` in PowerShell):
 ```
 
 `--check` does not install or start; `--setup` and `--build` ask for approval and do not start.
+With no arguments, the BAT starts development mode. `--dev` explicitly selects it; the API uses the selected
+backend port and Vite with HMR uses http://127.0.0.1:5173. The production frontend build is skipped, and the
+development URL opens after both servers are ready. Pass explicit launcher arguments without `--dev` to retain
+their existing behavior; for example, `--port 8600` starts the production server. Ctrl+C stops both dev servers.
 `--doctor` checks the installed environment, including database integrity and scientific runtime;
 `--benchmark` creates research benchmark outputs only after confirmation. Stop the server and active
 simulation workers before maintenance or dependency repairs.
 
-Open http://127.0.0.1:8600. Keep the server console open and use Ctrl+C for graceful shutdown.
+The default dev launch opens http://127.0.0.1:5173; production mode serves the built application on
+http://127.0.0.1:8600. Keep the server console open and use Ctrl+C for graceful shutdown.
 Closing the browser does not stop simulations.
 
 Tests: `uv run pytest`, `uv run pytest -m engine`, and in `frontend/`, `pnpm typecheck`, `pnpm lint`,
-`pnpm test`, `pnpm e2e`.
+`pnpm test`, `pnpm e2e`. `pnpm e2e` needs `pnpm build` first; it starts its own studio servers on isolated
+workspaces under the temporary folder (one seeded from the committed research data) and never touches your
+projects, database or experiments (`frontend/playwright.config.ts`).
 
 Git must not convert line endings in `data/raw/`; `.gitattributes` takes care of it.
 

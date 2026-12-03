@@ -38,7 +38,7 @@ from bns.app import workspace as ws
 from bns.storage import for_root
 from bns.validation import matlab_case as mc
 from bns_studio.api import runs as runs_api
-from bns_studio.api.common import KeyedCache, classification_out, finite, signature, stamp, study_area
+from bns_studio.api.common import KeyedCache, classification_out, finite, signature, stamp
 from bns_studio.errors import ApiError
 from bns_studio.migration.lock import ImportBusy, import_lock
 from bns_studio.services import design as dz

@@ -20,7 +20,6 @@ from bns.geospatial import heights as ht
 from bns.geospatial import osm_scene, osm_source, quality
 from bns.geospatial.study_area import StudyArea
 
-
 DATASET_MIN_COVERAGE = 0.5     # share of an OSM footprint a dataset must cover to lend a height
 
 
@@ -113,7 +112,7 @@ def _geojson(area: StudyArea, buildings: list[ht.Building]) -> dict:
     def ring(coords) -> list[list[float]]:
         xs, ys = np.asarray(coords)[:, 0], np.asarray(coords)[:, 1]
         lon, lat = inverse.transform(xs, ys, direction="INVERSE")
-        return [[round(float(a), 7), round(float(b), 7)] for a, b in zip(lon, lat)]
+        return [[round(float(a), 7), round(float(b), 7)] for a, b in zip(lon, lat, strict=False)]
 
     features = []
     for b in buildings:
@@ -270,7 +269,7 @@ def load_buildings(dataset_dir: Path, area: StudyArea) -> list[ht.Building]:
         for ring in feature["geometry"]["coordinates"]:
             lon, lat = np.asarray(ring)[:, 0], np.asarray(ring)[:, 1]
             xs, ys = forward.transform(lon, lat)
-            rings.append(list(zip(xs, ys)))
+            rings.append(list(zip(xs, ys, strict=False)))
         p = feature["properties"]
         tags = {k: v for k, v in (("height", p["original_height_tag"]),
                                   ("building:levels", p["original_levels_tag"])) if v is not None}

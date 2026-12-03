@@ -1,7 +1,8 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
+import { type APIRequestContext, type Page } from '@playwright/test'
+import { expect, test } from './fixtures'
 
 import { field, openStage, setField, showCarrier } from './studio-helpers'
 
@@ -21,7 +22,7 @@ async function token(request: APIRequestContext): Promise<string> {
 }
 
 async function english(page: Page): Promise<void> {
-  await page.addInitScript(() => localStorage.setItem('bns-studio.ui.v1', JSON.stringify({ lang: 'en' })))
+  await page.addInitScript(() => localStorage.setItem('bns-studio.ui.v1', JSON.stringify({ ...JSON.parse(localStorage.getItem('bns-studio.ui.v1') ?? '{}'), lang: 'en' })))
 }
 
 /** the demonstration station's position (its roof): preview traces of it exist at bearing 23° on 1.8 GHz */
@@ -58,7 +59,7 @@ test.afterAll(async ({ request }) => {
 })
 
 test('create, place on a roof, save, reload, evaluate instantly, resolve a conflict and delete', async ({ page, request }) => {
-  test.setTimeout(180_000)
+  test.setTimeout(12 * 60_000)                            // includes one preview run when its traces are not cached
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(String(e)))
   await english(page)
@@ -76,34 +77,49 @@ test('create, place on a roof, save, reload, evaluate instantly, resolve a confl
   await addStation(page, await demoStation(request))
   await expect(page.getByTestId('dirty-state')).toHaveAttribute('data-dirty', 'true')
   await page.getByTestId('station-editor').getByTestId('card-more').click() // the station card's full set of values
-  await setField(page, 'station-azimuth_deg', '23')
+  // a station placed by coordinates joins the shown carrier only (Task 10): its bearing is that carrier's value
+  // (a carrier's value is set by the core: wait for its answer before saving, or the save would not contain it)
+  const applied = page.waitForResponse((r) => r.url().includes('/station-carriers') && r.status() === 200)
+  await setField(page, 'station-carrier-lte_1800-azimuth_deg', '23')
+  await applied
+  await expect(page.getByTestId('station-carrier-lte_1800-azimuth_deg')).toHaveValue('23')
 
   // Save (Ctrl+S) and reload: the station is stored
   await page.keyboard.press('Control+s')
   await expect(page.getByTestId('dirty-state')).toHaveAttribute('data-dirty', 'false')
-  const saved = (await (await request.get(`/api/v1/experiments/${id}`)).json()) as { config: { stations: { azimuth_deg: number; mount: string; building_id: string }[] } }
+  const saved = (await (await request.get(`/api/v1/experiments/${id}`)).json()) as { config: { stations: { mount: string; building_id: string; carriers: { carrier_id: string; azimuth_deg: number }[] | null }[] } }
   expect(saved.config.stations).toHaveLength(1)
-  expect(saved.config.stations[0]!.azimuth_deg).toBe(23)
+  expect(saved.config.stations[0]!.carriers?.map((c) => [c.carrier_id, c.azimuth_deg])).toEqual([['lte_1800', 23]])
   expect(saved.config.stations[0]!.mount).toBe('rooftop')
   await page.reload()
   await expect(page.getByTestId('station-list').locator('[data-station="S1"]')).toBeVisible({ timeout: 20_000 })
 
-  // the 1.8 GHz traces of this station exist: the result is evaluated from the cache, at once
+  // with this station's 1.8 GHz traces in the cache the result is evaluated from the cache, at once; on a computer
+  // that has not traced them yet, one run traces them first (three preview traces)
   await showCarrier(page, 'lte_1800')
+  await expect(page.getByTestId('result-state')).toHaveAttribute('data-kind', /^(current|not_simulated)$/, { timeout: 20_000 })
+  if ((await page.getByTestId('result-state').getAttribute('data-kind')) === 'not_simulated') {
+    await page.getByTestId('simulate').click()
+    // the station transmits on 1.8 GHz only: the other selected carriers have no station, so only the shown one runs
+    await page.getByTestId('simulate-scope').locator('[data-value="shown"]').click()
+    await page.getByTestId('simulate-start').click()
+    await expect(page.getByTestId('run-banner')).toBeVisible({ timeout: 10 * 60_000 })
+    await page.getByTestId('show-design').click()
+  }
   await expect(page.getByTestId('result-state')).toHaveAttribute('data-kind', 'current', { timeout: 20_000 })
   await expect(page.getByTestId('result-state')).toContainText('cache')
   const row = page.getByTestId('metrics-table').locator('tr[data-carrier="lte_1800"]')
   const before = await row.getByTestId('metric-sinr').innerText()
-  // the load is a radio value: re-evaluated from the cache, nothing traced
+  // the load is a radio value: re-evaluated from the cache, nothing traced (no new job for this experiment)
   await openStage(page, 'simulate')
   const jobsOf = async () => ((await (await request.get('/api/v1/jobs?limit=200')).json()) as { experiment?: { id?: string } }[]).filter((j) => j.experiment?.id === id).length
-  expect(await jobsOf()).toBe(0)
+  const jobsBefore = await jobsOf()
   const evaluated = page.waitForResponse((r) => r.url().endsWith('/api/v1/experiments/evaluate') && r.status() === 200)
   await setField(page, 'radio-load', '0')
   await evaluated
   await expect(row.getByTestId('metric-sinr')).not.toHaveText(before, { timeout: 10_000 })
   await expect(page.getByTestId('result-state')).toHaveAttribute('data-kind', 'current')
-  expect(await jobsOf()).toBe(0) // nothing was traced: no job for this experiment
+  expect(await jobsOf()).toBe(jobsBefore) // nothing was traced: no new job for this experiment
   await expect(page.getByTestId('dirty-state')).toHaveAttribute('data-dirty', 'true')
 
   // a concurrent change (another tab, through the API) while this copy has edits: Save answers 409

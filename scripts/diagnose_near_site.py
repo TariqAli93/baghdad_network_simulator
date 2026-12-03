@@ -59,7 +59,8 @@ def main() -> int:
     outdoor = arrays["outdoor"]
 
     area = load_area_configs(ROOT)[manifest["area"]["name"]]
-    host = next(b for b in pipeline.load_buildings(for_root(ROOT).scenes / area.name / manifest["area"]["variant"], area)
+    host = next(b for b in pipeline.load_buildings(for_root(ROOT).scenes / area.name / manifest["area"]["variant"],
+                                                   area)
                 if b.building_id == site["building_id"])
     roof = host.height.height_m
     edge = host.polygon.exterior
@@ -112,14 +113,16 @@ def main() -> int:
              f"Outdoor cells within {args.radius:g} m: {len(rows)}. "
              "Reference = Friis + TR 38.901 element gain of the best sector (no buildings); "
              "excess loss = reference - traced best-sector path gain.", "",
-             "| Group | Cells | Uncovered | Behind own roof edge | Median best-sector pattern gain | Median excess loss |",
+             "| Group | Cells | Uncovered | Behind own roof edge | Median best-sector pattern gain "
+             "| Median excess loss |",
              "|---|---|---|---|---|---|"]
     for name, sel in groups.items():
         lines.append(f"| {name} | {len(sel)} | {share([{'u': not r['covered']} for r in sel], 'u')} | "
                      f"{share(sel, 'shadowed_by_own_roof')} | {med(sel, 'best_pattern_gain_dbi')} dBi | "
                      f"{med(sel, 'excess_db')} dB |")
     bins = [0, 50, 100, 150, 200, 250, 400]
-    lines += ["", "| Distance from site | Cells | Uncovered | Behind own roof edge | Median pattern gain | Median excess loss |",
+    lines += ["", "| Distance from site | Cells | Uncovered | Behind own roof edge | Median pattern gain "
+                  "| Median excess loss |",
               "|---|---|---|---|---|---|"]
     for lo, hi in zip(bins[:-1], bins[1:], strict=True):
         sel = [r for r in rows if lo <= r["horizontal_m"] < hi]

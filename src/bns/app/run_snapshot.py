@@ -6,7 +6,7 @@ import json
 from dataclasses import asdict
 from pathlib import Path
 
-from bns.geospatial.scene_versions import sha, scene_files
+from bns.geospatial.scene_versions import scene_files, sha
 from bns.storage import for_root
 
 

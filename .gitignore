@@ -13,6 +13,22 @@ __pycache__/
 # small extracts plus manifests with checksums and download instructions.
 data/raw/**/*.zip
 
+# Study areas created in the studio are workspace data (bns.storage), not research data: in the repository's legacy
+# layout their snapshots land in data/raw/osm and their dataset reports in outputs/datasets, beside the research
+# areas, and their definitions in the git-ignored outputs/studio/areas/study_area.yaml. Only the research areas of
+# configs/study_area.yaml belong to the repository; a user's project moves as a .bnsproj archive (Task 14).
+/data/raw/osm/*
+!/data/raw/osm/tahrir_bab_al_sharqi.json
+!/data/raw/osm/tahrir_bab_al_sharqi.meta.json
+!/data/raw/osm/tahrir_bab_al_sharqi_v2.json
+!/data/raw/osm/tahrir_bab_al_sharqi_v2.meta.json
+/data/raw/heights/*/studio-*.csv
+/outputs/datasets/*
+!/outputs/datasets/*.md
+!/outputs/datasets/tahrir_bab_al_sharqi/
+!/outputs/datasets/tahrir_bab_al_sharqi_study/
+!/outputs/datasets/tahrir_bab_al_sharqi_v2/
+
 # Generated data: rebuilt from data/raw by scripts
 data/processed/
 data/scenes/

@@ -1,7 +1,8 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { expect, test, type Page } from '@playwright/test'
+import { type Page } from '@playwright/test'
+import { expect, test } from './fixtures'
 
 /**
  * 6G Roadmap against a studio on a TEMPORARY root (backend/tools/serve_phase4_root.py): the student's note of a
@@ -14,7 +15,7 @@ test.skip(!root, 'needs a studio on a temporary root: backend/tools/serve_phase4
 test.setTimeout(90_000)
 
 async function lang(page: Page, l: 'ar' | 'en'): Promise<void> {
-  await page.addInitScript((x) => localStorage.setItem('bns-studio.ui.v1', JSON.stringify({ lang: x })), l)
+  await page.addInitScript((x) => localStorage.setItem('bns-studio.ui.v1', JSON.stringify({ ...JSON.parse(localStorage.getItem('bns-studio.ui.v1') ?? '{}'), lang: x })), l)
 }
 
 test('a stage note is saved to the temporary root and shown again', async ({ page }) => {

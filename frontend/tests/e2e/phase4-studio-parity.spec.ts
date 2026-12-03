@@ -1,4 +1,5 @@
-import { expect, test, type APIRequestContext, type Page, type Route } from '@playwright/test'
+import { type APIRequestContext, type Page, type Route } from '@playwright/test'
+import { expect, test } from './fixtures'
 
 import { field, openStage, resultsView } from './studio-helpers'
 
@@ -19,7 +20,7 @@ async function token(request: APIRequestContext): Promise<string> {
 
 async function english(page: Page): Promise<void> {
   await page.addInitScript(() => {
-    localStorage.setItem('bns-studio.ui.v1', JSON.stringify({ lang: 'en' }))
+    localStorage.setItem('bns-studio.ui.v1', JSON.stringify({ ...JSON.parse(localStorage.getItem('bns-studio.ui.v1') ?? '{}'), lang: 'en' }))
     sessionStorage.setItem('bns-studio.experiment', 'demo-research-baseline-network')
   })
 }

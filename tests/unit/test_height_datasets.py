@@ -7,8 +7,8 @@ import pytest
 import shapefile
 from shapely.geometry import box
 
-from bns.geospatial import heights as ht
 from bns.geospatial import height_datasets as hd
+from bns.geospatial import heights as ht
 from bns.geospatial.study_area import StudyArea
 
 AREA = StudyArea(name="t", role="development fixture", approved=False, center_lat=33.328,

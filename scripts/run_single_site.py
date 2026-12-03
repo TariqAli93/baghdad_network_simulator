@@ -22,7 +22,7 @@ import argparse
 import json
 import sys
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import numpy as np
@@ -32,6 +32,7 @@ import yaml
 from bns import runtime
 from bns.analysis import classification
 from bns.analysis.radio_system import RadioSystem
+from bns.app import resources
 from bns.core.units import linear_to_db
 from bns.geospatial import heights as ht
 from bns.geospatial import pipeline, sites
@@ -193,6 +194,10 @@ def main() -> int:
     jobs = {sc["id"]: site_jobs(scene_dir, sc["frequency_hz"], position, antennas, grid, config,
                                 profile.rays_per_site) for sc in scenarios}
     cache = PathGainCache(for_root(ROOT).pathgain_cache)
+    # what the run needs (bns.app.resources): the sectors of every band stay loaded, one band is evaluated at a time
+    need = resources.for_jobs(cells=int(np.prod(grid.shape)), jobs_by_carrier=jobs, has=cache.has)
+    if not resources.gate(need, for_root(ROOT).pathgain_cache, lambda line: print(line, flush=True)):
+        return 1
     trace_start = time.perf_counter()
     maps = prop.compute([j for js in jobs.values() for j in js], cache,
                         work_dir=for_root(ROOT).work_dir,
@@ -239,7 +244,7 @@ def main() -> int:
                                 "worker_peak_working_set_gb": m.get("worker_peak_working_set_gb")})
 
     run_id = (f"single_site-{area.name}-{args.variant}-{args.profile}-"
-              f"{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}")
+              f"{datetime.now(UTC).strftime('%Y%m%dT%H%M%SZ')}")
     out = for_root(ROOT).runs / args.mode / run_id
     out.mkdir(parents=True)
     np.savez_compressed(out / "bands.npz", x=grid.x_centers, y=grid.y_centers, outdoor=outdoor,
@@ -249,7 +254,7 @@ def main() -> int:
     memory = psutil.Process().memory_info()
     manifest = {
         "label": label, "run_id": run_id, "mode": args.mode, "classification": classes.as_dict(),
-        "created_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "created_utc": datetime.now(UTC).isoformat(timespec="seconds"),
         "area": {"name": area.name, "role": area.role, "approved": area.approved,
                  "snapshot": area.snapshot, "variant": args.variant,
                  "osm_snapshot_sha256": quality["osm_snapshot_sha256"],
@@ -287,7 +292,8 @@ def main() -> int:
              f"{site.z:g} m above ground at ({site.x:.0f}, {site.y:.0f}) m; {len(antennas)} sector(s), "
              f"pattern {antennas[0].pattern}.",
              f"- Grid: {grid.shape[1]} x {grid.shape[0]} cells of {grid.cell_size_m:g} m at {grid.height_m:g} m; "
-             f"{int(outdoor.sum())} outdoor cells. Profile {profile.name}: {profile.rays_per_site:.0e} rays per sector.",
+             f"{int(outdoor.sum())} outdoor cells. "
+             f"Profile {profile.name}: {profile.rays_per_site:.0e} rays per sector.",
              f"- Clear sky (gas attenuation only). Coverage: {inputs.coverage_definition} at or above "
              f"{inputs.coverage_threshold:g}.", "",
              "| Scenario | Peak EIRP | Noise | Reached (propagation only) | Median received power | "

@@ -37,6 +37,8 @@ def test_validation_reports_tr38901_matlab_and_b1_separately(client):
     folders = results.list_validations(PROJECT_ROOT)
     assert [t["folder"] for t in body["tr38901"]] == [f.name for f in folders]
     for t, folder in zip(body["tr38901"], folders, strict=True):
+        # cells.csv is git-ignored: the interface asks for the figure's data only when it is on this computer
+        assert t["cells_available"] == (folder / "cells.csv").is_file()
         summary = json.loads((folder / "summary.json").read_text(encoding="utf-8"))
         for row in t["bands"]:
             stored = summary[row["model"]]["bands"][row["band"]]

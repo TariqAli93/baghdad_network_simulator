@@ -259,8 +259,10 @@ def mixed_network(ctx):
     t = ws.StationTemplate.baseline(ctx)
     lte, nr = ws.preset_carriers(ctx)[0]["id"], ws.preset_carriers(ctx)[1]["id"]
     base = ws.place(ctx, -40, -40, t, [])
-    st = [ws.with_carriers(replace(base, station_id="L1"), [lte]), ws.with_carriers(replace(base, station_id="L2"), [lte]),
-          ws.with_carriers(replace(base, station_id="N1"), [nr]), ws.with_carriers(replace(base, station_id="N2"), [nr]),
+    st = [ws.with_carriers(replace(base, station_id="L1"), [lte]),
+          ws.with_carriers(replace(base, station_id="L2"), [lte]),
+          ws.with_carriers(replace(base, station_id="N1"), [nr]),
+          ws.with_carriers(replace(base, station_id="N2"), [nr]),
           replace(base, station_id="A1", origin=ws.SITE_RULE), replace(base, station_id="A2", enabled=False),
           ws.with_carriers(replace(base, station_id="M1"), [lte, nr])]
     return st, lte, nr, ws.preset_carriers(ctx)

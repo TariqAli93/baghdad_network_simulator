@@ -10,21 +10,21 @@ from test_workspace import ctx, exp, template  # noqa: F401  (fixtures)
 from bns.analysis import classification as cl
 from bns.app import workspace as ws
 from bns.core.units import dbm_to_watt
-from bns.simulation.network import network, spectral_overlap
+from bns.simulation.network import spectral_overlap
 
 
-def presets(ctx):
+def presets(ctx):  # noqa: F811
     return {c["id"]: c for c in ws.preset_carriers(ctx)}
 
 
-def custom(ctx, preset_id, f_hz, b_hz):
+def custom(ctx, preset_id, f_hz, b_hz):  # noqa: F811
     base = presets(ctx)[preset_id]
     return {**base, "id": f"{preset_id}.f{f_hz / 1e6:g}b{b_hz / 1e6:g}", "frequency_hz": f_hz, "bandwidth_hz": b_hz,
             "custom": True, "gas": "p676", "gas_db_per_km": 0.008, "preset_frequency_hz": base["frequency_hz"],
             "preset_bandwidth_hz": base["bandwidth_hz"]}
 
 
-def network_of(ctx):
+def network_of(ctx):  # noqa: F811
     """BS-01 4G, BS-02 5G, BS-03 candidate 6G, BS-04 all three (its 6G carrier tilted differently)."""
     a = ws.place(ctx, -40, -40, template(ctx), [])
     b = ws.place(ctx, 0, 60, template(ctx, hypothetical_height_m=25.0), [a])
@@ -38,7 +38,7 @@ def network_of(ctx):
     return [a, b, c, d]
 
 
-def cache_for(ctx, stations, carriers, seed=0):
+def cache_for(ctx, stations, carriers, seed=0):  # noqa: F811
     rng = np.random.default_rng(seed)
     return {sj.job.key(): (rng.uniform(1e-13, 1e-8, ctx.exp.grid.shape), {"seconds": 1.0})
             for js in ws.jobs(ctx, stations, carriers).values() for sj in js}
@@ -48,7 +48,7 @@ THREE = ("lte_1800", "nr_3500", "c6g_8000")
 
 
 # ---------------------------------------------------------------- who transmits what
-def test_each_station_traces_only_its_own_carriers(ctx):
+def test_each_station_traces_only_its_own_carriers(ctx):  # noqa: F811
     st = network_of(ctx)
     jobs = ws.jobs(ctx, st, [presets(ctx)[c] for c in THREE])
     ids = {cid: {st[sj.station].station_id for sj in js} for cid, js in jobs.items()}
@@ -56,7 +56,7 @@ def test_each_station_traces_only_its_own_carriers(ctx):
     assert all(len(js) == 6 for js in jobs.values())             # two stations x three sectors each
 
 
-def test_each_carrier_of_a_station_has_its_own_antenna_settings(ctx):
+def test_each_carrier_of_a_station_has_its_own_antenna_settings(ctx):  # noqa: F811
     st = network_of(ctx)
     d, six = st[3], presets(ctx)["c6g_8000"]
     tilted = ws.jobs(ctx, [d], [six])["c6g_8000"]
@@ -66,7 +66,7 @@ def test_each_carrier_of_a_station_has_its_own_antenna_settings(ctx):
     assert [sj.job.antenna for sj in lte] != [sj.job.antenna for sj in tilted]
 
 
-def test_disabling_one_carrier_leaves_the_others_unchanged(ctx):
+def test_disabling_one_carrier_leaves_the_others_unchanged(ctx):  # noqa: F811
     st = network_of(ctx)
     d = st[3]
     off = replace(d, carriers=tuple(replace(e, enabled=e.carrier_id != "c6g_8000") for e in d.carriers))
@@ -77,14 +77,14 @@ def test_disabling_one_carrier_leaves_the_others_unchanged(ctx):
         assert [sj.job.key() for sj in after[cid]] == [sj.job.key() for sj in before[cid]]
 
 
-def test_a_station_without_its_own_carriers_transmits_every_selected_carrier(ctx):
+def test_a_station_without_its_own_carriers_transmits_every_selected_carrier(ctx):  # noqa: F811
     s = ws.place(ctx, -40, -40, template(ctx), [])
     assert s.carriers is None
     assert {cid for cid, js in ws.jobs(ctx, [s]).items() if js} == set(presets(ctx))
 
 
 # ---------------------------------------------------------------- interference by spectral overlap
-def test_carriers_that_do_not_overlap_do_not_interfere(ctx):
+def test_carriers_that_do_not_overlap_do_not_interfere(ctx):  # noqa: F811
     st = network_of(ctx)
     carriers = [presets(ctx)[c] for c in THREE]
     maps = cache_for(ctx, st, carriers)
@@ -96,7 +96,7 @@ def test_carriers_that_do_not_overlap_do_not_interfere(ctx):
     assert mixed.summary["other_carriers"] == []
 
 
-def test_the_same_carrier_on_two_stations_is_co_channel_as_before(ctx):
+def test_the_same_carrier_on_two_stations_is_co_channel_as_before(ctx):  # noqa: F811
     st = network_of(ctx)
     nr = presets(ctx)["nr_3500"]
     maps = cache_for(ctx, st, [nr])
@@ -109,7 +109,7 @@ def test_the_same_carrier_on_two_stations_is_co_channel_as_before(ctx):
     np.testing.assert_array_equal(mixed.layers["rx_power_dbm"], same.layers["rx_power_dbm"])
 
 
-def test_an_overlapping_carrier_interferes_with_its_overlapping_share(ctx):
+def test_an_overlapping_carrier_interferes_with_its_overlapping_share(ctx):  # noqa: F811
     st = network_of(ctx)
     nr, shifted = presets(ctx)["nr_3500"], custom(ctx, "nr_3500", 3.55e9, 100e6)
     b = replace(st[1], carriers=(ws.StationCarrier.of(st[1], shifted["id"], tx_power_dbm=40.0),))
@@ -130,7 +130,7 @@ def test_an_overlapping_carrier_interferes_with_its_overlapping_share(ctx):
     assert set(np.unique(e.layers["serving_station"][served])) == {3}       # only BS-04 is on 3.5 GHz
 
 
-def test_an_overlapping_carrier_without_traces_makes_the_evaluation_wait_for_them(ctx):
+def test_an_overlapping_carrier_without_traces_makes_the_evaluation_wait_for_them(ctx):  # noqa: F811
     st = network_of(ctx)
     nr, shifted = presets(ctx)["nr_3500"], custom(ctx, "nr_3500", 3.55e9, 100e6)
     b = replace(st[1], carriers=(ws.StationCarrier.of(st[1], shifted["id"]),))
@@ -142,7 +142,7 @@ def test_an_overlapping_carrier_without_traces_makes_the_evaluation_wait_for_the
     assert {sj.job.frequency_hz for sj in needs} == {3.5e9, 3.55e9}
 
 
-def test_serving_stations_are_numbered_over_all_enabled_stations(ctx):
+def test_serving_stations_are_numbered_over_all_enabled_stations(ctx):  # noqa: F811
     st = network_of(ctx)
     carriers = [presets(ctx)[c] for c in THREE]
     maps = cache_for(ctx, st, carriers)
@@ -153,7 +153,7 @@ def test_serving_stations_are_numbered_over_all_enabled_stations(ctx):
     assert e.summary["served_share_per_site"][0] == 0.0 and e.summary["served_share_per_site"][2] == 0.0
 
 
-def test_a_carrier_no_station_transmits_cannot_be_evaluated(ctx):
+def test_a_carrier_no_station_transmits_cannot_be_evaluated(ctx):  # noqa: F811
     st = network_of(ctx)
     with pytest.raises(ws.NoTransmitter):
         ws.evaluate(ctx, st, presets(ctx)["c6g_15000"], ws.RadioSettings.baseline(ctx), {}.get)
@@ -165,7 +165,7 @@ def test_generations_of_the_presets():
         ["4g", "5g", "5g", "6g", "6g"]
 
 
-def test_results_by_generation_take_the_best_carrier_of_the_generation(ctx):
+def test_results_by_generation_take_the_best_carrier_of_the_generation(ctx):  # noqa: F811
     st = network_of(ctx)
     d = replace(st[3], carriers=(*st[3].carriers, ws.StationCarrier.of(st[3], "nr_28000")))
     stations = [*st[:3], d]
@@ -187,7 +187,7 @@ def test_results_by_generation_take_the_best_carrier_of_the_generation(ctx):
 
 
 # ---------------------------------------------------------------- saving, classification
-def test_a_station_round_trips_with_its_carriers(ctx):
+def test_a_station_round_trips_with_its_carriers(ctx):  # noqa: F811
     for s in network_of(ctx):
         assert ws.Station.from_dict(asdict(s)) == s
     legacy = asdict(ws.place(ctx, -40, -40, template(ctx), []))
@@ -195,7 +195,7 @@ def test_a_station_round_trips_with_its_carriers(ctx):
     assert ws.Station.from_dict(legacy).carriers is None
 
 
-def test_stations_with_their_own_carriers_make_a_custom_experiment_and_say_how(ctx):
+def test_stations_with_their_own_carriers_make_a_custom_experiment_and_say_how(ctx):  # noqa: F811
     st = network_of(ctx)
     c = ws.classify(ctx, st, ws.RadioSettings.baseline(ctx), [presets(ctx)[x] for x in THREE])
     assert c.configuration == cl.CUSTOM
@@ -205,7 +205,7 @@ def test_stations_with_their_own_carriers_make_a_custom_experiment_and_say_how(c
 
 
 # ---------------------------------------------------------------- carriers renamed, removed, reassigned
-def test_station_carriers_follow_a_carrier_whose_id_changes(ctx):
+def test_station_carriers_follow_a_carrier_whose_id_changes(ctx):  # noqa: F811
     st = network_of(ctx)
     moved = ws.rename_carrier(st, "nr_3500", "nr_3500.f3600b100")
     assert [e.carrier_id for e in moved[1].carriers] == ["nr_3500.f3600b100"]
@@ -213,13 +213,13 @@ def test_station_carriers_follow_a_carrier_whose_id_changes(ctx):
     assert moved[0] == st[0]
 
 
-def test_removing_a_carrier_removes_it_from_every_station(ctx):
+def test_removing_a_carrier_removes_it_from_every_station(ctx):  # noqa: F811
     st = network_of(ctx)
     kept = ws.without_carrier(st, "c6g_8000")
     assert kept[2].carriers == () and [e.carrier_id for e in kept[3].carriers] == ["lte_1800", "nr_3500"]
 
 
-def test_a_station_can_be_given_a_set_of_carriers_with_its_own_values(ctx):
+def test_a_station_can_be_given_a_set_of_carriers_with_its_own_values(ctx):  # noqa: F811
     s = ws.place(ctx, -40, -40, template(ctx), [])
     six = ws.with_carriers(s, ["c6g_8000", "c6g_15000"])
     assert [e.carrier_id for e in six.carriers] == ["c6g_8000", "c6g_15000"]
@@ -229,7 +229,7 @@ def test_a_station_can_be_given_a_set_of_carriers_with_its_own_values(ctx):
 
 
 # ---------------------------------------------------------------- the saved run of a mixed network
-def written_mixed_run(ctx, tmp_path):
+def written_mixed_run(ctx, tmp_path):  # noqa: F811
     from bns.app import run_record
 
     st = network_of(ctx)
@@ -249,7 +249,7 @@ def written_mixed_run(ctx, tmp_path):
     return out, st, carriers, ev, maps
 
 
-def test_a_mixed_run_records_each_stations_carriers_and_results_by_generation(ctx, tmp_path):
+def test_a_mixed_run_records_each_stations_carriers_and_results_by_generation(ctx, tmp_path):  # noqa: F811
     from bns.app import results
 
     out, st, carriers, ev, _ = written_mixed_run(ctx, tmp_path)
@@ -268,7 +268,7 @@ def test_a_mixed_run_records_each_stations_carriers_and_results_by_generation(ct
     assert "S1 " in md and "carriers lte_1800 [" in md and "nr_3500 [40 dBm" in md and "By generation" in md
 
 
-def test_a_mixed_run_reopens_with_every_station_and_carrier_and_shows_its_results(ctx, tmp_path):
+def test_a_mixed_run_reopens_with_every_station_and_carrier_and_shows_its_results(ctx, tmp_path):  # noqa: F811
     from bns.app import results
 
     out, st, carriers, ev, maps = written_mixed_run(ctx, tmp_path)
@@ -283,7 +283,7 @@ def test_a_mixed_run_reopens_with_every_station_and_carrier_and_shows_its_result
     assert ws.evaluation_from_run(ctx, other, carriers[1], ws.RadioSettings.baseline(ctx), out, carriers) is None
 
 
-def test_a_carrier_added_to_a_station_starts_from_its_own_carrier_values(ctx):
+def test_a_carrier_added_to_a_station_starts_from_its_own_carrier_values(ctx):  # noqa: F811
     st = network_of(ctx)
     c = st[2]                                                       # its 6G carrier: bearing 30 degrees
     added = ws.new_carrier(c, "nr_3500.f3550b100")

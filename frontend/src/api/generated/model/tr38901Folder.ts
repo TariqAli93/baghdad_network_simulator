@@ -17,6 +17,8 @@ export interface Tr38901Folder {
   bands: ModelBand[];
   bs_position_m: Tr38901FolderBsPositionM;
   category: string | null;
+  /** its cells.csv is on this computer (git-ignored, so absent from a clean checkout): GET .../cells answers only then */
+  cells_available?: boolean;
   created_utc: string | null;
   folder: string;
   los_share: Tr38901FolderLosShare;

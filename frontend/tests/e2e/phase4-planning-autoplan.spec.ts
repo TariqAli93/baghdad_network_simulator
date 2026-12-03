@@ -2,17 +2,19 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { expect, test, type APIRequestContext } from '@playwright/test'
+import { type APIRequestContext } from '@playwright/test'
+import { expect, test } from './fixtures'
 
 /**
  * Phase 4 automatic planning of a Studio design, through the API the AutoPlan component uses (the component itself
  * is mounted in the Studio by the lead and covered by tests/unit/planning-autoplan.spec.ts): the status says whether
  * every trace is cached; a design whose traces are missing is refused with the count and nothing is traced; a plan of
- * cached stations returns the greedy selection and the stations to keep. The designs are the repository's saved
- * experiments, read from disk and sent unsaved (the server's experiment folder is temporary). Read-only.
+ * cached stations returns the greedy selection and the stations to keep. The designs are the saved experiments of the
+ * server under test, read from its folder and sent unsaved. Read-only.
  */
 const here = dirname(fileURLToPath(import.meta.url))
-const EXPERIMENTS = resolve(here, '..', '..', '..', 'outputs', 'experiments')
+// the experiments of the server under test (playwright.config.ts sets it to the seeded workspace's folder)
+const EXPERIMENTS = process.env.BNS_EXPERIMENTS_DIR ?? resolve(here, '..', '..', '..', 'outputs', 'experiments')
 
 async function token(request: APIRequestContext): Promise<string> {
   return ((await (await request.get('/api/v1/session')).json()) as { csrf_token: string }).csrf_token
@@ -67,10 +69,15 @@ test('a design with missing traces is refused with the count; a cached one is pl
   const stations = ((await applied.json()) as { stations: { station_id: string }[] }).stations
   expect(stations.map((s) => s.station_id)).toEqual(config!.stations.map((s) => s.station_id))
 
-  // the same design with one station moved off its cached position: refused with the count, nothing traced
+  // the same design with one station of the planned carrier moved off its cached position: refused with the count,
+  // nothing traced (a station with its own carriers that leave this one out has no trace on it: Task 10)
+  type Own = { carrier_id: string; enabled: boolean }[] | null | undefined
+  const onCarrier = (s: Config['stations'][number]) => (s.carriers as Own) == null || (s.carriers as Own)!.some((c) => c.carrier_id === carrier && c.enabled)
+  const first = config!.stations.findIndex(onCarrier)
+  expect(first, 'a station on the planned carrier').toBeGreaterThanOrEqual(0)
   const moved: Config = {
     ...config!,
-    stations: config!.stations.map((s, i) => (i === 0 ? { ...s, mount: 'hypothetical', building_id: null, roof_height_m: null, height_category: null, meets_site_rule: null, x: Number(s.x) + 2.7, antenna_height_m: Number(s.antenna_height_m) + 1.3 } : s)),
+    stations: config!.stations.map((s, i) => (i === first ? { ...s, mount: 'hypothetical', building_id: null, roof_height_m: null, height_category: null, meets_site_rule: null, x: Number(s.x) + 2.7, antenna_height_m: Number(s.antenna_height_m) + 1.3 } : s)),
   }
   const after = (await (await request.post('/api/v1/planning/auto/status', { headers, data: { config: moved, carrier } })).json()) as { missing: number; complete: boolean }
   expect(after.complete).toBe(false)

@@ -281,7 +281,8 @@ def limitation_items(exp: Experiment) -> list[tuple[str, dict]]:
     model = exp.quality.get("height_model") or {}
     syn = model.get("synthetic")
     worklist = exp.quality.get("observation_worklist") or {}
-    placeholder_pct = ((exp.quality.get("height_categories") or {}).get("by_count_percent") or {}).get("placeholder", 0.0)
+    placeholder_pct = (((exp.quality.get("height_categories") or {}).get("by_count_percent") or {})
+                       .get("placeholder", 0.0))
     for r in reasons:
         if "placeholder heights" in r:
             if not syn:     # on a synthetic dataset those buildings carry synthetic heights (stated below)

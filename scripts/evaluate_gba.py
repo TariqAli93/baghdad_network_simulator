@@ -15,7 +15,7 @@ import csv
 import hashlib
 import json
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import numpy as np
@@ -120,7 +120,7 @@ def main() -> int:
             "dataset": "gba", "source_file": spec["file"], "source_url": spec["url"],
             "source_sha256": digest, "revision": spec["revision"], "licence": spec["licence"],
             "osm_snapshot_sha256": meta["sha256"], "buildings": len(extract),
-            "created_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "created_utc": datetime.now(UTC).isoformat(timespec="seconds"),
             "extract_sha256": hashlib.sha256(raw.read_bytes()).hexdigest(),
             "note": "GBA heights joined by OSM way id; GBA footprints were not used."}, indent=2), encoding="utf-8")
 
@@ -176,7 +176,8 @@ def main() -> int:
         lines.append(f"- GBA `var` (undefined in the dataset card): {stats([v for _, v in gv], '', 2)}; "
                      f"Spearman with height {spearmanr([h for h, _ in gv], [v for _, v in gv]).statistic:.2f}.")
     lines += ["", "### Against OSM buildings with a height or storey tag (whole clip area)", "",
-              "| OSM building | Reference | Reference height | GBA height | GBA - reference | 3D-GloBFP | In receiver area |",
+              "| OSM building | Reference | Reference height | GBA height | GBA - reference | 3D-GloBFP "
+              "| In receiver area |",
               "|---|---|---|---|---|---|---|"]
     for r, kind, ref, est in sorted(tagged, key=lambda t: -t[2]):
         lines.append(f"| {r['building_id']} | {kind} | {ref:.1f} m | {est:.1f} m | {est - ref:+.1f} m | "
