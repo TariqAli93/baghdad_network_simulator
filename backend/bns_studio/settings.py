@@ -13,6 +13,7 @@ from pathlib import Path
 from bns.runtime import PROJECT_ROOT
 from bns.storage import resolve
 
+ #this should be the same as in the frontend's vite.config.ts, and in the default BNS_STUDIO_PORT environment variable
 DEFAULT_PORT = 8600
 LOOPBACK_HOSTS = ("127.0.0.1", "localhost", "::1")
 

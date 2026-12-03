@@ -5,7 +5,7 @@
     ".launcher-venv": true,
     ".pytest_cache": true,
     ".ruff_cache": true,
-    ".claude": true,
+    ".claude": false,
     ".claude-flow": true,
     ".impeccable": true,
     ".swarm": true,

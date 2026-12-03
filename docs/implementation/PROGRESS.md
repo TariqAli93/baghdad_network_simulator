@@ -949,3 +949,36 @@ Remaining / not done:
 
 Task 15 release readiness: still **Blocked**, now only by the tracked studio data and the per-task gates 06–14.
 The full browser suite passes.
+
+## Launcher `--dev` follow-up (2026-12-03)
+
+- Added `--dev` to the standard launcher. It skips production frontend-build checks, requires installed
+  Node/pnpm dependencies, starts the backend and `pnpm dev`, points Vite's API proxy at the selected backend
+  port, waits for both health endpoints, and opens the Vite URL only after readiness.
+- The BAT now defaults to `--dev` only when launched without arguments; explicitly supplied diagnostic,
+  maintenance, and production arguments keep their existing behavior.
+- The backend receives `BNS_STUDIO_DEV_ORIGIN=http://127.0.0.1:5173`, matching the browser origin used by Vite.
+  If `--dev` finds an existing backend that rejects this origin, it reports that the backend must be restarted
+  rather than silently presenting a broken UI.
+- Ctrl+C shuts down the backend gracefully and stops the Vite process tree. Production startup, setup/build
+  bootstrap, and diagnostics remain unchanged. README launcher usage documents the development mode.
+- Verification: focused launcher/backend tests **35 passed**; Ruff clean; the real dev entry path was exercised
+  with an isolated temporary database. Vite's proxied `/api/v1/health` returned `status: ok`, and both ports
+  were closed after shutdown.
+- CORS regression: reproduced the running backend's `403 origin_not_allowed` for Vite's origin before the fix;
+  after the fix, the configured-origin security test passes. Combined security/launcher tests: **37 passed**;
+  Ruff clean. The existing user-started servers were not stopped; restart them to apply the new dev-origin setting.
+
+## Offline basemap coverage follow-up (2026-12-03)
+
+- The owner confirmed a 30 km context around `tahrir_bab_al_sharqi_study` and approved downloading the offline
+  tiles. The previous archive covered only the study clip box plus 3 km.
+- Created `data/tiles/baghdad_30km.pmtiles` beside the existing archive without replacing it, using the same
+  Protomaps build (`20261129`) at max zoom 15. The archive is 14,268,182 bytes with 5,067 addressed tiles;
+  its generated `.pmtiles.json` record includes the source, bounds, checksum and extraction details.
+- The running API lists the new archive first and reports it valid, with bounds
+  `[44.080339, 33.051213, 44.738739, 33.603903]`. A zoom-15 tile at `(44.6, 33.5)`, outside the old archive,
+  is present in the new archive (561 bytes) and absent in the old one; the active backend serves the new archive.
+- Verification: `frontend/tests/unit/map-basemap.spec.ts` **6 passed**. Refresh the browser to reload the tile
+  catalog; the existing backend does not need a restart. Coverage outside the new 30 km margin remains unavailable.
+- The PMTiles archive is ignored by Git; its provenance JSON remains untracked locally. No application code changed.
