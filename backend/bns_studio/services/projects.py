@@ -254,54 +254,65 @@ def active_jobs(s, project_id: str, running_build: dict | None = None) -> list[d
     return out
 
 
-def dependencies(db: Database, root: Path, project_id: str, running_build: dict | None = None) -> dict:
+def _project_dependencies_in_session(s, root: Path, p: m.Project, running_build: dict | None = None) -> dict:
     """What removing the project would do: the database records removed, the records kept (runs and their results,
     never deleted), the files left untouched, the study areas shared with other projects, and what blocks it."""
     from bns.storage import for_root
 
     ws = for_root(root)
+    project_id = p.id
+    areas = list(s.scalars(select(m.StudyArea).where(m.StudyArea.project_id == project_id)))
+    area_ids = [a.id for a in areas]
+    names = sorted({a.name for a in areas})
+    scene_builds = list(s.scalars(select(m.SceneBuild).where(m.SceneBuild.study_area_id.in_(area_ids)))) \
+        if area_ids else []
+    buildings = s.scalar(select(func.count(m.Building.id)).where(
+        m.Building.scene_build_id.in_([b.id for b in scene_builds]))) if scene_builds else 0
+    observations = s.scalar(select(func.count(m.BuildingObservation.id)).where(
+        m.BuildingObservation.study_area_id.in_(area_ids))) if area_ids else 0
+    experiments = list(s.scalars(select(m.Experiment).where(m.Experiment.project_id == project_id)))
+    runs = list(s.scalars(select(m.Run).where(m.Run.project_id == project_id)))
+    shared = []
+    if names:
+        for other_id, other_name, area in s.execute(
+                select(m.Project.id, m.Project.name, m.StudyArea.name)
+                .join(m.StudyArea, m.StudyArea.project_id == m.Project.id)
+                .where(m.StudyArea.name.in_(names), m.Project.id != project_id)):
+            shared.append({"project_id": other_id, "project": other_name, "area": area})
+    jobs = active_jobs(s, project_id, running_build)
+    blockers = [{"code": "active_jobs", "count": len(jobs), "jobs": jobs}] if jobs else []
+    purge_blockers = list(blockers)
+    if observations:
+        purge_blockers.append({"code": "observations", "count": int(observations)})
+    if not p.deleted_at:
+        purge_blockers.append({"code": "not_in_trash", "count": 0})
+    return {
+        "project": {"id": p.id, "name": p.name, "state": lifecycle(p)},
+        "removed_records": {"project": 1, "study_areas": len(areas), "scene_builds": len(scene_builds),
+                            "buildings": int(buildings or 0), "experiments": len(experiments)},
+        "kept_records": {"runs": len(runs)},
+        "files_untouched": {"scene_folders": sorted({ws.rel(ws.recorded(b.scene_path)) for b in scene_builds}),
+                            "experiment_files": sum(1 for e in experiments if e.source_path),
+                            "run_folders": len(runs)},
+        "shared_areas": shared,
+        "observations": int(observations or 0),
+        "blockers": blockers,
+        "purge_blockers": purge_blockers,
+        "can_trash": not blockers and not p.deleted_at,
+        "can_delete_permanently": not purge_blockers,
+    }
+
+
+def dependencies(db: Database, root: Path, project_id: str, running_build: dict | None = None) -> dict:
     with db.session() as s:
-        p = _get(s, project_id)
-        areas = list(s.scalars(select(m.StudyArea).where(m.StudyArea.project_id == project_id)))
-        area_ids = [a.id for a in areas]
-        names = sorted({a.name for a in areas})
-        scene_builds = list(s.scalars(select(m.SceneBuild).where(m.SceneBuild.study_area_id.in_(area_ids)))) \
-            if area_ids else []
-        buildings = s.scalar(select(func.count(m.Building.id)).where(
-            m.Building.scene_build_id.in_([b.id for b in scene_builds]))) if scene_builds else 0
-        observations = s.scalar(select(func.count(m.BuildingObservation.id)).where(
-            m.BuildingObservation.study_area_id.in_(area_ids))) if area_ids else 0
-        experiments = list(s.scalars(select(m.Experiment).where(m.Experiment.project_id == project_id)))
-        runs = list(s.scalars(select(m.Run).where(m.Run.project_id == project_id)))
-        shared = []
-        if names:
-            for other_id, other_name, area in s.execute(
-                    select(m.Project.id, m.Project.name, m.StudyArea.name)
-                    .join(m.StudyArea, m.StudyArea.project_id == m.Project.id)
-                    .where(m.StudyArea.name.in_(names), m.Project.id != project_id)):
-                shared.append({"project_id": other_id, "project": other_name, "area": area})
-        jobs = active_jobs(s, project_id, running_build)
-        blockers = [{"code": "active_jobs", "count": len(jobs), "jobs": jobs}] if jobs else []
-        purge_blockers = list(blockers)
-        if observations:
-            purge_blockers.append({"code": "observations", "count": int(observations)})
-        if not p.deleted_at:
-            purge_blockers.append({"code": "not_in_trash", "count": 0})
-        return {
-            "project": {"id": p.id, "name": p.name, "state": lifecycle(p)},
-            "removed_records": {"project": 1, "study_areas": len(areas), "scene_builds": len(scene_builds),
-                                "buildings": int(buildings or 0), "experiments": len(experiments)},
-            "kept_records": {"runs": len(runs)},
-            "files_untouched": {"scene_folders": sorted({ws.rel(ws.recorded(b.scene_path)) for b in scene_builds}),
-                                "experiment_files": sum(1 for e in experiments if e.source_path),
-                                "run_folders": len(runs)},
-            "shared_areas": shared,
-            "observations": int(observations or 0),
-            "blockers": blockers,
-            "purge_blockers": purge_blockers,
-            "can_trash": not blockers and not p.deleted_at,
-            "can_delete_permanently": not purge_blockers,
-        }
+        return _project_dependencies_in_session(s, root, _get(s, project_id), running_build)
+
+
+def trash_purge_preview(db: Database, root: Path, running_build: dict | None = None) -> list[dict]:
+    with db.session() as s:
+        projects = list(s.scalars(
+            select(m.Project).where(m.Project.deleted_at.is_not(None)).order_by(m.Project.name, m.Project.id)))
+        return [_project_dependencies_in_session(s, root, p, running_build) for p in projects]
 
 
 def _set(db: Database, project_id: str, action: str, **values) -> None:
@@ -371,6 +382,44 @@ def delete_permanently(db: Database, root: Path, project_id: str, confirm: str,
                        "kept_runs": deps["kept_records"]["runs"]}, action="delete")
         s.delete(p)
     return deps
+
+
+def delete_trash_permanently(db: Database, root: Path, project_ids: list[str], confirm_count: int,
+                             running_build: dict | None = None) -> list[dict]:
+    """Purge one exact trash snapshot atomically. No project is removed if any one is blocked."""
+    if len(set(project_ids)) != len(project_ids):
+        raise ApiError(422, "project_ids_invalid", "The project list contains duplicates")
+    if confirm_count != len(project_ids):
+        raise ApiError(422, "bulk_confirmation_mismatch", "Type the number of projects shown to purge the trash")
+
+    with db.session() as s:
+        projects = list(s.scalars(
+            select(m.Project).where(m.Project.deleted_at.is_not(None)).order_by(m.Project.name, m.Project.id)))
+        if not projects:
+            raise ApiError(409, "trash_empty", "There are no trashed projects to purge")
+        current_ids = {p.id for p in projects}
+        if len(project_ids) != len(current_ids) or set(project_ids) != current_ids:
+            raise ApiError(409, "trash_changed", "The trash contents changed; review the preview and try again")
+        if confirm_count != len(projects):
+            raise ApiError(422, "bulk_confirmation_mismatch", "Type the number of projects shown to purge the trash")
+
+        project_dependencies = [
+            _project_dependencies_in_session(s, root, p, running_build) for p in projects
+        ]
+        blocked = [
+            {"project": deps["project"], "purge_blockers": deps["purge_blockers"]}
+            for deps in project_dependencies if deps["purge_blockers"]
+        ]
+        if blocked:
+            raise ApiError(409, "bulk_purge_blocked", "One or more projects cannot be deleted permanently",
+                           {"blocked_projects": blocked})
+
+        for p, deps in zip(projects, project_dependencies, strict=True):
+            publish(s, "project", "project.deleted", p.id, payload={"name": p.name}, journal="project",
+                    audit={"name": p.name, "removed_records": deps["removed_records"],
+                           "kept_runs": deps["kept_records"]["runs"]}, action="delete")
+            s.delete(p)
+        return project_dependencies
 
 
 def _copy_name(s, name: str) -> str:

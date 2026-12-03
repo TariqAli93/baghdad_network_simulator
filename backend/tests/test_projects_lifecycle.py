@@ -119,6 +119,92 @@ def test_permanent_deletion_removes_records_only_after_trash_and_confirmation(st
     assert (area_root / "outputs" / "studio" / "areas" / "gone_area.json").is_file()
 
 
+def test_bulk_purge_removes_the_confirmed_trash_snapshot_and_keeps_runs(studio):
+    first = _project(studio, "Bulk first", area="bulk_first")
+    second = _project(studio, "Bulk second")
+    db = studio.app.state.db
+    _add_experiment(db, first["id"], "bulk_first", "exp-bulk-first")
+    _add_run(db, first["id"], "run-bulk-first")
+    for project in (first, second):
+        studio.post(f"{P}/{project['id']}/trash", headers=H)
+
+    preview = studio.get(f"{P}/trash/purge", headers=H)
+    assert preview.status_code == 200
+    assert {item["project"]["id"] for item in preview.json()} == {first["id"], second["id"]}
+    assert all(item["can_delete_permanently"] for item in preview.json())
+
+    mismatch = studio.request(
+        "DELETE",
+        f"{P}/trash/purge",
+        json={"project_ids": sorted([first["id"], second["id"]]), "confirm_count": 1},
+        headers=H,
+    )
+    assert mismatch.status_code == 422
+    assert mismatch.json()["error"]["code"] == "bulk_confirmation_mismatch"
+    assert set(_names(studio, "trash")) == {"Bulk first", "Bulk second"}
+
+    response = studio.request(
+        "DELETE",
+        f"{P}/trash/purge",
+        json={"project_ids": sorted([first["id"], second["id"]]), "confirm_count": 2},
+        headers=H,
+    )
+    assert response.status_code == 200, response.text
+    assert len(response.json()) == 2
+    assert _names(studio, "trash") == []
+    with db.session() as s:
+        run = s.scalar(select(m.Run).where(m.Run.run_key == "run-bulk-first"))
+        assert run is not None and run.project_id is None
+        assert s.scalar(select(m.Experiment).where(m.Experiment.legacy_id == "exp-bulk-first")) is None
+        assert len(s.scalars(select(m.AuditLog).where(m.AuditLog.action == "delete")).all()) == 2
+
+
+def test_bulk_purge_refuses_all_projects_if_any_project_is_blocked(studio):
+    observed = _project(studio, "Bulk observed", area="bulk_observed")
+    eligible = _project(studio, "Bulk eligible")
+    db = studio.app.state.db
+    with db.session() as s:
+        area = s.scalar(select(m.StudyArea).where(m.StudyArea.project_id == observed["id"]))
+        s.add(m.BuildingObservation(study_area_id=area.id, building_key="way/bulk", method_class="measured",
+                                    height_m=12.0))
+    for project in (observed, eligible):
+        studio.post(f"{P}/{project['id']}/trash", headers=H)
+
+    response = studio.request(
+        "DELETE",
+        f"{P}/trash/purge",
+        json={"project_ids": sorted([observed["id"], eligible["id"]]), "confirm_count": 2},
+        headers=H,
+    )
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "bulk_purge_blocked"
+    assert set(_names(studio, "trash")) == {"Bulk eligible", "Bulk observed"}
+    assert studio.get(f"{P}/{observed['id']}").status_code == 200
+    assert studio.get(f"{P}/{eligible['id']}").status_code == 200
+
+
+def test_bulk_purge_refuses_a_trash_list_changed_after_preview(studio):
+    first = _project(studio, "Snapshot first")
+    second = _project(studio, "Snapshot second")
+    studio.post(f"{P}/{first['id']}/trash", headers=H)
+    preview = studio.get(f"{P}/trash/purge", headers=H).json()
+    assert [item["project"]["id"] for item in preview] == [first["id"]]
+    studio.post(f"{P}/{second['id']}/trash", headers=H)
+
+    response = studio.request(
+        "DELETE",
+        f"{P}/trash/purge",
+        json={"project_ids": [first["id"]], "confirm_count": 1},
+        headers=H,
+    )
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "trash_changed"
+    assert set(_names(studio, "trash")) == {
+        "Snapshot first",
+        "Snapshot second",
+    }
+
+
 def test_field_observations_block_permanent_deletion(studio):
     p = _project(studio, "Observed", area="observed_area")
     db = studio.app.state.db

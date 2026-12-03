@@ -303,6 +303,11 @@ class ProjectDeleteIn(BaseModel):
     confirm: str = Field(description="the project's exact name")
 
 
+class ProjectTrashPurgeIn(BaseModel):
+    project_ids: list[str] = Field(min_length=1, description="exact project IDs from the trash preview")
+    confirm_count: int = Field(ge=1, description="type the number of projects shown in the preview")
+
+
 class ProjectDuplicateIn(BaseModel):
     name: str | None = Field(None, max_length=400, description="default: '<name> (copy)'")
 
@@ -374,6 +379,23 @@ def get_project_dependencies(project_id: str, request: Request) -> ProjectDepend
     """What archiving, trashing or permanently deleting the project would do, before doing it (reads only)."""
     return ProjectDependencies(**svc.dependencies(request.app.state.db, root(request), project_id,
                                                   _running_build(request)))
+
+
+@router.get("/trash/purge", response_model=list[ProjectDependencies])
+def trash_purge_preview(request: Request) -> list[ProjectDependencies]:
+    """Preview the database records and blockers for every project currently in the trash."""
+    return [ProjectDependencies(**item) for item in
+            svc.trash_purge_preview(request.app.state.db, root(request), _running_build(request))]
+
+
+@router.delete("/trash/purge", response_model=list[ProjectDependencies])
+def purge_trash(body: ProjectTrashPurgeIn, request: Request) -> list[ProjectDependencies]:
+    """Permanently remove every project from the exact trash snapshot after typed count confirmation.
+
+    The operation is atomic: if any project is blocked, none are deleted. Runs and files are never deleted.
+    """
+    return [ProjectDependencies(**item) for item in svc.delete_trash_permanently(
+        request.app.state.db, root(request), body.project_ids, body.confirm_count, _running_build(request))]
 
 
 @router.post("/{project_id}/archive", response_model=ProjectSummary)

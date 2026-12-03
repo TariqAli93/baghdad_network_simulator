@@ -432,6 +432,7 @@ export * from './projectSummary';
 export * from './projectSummaryLifecycle';
 export * from './projectSummaryState';
 export * from './projectSummaryStatus';
+export * from './projectTrashPurgeIn';
 export * from './provenanceCounts';
 export * from './provenanceCountsShares';
 export * from './qualityOut';

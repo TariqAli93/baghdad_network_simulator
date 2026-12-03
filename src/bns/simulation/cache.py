@@ -52,7 +52,14 @@ class PathGainCache:
         if manifest.get("npz_sha256") != _sha256(data):
             return None
         with np.load(data) as archive:
-            return archive["path_gain"], manifest
+            gain = archive["path_gain"]
+        # the tracer can return +inf in an isolated cell (a degenerate path geometry, seen on the GPU backend);
+        # such a cell has no valid path gain, so it counts as no path and the manifest records how many
+        bad = ~np.isfinite(gain)
+        if bad.any():
+            gain = np.where(bad, 0.0, gain)
+            manifest = {**manifest, "non_finite_cells_zeroed": int(bad.sum())}
+        return gain, manifest
 
     def has(self, key: str) -> bool:
         return self.get(key) is not None

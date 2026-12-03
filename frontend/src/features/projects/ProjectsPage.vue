@@ -42,8 +42,8 @@ import { useRoute, useRouter } from 'vue-router'
 import { useGetPresentation } from '@/api/generated/catalog/catalog'
 import { useListExperiments } from '@/api/generated/experiments/experiments'
 import { useListJobs } from '@/api/generated/jobs/jobs'
-import type { ExperimentSummary, RunListItem } from '@/api/generated/model'
-import { archiveProject, createProject, deleteProject, duplicateProject, editProject, restoreProject, trashProject, useGetProject, useGetProjectActivity, useListProjects } from '@/api/generated/projects/projects'
+import type { ExperimentSummary, ProjectTrashPurgeIn, RunListItem } from '@/api/generated/model'
+import { archiveProject, createProject, deleteProject, duplicateProject, editProject, purgeTrash, restoreProject, trashProject, useGetProject, useGetProjectActivity, useListProjects } from '@/api/generated/projects/projects'
 import Segmented from '@/components/Segmented.vue'
 import { useListIncompleteRuns, useListRuns } from '@/api/generated/runs/runs'
 import ExplainedAction from '@/components/ExplainedAction.vue'
@@ -61,6 +61,7 @@ import ProjectArchiveDialog from '@/features/projects/ProjectArchiveDialog.vue'
 import ProjectFormDialog from '@/features/projects/ProjectFormDialog.vue'
 import ProjectList from '@/features/projects/ProjectList.vue'
 import ProjectRemoveDialog from '@/features/projects/ProjectRemoveDialog.vue'
+import ProjectTrashPurgeDialog from '@/features/projects/ProjectTrashPurgeDialog.vue'
 import QueryState from '@/features/projects/QueryState.vue'
 import { compareReason } from '@/features/projects/reasons'
 import ResearchStatus from '@/features/projects/ResearchStatus.vue'
@@ -252,7 +253,19 @@ const removing = ref<'trash' | 'purge' | null>(null)
 const lifeBusy = ref(false)
 const lifeError = ref<string | null>(null)
 const duplicating = ref(false)
+const emptyTrashOpen = ref(false)
+const bulkPurgeBusy = ref(false)
+const bulkPurgeError = ref<string | null>(null)
 watch(removing, () => (lifeError.value = null))
+watch(emptyTrashOpen, () => (bulkPurgeError.value = null))
+function removeFromRegister(id: string): void {
+  selectedId.value = id
+  removing.value = listState.value === 'trash' ? 'purge' : 'trash'
+}
+function openEmptyTrash(): void {
+  bulkPurgeError.value = null
+  emptyTrashOpen.value = true
+}
 function lifecycleError(e: unknown): string {
   const info = errorInfo(e)
   return info.code && te(`projects.lifecycle.errors.${info.code}`) ? t(`projects.lifecycle.errors.${info.code}`) : info.message
@@ -302,6 +315,26 @@ async function confirmRemove(typed: string): Promise<void> {
     lifeError.value = lifecycleError(e)
   } finally {
     lifeBusy.value = false
+  }
+}
+async function confirmEmptyTrash(body: ProjectTrashPurgeIn): Promise<void> {
+  bulkPurgeBusy.value = true
+  bulkPurgeError.value = null
+  try {
+    await purgeTrash(body)
+    const purgedIds = new Set(body.project_ids)
+    if (ui.projectId && purgedIds.has(ui.projectId)) session.close()
+    if (selectedId.value && purgedIds.has(selectedId.value)) selectedId.value = null
+    emptyTrashOpen.value = false
+    await refreshProjects()
+    history.message.value = {
+      text: t('projects.lifecycle.emptyTrashComplete', { count: body.project_ids.length }),
+    }
+  } catch (e) {
+    bulkPurgeError.value = lifecycleError(e)
+    await qc.invalidateQueries({ queryKey: ['api', 'v1', 'projects', 'trash', 'purge'] })
+  } finally {
+    bulkPurgeBusy.value = false
   }
 }
 async function submitDuplicate(name: string): Promise<void> {
@@ -426,9 +459,9 @@ provideCommands(commands)
           </div>
           <div class="ix__list">
             <QueryState v-if="projects.isLoading.value" :loading="true" :error="null" compact />
-            <ProjectList v-else-if="rows.length" :rows="rows" :selected="view === 'project' ? selectedId : null" :active="ui.projectId" @select="pick" />
-            <p v-else-if="searching" class="ix__note" data-testid="project-no-match">{{ t('projects.search.none', { q: search.trim() }) }}</p>
-            <p v-else-if="listState !== 'active'" class="ix__note" data-testid="project-state-empty">{{ t(`projects.lifecycle.empty.${listState}`) }}</p>
+            <ProjectList v-else-if="rows.length || listState === 'trash'" :rows="rows" :selected="view === 'project' ? selectedId : null" :active="ui.projectId" :state="listState" @select="pick" @remove="removeFromRegister" @empty-trash="openEmptyTrash" />
+            <p v-if="!projects.isLoading.value && !rows.length && searching" class="ix__note" data-testid="project-no-match">{{ t('projects.search.none', { q: search.trim() }) }}</p>
+            <p v-else-if="!projects.isLoading.value && !rows.length && listState !== 'active'" class="ix__note" data-testid="project-state-empty">{{ t(`projects.lifecycle.empty.${listState}`) }}</p>
             <p v-if="rows.length" class="ix__note">{{ t('projects.registerNote') }}</p>
           </div>
           <nav class="ix__studio" :aria-label="t('projects.studioWide')">
@@ -615,6 +648,13 @@ provideCommands(commands)
       @submit="submitForm"
     />
     <ProjectRemoveDialog :project="removing && project ? { id: project.id, name: project.name } : null" :mode="removing ?? 'trash'" :busy="lifeBusy" :error="lifeError" @close="removing = null" @confirm="confirmRemove" />
+    <ProjectTrashPurgeDialog
+      :open="emptyTrashOpen"
+      :busy="bulkPurgeBusy"
+      :error="bulkPurgeError"
+      @close="emptyTrashOpen = false"
+      @confirm="confirmEmptyTrash"
+    />
     <NameDialog
       :open="duplicating"
       :title="t('projects.lifecycle.duplicateTitle')"

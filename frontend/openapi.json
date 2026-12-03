@@ -12581,6 +12581,31 @@
         "title": "ProjectSummary",
         "type": "object"
       },
+      "ProjectTrashPurgeIn": {
+        "properties": {
+          "confirm_count": {
+            "description": "type the number of projects shown in the preview",
+            "minimum": 1.0,
+            "title": "Confirm Count",
+            "type": "integer"
+          },
+          "project_ids": {
+            "description": "exact project IDs from the trash preview",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "title": "Project Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "project_ids",
+          "confirm_count"
+        ],
+        "title": "ProjectTrashPurgeIn",
+        "type": "object"
+      },
       "ProvenanceCounts": {
         "properties": {
           "buildings": {
@@ -23559,6 +23584,76 @@
           }
         },
         "summary": "Cancel Script Run",
+        "tags": [
+          "projects"
+        ]
+      }
+    },
+    "/api/v1/projects/trash/purge": {
+      "delete": {
+        "description": "Permanently remove every project from the exact trash snapshot after typed count confirmation.\n\nThe operation is atomic: if any project is blocked, none are deleted. Runs and files are never deleted.",
+        "operationId": "purge_trash",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectTrashPurgeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ProjectDependencies"
+                  },
+                  "title": "Response Purge Trash",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Purge Trash",
+        "tags": [
+          "projects"
+        ]
+      },
+      "get": {
+        "description": "Preview the database records and blockers for every project currently in the trash.",
+        "operationId": "trash_purge_preview",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ProjectDependencies"
+                  },
+                  "title": "Response Trash Purge Preview",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Trash Purge Preview",
         "tags": [
           "projects"
         ]

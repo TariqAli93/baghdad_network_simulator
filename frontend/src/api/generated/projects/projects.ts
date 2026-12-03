@@ -53,6 +53,7 @@ import type {
   ProjectStateIn,
   ProjectStateOut,
   ProjectSummary,
+  ProjectTrashPurgeIn,
   ResearchStatus,
   ScriptRun
 } from '../model';
@@ -422,6 +423,150 @@ export const useCancelScriptRun = <TError = HTTPValidationError,
       return useMutation(getCancelScriptRunMutationOptions(options), queryClient);
     }
     /**
+ * Permanently remove every project from the exact trash snapshot after typed count confirmation.
+ *
+ * The operation is atomic: if any project is blocked, none are deleted. Runs and files are never deleted.
+ * @summary Purge Trash
+ */
+export const purgeTrash = (
+    projectTrashPurgeIn: MaybeRefOrGetter<ProjectTrashPurgeIn>,
+ signal?: AbortSignal
+) => {
+      projectTrashPurgeIn = toValue(projectTrashPurgeIn);
+
+      return request<ProjectDependencies[]>(
+      {url: `/api/v1/projects/trash/purge`, method: 'DELETE',
+      headers: {'Content-Type': 'application/json', },
+      data: projectTrashPurgeIn, signal
+    },
+      );
+    }
+
+
+
+
+export const getPurgeTrashMutationKey = () => ['purgeTrash'] as const;
+
+export const getPurgeTrashMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof purgeTrash>>, TError,PurgeTrashMutationVariables, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof purgeTrash>>, TError,PurgeTrashMutationVariables, TContext> => {
+
+const mutationKey = getPurgeTrashMutationKey();
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof purgeTrash>>, PurgeTrashMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  purgeTrash(data,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PurgeTrashMutationResult = NonNullable<Awaited<ReturnType<typeof purgeTrash>>>
+    export type PurgeTrashMutationBody = ProjectTrashPurgeIn
+    export type PurgeTrashMutationError = HTTPValidationError
+    export type PurgeTrashMutationVariables = {data: ProjectTrashPurgeIn}
+
+    /**
+ * Permanently remove every project from the exact trash snapshot after typed count confirmation.
+ *
+ * The operation is atomic: if any project is blocked, none are deleted. Runs and files are never deleted.
+ * @summary Purge Trash
+ */
+export const usePurgeTrash = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof purgeTrash>>, TError,PurgeTrashMutationVariables, TContext>, }
+ , queryClient?: QueryClient): UseMutationReturnType<
+        Awaited<ReturnType<typeof purgeTrash>>,
+        TError,
+        PurgeTrashMutationVariables,
+        TContext
+      > => {
+      return useMutation(getPurgeTrashMutationOptions(options), queryClient);
+    }
+    /**
+ * Preview the database records and blockers for every project currently in the trash.
+ * @summary Trash Purge Preview
+ */
+export const trashPurgePreview = (
+
+ signal?: AbortSignal
+) => {
+
+
+      return request<ProjectDependencies[]>(
+      {url: `/api/v1/projects/trash/purge`, method: 'GET', signal
+    },
+      );
+    }
+
+
+
+
+export const getTrashPurgePreviewQueryKey = () => {
+    return [
+    'api','v1','projects','trash','purge'
+    ] as const;
+    }
+
+
+export const getTrashPurgePreviewQueryOptions = <TData = Awaited<ReturnType<typeof trashPurgePreview>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof trashPurgePreview>>, TError, TData>>, }
+) => {
+
+const {query: queryOptions} = options ?? {};
+
+  const queryKey =  getTrashPurgePreviewQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof trashPurgePreview>>> = ({ signal }) => trashPurgePreview(signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof trashPurgePreview>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type TrashPurgePreviewQueryResult = NonNullable<Awaited<ReturnType<typeof trashPurgePreview>>>
+export type TrashPurgePreviewQueryError = unknown
+
+
+/**
+ * Preview the database records and blockers for every project currently in the trash.
+ * @summary Trash Purge Preview
+ */
+export function useTrashPurgePreview<TData = Awaited<ReturnType<typeof trashPurgePreview>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof trashPurgePreview>>, TError, TData>>, }
+ , queryClient?: QueryClient
+ ): UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getTrashPurgePreviewQueryOptions(options)
+
+  const query = useQuery(queryOptions as UseQueryOptions<Awaited<ReturnType<typeof trashPurgePreview>>, TError, TData>, queryClient) as UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = unref(queryOptions).queryKey as DataTag<QueryKey, TData, TError>;
+
+  return query;
+}
+
+
+
+
+
+
+/**
  * Permanently remove the project's database records, from the trash, with its exact name as confirmation;
  * refused while jobs run or field observations exist. Run records and every file stay. Returns what was removed.
  * @summary Delete Project
