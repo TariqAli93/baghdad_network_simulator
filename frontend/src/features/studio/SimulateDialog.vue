@@ -56,7 +56,18 @@ const scopes = computed(() => [
   { value: 'all' as const, label: t('studio.run.scopeAll', { n: studio.selectedCarriers.length }) },
   { value: 'shown' as const, label: t('studio.run.scopeShown'), disabled: !studio.carrier, title: studio.carrier ? t('studio.run.scopeShown') : t('studio.reasons.noShownCarrier') },
 ])
-const startReason = computed(() => (scopeError.value ? scopeError.value : blocked.value ? t('studio.run.blocked') : !carriers.value.length ? t('studio.reasons.noCarrier') : later.value && !notBefore.value ? t('studio.run.needsTime') : null))
+/** the backend's pre-execution resource check of a run of every selected carrier (bns.app.resources) */
+const resources = computed(() => traces.value?.resources ?? null)
+const gb = (bytes: number | null | undefined) => (bytes == null ? '—' : ltr((bytes / 1024 ** 3).toFixed(1)))
+const resourceIssues = computed(() =>
+  (resources.value?.issues ?? []).map((i) => {
+    const d = i.details as Record<string, number | undefined>
+    return { code: i.code, error: i.severity === 'error', text: t(`studio.run.resource.${i.code}`, { need: gb(d.needed_bytes), have: gb(d.total_bytes ?? d.available_bytes ?? d.free_bytes) }) }
+  }),
+)
+/** a refusal applies to the whole selection; a run of the shown carrier only is checked by the server */
+const resourceError = computed(() => (scope.value === 'all' ? (resourceIssues.value.find((i) => i.error)?.text ?? null) : null))
+const startReason = computed(() => (scopeError.value ? scopeError.value : blocked.value ? t('studio.run.blocked') : !carriers.value.length ? t('studio.reasons.noCarrier') : resourceError.value ? resourceError.value : later.value && !notBefore.value ? t('studio.run.needsTime') : null))
 
 async function start(): Promise<void> {
   if (!studio.config || !carriers.value.length || startReason.value) return
@@ -101,6 +112,10 @@ async function start(): Promise<void> {
         <p v-else-if="counts?.missing" class="at-note">{{ t('studio.run.noEstimate') }}</p>
         <p v-if="counts?.missing && allowance !== null" class="at-note" data-testid="simulate-allowance">{{ t('studio.run.allowance', { pct: ltr(allowance) }) }}</p>
         <p v-if="target !== null" class="at-note" data-testid="simulate-target">{{ t('studio.run.target', { pct: ltr((target * 100).toFixed(0)) }) }}</p>
+        <p v-if="resources" class="at-note" data-testid="simulate-resources">
+          {{ t('studio.run.resources', { memory: gb(resources.memory_bytes), total: gb(resources.machine.memory_total_bytes), disk: gb(resources.disk_bytes), free: gb(resources.machine.disk_free_bytes) }) }}
+        </p>
+        <p v-for="i in resourceIssues" :key="i.code" class="at-note" :class="i.error ? 'at-note--bad' : 'at-note--warn'" :role="i.error ? 'alert' : undefined" :data-testid="`simulate-resource-${i.code}`">{{ i.text }}</p>
         <p class="at-note">{{ t('studio.run.commitNote') }}</p>
       </div>
       <div class="sd__group">

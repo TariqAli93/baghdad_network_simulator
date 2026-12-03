@@ -4,10 +4,12 @@ from __future__ import annotations
 import threading
 from dataclasses import asdict, replace
 
-from bns.app import distribution, objective_planning, workspace as ws
+from bns.app import distribution, objective_planning
+from bns.app import workspace as ws
 from bns.optimization import objectives
 from bns_studio.errors import ApiError
-from bns_studio.services import design as dz, experiments, planning
+from bns_studio.services import design as dz
+from bns_studio.services import experiments, planning
 
 _LOCK = threading.Lock()
 _ACTIVE: dict[tuple[str, str], threading.Event] = {}
@@ -45,7 +47,8 @@ def prepare(base, db, project_id, config, carrier_ids, limit, seed):
         s = ws.with_carriers(s, carrier_ids)
         stations.append(s)
         added.append(s)
-    proposal = {**config, "stations": [asdict(s) for s in stations]}
+    # as the experiment stores stations: explicit carrier memberships as a list (asdict keeps the tuple)
+    proposal = {**config, "stations": dz.plain([asdict(s) for s in stations])}
     _, errors, _ = dz.parse(base, proposal)
     if errors:
         raise dz.DesignError(errors)
@@ -81,7 +84,8 @@ def run(base, db, project_id, token, config, settings):
         exclusions = []
         for s in stations:
             reasons = []
-            if settings["suitable_roofs"] and (s.mount != ws.ROOFTOP or not ws.meets_rule(d.ctx, d.ctx.building(s.building_id))):
+            if settings["suitable_roofs"] and (s.mount != ws.ROOFTOP
+                                               or not ws.meets_rule(d.ctx, d.ctx.building(s.building_id))):
                 reasons.append("rooftop_rule")
             tx = [ws.on_carrier(s, c["id"]) for c in d.selected]
             tx = [v for v in tx if v is not None]

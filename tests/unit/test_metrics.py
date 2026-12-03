@@ -5,7 +5,6 @@ import pytest
 
 from bns.analysis import metrics as m
 
-
 # --- coverage -----------------------------------------------------------------------
 
 

@@ -13,7 +13,7 @@ import argparse
 import hashlib
 import json
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import yaml
@@ -62,7 +62,7 @@ def main() -> int:
         "source_file": spec["file"], "source_md5": md5, "source_sha256": sha,
         "bbox_south_west_north_east": list(bbox), "area": area.name,
         "features": len(features),
-        "extracted_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "extracted_utc": datetime.now(UTC).isoformat(timespec="seconds"),
         "note": "Extract of a model-estimated dataset; heights are estimates, not measurements.",
     }
     hd.write_extract(features, out, metadata)

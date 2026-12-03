@@ -28,7 +28,7 @@ import json
 import sys
 import time
 from dataclasses import replace
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import numpy as np
@@ -127,7 +127,8 @@ def main() -> int:
         def evaluate(selection, stack=stack, sector_site=sector_site, loss=loss, inputs=inputs):
             keep = np.isin(sector_site, selection)
             remap = {s: k for k, s in enumerate(sorted(selection))}
-            return network(stack[keep], np.array([remap[s] for s in sector_site[keep]]), exp.outdoor, inputs, loss[keep])
+            return network(stack[keep], np.array([remap[s] for s in sector_site[keep]]), exp.outdoor, inputs,
+                           loss[keep])
 
         s0 = time.perf_counter()
         g = greedy_sinr_site_selection(lambda sel: evaluate(sel).radio.summary["coverage_fraction"],
@@ -151,7 +152,9 @@ def main() -> int:
             maps[sid] = {"sinr_db": final.radio.sinr_db, "covered": final.radio.covered,
                          "rate_bps": final.radio.rate_bps,
                          # index into the selected sites, in selection order
-                         "serving_site": np.where(ss >= 0, np.array([g.selected.index(i) for i in order])[np.maximum(ss, 0)], -1),
+                         "serving_site": np.where(ss >= 0,
+                                                  np.array([g.selected.index(i) for i in order])[np.maximum(ss, 0)],
+                                                  -1),
                          "uncovered": exp.outdoor & ~final.radio.covered}
         results[sid] = {
             "selected": [candidates[i].candidate_id for i in g.selected],
@@ -180,7 +183,7 @@ def main() -> int:
     selection_seconds = time.perf_counter() - t1
 
     run_id = (f"site_plan-{exp.area.name}-{exp.variant}-{exp.profile.name}-{len(candidates)}cand-{exp.backend}-"
-              f"{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}")
+              f"{datetime.now(UTC).strftime('%Y%m%dT%H%M%SZ')}")
     out = for_root(ROOT).runs / args.mode / run_id
     out.mkdir(parents=True)
     np.savez_compressed(out / "plan.npz", x=exp.grid.x_centers, y=exp.grid.y_centers, outdoor=exp.outdoor,
@@ -213,7 +216,8 @@ def main() -> int:
         ax.plot([c.x for c in candidates], [c.y for c in candidates], "o", color=style.INK_MUTED, markersize=3)
         chosen = [c for c in candidates if c.candidate_id in r["selected"]]
         ax.plot([c.x for c in chosen], [c.y for c in chosen], "^", color=style.INK, markersize=7)
-        ax.set_title(f"{sc['label']}: {r['sites']} sites, {100 * (r['coverage_after'] or [0])[-1]:.1f} %\n({r['stopped_because']})",
+        ax.set_title(f"{sc['label']}: {r['sites']} sites, {100 * (r['coverage_after'] or [0])[-1]:.1f} %\n"
+                     f"({r['stopped_because']})",
                      fontsize=9)
         ax.grid(False)
     fig.suptitle(f"Final coverage (dark) with selected sites (triangles) among candidates (dots)  |  {exp.label}",
@@ -245,7 +249,7 @@ def main() -> int:
             + ((f"height categories {args.heights}",) if args.heights else ()),
             exp.classification.validation_scope, classification.AUTOMATIC_PLACEMENT).as_dict(),
         "overrides": {**exp.overrides, **overrides, **({"heights": args.heights} if args.heights else {})},
-        "created_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "created_utc": datetime.now(UTC).isoformat(timespec="seconds"),
         "backend": {"name": exp.backend, "requested": args.backend, "note": exp.backend_note,
                     "variant": all_jobs[0].engine["variant"],
                     "status": (exp.config.backends or {}).get(exp.backend, {}).get("status")},
@@ -254,7 +258,8 @@ def main() -> int:
                  "scene_fingerprint": scene_fingerprint(exp.scene_dir),
                  "height_categories_percent": exp.quality["height_categories"]["by_count_percent"],
                  "height_model": {k: (exp.quality.get("height_model") or {}).get(k) for k in ("name", "kind", "seed")}
-                 | {"synthetic": ((exp.quality.get("height_model") or {}).get("synthetic") or {}).get("synthetic_percent")}
+                 | {"synthetic": ((exp.quality.get("height_model") or {}).get("synthetic") or {})
+                    .get("synthetic_percent")}
                  if exp.quality.get("height_model") else None,
                  "fit_for_research": exp.quality["fit_for_research"], "receiver_area_km2": area_km2},
         "candidate_rule": {"min_height_m": args.min_height, "min_spacing_m": args.min_spacing,
@@ -289,20 +294,25 @@ def main() -> int:
              f"- {len(candidates)} candidates (roof ≥ {args.min_height:g} m, ≥ {args.min_spacing:g} m apart, heights: "
              f"{', '.join(cats)}), mast {exp.mast_height_m:g} m, {len(exp.antennas)} sectors each.",
              f"- Target {100 * target:.0f} % of {int(exp.outdoor.sum())} outdoor cells; threshold "
-             f"{overrides.get('coverage_threshold', exp.system.require('coverage_threshold', mode=args.mode)):g} dB SINR; "
-             f"load {overrides.get('interference_activity', exp.system.require('interference_activity', mode=args.mode)):g}"
+             f"{overrides.get('coverage_threshold',
+                              exp.system.require('coverage_threshold', mode=args.mode)):g} dB SINR; "
+             f"load {overrides.get('interference_activity',
+                                   exp.system.require('interference_activity', mode=args.mode)):g}"
              + (f" (sensitivity overrides: {overrides})" if overrides else "") + ".",
              f"- Profile {exp.profile.name}, backend {exp.backend}. Traces {trace_seconds:.0f} s "
              f"({work['to_trace']} new, {work['cached']} cached); selection {selection_seconds:.1f} s.", "",
-             "| Scenario | Sites selected | Coverage after each addition | Stop | Final median SINR | Final 5th-pct rate | "
+             "| Scenario | Sites selected | Coverage after each addition | Stop | Final median SINR "
+             "| Final 5th-pct rate | "
              "Uncovered cells | All candidates on | Sites per km² |", "|---|---|---|---|---|---|---|---|---|"]
     for sc in exp.scenarios:
         r = results[sc["id"]]
         f = r["final"] or {}
         lines.append(f"| {sc['label']} | {', '.join(r['selected']) or '—'} | "
                      f"{', '.join(f'{100 * v:.1f}' for v in r['coverage_after'])} % | {r['stopped_because']} | "
-                     f"{f.get('sinr_db_median', float('nan')):.1f} dB | {f.get('rate_p5_bps', 0) / 1e6:.1f} Mbit/s | "
-                     f"{r['uncovered_outdoor_cells']} | {100 * r['all_candidates_reference']['coverage_fraction']:.1f} % | "
+                     f"{f.get('sinr_db_median', float('nan')):.1f} dB | "
+                     f"{f.get('rate_p5_bps', 0) / 1e6:.1f} Mbit/s | "
+                     f"{r['uncovered_outdoor_cells']} | "
+                     f"{100 * r['all_candidates_reference']['coverage_fraction']:.1f} % | "
                      f"{r['site_density_per_km2']:.1f} |")
     (out / "summary.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     print(f"OUTPUT {out}", flush=True)

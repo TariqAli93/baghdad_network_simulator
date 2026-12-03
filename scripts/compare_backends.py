@@ -72,7 +72,8 @@ def main() -> int:
     rows = {sc["id"]: compare(a, b, sc["id"], outdoor) for sc in a.scenarios}
     lines = [f"# {a.label}", "", f"## Backend agreement: {backends[0]} ({a.run_id}) vs {backends[1]} ({b.run_id})", "",
              "Same sites, grid, profile, mechanisms, seeds and radio inputs (checked); only the ray-tracing backend "
-             f"differs. Outdoor cells: {int(outdoor.sum())}. Weak cells: best-sector path gain below {WEAK_DB:g} dB.", "",
+             f"differs. Outdoor cells: {int(outdoor.sum())}. "
+             f"Weak cells: best-sector path gain below {WEAK_DB:g} dB.", "",
              "| Scenario | Path gain |Δ| median / p95 / max | Weak cells (median |Δ|) | Reached by one only | "
              "Coverage class changed | SINR |Δ| median / p95 | 5th-pct rate A / B | Median rate A / B |",
              "|---|---|---|---|---|---|---|---|"]
@@ -80,9 +81,11 @@ def main() -> int:
         r = rows[sc["id"]]
         pg, s = r["path_gain_abs_diff_db"], r["sinr_abs_diff_db"]
         weak = "—" if r["weak_cells_abs_diff_db_median"] is None else f"{r['weak_cells_abs_diff_db_median']:.2f} dB"
-        lines.append(f"| {sc['label']} | {pg['median']:.2f} / {pg['p95']:.2f} / {pg['max']:.1f} dB | {r['weak_cells']} ({weak}) | "
+        lines.append(f"| {sc['label']} | {pg['median']:.2f} / {pg['p95']:.2f} / {pg['max']:.1f} dB | "
+                     f"{r['weak_cells']} ({weak}) | "
                      f"{r['reached_by_one_backend_only']} | {r['coverage_class_changed_cells']} | "
-                     f"{s['median']:.2f} / {s['p95']:.2f} dB | {r['rate_p5_mbps'][0]:.1f} / {r['rate_p5_mbps'][1]:.1f} Mbit/s | "
+                     f"{s['median']:.2f} / {s['p95']:.2f} dB | "
+                     f"{r['rate_p5_mbps'][0]:.1f} / {r['rate_p5_mbps'][1]:.1f} Mbit/s | "
                      f"{r['rate_median_mbps'][0]:.0f} / {r['rate_median_mbps'][1]:.0f} Mbit/s |")
     lines += ["", "Differences come from the randomly sampled diffraction and floating-point order; line of sight "
                   "and reflections are deterministic on both backends."]

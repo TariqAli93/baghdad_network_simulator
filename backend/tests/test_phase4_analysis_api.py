@@ -116,7 +116,8 @@ def test_the_difference_layer_is_the_cores_and_refused_when_the_grids_differ(cli
     items = network_runs(runs, 2)
     by_grid = {}
     for r in items:
-        by_grid.setdefault(json.dumps(load(r["run_id"]).manifest["grid"], sort_keys=True), []).append(r)
+        key = json.dumps([r["area"], load(r["run_id"]).manifest["grid"]], sort_keys=True)     # one area, one grid
+        by_grid.setdefault(key, []).append(r)
     same = next((g for g in by_grid.values() if len(g) > 1 and
                  {c["id"] for c in g[0]["carriers"]} & {c["id"] for c in g[1]["carriers"]}), None)
     if same:
@@ -132,14 +133,17 @@ def test_the_difference_layer_is_the_cores_and_refused_when_the_grids_differ(cli
         assert meta["info"]["limit"] == expected["limit"] and meta["info"]["finite"] == expected["finite"]
         bad = client.get("/api/v1/analysis/difference/meta", params={**q, "layer": "rate_bps"})
         assert bad.status_code == 422 and bad.json()["error"]["code"] == "layer_not_comparable"
-    if len(by_grid) > 1:
-        g1, g2 = list(by_grid.values())[:2]
+    # two grids of one area (runs of different areas are refused earlier, as areas_differ: the next test)
+    pair = next(((g1, g2) for i, g1 in enumerate(by_grid.values()) for g2 in list(by_grid.values())[i + 1:]
+                 if g1[0]["area"] == g2[0]["area"]), None)
+    if pair:
+        g1, g2 = pair
         q = {"a": g1[0]["run_id"], "b": g2[0]["run_id"], "carrier_a": g1[0]["carriers"][0]["id"],
              "carrier_b": g2[0]["carriers"][0]["id"], "layer": "sinr_db"}
         r = client.get("/api/v1/analysis/difference/meta", params=q)
         assert r.status_code == 409 and r.json()["error"]["code"] == "grids_differ"
-    if not same and len(by_grid) < 2:
-        pytest.skip("no pair of runs to compare cell by cell or with differing grids")
+    if not same and not pair:
+        pytest.skip("no pair of runs to compare cell by cell or with differing grids in one area")
 
 
 def test_two_areas_with_an_identical_grid_description_are_never_differenced(tmp_path):

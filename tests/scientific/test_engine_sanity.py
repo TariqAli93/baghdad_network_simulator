@@ -7,8 +7,8 @@ isolated worker, like every simulation) and checks the physics it reports.
 import json
 import os
 import subprocess
-import tempfile
 import sys
+import tempfile
 from pathlib import Path
 
 import pytest
@@ -22,7 +22,7 @@ OUT = Path(tempfile.mkdtemp(prefix="bns-engine-tests-"))     # never the committ
 
 def run_experiment(name: str) -> dict:
     subprocess.run([sys.executable, str(ROOT / "scripts" / "poc_validate.py"), name], cwd=ROOT,
-                   env={**os.environ, "BNS_PHASE0_OUT": str(OUT)})
+                   env={**os.environ, "BNS_PHASE0_OUT": str(OUT)}, check=False)
     return json.loads((OUT / name / "result.json").read_text())
 
 

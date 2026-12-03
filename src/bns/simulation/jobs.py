@@ -73,7 +73,7 @@ class PropagationJob:
                 "scene_fingerprint": self.scene_fingerprint}
 
     @classmethod
-    def from_dict(cls, d: dict) -> "PropagationJob":
+    def from_dict(cls, d: dict) -> PropagationJob:
         g = d["grid"]
         return cls(
             scene_fingerprint=d["scene_fingerprint"], scene_dir=d["scene_dir"],

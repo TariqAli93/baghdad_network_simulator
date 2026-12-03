@@ -1,6 +1,5 @@
 """CPU/GPU backends: separate cache identity, explicit selection; the GPU runs whenever it exists."""
 
-import dataclasses
 
 import pytest
 

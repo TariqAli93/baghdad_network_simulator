@@ -35,7 +35,7 @@ class SimulationConfig:
     backends: dict | None = None        # name -> {status, basis}
 
     @classmethod
-    def load(cls, path: Path) -> "SimulationConfig":
+    def load(cls, path: Path) -> SimulationConfig:
         data = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
         profiles = {}
         for name, p in data["profiles"].items():

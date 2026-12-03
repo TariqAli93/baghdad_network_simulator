@@ -53,9 +53,9 @@ from bns_studio.api.common import (
 from bns_studio.database.models import Project
 from bns_studio.errors import ApiError
 from bns_studio.services import areas as svc
-from bns_studio.services.area_lifecycle import require_available
 from bns_studio.services import dataset_builds as svc_builds
 from bns_studio.services import projects as projects_svc
+from bns_studio.services.area_lifecycle import require_available
 from bns_studio.services.dataset_builds import DatasetBuilds
 
 router = APIRouter(prefix="/api/v1/study-areas", tags=["study-areas"])
@@ -884,7 +884,8 @@ def apply_observations(area: str, body: ApplyIn, request: Request) -> BuildOut:
         "documented (observed), storey_count | visual_estimate (estimated)"))
     b = _builds(request).start(name, height_model=options["height_model"], seed=options["seed"],
                                height_datasets=options["height_datasets"], add_footprints=options["add_footprints"],
-                               observations=(raw, [o["id"] for o in observations]), origin="observations", versioned=body.versioned)
+                               observations=(raw, [o["id"] for o in observations]), origin="observations",
+                               versioned=body.versioned)
     return _build_out(b)
 
 

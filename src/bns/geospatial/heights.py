@@ -85,8 +85,8 @@ class HeightRecord:
     original: dict = field(default_factory=dict)    # untouched source values (OSM tags)
     uncertainty_m: float | None = None  # only when the source states one
     warnings: tuple[str, ...] = ()
-    superseded: "HeightRecord | None" = None        # the record this one replaced
-    alternatives: tuple["HeightRecord", ...] = ()   # other valid sources, not chosen
+    superseded: HeightRecord | None = None        # the record this one replaced
+    alternatives: tuple[HeightRecord, ...] = ()   # other valid sources, not chosen
 
 
 @dataclass(frozen=True)

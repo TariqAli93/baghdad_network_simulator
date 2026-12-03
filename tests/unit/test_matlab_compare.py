@@ -162,8 +162,8 @@ def write_case(root, source_manifest, comparison):
                                     encoding="utf-8")
     (case / "comparison.json").write_text(json.dumps(comparison), encoding="utf-8")
     (root / "configs").mkdir()
-    (root / "configs" / "approvals.yaml").write_text("decisions:\n  B1_validation:\n    los_median_abs_tolerance_db: 2.0\n",
-                                                     encoding="utf-8")
+    (root / "configs" / "approvals.yaml").write_text(
+        "decisions:\n  B1_validation:\n    los_median_abs_tolerance_db: 2.0\n", encoding="utf-8")
 
 
 def test_a_run_without_matching_evidence_stays_pending_and_says_what_is_missing(tmp_path):

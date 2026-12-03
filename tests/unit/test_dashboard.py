@@ -2,7 +2,7 @@
 
 import json
 import shutil
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from bns.app import dashboard
@@ -29,7 +29,7 @@ def test_a_running_run_takes_precedence(tmp_path, monkeypatch):
     repo = empty_repo(tmp_path)
     folder = repo / "outputs" / "app_runs" / "r1"
     folder.mkdir(parents=True)
-    (folder / "request.json").write_text(json.dumps({"pid": 1, "started_utc": datetime.now(timezone.utc).isoformat()}))
+    (folder / "request.json").write_text(json.dumps({"pid": 1, "started_utc": datetime.now(UTC).isoformat()}))
     monkeypatch.setattr(dashboard.control, "_alive", lambda pid, started: True)
     d = dashboard.build(repo)
     assert d.running is not None and d.running.execution == "Running" and d.next_step == "progress"

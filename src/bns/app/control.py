@@ -15,7 +15,7 @@ import subprocess
 import sys
 import time
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import psutil
@@ -65,7 +65,7 @@ def build_argv(root: Path, request: dict) -> list[str]:
 
 def start(root: Path, request: dict) -> Path:
     root = Path(root)
-    folder = for_root(root).app_runs / datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+    folder = for_root(root).app_runs / datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ")
     folder.mkdir(parents=True)
     argv = build_argv(root, request) + ["--cancel-file", str(folder / "cancel")]
     if request.get("overrides"):                   # values that differ from the research baseline
@@ -76,7 +76,7 @@ def start(root: Path, request: dict) -> Path:
     flags = subprocess.CREATE_NEW_PROCESS_GROUP if os.name == "nt" else 0
     proc = subprocess.Popen(argv, cwd=root, stdout=log, stderr=subprocess.STDOUT, env=env, creationflags=flags)
     (folder / "request.json").write_text(json.dumps({**request, "argv": argv, "pid": proc.pid,
-                                                      "started_utc": datetime.now(timezone.utc).isoformat()},
+                                                      "started_utc": datetime.now(UTC).isoformat()},
                                                      indent=2), encoding="utf-8")
     return folder
 

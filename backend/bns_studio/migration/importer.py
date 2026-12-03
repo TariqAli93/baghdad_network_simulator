@@ -1057,7 +1057,8 @@ class Importer:
         exp = manifest.get("experiment") if isinstance(manifest.get("experiment"), dict) else {}
         legacy_exp = exp.get("id") if exp else None
         recorded_owner = ((manifest.get("execution_snapshot") or {}).get("ownership") or {}).get("project_id")
-        exp_owner = s.scalar(select(m.Experiment.project_id).where(m.Experiment.legacy_id == legacy_exp)) if legacy_exp else None
+        exp_owner = (s.scalar(select(m.Experiment.project_id).where(m.Experiment.legacy_id == legacy_exp))
+                     if legacy_exp else None)
         owner = (recorded_owner if s.get(m.Project, recorded_owner) is not None else None) if recorded_owner else (
             exp_owner or self.area_rows.get(area_name, (None, None))[0])
         row = m.Run(

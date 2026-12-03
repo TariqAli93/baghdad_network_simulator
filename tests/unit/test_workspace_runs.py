@@ -1,7 +1,7 @@
 """Workspace runs: the request a run executes, its log read back as progress, retries, estimate, outcome."""
 
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import numpy as np
 import pytest
@@ -22,7 +22,7 @@ def job(x, scene="scene", rays=int(1e8)):
 def folder_with(tmp_path, lines, *, pid=999999):
     f = tmp_path / "run"
     f.mkdir(parents=True)
-    (f / "request.json").write_text(json.dumps({"pid": pid, "started_utc": datetime.now(timezone.utc).isoformat(),
+    (f / "request.json").write_text(json.dumps({"pid": pid, "started_utc": datetime.now(UTC).isoformat(),
                                                 "experiment": {"id": "exp-1", "name": "E"}}), encoding="utf-8")
     (f / "log.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
     return f
@@ -64,7 +64,8 @@ def test_the_estimate_uses_this_runs_traces_and_adds_worker_start_up(tmp_path, m
     s = wr.state(folder_with(tmp_path, ['WORKLOAD {"jobs": 4, "cached": 0, "to_trace": 4}',
                                         'PLAN {"batch_size": 1, "expected_seconds": 80.0, "basis": "scene"}',
                                         "PROGRESS 1/4 190.0 s",
-                                        'ATTEMPT {"batch": 1, "jobs": 1, "attempt": 1, "exit_code": 0, "seconds": 195}']))
+                                        'ATTEMPT {"batch": 1, "jobs": 1, "attempt": 1, "exit_code": 0, '
+                                        '"seconds": 195}']))
     # 3 traces left at this run's own 190 s, and 2 more workers to start (the third is running)
     assert s.remaining_seconds == pytest.approx(3 * 190.0 + 2 * wr.WORKER_START_SECONDS)
 
@@ -129,7 +130,8 @@ def test_runs_are_listed_newest_first_and_kept_apart_from_the_run_simulation_pag
 
 def test_the_retry_rate_is_measured_from_the_attempts_of_recent_runs(tmp_path):
     base = wr.folder_root(tmp_path)
-    logs = {"20261127T100000000000Z": ['ATTEMPT {"exit_code": 3221226356, "jobs": 6}', 'ATTEMPT {"exit_code": 0, "jobs": 6}'],
+    logs = {"20261127T100000000000Z": ['ATTEMPT {"exit_code": 3221226356, "jobs": 6}',
+                                       'ATTEMPT {"exit_code": 0, "jobs": 6}'],
             "20261127T110000000000Z": ['ATTEMPT {"exit_code": 0, "jobs": 1}'] * 3}
     for name, lines in logs.items():
         (base / name).mkdir(parents=True)

@@ -14,7 +14,7 @@ import urllib.parse
 import urllib.request
 from collections import Counter
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from pyproj import Transformer
@@ -113,7 +113,7 @@ def fetch_snapshot(raw_dir: Path, name: str, bbox, area_info: dict | None = None
     base = data.get("osm3s") if isinstance(data.get("osm3s"), dict) else {}
     meta = {"area": area_info or {"name": name},
             "bbox_south_west_north_east": list(bbox), "query": query, "endpoint": endpoint,
-            "fetched_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "fetched_utc": datetime.now(UTC).isoformat(timespec="seconds"),
             "osm_base_utc": base.get("timestamp_osm_base"),
             "sha256": hashlib.sha256(raw).hexdigest(), "licence": LICENCE}
     if progress:
@@ -148,7 +148,7 @@ def store_snapshot(raw_dir: Path, name: str, raw: bytes, *, source: dict, area_i
     base = data.get("osm3s") if isinstance(data.get("osm3s"), dict) else {}
     meta = {"area": area_info or {"name": name},
             "bbox_south_west_north_east": None if bbox is None else list(bbox), "query": None,
-            "imported_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "imported_utc": datetime.now(UTC).isoformat(timespec="seconds"),
             "osm_base_utc": base.get("timestamp_osm_base"), "source": source,
             "sha256": hashlib.sha256(raw).hexdigest(), "licence": LICENCE}
     _write_snapshot(raw_dir, name, raw, meta)
@@ -184,7 +184,7 @@ def reuse_snapshot(source_dir: Path, source_name: str, target_dir: Path, target_
     meta = json.loads((source_dir / f"{source_name}.meta.json").read_text(encoding="utf-8"))
     if hashlib.sha256(raw).hexdigest() != meta.get("sha256"):
         raise ValueError("Source snapshot checksum mismatch")
-    new_meta = {**meta, "area": area_info, "reused_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+    new_meta = {**meta, "area": area_info, "reused_utc": datetime.now(UTC).isoformat(timespec="seconds"),
                 "source": {"kind": "reused", "snapshot": source_name, "original_metadata": meta}}
     _write_snapshot(target_dir, target_name, raw, new_meta)
     return new_meta
@@ -230,7 +230,7 @@ def load_snapshot(raw_dir: Path, name: str) -> tuple[dict, dict]:
 
 def _project(geometry: list[dict], transformer: Transformer) -> list[tuple[float, float]]:
     xs, ys = transformer.transform([p["lon"] for p in geometry], [p["lat"] for p in geometry])
-    return list(zip(xs, ys))
+    return list(zip(xs, ys, strict=False))
 
 
 def _polygons(geometry) -> list[Polygon]:

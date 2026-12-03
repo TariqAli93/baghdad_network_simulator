@@ -404,8 +404,9 @@ def duplicate(db: Database, root: Path, project_id: str, name: str | None = None
         copy = m.Project(name=new_name, description=src.description, duplicated_from=src.id)
         s.add(copy)
         s.flush()
-        areas = list(s.scalars(select(m.StudyArea).where(m.StudyArea.project_id == src.id, m.StudyArea.deleted_at.is_(None),
-                                                  m.StudyArea.archived_at.is_(None))))
+        areas = list(s.scalars(select(m.StudyArea).where(m.StudyArea.project_id == src.id,
+                                                         m.StudyArea.deleted_at.is_(None),
+                                                         m.StudyArea.archived_at.is_(None))))
         for a in areas:
             s.add(m.StudyArea(project_id=copy.id, **{k: getattr(a, k) for k in AREA_FIELDS}))
         experiments = [(e.legacy_id, e.name) for e in s.scalars(

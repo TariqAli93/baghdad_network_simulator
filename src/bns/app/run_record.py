@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import asdict, replace
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -32,7 +32,8 @@ SUMMARY_KEYS = ("coverage_fraction", "unreached_fraction", "sinr_db_median", "si
 def site_record(ctx: ws.Context, s: ws.Station) -> dict:
     b = ctx.building(s.building_id) if s.building_id else None
     return {"candidate_id": s.station_id, "x": s.x, "y": s.y, "z": s.antenna_height_m,
-            "building_id": s.building_id or "", "roof_height_m": s.roof_height_m if s.roof_height_m is not None else 0.0,
+            "building_id": s.building_id or "",
+            "roof_height_m": s.roof_height_m if s.roof_height_m is not None else 0.0,
             "footprint_area_m2": float(b.polygon.area) if b is not None else None,
             "height_category": s.height_category or "hypothetical", "mount": s.mount,
             "tx_power_dbm": s.tx_power_dbm, "pattern": s.pattern, "sectors": s.sectors,
@@ -152,7 +153,7 @@ def write(root: Path, ctx: ws.Context, experiment: dict, stations: list[ws.Stati
     c = ws.classify(ctx, stations, radio, carriers, network_carriers)
     label = c.label
     run_id = (f"multi_site-{exp.area.name}-{exp.variant}-{exp.profile.name}-{len(on)}sites-ws-"
-              f"{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')}")
+              f"{datetime.now(UTC).strftime('%Y%m%dT%H%M%S%fZ')}")
     out = for_root(root).runs / mode / run_id
     out.mkdir(parents=True)
 
@@ -189,9 +190,10 @@ def write(root: Path, ctx: ws.Context, experiment: dict, stations: list[ws.Stati
         "backend": {"name": exp.backend, "note": exp.backend_note, "variant": ctx.engine["variant"],
                     "status": (exp.config.backends or {}).get(exp.backend, {}).get("status"),
                     "gpu": runtime.gpu_description() if exp.backend == "gpu" else None},
-        "created_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "created_utc": datetime.now(UTC).isoformat(timespec="seconds"),
         "area": {"name": exp.area.name, "role": exp.area.role, "approved": exp.area.approved, "variant": exp.variant,
-                 "osm_snapshot_sha256": q.get("osm_snapshot_sha256"), "scene_fingerprint": scene_fingerprint(exp.scene_dir),
+                 "osm_snapshot_sha256": q.get("osm_snapshot_sha256"),
+                 "scene_fingerprint": scene_fingerprint(exp.scene_dir),
                  "height_categories_percent": (q.get("height_categories") or {}).get("by_count_percent"),
                  "height_model": ({k: (q.get("height_model") or {}).get(k) for k in ("name", "kind", "seed")}
                                   | {"synthetic": ((q.get("height_model") or {}).get("synthetic") or {})
@@ -201,7 +203,8 @@ def write(root: Path, ctx: ws.Context, experiment: dict, stations: list[ws.Stati
         "sites": sites,
         "stations": [{**asdict(s), "antennas": [asdict(a) for a in ws.antennas(s, exp.config.polarization)],
                       "sector_bearings_deg": list(s.bearings_deg),
-                      "carrier_antennas": {car["id"]: {"antennas": [asdict(a) for a in ws.antennas(v, exp.config.polarization)],
+                      "carrier_antennas": {car["id"]: {"antennas": [asdict(a) for a
+                                                                    in ws.antennas(v, exp.config.polarization)],
                                                        "sector_bearings_deg": list(v.bearings_deg),
                                                        "tx_power_dbm": v.tx_power_dbm}
                                            for car in carriers if (v := ws.on_carrier(s, car["id"])) is not None}}
@@ -238,10 +241,11 @@ def write(root: Path, ctx: ws.Context, experiment: dict, stations: list[ws.Stati
                                                  indent=2, default=str), encoding="utf-8")
     lines = [f"# {label}", "", f"## Workspace simulation {run_id}", "",
              f"Experiment: {experiment.get('name')} ({experiment.get('experiment_id')}). "
-             f"Placement: {c.placement or 'not recorded'}." + (f" Deviations: {'; '.join(c.deviations)}." if c.deviations
-                                                              else ""), "",
+             f"Placement: {c.placement or 'not recorded'}."
+             + (f" Deviations: {'; '.join(c.deviations)}." if c.deviations else ""), "",
              "- Stations (" + str(len(on)) + "): " + "; ".join(
-                 f"{s.station_id} {s.mount}" + (f" on {s.building_id} (roof {s.roof_height_m:g} m)" if s.building_id else "")
+                 f"{s.station_id} {s.mount}"
+                 + (f" on {s.building_id} (roof {s.roof_height_m:g} m)" if s.building_id else "")
                  + f", antenna {s.antenna_height_m:g} m at ({s.x:.0f}, {s.y:.0f}), "
                  + (_radio_text(s) if s.carriers is None else
                     "carriers " + (", ".join(f"{e.carrier_id} [{_radio_text(v)}]"
@@ -272,7 +276,8 @@ def write(root: Path, ctx: ws.Context, experiment: dict, stations: list[ws.Stati
             shares = ", ".join(f"{k} {100 * v:.0f} %" for k, v in gs["served_share_per_carrier"].items())
             lines.append(f"| {gen.upper()} | {', '.join(g_.carriers)} | {100 * gs['coverage_fraction']:.1f} % | "
                          f"{sinr} | {gs['rate_p5_bps'] / 1e6:.1f} Mbit/s | {shares} |")
-    lines += ["", f"Trace time {timing.get('trace_wall_seconds', 0):.0f} s for {workload.get('to_trace', 0)} new traces "
+    lines += ["", f"Trace time {timing.get('trace_wall_seconds', 0):.0f} s for "
+              f"{workload.get('to_trace', 0)} new traces "
               f"({workload.get('cached', 0)} of {workload.get('jobs', 0)} were cached); total "
               f"{timing.get('total_wall_seconds', 0):.0f} s.", "",
               "Shannon rates are theoretical upper bounds for one user with the whole carrier. Candidate 6G carriers "

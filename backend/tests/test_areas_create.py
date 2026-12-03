@@ -305,7 +305,8 @@ def test_another_process_holding_the_config_lock_makes_creation_wait_then_refuse
     assert studio.post(P, json=tiny_area_body("locked_out"), headers=H).status_code == 201
 
 
-@pytest.mark.parametrize(("width", "height", "warning"), [(50, 500, "too_small"), (3000, 3000, "too_large"), (5000, 5000, "too_large")])
+@pytest.mark.parametrize(("width", "height", "warning"),
+                         [(50, 500, "too_small"), (3000, 3000, "too_large"), (5000, 5000, "too_large")])
 def test_area_size_recommendations_do_not_block_creation_proposal(studio, width, height, warning):
     body = studio.post(f"{P}/proposal", json={**tiny_area_body("free_area"), "shape": {
         "kind": "rectangle", "center": list(TINY_CENTRE), "width_m": width, "height_m": height}}, headers=H).json()

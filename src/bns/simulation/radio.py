@@ -57,7 +57,8 @@ def _check(path_gain: np.ndarray) -> np.ndarray:
     return gain
 
 
-def multi_site(path_gain_stack, outdoor, inputs: RadioInputs, extra_loss_db, external_interference_w=None) -> RadioResult:
+def multi_site(path_gain_stack, outdoor, inputs: RadioInputs, extra_loss_db,
+               external_interference_w=None) -> RadioResult:
     """Strongest transmitter serves, all others interfere (same carrier), shape [tx, y, x].
     external_interference_w: power [y, x] in watts from other carriers inside this band (never serving)."""
     gain = _check(path_gain_stack)

@@ -139,8 +139,9 @@ def test_a_dataset_change_rebinds_stations_and_reports_the_dropped_ones(ctx, tmp
     h = ws.place(ctx, 0, 60, base_template(ctx, hypothetical_height_m=20.0), [a, b])
     e = config(ctx, [a, b, h])
     taller = building("way/1", TALL.polygon, 36.0, "placeholder")
-    other = ws.Context.from_experiment(_experiment(tmp_path / "v2", [taller, LOW, MONUMENT],
-                                                   quality={"height_model": {"synthetic": {"synthetic_percent": 81.5}}}))
+    other = ws.Context.from_experiment(
+        _experiment(tmp_path / "v2", [taller, LOW, MONUMENT],
+                    quality={"height_model": {"synthetic": {"synthetic_percent": 81.5}}}))
     seen = []
 
     def context(root, experiment):
@@ -389,11 +390,13 @@ def test_a_sensitivity_experiment_varies_exactly_one_value_and_is_a_sensitivity_
     e = da.sensitivity_experiment(base, template)
     changed = {k for k in e.radio if e.radio[k] != base.radio[k]}
     assert changed == {template["parameter"]} and e.radio[template["parameter"]] == template["value"]
-    assert (e.stations, e.carriers, e.profile, e.template) == (base.stations, base.carriers, base.profile, base.template)
+    assert (e.stations, e.carriers, e.profile, e.template) == \
+        (base.stations, base.carriers, base.profile, base.template)
     assert e.origin == {"template": template["id"]}
     c = ws.classify(ctx, [], ws.RadioSettings(**e.radio), [c for c in e.carriers if c["selected"]])
     assert c.configuration == cl.SENSITIVITY
-    assert [d for d in c.deviations if not d.startswith("profile")] == [f"{template['parameter']} = {template['value']}"]
+    assert [d for d in c.deviations if not d.startswith("profile")] == \
+        [f"{template['parameter']} = {template['value']}"]
     with pytest.raises(ValueError):
         da.sensitivity_experiment(base, {**template, "parameter": "tx_power_dbm"})   # not a sensitivity dimension
 

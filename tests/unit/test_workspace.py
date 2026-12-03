@@ -254,7 +254,8 @@ def test_a_traced_pattern_never_gets_an_added_antenna_gain(ctx, exp):
     s = ws.place(ctx, -40, -40, template(ctx), [])
     sc = exp.scenarios[0]
     inputs = ws.radio_inputs(ctx, [s], sc, ws.RadioSettings.baseline(ctx))
-    assert np.ravel(inputs.tx_power_dbm).tolist() == [exp.system.tx_power_for_path_gain_dbm(sc["id"], mode="development")] * 3
+    assert np.ravel(inputs.tx_power_dbm).tolist() == \
+        [exp.system.tx_power_for_path_gain_dbm(sc["id"], mode="development")] * 3
 
 
 def test_evaluation_refuses_missing_traces_instead_of_guessing(ctx, exp):
@@ -299,7 +300,8 @@ def test_a_workspace_run_is_written_in_the_multi_site_format(ctx, exp, tmp_path)
     assert [s["id"] for s in r.scenarios] == [c["id"] for c in carriers]
     assert [s["candidate_id"] for s in r.sites] == ["S1", "S2"] and r.sites[1]["mount"] == ws.HYPOTHETICAL
     np.testing.assert_array_equal(r.layer(carriers[0]["id"], "sinr_db"), ev[carriers[0]["id"]].layers["sinr_db"])
-    assert r.scenario_summary(carriers[1]["id"])["coverage_fraction"] == ev[carriers[1]["id"]].summary["coverage_fraction"]
+    assert r.scenario_summary(carriers[1]["id"])["coverage_fraction"] == \
+        ev[carriers[1]["id"]].summary["coverage_fraction"]
     assert len(r.summary["results"][carriers[0]["id"]]["sites_alone"]) == 2
     assert r.classification.placement == cl.HYPOTHETICAL_PLACEMENT and r.classification.configuration == cl.CUSTOM
     assert set(r.site_azimuths_rad()) == {"S1", "S2"}
@@ -428,17 +430,20 @@ def test_a_custom_carrier_is_traced_at_its_frequency_and_evaluated_with_its_pres
     from bns.app import carriers as ca
 
     (tmp_path / "scene.xml").write_text(exp.scene_dir.joinpath("scene.xml").read_text(encoding="utf-8")
-                                        .replace("<scene version='2.1.0'/>", '<scene version="2.1.0"><bsdf type="itu-radio-material" id="m"><string name="type" value="concrete"/></bsdf></scene>'),
+                                        .replace("<scene version='2.1.0'/>",
+                                                 '<scene version="2.1.0"><bsdf type="itu-radio-material" id="m">'
+                                                 '<string name="type" value="concrete"/></bsdf></scene>'),
                                         encoding="utf-8")
     nr = next(c for c in ws.preset_carriers(ctx) if c["id"] == "nr_3500")
     six = ca.customize(nr, frequency_hz=6e9, bandwidth_hz=40e6, scene_dir=tmp_path)
     s = ws.place(ctx, -40, -40, template(ctx), [])
-    [job] = {sj.job.frequency_hz for sj in ws.jobs(ctx, [s], [six])[six["id"]]}, 
+    [job] = {sj.job.frequency_hz for sj in ws.jobs(ctx, [s], [six])[six["id"]]},
     assert job == {6e9}
     maps = {sj.job.key(): (np.full(ctx.exp.grid.shape, 1e-9), {"seconds": 1.0})
             for sj in ws.jobs(ctx, [s], [six])[six["id"]]}
     e = ws.evaluate(ctx, [s], six, ws.RadioSettings.baseline(ctx), maps.get)
-    reference = ex.radio_inputs(exp, {**next(sc for sc in exp.scenarios if sc["id"] == "nr_3500"), "bandwidth_hz": 40e6})
+    reference = ex.radio_inputs(exp, {**next(sc for sc in exp.scenarios if sc["id"] == "nr_3500"),
+                                      "bandwidth_hz": 40e6})
     from bns.core.units import noise_power_dbm
     assert e.summary["noise_dbm"] == pytest.approx(noise_power_dbm(40e6, reference.noise_figure_db,
                                                                    reference.noise_temperature_k))
@@ -466,7 +471,8 @@ def test_stations_rebuilt_from_a_run_manifest_reproduce_its_recorded_jobs(ctx, e
 
 def test_a_run_from_before_the_roof_edge_rule_is_rebuilt_with_its_antennas_at_the_site_point(ctx, exp):
     [site] = ex.place_sites(exp, ["way/1"])
-    old = [replace(a, orientation_rad=(2 * np.pi * k / 3, a.orientation_rad[1], 0.0)) for k, a in enumerate(exp.antennas)]
+    old = [replace(a, orientation_rad=(2 * np.pi * k / 3, a.orientation_rad[1], 0.0))
+           for k, a in enumerate(exp.antennas)]
     point = (site.x, site.y, site.z)
     from bns.simulation.setup import site_jobs
     recorded = [j for sc in exp.scenarios for j in site_jobs(exp.scene_dir, sc["frequency_hz"], point, old, exp.grid,

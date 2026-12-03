@@ -1,8 +1,9 @@
 """Phase 3: writing experiments from the studio (through bns.app.experiments, mirrored into the database), the 409
 conflict with its difference, drafts, live validation and the carrier edits.
 
-Every test works in a temporary experiments folder (BNS_EXPERIMENTS_DIR, honoured by bns.app.experiments): the real
-outputs/experiments files are only read (copied into it)."""
+Every test works in a temporary experiments folder (BNS_EXPERIMENTS_DIR, honoured by bns.app.experiments) holding the
+committed copies of the demonstration and acceptance experiments (backend/tests/pinned.py); the user's
+outputs/experiments files are never read or written."""
 
 from __future__ import annotations
 
@@ -12,7 +13,9 @@ import shutil
 import time
 from dataclasses import asdict
 
+import pinned
 import pytest
+from pinned import MIXED, VARIANT_RUN
 from sqlalchemy import select
 from studio_data import EXPERIMENT, SCENE, TOKEN, needs
 
@@ -25,21 +28,17 @@ from bns_studio.migration.importer import experiment_dict
 from bns_studio.services import design as dz
 from bns_studio.services import experiments as store
 
-REAL = PROJECT_ROOT / "outputs" / "experiments"
 H = {"x-csrf-token": TOKEN}
-MIXED = "exp-20261127T200551-acceptance-mixed-generation-netw-43a0"
-VARIANT_RUN = "exp-20261127T201127-acceptance-variant-bs-02-on-3-55-6662"
 
 
 @pytest.fixture
 def folder(tmp_path, monkeypatch):
-    """A temporary experiments folder holding copies of the real demonstration and acceptance experiments."""
+    """A temporary experiments folder holding copies of the committed demonstration and acceptance experiments."""
     needs(SCENE, "the study district's scene")
     out = tmp_path / "experiments"
     out.mkdir()
     for name in (EXPERIMENT, MIXED, VARIANT_RUN):
-        if (REAL / f"{name}.json").is_file():
-            shutil.copy2(REAL / f"{name}.json", out / f"{name}.json")
+        shutil.copy2(pinned.experiment_file(name), out / f"{name}.json")
     monkeypatch.setenv(xp.ENV, str(out))
     return out
 
@@ -73,7 +72,7 @@ def _create(client, name="Phase 3 test") -> dict:
 
 
 def _demo_station() -> dict:
-    return copy.deepcopy(json.loads((REAL / f"{EXPERIMENT}.json").read_text(encoding="utf-8"))["stations"][0])
+    return copy.deepcopy(json.loads(pinned.experiment_file(EXPERIMENT).read_text(encoding="utf-8"))["stations"][0])
 
 
 # ---------------------------------------------------------------- create, save, mirror

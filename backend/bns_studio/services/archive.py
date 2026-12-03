@@ -273,7 +273,8 @@ def plan_export(root: Path, db: Database, store: ArtifactStore, area: str, *, ru
     for run in results.list_runs(root):
         if (run.manifest.get("area") or {}).get("name") != area:
             continue
-        owner = ((run.manifest.get("execution_snapshot") or {}).get("ownership") or {}).get("project_id") or owned_runs.get(run.path.name)
+        owner = (((run.manifest.get("execution_snapshot") or {}).get("ownership") or {}).get("project_id")
+                 or owned_runs.get(run.path.name))
         if project_id and owner != project_id:
             continue
         if run_ids is not None and run.path.name not in run_ids:
@@ -297,7 +298,8 @@ def plan_export(root: Path, db: Database, store: ArtifactStore, area: str, *, ru
             e = xp.Experiment.from_dict(json.loads(path.read_text(encoding="utf-8")))
         except (OSError, ValueError, TypeError, KeyError, AttributeError):
             continue
-        if e.area != area or (project_id and owned_exps.get(e.experiment_id) != project_id) or (experiment_ids is not None and e.experiment_id not in experiment_ids):
+        if (e.area != area or (project_id and owned_exps.get(e.experiment_id) != project_id)
+                or (experiment_ids is not None and e.experiment_id not in experiment_ids)):
             continue
         if e.experiment_id != path.stem:
             excluded.append({"item": f"experiment file {path.name}", "reason": "it names another experiment id"})
@@ -378,7 +380,8 @@ def plan_export(root: Path, db: Database, store: ArtifactStore, area: str, *, ru
             "runs": [], "building_observations": []}
     with db.session() as s:
         sa = s.scalar(select(m.StudyArea).join(m.Project, m.StudyArea.project_id == m.Project.id)
-                      .where(m.StudyArea.name == area, m.Project.id == project_id if project_id else m.Project.legacy_area == area))
+                      .where(m.StudyArea.name == area,
+                             m.Project.id == project_id if project_id else m.Project.legacy_area == area))
         if sa is not None:
             project = s.get(m.Project, sa.project_id)
             rows["project"] = _row_dict(project, ("name", "description", "legacy_area"))
@@ -391,8 +394,10 @@ def plan_export(root: Path, db: Database, store: ArtifactStore, area: str, *, ru
                                     for b in _rows(s, m.SceneBuild, m.SceneBuild.study_area_id == sa.id)
                                     if b.variant in variants]
             if project_id:
-                rows["study_area"].update(_row_dict(sa, ("id", "display_name", "description", "archived_at", "revised_from", "duplicated_from")))
-            for o in (_rows(s, m.BuildingObservation, m.BuildingObservation.study_area_id == sa.id) if include_observations else []):
+                rows["study_area"].update(_row_dict(sa, ("id", "display_name", "description", "archived_at",
+                                                         "revised_from", "duplicated_from")))
+            for o in (_rows(s, m.BuildingObservation, m.BuildingObservation.study_area_id == sa.id)
+                      if include_observations else []):
                 d = _row_dict(o, OBSERVATION_FIELDS)
                 d["photo"] = None
                 if o.photo_artifact_id:
@@ -482,7 +487,8 @@ def export_project(root: Path, db: Database, store: ArtifactStore, area: str, **
     """Build the archive in the artifact store's staging folder, check it as an import would (every check of
     staged_archive, in a staging tree that is removed), publish it (kind "project")."""
     all_areas = options.pop("all_areas", False)
-    entries, record = plan_project_export(root, db, store, area, **options) if all_areas else plan_export(root, db, store, area, **options)
+    entries, record = (plan_project_export(root, db, store, area, **options) if all_areas
+                       else plan_export(root, db, store, area, **options))
     files = []
     staged = store.stage("project", f"{area}-{datetime.now(UTC).strftime('%Y%m%dT%H%M%SZ')}{SUFFIX}")
     try:
@@ -586,13 +592,17 @@ def _check_record(record: Any) -> None:
         _list_of_dicts(record.get(key), key)
     if "area_records" in record:
         areas = project.get("areas")
-        if record["schema_version"] != 2 or not isinstance(areas, list) or not areas or len(areas) > 100 or any(not isinstance(n, str) or not re.fullmatch(_AREA, n) for n in areas) or len(set(areas)) != len(areas) or area not in areas:
+        if (record["schema_version"] != 2 or not isinstance(areas, list) or not areas or len(areas) > 100
+                or any(not isinstance(n, str) or not re.fullmatch(_AREA, n) for n in areas)
+                or len(set(areas)) != len(areas) or area not in areas):
             raise _schema("Invalid project area list")
         records = record["area_records"]
         if not isinstance(records, dict) or set(records) != set(areas):
             raise _schema("Missing area records")
         for name, rec in records.items():
-            if not isinstance(rec, dict) or not isinstance(rec.get("project"), dict) or rec["project"].get("area") != name or not isinstance(rec.get("members"), list) or any(not isinstance(n, str) for n in rec["members"]):
+            if (not isinstance(rec, dict) or not isinstance(rec.get("project"), dict)
+                    or rec["project"].get("area") != name or not isinstance(rec.get("members"), list)
+                    or any(not isinstance(n, str) for n in rec["members"])):
                 raise _schema("Invalid area record")
     for key in ("created_utc", "commit"):
         if record.get(key) is not None and not isinstance(record[key], str):
@@ -679,7 +689,9 @@ def _validate(z: zipfile.ZipFile, path: Path, size: int, extract_to: Path | None
             raise ArchiveError("not_allowed", "An entry is outside the archive's folders", {"name": name})
         if (info.external_attr >> 16) & 0o170000 not in (0, stat.S_IFREG):
             raise ArchiveError("not_allowed", "Non-regular archive entry", {"name": name})
-        if name.startswith(("runs/", "scenes/")) and Path(name).suffix.lower() not in (".json", ".npz", ".csv", ".geojson", ".md", ".png", ".jpg", ".jpeg", ".xml", ".ply", ".pdf", ".txt", ".svg"):
+        if name.startswith(("runs/", "scenes/")) and Path(name).suffix.lower() not in (
+                ".json", ".npz", ".csv", ".geojson", ".md", ".png", ".jpg", ".jpeg", ".xml", ".ply", ".pdf", ".txt",
+                ".svg"):
             raise ArchiveError("not_allowed", "Unexpected run or scene file type", {"name": name})
         if info.flag_bits & 0x1:
             raise ArchiveError("encrypted", "Encrypted entries are refused", {"name": name})
@@ -709,7 +721,8 @@ def _validate(z: zipfile.ZipFile, path: Path, size: int, extract_to: Path | None
     areas = set(record["project"].get("areas") or [area])
     for name in present:                          # every area-scoped folder must be the archive's own area
         parts = name.split("/")
-        if parts[0] in ("scenes", "datasets") and parts[1] not in areas or parts[:2] == ["raw", "heights"] and parts[2] not in (areas | {"3d_globfp"}):
+        if (parts[0] in ("scenes", "datasets") and parts[1] not in areas
+                or parts[:2] == ["raw", "heights"] and parts[2] not in (areas | {"3d_globfp"})):
             raise ArchiveError("not_allowed", "A file belongs to another study area", {"name": name})
     if extract_to is not None:
         try:
@@ -980,11 +993,13 @@ def _check_scene_xml(folder):
         for node in scene.iter():
             if node.tag not in {"scene", "shape", "bsdf", "string", "float", "boolean", "ref"}:
                 raise ValueError("Unsupported scene XML element")
-            if node.tag == "shape" and node.get("type") != "ply" or node.tag == "bsdf" and node.get("type") != "itu-radio-material":
+            if (node.tag == "shape" and node.get("type") != "ply"
+                    or node.tag == "bsdf" and node.get("type") != "itu-radio-material"):
                 raise ValueError("Unsupported scene plugin")
             if node.tag == "string" and node.get("name") == "filename":
                 value = node.get("value") or ""
-                if not re.fullmatch(r"meshes/[A-Za-z0-9_.+-]+\.ply", value) or safe_name(value) or not (folder / value).is_file():
+                if (not re.fullmatch(r"meshes/[A-Za-z0-9_.+-]+\.ply", value) or safe_name(value)
+                        or not (folder / value).is_file()):
                     raise ValueError("Missing or unsafe scene mesh")
     except (OSError, ValueError, ElementTree.ParseError) as exc:
         raise ArchiveError("invalid_scene", str(exc), {"variant": folder.name}) from exc
@@ -1224,7 +1239,8 @@ def plan_import(root: Path, db: Database, archive: Archive, contents: Contents) 
     _project_conflicts(db, archive, plan)
     for target in [t for _, t in plan.write] + [t for t, _ in plan.folders.values()]:
         if any(p.is_symlink() for p in (target, *target.parents)):
-            plan.conflicts.append({"item": target.name, "target": _shown(root, target), "code": "file_differs", "reason": "Symbolic link in destination path"})
+            plan.conflicts.append({"item": target.name, "target": _shown(root, target), "code": "file_differs",
+                                   "reason": "Symbolic link in destination path"})
     return plan
 
 
@@ -1455,7 +1471,8 @@ def _project_conflicts(db, archive, plan):
         raise _schema("Invalid source project id") from exc
     with db.session() as s:
         project = s.get(m.Project, pid)
-        if project is not None and (project.name != source.get("name") or project.description != source.get("description")
+        if project is not None and (project.name != source.get("name")
+                                    or project.description != source.get("description")
                                     or project.deleted_at or project.archived_at):
             plan.conflicts.append({"item": pid, "target": "project", "code": "file_differs",
                                    "reason": "Source project id already has different metadata or is inactive"})
@@ -1563,7 +1580,8 @@ def import_archive(root: Path, db: Database, store: ArtifactStore, path: Path, *
             with lock.import_lock(db.path, wait=wait):
                 plan = plan_import(root, db, archive, contents)
                 if plan.conflicts:
-                    raise ArchiveError("conflicts", "Import targets changed; inspect again", {"conflicts": plan.conflicts})
+                    raise ArchiveError("conflicts", "Import targets changed; inspect again",
+                                       {"conflicts": plan.conflicts})
                 # Preserve a retry record before publishing any new configuration or payload.
                 pending = _pending_path(data_dir, archive.sha256)
                 if not pending.exists():

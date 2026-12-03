@@ -1,0 +1,241 @@
+{
+ "experiment_id": "exp-20261127T200551-acceptance-mixed-generation-netw-43a0",
+ "name": "Acceptance: mixed-generation network (BS-01 to BS-04)",
+ "area": "tahrir_bab_al_sharqi_study",
+ "variant": "synthetic_urban-seed42+fp_3d_globfp",
+ "profile": "preview",
+ "cell_size_m": 25.0,
+ "rays_per_site": 100000000,
+ "backend": "cpu",
+ "rx_height_m": 1.5,
+ "radio": {
+  "coverage_threshold": -10.0,
+  "interference_activity": 1.0,
+  "noise_figure_db": 9.0,
+  "rain_rate_mm_h": 0.0
+ },
+ "carriers": [
+  {
+   "id": "lte_1800",
+   "label": "4G LTE",
+   "frequency_hz": 1800000000.0,
+   "bandwidth_hz": 20000000.0,
+   "status": "deployed",
+   "preset": "lte_1800",
+   "custom": false,
+   "gas": "tabulated",
+   "selected": true
+  },
+  {
+   "id": "nr_3500",
+   "label": "5G NR mid-band",
+   "frequency_hz": 3500000000.0,
+   "bandwidth_hz": 100000000.0,
+   "status": "assumed",
+   "preset": "nr_3500",
+   "custom": false,
+   "gas": "tabulated",
+   "selected": true
+  },
+  {
+   "id": "c6g_8000",
+   "label": "Candidate 6G upper mid-band",
+   "frequency_hz": 8000000000.0,
+   "bandwidth_hz": 400000000.0,
+   "status": "candidate",
+   "preset": "c6g_8000",
+   "custom": false,
+   "gas": "tabulated",
+   "selected": true
+  },
+  {
+   "id": "c6g_15000",
+   "label": "Candidate 6G 15 GHz",
+   "frequency_hz": 15000000000.0,
+   "bandwidth_hz": 400000000.0,
+   "status": "candidate",
+   "preset": "c6g_15000",
+   "custom": false,
+   "gas": "tabulated",
+   "selected": false
+  },
+  {
+   "id": "nr_28000",
+   "label": "5G NR mmWave",
+   "frequency_hz": 28000000000.0,
+   "bandwidth_hz": 400000000.0,
+   "status": "assumed",
+   "preset": "nr_28000",
+   "custom": false,
+   "gas": "tabulated",
+   "selected": true
+  }
+ ],
+ "stations": [
+  {
+   "station_id": "BS-01",
+   "x": -177.90098845773826,
+   "y": -131.23326489986027,
+   "antenna_height_m": 58.0,
+   "mount": "rooftop",
+   "tx_power_dbm": 46.0,
+   "pattern": "tr38901",
+   "sectors": 3,
+   "azimuth_deg": 0.0,
+   "downtilt_deg": 10.0,
+   "building_id": "way/919688856",
+   "roof_height_m": 55.0,
+   "height_category": "observed",
+   "meets_site_rule": true,
+   "enabled": true,
+   "origin": "site rule",
+   "antenna_position": "rule",
+   "source_run": null,
+   "carriers": [
+    {
+     "carrier_id": "lte_1800",
+     "tx_power_dbm": 43.0,
+     "pattern": "tr38901",
+     "sectors": 3,
+     "azimuth_deg": 0.0,
+     "downtilt_deg": 6.0,
+     "enabled": true
+    }
+   ]
+  },
+  {
+   "station_id": "BS-02",
+   "x": -158.96066699446712,
+   "y": 61.379191149184976,
+   "antenna_height_m": 23.0,
+   "mount": "rooftop",
+   "tx_power_dbm": 46.0,
+   "pattern": "tr38901",
+   "sectors": 3,
+   "azimuth_deg": 0.0,
+   "downtilt_deg": 10.0,
+   "building_id": "way/901843512",
+   "roof_height_m": 18.0,
+   "height_category": "placeholder",
+   "meets_site_rule": true,
+   "enabled": true,
+   "origin": "site rule",
+   "antenna_position": "rule",
+   "source_run": null,
+   "carriers": [
+    {
+     "carrier_id": "nr_3500",
+     "tx_power_dbm": 46.0,
+     "pattern": "tr38901",
+     "sectors": 3,
+     "azimuth_deg": 30.0,
+     "downtilt_deg": 8.0,
+     "enabled": true
+    }
+   ]
+  },
+  {
+   "station_id": "BS-03",
+   "x": -477.92466330206133,
+   "y": 462.96268896531274,
+   "antenna_height_m": 22.0,
+   "mount": "rooftop",
+   "tx_power_dbm": 46.0,
+   "pattern": "tr38901",
+   "sectors": 3,
+   "azimuth_deg": 0.0,
+   "downtilt_deg": 10.0,
+   "building_id": "relation/15920193",
+   "roof_height_m": 18.0,
+   "height_category": "placeholder",
+   "meets_site_rule": true,
+   "enabled": true,
+   "origin": "site rule",
+   "antenna_position": "rule",
+   "source_run": null,
+   "carriers": [
+    {
+     "carrier_id": "c6g_8000",
+     "tx_power_dbm": 46.0,
+     "pattern": "tr38901",
+     "sectors": 3,
+     "azimuth_deg": 60.0,
+     "downtilt_deg": 10.0,
+     "enabled": true
+    }
+   ]
+  },
+  {
+   "station_id": "BS-04",
+   "x": -376.91892608424837,
+   "y": 141.30158394000202,
+   "antenna_height_m": 21.0,
+   "mount": "rooftop",
+   "tx_power_dbm": 46.0,
+   "pattern": "tr38901",
+   "sectors": 3,
+   "azimuth_deg": 0.0,
+   "downtilt_deg": 10.0,
+   "building_id": "way/1177122281",
+   "roof_height_m": 15.0,
+   "height_category": "placeholder",
+   "meets_site_rule": true,
+   "enabled": true,
+   "origin": "site rule",
+   "antenna_position": "rule",
+   "source_run": null,
+   "carriers": [
+    {
+     "carrier_id": "lte_1800",
+     "tx_power_dbm": 40.0,
+     "pattern": "tr38901",
+     "sectors": 3,
+     "azimuth_deg": 15.0,
+     "downtilt_deg": 4.0,
+     "enabled": true
+    },
+    {
+     "carrier_id": "nr_3500",
+     "tx_power_dbm": 46.0,
+     "pattern": "tr38901",
+     "sectors": 3,
+     "azimuth_deg": 0.0,
+     "downtilt_deg": 10.0,
+     "enabled": true
+    },
+    {
+     "carrier_id": "nr_28000",
+     "tx_power_dbm": 40.0,
+     "pattern": "tr38901",
+     "sectors": 3,
+     "azimuth_deg": 0.0,
+     "downtilt_deg": 10.0,
+     "enabled": true
+    },
+    {
+     "carrier_id": "c6g_8000",
+     "tx_power_dbm": 44.0,
+     "pattern": "tr38901",
+     "sectors": 3,
+     "azimuth_deg": 90.0,
+     "downtilt_deg": 12.0,
+     "enabled": true
+    }
+   ]
+  }
+ ],
+ "template": {
+  "tx_power_dbm": 46.0,
+  "sectors": 3,
+  "azimuth_deg": 0.0,
+  "downtilt_deg": 10.0,
+  "mast_height_m": 3.0,
+  "hypothetical_height_m": null,
+  "allow_hypothetical": false
+ },
+ "created_utc": "2026-11-27T20:05:51+00:00",
+ "modified_utc": "2026-11-27T20:05:52+00:00",
+ "origin": {},
+ "notes": "Acceptance scenario of the mixed-generation network request (preview profile).",
+ "schema": 1
+}

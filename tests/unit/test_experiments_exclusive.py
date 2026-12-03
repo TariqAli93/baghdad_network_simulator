@@ -4,9 +4,9 @@ creations in the same second with the same name and random suffix); on a collisi
 import json
 
 import pytest
+from test_experiments import config
 
 from bns.app import experiments as xp
-from test_experiments import config
 
 
 def test_a_new_experiment_never_replaces_an_existing_file(tmp_path):

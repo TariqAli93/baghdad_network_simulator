@@ -38,9 +38,9 @@ from bns_studio.api.common import (
 )
 from bns_studio.errors import ApiError
 from bns_studio.services import analysis as an
-from bns_studio.services import planning as pl
 from bns_studio.services import objective_planning as op
 from bns_studio.services import plan_comparison as pc
+from bns_studio.services import planning as pl
 
 # recorded English status texts are translated by the core's catalogue, never re-translated in the browser
 _AR = i18n.translator("ar")

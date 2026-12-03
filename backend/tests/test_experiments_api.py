@@ -3,17 +3,22 @@ from __future__ import annotations
 import json
 
 import pytest
-from studio_data import EXPERIMENT, needs
+from pinned import pinned_demo  # noqa: F401  (fixture)
+from studio_data import EXPERIMENT, SCENE, needs
 
 from bns.app import experiments as xp
 from bns.app import workspace as ws
 from bns.runtime import PROJECT_ROOT
 
-FILE = xp.folder(PROJECT_ROOT) / f"{EXPERIMENT}.json"
+pytestmark = pytest.mark.usefixtures("pinned_demo")      # the committed experiments (backend/tests/pinned.py)
+
+
+def _file():
+    return xp.folder(PROJECT_ROOT) / f"{EXPERIMENT}.json"
 
 
 def test_experiments_are_listed_with_their_runs(client):
-    needs(FILE, "the demonstration experiment")
+    needs(SCENE, "the study district's scene")
     body = {e["experiment_id"]: e for e in client.get("/api/v1/experiments").json()}
     assert set(body) == {e.experiment_id for e in xp.list_all(PROJECT_ROOT)}
     demo = body[EXPERIMENT]
@@ -23,9 +28,9 @@ def test_experiments_are_listed_with_their_runs(client):
 
 
 def test_detail_derives_by_the_workspace_functions(client):
-    needs(FILE, "the demonstration experiment")
+    needs(SCENE, "the study district's scene")
     body = client.get(f"/api/v1/experiments/{EXPERIMENT}").json()
-    assert body["config"] == json.loads(FILE.read_text(encoding="utf-8"))
+    assert body["config"] == json.loads(_file().read_text(encoding="utf-8"))
     e = xp.load(PROJECT_ROOT, EXPERIMENT)
     stations = xp.stations(e)
     for s, d in zip(stations, body["stations"], strict=True):
@@ -39,7 +44,7 @@ def test_detail_derives_by_the_workspace_functions(client):
 
 
 def test_classification_is_the_workspace_classification(client):
-    needs(FILE, "the demonstration experiment")
+    needs(SCENE, "the study district's scene")
     body = client.get(f"/api/v1/experiments/{EXPERIMENT}").json()
     e = xp.load(PROJECT_ROOT, EXPERIMENT)
     carriers = [c for c in e.carriers if c.get("selected", True)]
@@ -69,12 +74,13 @@ def test_unknown_or_traversing_experiment_ids_answer_404(client, bad):
     assert client.get(f"/api/v1/experiments/{bad}").status_code == 404
 
 
-def test_placement_snaps_a_station_to_a_roof_with_the_experiments_template(client, settings):
-    """bns.app.workspace.place decides; the response is not saved anywhere."""
+def test_placement_snaps_a_station_to_a_roof_with_the_experiments_template(client, settings, pinned_demo):  # noqa: F811
+    """bns.app.workspace.place decides; the response is not saved anywhere (the committed demonstration, pinned)."""
     from studio_data import EXPERIMENT as DEMO_EXPERIMENT
+    needs(SCENE, "the study district's scene")
     detail = client.get(f"/api/v1/experiments/{DEMO_EXPERIMENT}").json()
     s1 = next(s for s in detail["stations"] if s["lon"] is not None)
-    before = (settings.root / "outputs" / "experiments" / f"{DEMO_EXPERIMENT}.json").read_bytes()
+    before = (pinned_demo / f"{DEMO_EXPERIMENT}.json").read_bytes()
     r = client.post(f"/api/v1/experiments/{DEMO_EXPERIMENT}/placement", json={"lon": s1["lon"], "lat": s1["lat"]},
                     headers={"x-csrf-token": settings.session_token})
     assert r.status_code == 200, r.text
@@ -84,11 +90,12 @@ def test_placement_snaps_a_station_to_a_roof_with_the_experiments_template(clien
     assert body["station"]["tx_power_dbm"] == body["template"]["tx_power_dbm"] == 46.0
     assert body["template"]["pattern"] == "tr38901"
     assert body["station"]["antenna_height_m"] > body["station"]["roof_height_m"]
-    assert (settings.root / "outputs" / "experiments" / f"{DEMO_EXPERIMENT}.json").read_bytes() == before
+    assert (pinned_demo / f"{DEMO_EXPERIMENT}.json").read_bytes() == before
 
 
-def test_placement_refusals_come_from_the_core(client, settings):
+def test_placement_refusals_come_from_the_core(client, settings, pinned_demo):  # noqa: F811
     from studio_data import EXPERIMENT as DEMO_EXPERIMENT
+    needs(SCENE, "the study district's scene")
     # far outside the study area
     r = client.post(f"/api/v1/experiments/{DEMO_EXPERIMENT}/placement", json={"lon": 44.6, "lat": 33.5},
                     headers={"x-csrf-token": settings.session_token})

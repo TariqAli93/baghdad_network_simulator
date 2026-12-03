@@ -31,11 +31,10 @@ from pathlib import Path
 import numpy as np
 from shapely.geometry import Point
 
-from bns.analysis import classification
+from bns.analysis import classification, metrics
 from bns.analysis import link_budget as lb
-from bns.analysis import metrics
-from bns.app import carriers as ca
 from bns.analysis import validation_scope as vs
+from bns.app import carriers as ca
 from bns.core.units import dbm_to_watt, linear_to_db
 from bns.geospatial import sites
 from bns.propagation import atmosphere as atm
@@ -78,7 +77,7 @@ class Context:
     engine: dict
 
     @classmethod
-    def from_experiment(cls, exp: ex.Experiment) -> "Context":
+    def from_experiment(cls, exp: ex.Experiment) -> Context:
         return cls(exp, scene_fingerprint(exp.scene_dir), engine_fingerprint(exp.backend))
 
     def building(self, building_id: str):
@@ -100,7 +99,7 @@ class StationTemplate:
     allow_hypothetical: bool = True
 
     @classmethod
-    def baseline(cls, ctx: Context) -> "StationTemplate":
+    def baseline(cls, ctx: Context) -> StationTemplate:
         s, mode = ctx.exp.system, ctx.exp.mode
         return cls(float(s.require("tx_power_dbm", mode=mode)), s.require("tx_antenna_pattern", mode=mode),
                    int(s.require("sectors_per_site", mode=mode)), 0.0,
@@ -122,7 +121,7 @@ class StationCarrier:
     enabled: bool = True
 
     @classmethod
-    def of(cls, station: "Station", carrier_id: str, **changes) -> "StationCarrier":
+    def of(cls, station: Station, carrier_id: str, **changes) -> StationCarrier:
         """The carrier with the station's own values (then `changes`)."""
         return replace(cls(carrier_id, station.tx_power_dbm, station.pattern, station.sectors, station.azimuth_deg,
                            station.downtilt_deg), **changes)
@@ -153,7 +152,7 @@ class Station:
     carriers: tuple[StationCarrier, ...] | None = None
 
     @classmethod
-    def from_dict(cls, d: dict) -> "Station":
+    def from_dict(cls, d: dict) -> Station:
         """A station from its saved form (experiments, run manifests); older files have no carriers."""
         d = dict(d)
         cs = d.get("carriers")
@@ -189,7 +188,7 @@ class RadioSettings:
     rain_rate_mm_h: float
 
     @classmethod
-    def baseline(cls, ctx: Context) -> "RadioSettings":
+    def baseline(cls, ctx: Context) -> RadioSettings:
         v = ex.baseline_values(ctx.exp.root, ctx.exp.profile.name.removesuffix("-custom"))
         return cls(v["coverage_threshold"], v["interference_activity"], v["noise_figure_db"], v["rain_rate_mm_h"])
 
@@ -283,7 +282,8 @@ def move(ctx: Context, station: Station, x: float, y: float, template: StationTe
     keep = StationTemplate(station.tx_power_dbm, station.pattern, station.sectors, station.azimuth_deg,
                            station.downtilt_deg,
                            station.mast_height_m if station.mast_height_m is not None else template.mast_height_m,
-                           station.antenna_height_m if station.mount == HYPOTHETICAL else template.hypothetical_height_m,
+                           station.antenna_height_m if station.mount == HYPOTHETICAL
+                           else template.hypothetical_height_m,
                            template.allow_hypothetical)
     moved = _station_at(ctx, x, y, keep, station.station_id, MANUAL)
     return replace(moved, enabled=station.enabled, carriers=station.carriers)
@@ -336,8 +336,8 @@ def sector_positions(ctx: Context, station: Station, ants: list[Antenna]) -> lis
     sector when the site rule says so, else the station point. Hypothetical stations use the point."""
     rule = ctx.exp.site_rule
     point = (station.x, station.y, station.antenna_height_m)
-    if (station.mount != ROOFTOP or station.antenna_position == SITE_POINT or rule.get("antenna_position") != "roof_edge"
-            or station.pattern == "iso"):
+    if (station.mount != ROOFTOP or station.antenna_position == SITE_POINT
+            or rule.get("antenna_position") != "roof_edge" or station.pattern == "iso"):
         return [point] * len(ants)
     roof = ctx.building(station.building_id).polygon
     xy = sites.edge_positions(roof, station.x, station.y, [a.orientation_rad[0] for a in ants],
@@ -429,6 +429,18 @@ def jobs(ctx: Context, stations: list[Station], carriers: list[dict] | None = No
                                                         exp.config.seeds, ctx.engine))
                          for i, v in transmitting(stations, sc["id"]) for k, (antenna, pos) in enumerate(placed(v))]
     return out
+
+
+def run_scope(experiment_carriers: list[dict], requested: list[str],
+              stations: list[Station]) -> tuple[list[dict], list[dict], list[dict]]:
+    """(network, evaluated, traced) carriers of a run (scripts/run_workspace.py): every selected carrier transmits;
+    results for the requested ones that a station is on, tracing also the carriers that overlap them (their
+    interference is part of the result)."""
+    wanted = set(requested)
+    network_carriers = [c for c in experiment_carriers if c.get("selected", True) or c["id"] in wanted]
+    evaluated = [c for c in network_carriers if c["id"] in wanted and transmitting(stations, c["id"])]
+    traced = [c for c in network_carriers if any(c["id"] == r["id"] or overlap(r, c) > 0 for r in evaluated)]
+    return network_carriers, evaluated, traced
 
 
 def evaluation_jobs(design_jobs: dict[str, list[SectorJob]], carriers: list[dict], carrier_id: str) -> list[SectorJob]:
@@ -611,7 +623,8 @@ def greedy(ctx: Context, stations: list[Station], scenario: dict, radio: RadioSe
     if site_station == list(range(len(every))):
         return g                                    # every station transmits on the carrier: same numbering
     return replace(g, selected=[site_station[k] for k in g.selected],
-                   degrading_additions=[{**d, "candidate": site_station[d["candidate"]]} for d in g.degrading_additions])
+                   degrading_additions=[{**d, "candidate": site_station[d["candidate"]]}
+                                        for d in g.degrading_additions])
 
 
 @dataclass
@@ -637,7 +650,7 @@ def by_generation(ctx: Context, evaluations: dict, carriers: list[dict]) -> dict
         sinr = np.stack([e.layers["sinr_db"] for e in evs])
         pick = np.argmax(np.where(np.isnan(sinr), -np.inf, sinr), axis=0)
 
-        def chosen(name):
+        def chosen(name, evs=evs, pick=pick):          # this generation's evaluations (bound, used right here)
             if any(name not in e.layers for e in evs):
                 return None
             return np.take_along_axis(np.stack([e.layers[name] for e in evs]), pick[None], axis=0)[0]
@@ -658,7 +671,8 @@ def by_generation(ctx: Context, evaluations: dict, carriers: list[dict]) -> dict
                    "sinr_db_p5": metrics.percentile(np.where(np.isfinite(best), best, -1e9), 5, outdoor),
                    "rate_median_bps": metrics.percentile(layers["rate_bps"], 50, outdoor),
                    "rate_p5_bps": metrics.percentile(layers["rate_bps"], 5, outdoor),
-                   "served_share_per_carrier": {c: float(((pick == k) & served).sum() / n_out) for k, c in enumerate(cs)},
+                   "served_share_per_carrier": {c: float(((pick == k) & served).sum() / n_out)
+                                                for k, c in enumerate(cs)},
                    "selection": "highest SINR among the generation's carriers"}
         out[gen] = GenerationResult(gen, cs, layers, summary)
     return out
@@ -681,7 +695,8 @@ def _carrier_deviations(base: StationTemplate, s: Station, carriers: list[dict] 
             out.append(f"{s.station_id} {e.carrier_id}: pattern = {e.pattern}")
         view = replace(s, pattern=e.pattern, sectors=e.sectors, azimuth_deg=e.azimuth_deg)
         if not np.isclose(e.azimuth_deg % 360.0, 0.0, atol=1e-9) and e.pattern != "iso":
-            out.append(f"{s.station_id} {e.carrier_id}: sector bearings {'/'.join(f'{b:g}' for b in view.bearings_deg)}°")
+            out.append(f"{s.station_id} {e.carrier_id}: sector bearings "
+                       f"{'/'.join(f'{b:g}' for b in view.bearings_deg)}°")
     return out
 
 
@@ -809,7 +824,8 @@ def stations_from_run(ctx: Context, manifest: dict, summary: dict | None = None,
     if pattern != "iso" and not np.allclose(spaced, [360.0 * k / n for k in range(n)], atol=1e-6):
         raise ValueError("The run's sectors are not evenly spaced; the workspace cannot describe them.")
     params = manifest.get("radio_parameters") or {}
-    power = float((manifest.get("overrides") or {}).get("tx_power_dbm", (params.get("tx_power_dbm") or {}).get("value")))
+    power = float((manifest.get("overrides") or {}).get("tx_power_dbm",
+                                                        (params.get("tx_power_dbm") or {}).get("value")))
     run_id = manifest.get("run_id", "")
     rule = manifest.get("site_rule") or {}
     recorded = (manifest.get("classification") or {}).get("placement")
@@ -889,8 +905,8 @@ def evaluation_from_run(ctx: Context, stations: list[Station], carrier: dict, ra
                         run_dir: Path, carriers: list[dict] | None = None) -> Evaluation | None:
     """A saved workspace run's results for this carrier, if the run computed exactly this design: the same
     job keys (propagation), the same radio values, station powers and positions, and the same carrier
-    (frequency, bandwidth, gas treatment, value and model version). Then its arrays are what evaluate() would compute from the
-    cache, so they can be shown where the cache does not hold the traces (e.g. a new installation).
+    (frequency, bandwidth, gas treatment, value and model version). Then its arrays are what evaluate() would compute
+    from the cache, so they can be shown where the cache does not hold the traces (e.g. a new installation).
     Otherwise None: results of another configuration are never shown as this one's."""
     import json as _json
 

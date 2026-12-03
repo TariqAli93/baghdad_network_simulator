@@ -6,7 +6,7 @@ from __future__ import annotations
 import sqlite3
 
 import pytest
-from area_tree import H, area_root, studio, tiny_area_body
+from area_tree import H, tiny_area_body
 from fastapi.testclient import TestClient
 
 from bns_studio.main import create_app

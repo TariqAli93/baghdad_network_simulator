@@ -15,7 +15,7 @@ import os
 import re
 import secrets
 from dataclasses import asdict, dataclass, field, fields, replace
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from bns.storage import for_root
@@ -24,7 +24,7 @@ SCHEMA = 1
 
 
 def _now() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+    return datetime.now(UTC).isoformat(timespec="seconds")
 
 
 @dataclass
@@ -49,7 +49,7 @@ class Experiment:
     schema: int = SCHEMA
 
     @classmethod
-    def new(cls, name: str, **values) -> "Experiment":
+    def new(cls, name: str, **values) -> Experiment:
         now = _now()
         return cls(experiment_id=new_id(name), name=name, created_utc=now, modified_utc=now, **values)
 
@@ -57,7 +57,7 @@ class Experiment:
         return asdict(self)
 
     @classmethod
-    def from_dict(cls, data: dict) -> "Experiment":
+    def from_dict(cls, data: dict) -> Experiment:
         known = {f.name for f in fields(cls)}
         return cls(**{k: v for k, v in data.items() if k in known})
 
@@ -71,7 +71,7 @@ def folder(root: Path) -> Path:
 
 def new_id(name: str) -> str:
     slug = re.sub(r"[^a-z0-9]+", "-", name.lower().encode("ascii", "ignore").decode()).strip("-")[:32]
-    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S")
+    stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S")
     return "-".join(p for p in ("exp", stamp, slug, secrets.token_hex(2)) if p)
 
 
@@ -183,7 +183,7 @@ def delete(root: Path, experiment_id: str) -> None:
     path = _path(root, experiment_id)
     trash = folder(root) / ".deleted"
     trash.mkdir(parents=True, exist_ok=True)
-    os.replace(path, trash / f"{experiment_id}.{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S')}.json")
+    os.replace(path, trash / f"{experiment_id}.{datetime.now(UTC).strftime('%Y%m%dT%H%M%S')}.json")
 
 
 def runs_of(root: Path, experiment_id: str) -> list[str]:

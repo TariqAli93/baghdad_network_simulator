@@ -47,8 +47,8 @@ from bns_studio.database.events import publish
 from bns_studio.errors import ApiError
 from bns_studio.migration import importer
 from bns_studio.migration.lock import ImportBusy, import_lock
-from bns_studio.services import design as dz
 from bns_studio.services import area_lifecycle, projects
+from bns_studio.services import design as dz
 
 log = logging.getLogger("bns_studio.experiments")
 WRITE_LOCK = threading.Lock()
@@ -303,8 +303,9 @@ def save(root: Path, db: Database, experiment_id: str, config: dict, base_modifi
         raise ApiError(428, "base_required", "A write must name the version it was based on (base_modified_utc and "
                        "base_sha256).")
     path(root, experiment_id)
-    require_plan_scope(db, mine.get('area', ''), experiment_id=experiment_id)
+    # an unknown or unsafe area is a refused configuration (422) before it is an unavailable area (409)
     _valid(root, mine)            # slow (up to a few tenths of a second cold): before the version check, never between
+    require_plan_scope(db, mine.get('area', ''), experiment_id=experiment_id)
     with WRITE_LOCK:
         stored, sha = current(root, experiment_id)
         check_base(stored, sha, base_modified_utc, base_sha256, mine)
@@ -326,8 +327,8 @@ def save_as(root: Path, db: Database, experiment_id: str, config: dict, name: st
         mine = normalized({**config, "experiment_id": experiment_id})
     except (TypeError, ValueError, AttributeError) as exc:
         raise dz.DesignError([dz.Issue("experiment_invalid", f"Not an experiment configuration: {exc}")]) from exc
+    _valid(root, mine)                    # 422 for an unknown area before the 409 of an unavailable one
     require_plan_scope(db, mine.get('area', ''), project_id=project_id)
-    _valid(root, mine)
     with WRITE_LOCK:
         saved = _core(xp.save_as_new, root, xp.Experiment.from_dict(mine), name.strip()).to_dict()
         diff = difference({}, saved)

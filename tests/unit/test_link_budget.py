@@ -6,7 +6,6 @@ import pytest
 from bns.analysis import link_budget as lb
 from bns.core.units import dbm_to_watt, noise_power_dbm
 
-
 # --- received power -----------------------------------------------------------------
 
 

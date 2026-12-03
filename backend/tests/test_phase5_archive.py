@@ -734,9 +734,9 @@ def test_the_whole_archive_ratio_catches_many_small_bombs(tmp_path):
 def test_a_gba_derived_experiment_never_enters_an_archive(tmp_path, monkeypatch):
     """An experiment on the osm+gba variant (its stations' roof heights are GBA heights) and one on a variant whose
     scene's provenance names GBA are left out and named in EXPORT.json."""
+    import pinned
     from export_tree import gba_root
 
-    from bns.runtime import PROJECT_ROOT
     from bns_studio.artifacts import ArtifactStore
     from bns_studio.database import Database, upgrade
     from bns_studio.services import exports as ex
@@ -745,8 +745,7 @@ def test_a_gba_derived_experiment_never_enters_an_archive(tmp_path, monkeypatch)
     root, planted = gba_root(tmp_path / "g", variant="osm+external")
     exps = root / "outputs" / "experiments"
     exps.mkdir(parents=True, exist_ok=True)
-    base = json.loads((PROJECT_ROOT / "outputs" / "experiments" / f"{DEMO_EXPERIMENT}.json")
-                      .read_text(encoding="utf-8"))
+    base = json.loads(pinned.experiment_file(DEMO_EXPERIMENT).read_text(encoding="utf-8"))   # as committed
     for exp_id, variant in (("gba-by-name", "osm+gba"), ("gba-by-provenance", "osm+external")):
         e = {**base, "experiment_id": exp_id, "area": "tahrir_bab_al_sharqi_v2", "variant": variant}
         e["stations"] = [{**base["stations"][0], "roof_height_m": planted}]

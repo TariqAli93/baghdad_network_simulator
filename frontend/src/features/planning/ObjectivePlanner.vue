@@ -205,10 +205,13 @@ const percent = (v: number) => (v * 100).toFixed(1) + '%'
           <p v-for="e in result.excluded" :key="e.station">{{ e.station }}: {{ e.reasons.join(', ') }}</p>
           <article v-for="(p, i) in result.proposals" :key="i" class="obj-result">
             <strong>{{ p.selected.join(', ') }}</strong>
-            <table><thead><tr><th></th><th>{{ t('studio.objective.estimate') }}</th><th>{{ t('studio.objective.full') }}</th></tr></thead>
-              <tbody><tr><td>{{ t('studio.objective.coverage') }}</td><td>{{ percent(p.estimated.coverage) }}</td><td>{{ percent(p.full.coverage) }}</td></tr>
-              <tr><td>SINR P5 (dB)</td><td>{{ p.estimated.sinr_p5_db?.toFixed(1) ?? '—' }}</td><td>{{ p.full.sinr_p5_db?.toFixed(1) ?? '—' }}</td></tr>
-              <tr><td>{{ t('studio.objective.rate') }} (Mbps)</td><td>{{ (p.estimated.rate_median_bps / 1e6).toFixed(2) }}</td><td>{{ (p.full.rate_median_bps / 1e6).toFixed(2) }}</td></tr></tbody>
+            <table>
+              <thead><tr><th></th><th>{{ t('studio.objective.estimate') }}</th><th>{{ t('studio.objective.full') }}</th></tr></thead>
+              <tbody>
+                <tr><td>{{ t('studio.objective.coverage') }}</td><td>{{ percent(p.estimated.coverage) }}</td><td>{{ percent(p.full.coverage) }}</td></tr>
+                <tr><td>SINR P5 (dB)</td><td>{{ p.estimated.sinr_p5_db?.toFixed(1) ?? '—' }}</td><td>{{ p.full.sinr_p5_db?.toFixed(1) ?? '—' }}</td></tr>
+                <tr><td>{{ t('studio.objective.rate') }} (Mbps)</td><td>{{ (p.estimated.rate_median_bps / 1e6).toFixed(2) }}</td><td>{{ (p.full.rate_median_bps / 1e6).toFixed(2) }}</td></tr>
+              </tbody>
             </table>
             <p v-if="p.violations.length" role="alert">{{ p.violations.join(', ') }}</p>
             <button class="at-btn at-btn--secondary" :disabled="busy || key !== resultKey" @click="showProposal(p)">{{ t('studio.hybrid.preview') }}</button>

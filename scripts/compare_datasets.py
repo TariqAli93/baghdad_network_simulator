@@ -48,9 +48,13 @@ def main() -> int:
     changed = [(i, a[i].polygon.area, b[i].polygon.area) for i in common
                if abs(a[i].polygon.area - b[i].polygon.area) > 1.0]
     moved = [i for i in common if a[i].polygon.symmetric_difference(b[i].polygon).area > 1.0]
-    kind = lambda ids: Counter(i.split("/")[0] for i in ids)
+    def kind(ids):
+        return Counter(i.split("/")[0] for i in ids)
+
     courtyards_b = sum(len(b[i].polygon.interiors) > 0 for i in only_b)
-    area_sum = lambda d, ids: sum(d[i].polygon.area for i in ids)
+
+    def area_sum(d, ids):
+        return sum(d[i].polygon.area for i in ids)
 
     lines = [
         f"# Dataset comparison: {args.a} vs {args.b}",

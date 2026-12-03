@@ -53,7 +53,8 @@ def test_written_rows_read_back_unchanged_with_the_scripts_reader(tmp_path):
     back = read_like_build_dataset(path)
     assert [r["building_id"] for r in back] == ["way/1", "relation/9#p2"]
     assert back[0]["height_m"] == "31.5" and back[0]["storeys"] == "" and back[0]["uncertainty_m"] == "0.5"
-    assert back[1]["storeys"] == "7" and back[1]["height_m"] == "" and back[1]["notes"] == 'counted "from the street", twice'
+    assert back[1]["storeys"] == "7" and back[1]["height_m"] == "" and \
+        back[1]["notes"] == 'counted "from the street", twice'
     assert back[0]["map_no"] == "" and set(back[0]) == set(ht.OBSERVATION_FIELDS)
 
 

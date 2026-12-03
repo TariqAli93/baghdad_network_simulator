@@ -353,6 +353,16 @@ plan, about 2×; a retry after an unclean worker exit doubled the run). Changes:
 - progress: the band, station and sector being traced, traces cached before, to trace, committed and
   left, retries, elapsed time and an estimate (this run's own trace times, else recent traces of the same
   scene and profile, plus worker start-up; retries not included, stated as an estimate).
+- pre-execution resource check (`bns.app.resources`, 2026-12-03): study areas of any size can be created
+  (size limits are warnings), so before a job is queued the studio estimates what the run will hold. Memory:
+  the evaluation's float64 arrays (a measured peak of 7.2-10.3 sector stacks per carrier, the maps the run
+  keeps loaded, the layers per carrier and per station); disk: the new cache entries (one float64 map each,
+  an upper bound since entries are compressed) and the recorded layers. A trace itself stays under 1 GB
+  whatever the grid (`docs/benchmarks.md`, E5) and is not part of the estimate. More memory than the computer
+  has in total, or more disk than is free, refuses the job (`422 insufficient_resources`); memory in use by
+  other programs now and more than half of the free disk are warnings. The Simulate dialog shows the
+  estimate and the issues (trace status `resources`). These are technical limits of the computer, never
+  scientific ones; legacy runs started outside the studio API are not checked.
 
 ### 8.5 Classification
 

@@ -26,7 +26,7 @@ action here; it never falls back to every selected carrier.
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass, fields, replace
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from bns.app import carriers as ca
@@ -151,7 +151,7 @@ def as_candidate_6g(root: Path, experiment: xp.Experiment, name: str) -> xp.Expe
     presets = ca.presets(root)
     six = [c["id"] for c in presets if is_candidate_6g(c)]
     stations = [s if s.carriers is None else ws.with_carriers(s, six) for s in xp.stations(experiment)]
-    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    now = datetime.now(UTC).isoformat(timespec="seconds")
     return replace(experiment, experiment_id=xp.new_id(name), name=name, created_utc=now, modified_utc=now,
                    origin={"duplicated_from": experiment.experiment_id},
                    carriers=[{**c, "selected": c["id"] in six} for c in presets],
@@ -340,7 +340,8 @@ def sensitivity_templates(root: Path) -> list[dict]:
     _, cases = atm.load_conditions(Path(root) / "configs" / "atmosphere.yaml")
     return [{"id": f"rain_rate_mm_h:{c['conditions'].rain_rate_mm_h:g}", "dimension": "rain",
              "parameter": "rain_rate_mm_h", "value": float(c["conditions"].rain_rate_mm_h), "label": c["label"],
-             "approved": bool(c["approved"]), "source": c["source"], "recorded_in": SENSITIVITY_SOURCES["rain_rate_mm_h"]}
+             "approved": bool(c["approved"]), "source": c["source"],
+             "recorded_in": SENSITIVITY_SOURCES["rain_rate_mm_h"]}
             for c in cases]
 
 

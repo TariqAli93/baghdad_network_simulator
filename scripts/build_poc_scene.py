@@ -19,7 +19,7 @@ import json
 import sys
 import urllib.parse
 import urllib.request
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from shapely.geometry import box
@@ -72,7 +72,7 @@ def fetch(snapshot: Path) -> None:
     snapshot.write_bytes(raw)
     meta = {"area": AREA, "bbox_south_west_north_east": [south, west, north, east],
             "query": query, "endpoint": endpoint,
-            "fetched_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "fetched_utc": datetime.now(UTC).isoformat(timespec="seconds"),
             "sha256": hashlib.sha256(raw).hexdigest(),
             "licence": "OpenStreetMap contributors, ODbL 1.0"}
     snapshot.with_suffix(".meta.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")

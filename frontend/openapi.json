@@ -344,6 +344,19 @@
             "title": "Description",
             "type": "string"
           },
+          "display_name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Editable human-readable place name",
+            "title": "Display Name"
+          },
           "margin_m": {
             "default": 150.0,
             "description": "buildings kept beyond the receivers",
@@ -13799,6 +13812,86 @@
         "title": "ResetOut",
         "type": "object"
       },
+      "ResourceIssue": {
+        "properties": {
+          "code": {
+            "description": "insufficient_memory | insufficient_disk (errors) | memory_low | disk_low",
+            "title": "Code",
+            "type": "string"
+          },
+          "details": {
+            "additionalProperties": true,
+            "default": {},
+            "title": "Details",
+            "type": "object"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "severity": {
+            "description": "an error refuses the job (POST /jobs, 422)",
+            "enum": [
+              "error",
+              "warning"
+            ],
+            "title": "Severity",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "severity",
+          "message"
+        ],
+        "title": "ResourceIssue",
+        "type": "object"
+      },
+      "ResourceMachine": {
+        "properties": {
+          "disk_free_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "free space on the drive of the path-gain cache",
+            "title": "Disk Free Bytes"
+          },
+          "memory_available_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Memory Available Bytes"
+          },
+          "memory_total_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Memory Total Bytes"
+          }
+        },
+        "required": [
+          "memory_total_bytes",
+          "memory_available_bytes",
+          "disk_free_bytes"
+        ],
+        "title": "ResourceMachine",
+        "type": "object"
+      },
       "ReuseCarrier": {
         "properties": {
           "bandwidth_hz": {
@@ -14750,6 +14843,59 @@
           "carriers"
         ],
         "title": "RunNetwork",
+        "type": "object"
+      },
+      "RunResources": {
+        "description": "bns.app.resources: what a run of every selected carrier needs, checked before it is queued.",
+        "properties": {
+          "basis": {
+            "title": "Basis",
+            "type": "string"
+          },
+          "carriers": {
+            "title": "Carriers",
+            "type": "integer"
+          },
+          "cells": {
+            "title": "Cells",
+            "type": "integer"
+          },
+          "disk_bytes": {
+            "description": "upper bound of what the run writes (new cache entries and its layers)",
+            "title": "Disk Bytes",
+            "type": "integer"
+          },
+          "issues": {
+            "items": {
+              "$ref": "#/components/schemas/ResourceIssue"
+            },
+            "title": "Issues",
+            "type": "array"
+          },
+          "machine": {
+            "$ref": "#/components/schemas/ResourceMachine"
+          },
+          "memory_bytes": {
+            "description": "estimated peak memory of the run's evaluation (float64 arrays)",
+            "title": "Memory Bytes",
+            "type": "integer"
+          },
+          "to_trace": {
+            "title": "To Trace",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "cells",
+          "carriers",
+          "to_trace",
+          "memory_bytes",
+          "disk_bytes",
+          "machine",
+          "issues",
+          "basis"
+        ],
+        "title": "RunResources",
         "type": "object"
       },
       "RunScope": {
@@ -17684,6 +17830,17 @@
             "additionalProperties": true,
             "title": "Profile",
             "type": "object"
+          },
+          "resources": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunResources"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "pre-execution resource check of a run of every selected carrier"
           },
           "retry_rate": {
             "anyOf": [

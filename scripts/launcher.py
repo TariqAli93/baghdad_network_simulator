@@ -8,7 +8,6 @@ studio starts on an empty workspace, and study areas, scenes and datasets are pr
 from __future__ import annotations
 
 import argparse
-from contextvars import ContextVar
 import hashlib
 import os
 import re
@@ -16,8 +15,10 @@ import shutil
 import struct
 import subprocess
 import sys
+from contextvars import ContextVar
 from dataclasses import dataclass
 from pathlib import Path
+
 
 def project_root(path: Path) -> Path:
     """Find a project beside the executable or one directory above its bundle."""
@@ -214,10 +215,12 @@ def inspect_environment(*, force_build=False) -> list[Check]:
     else:
         detail = ((probe.stderr or "").strip()[-500:] if probe is not None else "No project Python environment")
     checks.append(Check("python", "PASS" if runtime_ok else "MISSING",
-                        "Python 3.13 x64 and locked runtime" if runtime_ok else detail or "Locked dependencies need sync"))
+                        "Python 3.13 x64 and locked runtime" if runtime_ok
+                        else detail or "Locked dependencies need sync"))
     llvm = llvm_path()
     checks.append(Check("llvm", "PASS" if llvm else ("BLOCKED" if os.environ.get("DRJIT_LIBLLVM_PATH") else "MISSING"),
-                        str(llvm) if llvm else "LLVM-C.dll not found; requires LLVM 18.1.8 or a valid DRJIT_LIBLLVM_PATH"))
+                        str(llvm) if llvm
+                        else "LLVM-C.dll not found; requires LLVM 18.1.8 or a valid DRJIT_LIBLLVM_PATH"))
     custom = os.environ.get("BNS_STUDIO_STATIC")
     built = built_frontend() and not force_build
     checks.append(Check("frontend", "PASS" if built else ("BLOCKED" if custom else "MISSING"),
@@ -372,7 +375,8 @@ def main(argv=None) -> int:
         if args.doctor:
             return python_command("scripts/doctor.py", "--save", *(["--quick"] if args.quick else []))
         if args.migrate:
-            if not args.dry_run and not confirm("Import legacy records with a database backup (stop the Studio first)?"):
+            if not args.dry_run and not confirm(
+                    "Import legacy records with a database backup (stop the Studio first)?"):
                 return 1
             return python_command("scripts/launcher_tasks.py", "migrate",
                                   *(["--dry-run"] if args.dry_run else []),

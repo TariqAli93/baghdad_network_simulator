@@ -55,7 +55,8 @@ def _resolve(key: str, mappings: dict, seen: tuple = ()) -> dict:
     if entry.get("based_on"):
         base = _resolve(entry["based_on"], mappings, seen + (key,))
         if any(c in entry for c in _CONSTANTS):
-            raise ValueError(f"Rate mapping '{key}' is based on '{entry['based_on']}' and must not repeat its constants.")
+            raise ValueError(f"Rate mapping '{key}' is based on '{entry['based_on']}' "
+                             "and must not repeat its constants.")
         entry.update({c: base.get(c) for c in _CONSTANTS})
         entry.setdefault("assumptions", base.get("assumptions"))
     return entry

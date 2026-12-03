@@ -23,9 +23,10 @@ import numpy as np
 from fastapi import APIRouter, Query, Request, Response
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import select
 
 from bns import i18n
-from bns.app import evidence, results, sources, run_snapshot
+from bns.app import evidence, results, run_snapshot, sources
 from bns.app import workspace as ws
 from bns.reporting.report import build_html
 from bns.storage import for_root
@@ -48,9 +49,8 @@ from bns_studio.api.common import (
     study_area,
     to_wgs84,
 )
-from bns_studio.errors import ApiError
-from sqlalchemy import select
 from bns_studio.database import models as dbm
+from bns_studio.errors import ApiError
 from bns_studio.migration.discover import generation, incomplete
 
 router = APIRouter(prefix="/api/v1/runs", tags=["runs"])
@@ -530,7 +530,8 @@ def get_run(run_id: str, request: Request) -> RunDetail:
         area=AreaRef(name=a.get("name", ""), variant=a.get("variant"), role=a.get("role"), approved=a.get("approved"),
                      scene_fingerprint=a.get("scene_fingerprint"), fit_for_research=a.get("fit_for_research"),
                      center_lat=area.center_lat if area else None, center_lon=area.center_lon if area else None,
-                     center_source="recorded execution snapshot" if m.get("execution_snapshot") else "configs/study_area.yaml (legacy run)"),
+                     center_source="recorded execution snapshot" if m.get("execution_snapshot")
+                     else "configs/study_area.yaml (legacy run)"),
         profile=m.get("profile") or {},
         grid=GridSpec(center_xy=list(g["center_xy"]), size_xy=list(g["size_xy"]), cell_size_m=float(g["cell_size_m"]),
                       height_m=float(g["height_m"]), shape=shape),

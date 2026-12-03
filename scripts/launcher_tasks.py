@@ -15,8 +15,8 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def migrate(args):
     from bns_studio.backup import database_backup
-    from bns_studio.settings import Settings
     from bns_studio.migration.__main__ import main
+    from bns_studio.settings import Settings
 
     path = Path(args.database) if args.database else Settings.from_env().database_path
     path = path.resolve()
@@ -49,6 +49,7 @@ def benchmark(args):
     if args.full:
         steps.append(("08-phase0-gate", ["scripts/poc_benchmark.py", "gate", "stability", "sustained"]))
     import platform
+
     import psutil
     summary = {"started_utc": stamp, "steps": {}, "machine": platform.processor(),
                "memory_gb": round(psutil.virtual_memory().total / 2**30, 1)}

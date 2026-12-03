@@ -10,6 +10,7 @@ import pathlib
 import time
 from dataclasses import asdict
 
+import pinned
 import pytest
 from test_studio_experiments import H, _create, _demo_station, _file, folder  # noqa: F401  (fixture)
 
@@ -191,8 +192,7 @@ def test_save_as_keeps_the_edits_of_an_experiment_deleted_elsewhere(client, fold
 
 # ---------------------------------------------------------------- classification as the run records it
 def test_the_evaluation_is_classified_as_the_run_of_its_scope(client, folder):  # noqa: F811
-    cfg = json.loads((PROJECT_ROOT / "outputs" / "experiments" / "demo-research-baseline-network.json")
-                     .read_text(encoding="utf-8"))
+    cfg = json.loads(pinned.demo_file().read_text(encoding="utf-8"))
     added = _post(client, "/api/v1/experiments/carriers", {"config": cfg, "op": "add", "preset": "nr_3500",
                                                             "frequency_hz": 3.55e9, "bandwidth_hz": 100e6}).json()
     config = {**cfg, "carriers": added["carriers"]}

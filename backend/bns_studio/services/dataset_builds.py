@@ -391,7 +391,8 @@ class DatasetBuilds:
             state = self._read(folder)
             event = self._cancel.get(build_id)
             if state["state"] not in ACTIVE or event is None:
-                raise ApiError(409, "build_not_cancellable", "Only a running build owned by this server can be cancelled")
+                raise ApiError(409, "build_not_cancellable",
+                               "Only a running build owned by this server can be cancelled")
             event.set()
         return self.get(build_id)
 

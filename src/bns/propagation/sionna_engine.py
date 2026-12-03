@@ -14,9 +14,8 @@ import time
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
-import numpy as np
-
 import mitsuba as mi
+import numpy as np
 from sionna.rt import PlanarArray, RadioMapSolver, Transmitter, load_scene
 
 from bns.geospatial.grid import Grid  # noqa: F401  (re-exported for callers of this module)
@@ -30,8 +29,7 @@ _solver = None
 
 # The wedge-table workaround (see bns.propagation.engine_settings): Sionna's default of
 # 10,000 slots silently drops diffracting wedges of a city scene.
-from bns.propagation.engine_settings import (SIONNA_DEFAULT_WEDGE_SLOTS,  # noqa: E402,F401
-                                             WEDGE_TABLE_SLOTS)
+from bns.propagation.engine_settings import SIONNA_DEFAULT_WEDGE_SLOTS, WEDGE_TABLE_SLOTS  # noqa: E402,F401
 
 
 def set_wedge_table_slots(slots: int) -> None:

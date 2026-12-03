@@ -33,7 +33,7 @@ import statistics
 import subprocess
 import sys
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from bns.app.control import _alive  # one definition of "this run's process is still alive"
@@ -128,7 +128,7 @@ class RunState:
         if self.wall_seconds is not None:
             return self.wall_seconds
         started = datetime.fromisoformat(self.request["started_utc"])
-        return (datetime.now(timezone.utc) - started).total_seconds()
+        return (datetime.now(UTC) - started).total_seconds()
 
     @property
     def remaining_seconds(self) -> float | None:
@@ -149,7 +149,7 @@ def start(root: Path, experiment: dict, carrier_ids: list[str], *, target: float
           execution_snapshot: dict | None = None) -> Path:
     """Start a run of `experiment` (a bns.app.experiments configuration) for the given carriers."""
     root = Path(root)
-    folder = folder_root(root) / datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+    folder = folder_root(root) / datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ")
     folder.mkdir(parents=True)
     request = {"experiment": experiment, "carriers": list(carrier_ids), "coverage_target": target}
     if execution_snapshot is not None:
@@ -164,12 +164,12 @@ def start(root: Path, experiment: dict, carrier_ids: list[str], *, target: float
     (folder / "request.json").write_text(json.dumps({
         "experiment": {"id": experiment.get("experiment_id"), "name": experiment.get("name")},
         "carriers": list(carrier_ids), "argv": argv, "pid": proc.pid,
-        "started_utc": datetime.now(timezone.utc).isoformat()}, indent=2, ensure_ascii=False), encoding="utf-8")
+        "started_utc": datetime.now(UTC).isoformat()}, indent=2, ensure_ascii=False), encoding="utf-8")
     return folder
 
 
 def cancel(folder: Path) -> None:
-    (Path(folder) / "cancel").write_text(datetime.now(timezone.utc).isoformat(), encoding="utf-8")
+    (Path(folder) / "cancel").write_text(datetime.now(UTC).isoformat(), encoding="utf-8")
 
 
 def retry_rate(root: Path, *, recent: int = 20, minimum: int = 10) -> float | None:
