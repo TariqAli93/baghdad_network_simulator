@@ -6,7 +6,8 @@ upper bounds; candidate 6G bands are research assumptions.
 
 ## Installation and startup
 On Windows double-click `start.bat` on every launch. It checks requirements, requests permission for missing tools, rechecks, and prepares the locked Python and Vue environment and the
-included datasets. Follow the prompts for missing tools (uv, LLVM, Node.js and pnpm). Internet is needed
+included datasets. Follow the prompts for missing tools (uv and LLVM; the delivery archive ships the built
+interface, so Node.js and pnpm are not needed). Internet is needed
 initially. If anything mandatory remains missing, startup stops.
 The application opens at http://127.0.0.1:8600. Keep the server window open; Ctrl+C stops it. Closing the browser
 does not stop simulations. The application is local-only. Re-run setup when dependencies or frontend assets

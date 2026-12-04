@@ -5,9 +5,11 @@ title Baghdad Network Simulator
 set "UV_PYTHON_DOWNLOADS=never"
 set "PYTHON_MANAGER_AUTOMATIC_INSTALL=false"
 set "PYLAUNCHER_ALLOW_INSTALL="
-rem A double-click starts Vite dev mode; explicit launcher arguments keep their existing meaning.
+rem A double-click starts Vite dev mode in a developer checkout (.git present) and the built application in
+rem the delivery archive (no .git; it ships frontend\dist), which needs neither Node.js nor pnpm.
+rem Explicit launcher arguments always keep their existing meaning.
 set "DEFAULT_MODE="
-if "%~1"=="" set "DEFAULT_MODE=--dev"
+if "%~1"=="" if exist ".git" set "DEFAULT_MODE=--dev"
 
 rem Prefer the existing environment; do not install anything during a ready launch.
 if not exist ".venv\Scripts\python.exe" goto system_python

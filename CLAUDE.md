@@ -29,7 +29,7 @@ uv run python scripts/run_convergence.py --area NAME # ray-count check behind th
 uv run python scripts/run_multi_site.py --area NAME --mode development [--profile preview] [--sites N | --buildings ID...]
 uv run python scripts/evaluate_gba.py --area NAME       # GlobalBuildingAtlas heights vs OSM and 3D-GloBFP
 uv run python scripts/diagnose_near_site.py RUN_DIR     # pattern vs own-roof shadow near a site
-start.bat                    # canonical Atlas web launcher (8600)
+start.bat                    # double-click: Vite dev mode in a git checkout, built app (8600) in the archive
 start.bat --build             # developer frontend build
 uv run python scripts/run_workspace.py --request RUN.json   # a workspace run (started by the app; docs/simulation-workspace.md)
 uv run python scripts/plan_sites.py --area NAME --mode development [--backend gpu] [--threshold DB --load X]
@@ -40,7 +40,7 @@ uv run python scripts/compare_backends.py CPU_RUN GPU_RUN    # CPU/GPU agreement
 uv run python scripts/experiment_antenna_placement.py SINGLE_SITE_RUN   # interior vs roof-edge sectors
 start.bat --menu              # setup, diagnose, start, laptop acceptance
 uv run python scripts/diagnose_trace_time.py           # one job timed repeatedly: compile vs trace, busy cores
-uv run python scripts/make_distribution.py             # clean archive: current commit, restricted paths removed
+uv run python scripts/make_distribution.py             # clean archive: current commit, restricted paths removed, prebuilt frontend (needs pnpm)
 uv run python scripts/fieldwork_package.py --area NAME --variant V   # prioritised observation worklist, map, template
 uv run python scripts/import_height_dataset.py / evaluate_height_dataset.py / height_worklist.py
 uv run python scripts/run_height_sensitivity.py ...  # compare height models (see its --help)

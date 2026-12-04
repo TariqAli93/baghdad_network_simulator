@@ -3,8 +3,8 @@ BAGHDAD NETWORK SIMULATOR — START HERE
 Research simulations, not measurements. Candidate 6G bands are research assumptions.
 
 Windows 10/11 (64-bit), 16 GB RAM recommended, sufficient disk space for datasets and runs.
-First installation needs internet, Python 3.13/uv, LLVM 18.1.8, Node.js 22.12+ and pnpm 10.
-Normal use needs no Node.js server and works offline once the required resources are prepared.
+First installation needs internet, Python 3.13/uv and LLVM 18.1.8. The interface is already built:
+Node.js and pnpm are not needed. Normal use works offline once the required resources are prepared.
 
 1. INSTALL (once, or after an update)
    Extract the delivery archive to a short local path (for example C:\BaghdadSimulator).
@@ -28,8 +28,8 @@ Normal use needs no Node.js server and works offline once the required resources
 النتائج محاكاة بحثية وليست قياسات. ترددات الجيل السادس سيناريوهات بحثية مرشحة.
 
 ويندوز 10 أو 11 (64 بت)، ويُنصح بذاكرة 16 GB ومساحة كافية للبيانات والنتائج.
-يحتاج التثبيت الأول إلى الإنترنت وPython 3.13 وuv وLLVM 18.1.8 وNode.js 22.12+ وpnpm 10.
-بعد الإعداد يعمل البرنامج محلياً دون خادم Node أو اتصال بالإنترنت.
+يحتاج التثبيت الأول إلى الإنترنت وPython 3.13 وuv وLLVM 18.1.8. الواجهة مبنية مسبقاً فلا حاجة إلى Node.js أو pnpm.
+بعد الإعداد يعمل البرنامج محلياً دون اتصال بالإنترنت.
 
 1. التثبيت (مرة واحدة أو بعد التحديث)
    فك ضغط حزمة التسليم إلى مسار محلي قصير مثل C:\BaghdadSimulator.

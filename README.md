@@ -77,7 +77,9 @@ start.bat --port 8610 --no-browser
 ```
 
 `--check` does not install or start; `--setup` and `--build` ask for approval and do not start.
-With no arguments, the BAT starts development mode. `--dev` explicitly selects it; the API uses the selected
+With no arguments, the BAT starts development mode in a developer checkout (a `.git` folder is present) and the
+built application in the delivery archive, which ships `frontend/dist` built by `scripts/make_distribution.py`
+(no Node.js or pnpm needed). `--dev` explicitly selects development mode; the API uses the selected
 backend port and Vite with HMR uses http://127.0.0.1:5173. The production frontend build is skipped, and the
 development URL opens after both servers are ready. Pass explicit launcher arguments without `--dev` to retain
 their existing behavior; for example, `--port 8600` starts the production server. Ctrl+C stops both dev servers.

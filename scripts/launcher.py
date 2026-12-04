@@ -178,15 +178,17 @@ def llvm_path() -> Path | None:
     return next((path for path in candidates if path.is_file()), None)
 
 
-def frontend_fingerprint() -> str:
-    """Hash build inputs, not node_modules, caches or generated output."""
+def frontend_fingerprint(frontend: Path | None = None) -> str:
+    """Hash build inputs, not node_modules, caches or generated output. `frontend`: another frontend folder
+    (scripts/make_distribution.py stamps the build it packages with the archived sources' fingerprint)."""
+    frontend = FRONTEND if frontend is None else Path(frontend)
     digest = hashlib.sha256()
-    paths = [p for p in FRONTEND.iterdir() if p.is_file() and p.name not in
+    paths = [p for p in frontend.iterdir() if p.is_file() and p.name not in
              {"README.md", ".gitignore", "tsconfig.tsbuildinfo"} and not p.name.endswith(".tsbuildinfo")]
     for folder in ("src", "public"):
-        paths.extend(p for p in (FRONTEND / folder).rglob("*") if p.is_file())
+        paths.extend(p for p in (frontend / folder).rglob("*") if p.is_file())
     for path in sorted(paths):
-        digest.update(path.relative_to(FRONTEND).as_posix().encode())
+        digest.update(path.relative_to(frontend).as_posix().encode())
         digest.update(b"\0")
         digest.update(hashlib.sha256(path.read_bytes()).digest())
     return digest.hexdigest()
