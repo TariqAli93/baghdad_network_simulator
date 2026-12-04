@@ -72,7 +72,7 @@ def test_corrupt_database_is_reported_without_replacing_it(doctor):
 
 
 def test_single_supported_launcher_and_removed_legacy_ui():
-    bat = ROOT / "Baghdad Network Simulator.bat"
+    bat = ROOT / "start.bat"
     source = (ROOT / "scripts" / "launcher.py").read_text(encoding="utf-8")
     gui = (ROOT / "scripts" / "launcher_gui.py").read_text(encoding="utf-8")
     assert bat.is_file()
@@ -83,3 +83,17 @@ def test_single_supported_launcher_and_removed_legacy_ui():
     assert not list(ROOT.glob("*.cmd"))
     for retired in ("app", ".streamlit", "scripts/legacy", "tests/app", "requirements.lock"):
         assert not (ROOT / retired).exists(), retired
+
+
+def test_every_required_distribution_file_is_tracked():
+    """make_distribution fails when a required pattern matches nothing (e.g. a renamed launcher)."""
+    import fnmatch
+    import subprocess
+
+    import yaml
+
+    config = yaml.safe_load((ROOT / "configs" / "distribution.yaml").read_text(encoding="utf-8"))
+    tracked = subprocess.run(["git", "ls-files"], cwd=ROOT, capture_output=True, text=True,
+                             check=True).stdout.splitlines()
+    missing = [p for p in config.get("required") or [] if not any(fnmatch.fnmatch(f, p) for f in tracked)]
+    assert not missing, missing

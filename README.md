@@ -39,7 +39,7 @@ Until the bundle passes Windows acceptance, the BAT entry point remains the supp
 
 ## Installation and startup (Windows)
 
-Extract the delivery archive to a short local path, then double-click **Baghdad Network Simulator.bat**.
+Extract the delivery archive to a short local path, then double-click **start.bat**.
 The same file is used on the first and every subsequent launch.
 
 1. Inspect the software only: Windows/Python environment, locked dependencies, LLVM and
@@ -62,18 +62,18 @@ if it is absent, install the named tools manually and reopen the BAT file.
 From Command Prompt (or prefix with `&` in PowerShell):
 
 ```bat
-"Baghdad Network Simulator.bat"
-"Baghdad Network Simulator.bat" --port 8600
-"Baghdad Network Simulator.bat" --check
-"Baghdad Network Simulator.bat" --setup
-"Baghdad Network Simulator.bat" --build
-"Baghdad Network Simulator.bat" --dev
-"Baghdad Network Simulator.bat" --doctor --quick
-"Baghdad Network Simulator.bat" --migrate --dry-run
-"Baghdad Network Simulator.bat" --benchmark
-"Baghdad Network Simulator.bat" --research
-"Baghdad Network Simulator.bat" --menu
-"Baghdad Network Simulator.bat" --port 8610 --no-browser
+start.bat
+start.bat --port 8600
+start.bat --check
+start.bat --setup
+start.bat --build
+start.bat --dev
+start.bat --doctor --quick
+start.bat --migrate --dry-run
+start.bat --benchmark
+start.bat --research
+start.bat --menu
+start.bat --port 8610 --no-browser
 ```
 
 `--check` does not install or start; `--setup` and `--build` ask for approval and do not start.

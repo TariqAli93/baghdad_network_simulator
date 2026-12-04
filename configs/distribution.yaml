@@ -34,7 +34,7 @@ not_delivered:
 # needs to install, start, diagnose, read the guides and run the delivered software.
 required:
   - "START-HERE.txt"
-  - "Baghdad Network Simulator.bat"
+  - "start.bat"
   - "scripts/launcher.py"
   - "scripts/launcher_tasks.py"
   - "scripts/launcher_gui.py"

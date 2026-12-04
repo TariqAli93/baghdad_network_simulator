@@ -47,7 +47,7 @@ frontend/ (Vue 3 Atlas UI) ──/api/v1──► backend/bns_studio (FastAPI, S
 - Studio data dir: `outputs/studio/` (override `BNS_STUDIO_DATA`); static build `frontend/dist`
   (`BNS_STUDIO_STATIC`); tiles `data/tiles` (`BNS_STUDIO_TILES`); port 8600 (`BNS_STUDIO_PORT`), loopback only.
 - Scenes: `data/scenes/<area>/<variant>/scene.xml` (built by `scripts/build_dataset.py`, git-ignored).
-- Launchers: `Baghdad Network Simulator.bat` → `scripts/launcher.py` (stdlib only, never imports the engine);
+- Launchers: `start.bat` → `scripts/launcher.py` (stdlib only, never imports the engine);
   GUI `scripts/launcher_gui.py` (CustomTkinter) reuses `launcher.py`; server child `scripts/launcher_server.py`.
 - Database models `backend/bns_studio/database/models.py`; API routers `backend/bns_studio/api/`; OpenAPI
   contract `frontend/openapi.json` (regenerate the client with `pnpm gen:api`).

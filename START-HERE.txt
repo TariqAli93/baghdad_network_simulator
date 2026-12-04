@@ -8,10 +8,10 @@ Normal use needs no Node.js server and works offline once the required resources
 
 1. INSTALL (once, or after an update)
    Extract the delivery archive to a short local path (for example C:\BaghdadSimulator).
-   Double-click Baghdad Network Simulator.bat. Review the missing requirements and approve installation.
+   Double-click start.bat. Review the missing requirements and approve installation.
    The launcher rechecks the environment before starting. Existing datasets and research records are kept.
 2. START (every time)
-   Double-click Baghdad Network Simulator.bat.
+   Double-click start.bat.
    Open http://127.0.0.1:8600 if the browser does not open automatically.
    Keep the server window open. Ctrl+C stops it; closing the browser alone does not.
    Database setup and any supported schema upgrades happen at startup, with backups.
@@ -20,7 +20,7 @@ Normal use needs no Node.js server and works offline once the required resources
    map archives while online. No automatic external map download takes place at startup.
    Keep backups of outputs/ and data/; many local files are not tracked by Git.
 4. HELP
-   From Command Prompt run "Baghdad Network Simulator.bat" --doctor, or --menu.
+   From Command Prompt run start.bat --doctor, or --menu.
    See docs/user-guide.md, docs/user-guide.ar.md and docs/research-guide.md.
 
 محاكي شبكات بغداد — ابدأ هنا
@@ -33,10 +33,10 @@ Normal use needs no Node.js server and works offline once the required resources
 
 1. التثبيت (مرة واحدة أو بعد التحديث)
    فك ضغط حزمة التسليم إلى مسار محلي قصير مثل C:\BaghdadSimulator.
-   انقر مرتين على Baghdad Network Simulator.bat وراجع النواقص ووافق على تثبيتها.
+   انقر مرتين على start.bat وراجع النواقص ووافق على تثبيتها.
    يعيد المشغّل الفحص قبل بدء التشغيل. لا يحذف الإعداد بياناتك أو تجاربك الموجودة.
 2. التشغيل (كل مرة)
-   انقر مرتين على Baghdad Network Simulator.bat.
+   انقر مرتين على start.bat.
    افتح http://127.0.0.1:8600 إن لم يفتح المتصفح تلقائياً.
    اترك نافذة الخادم مفتوحة؛ Ctrl+C يوقفه، وإغلاق المتصفح وحده لا يوقف المحاكاة.
    تهيئة قاعدة البيانات والترحيلات المدعومة تتم عند التشغيل مع النسخ الاحتياطية.
@@ -45,7 +45,7 @@ Normal use needs no Node.js server and works offline once the required resources
    عند توفر الإنترنت. لا تُنزّل الخرائط تلقائياً عند التشغيل.
    احتفظ بنسخة احتياطية من outputs/ وdata/؛ كثير من ملفاتها غير محفوظة في Git.
 4. المساعدة
-   من CMD شغّل "Baghdad Network Simulator.bat" --doctor أو --menu.
+   من CMD شغّل start.bat --doctor أو --menu.
    راجع docs/user-guide.ar.md وdocs/research-guide.ar.md.
 
 Licensing / التراخيص: docs/licensing.md

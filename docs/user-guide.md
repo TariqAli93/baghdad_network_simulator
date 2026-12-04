@@ -5,7 +5,7 @@ The [research guide](research-guide.md) covers the methodology. All results are 
 upper bounds; candidate 6G bands are research assumptions.
 
 ## Installation and startup
-On Windows double-click `Baghdad Network Simulator.bat` on every launch. It checks requirements, requests permission for missing tools, rechecks, and prepares the locked Python and Vue environment and the
+On Windows double-click `start.bat` on every launch. It checks requirements, requests permission for missing tools, rechecks, and prepares the locked Python and Vue environment and the
 included datasets. Follow the prompts for missing tools (uv, LLVM, Node.js and pnpm). Internet is needed
 initially. If anything mandatory remains missing, startup stops.
 The application opens at http://127.0.0.1:8600. Keep the server window open; Ctrl+C stops it. Closing the browser
@@ -33,8 +33,8 @@ local files. Project archives currently require the study area to be configured 
 see [Gate B limitations](web-studio/phase7-gateb.md).
 
 ## Troubleshooting
-Run `"Baghdad Network Simulator.bat" --doctor`. A missing first-start database is a warning; schema upgrades are handled by
+Run `start.bat --doctor`. A missing first-start database is a warning; schema upgrades are handled by
 the application with backups. Missing basemap archives require an explicit online preparation, but existing
 scene geometry can still be inspected. If port 8600 is held by another application, stop that application or
-use `"Baghdad Network Simulator.bat" --port 8610`. If the frontend is missing, run setup or `"Baghdad Network Simulator.bat" --build`.
+use `start.bat --port 8610`. If the frontend is missing, run setup or `start.bat --build`.
 Use the supported backup/import workflows; never delete outputs or raw data to solve a launch issue.

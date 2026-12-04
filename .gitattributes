@@ -2,3 +2,4 @@
 data/raw/** -text
 # Windows launchers (double-click) need CRLF line endings in every checkout and archive.
 *.cmd text eol=crlf
+*.bat text eol=crlf
