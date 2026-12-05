@@ -38,6 +38,7 @@ from bns.app import experiments as xp
 from bns.app import results
 from bns.app import workspace as ws
 from bns.geospatial import sites
+from bns.propagation.engine_settings import before_diffracted_ray_correction
 from bns.simulation import experiment as ex
 
 REOPENABLE = ("multi_site", "site_plan")
@@ -234,7 +235,15 @@ def from_run(root: Path, run: results.Run, name: str, context=xp.context) -> tup
                 template=asdict(ws.StationTemplate.baseline(ctx)))
     # verify the configuration as it is stored and read back (JSON), in the context it loads itself
     stored = xp.Experiment.from_dict(json.loads(json.dumps(e.to_dict(), ensure_ascii=False)))
-    rebuilt = reproduced_jobs(context(root, stored), stored, m)
+    stored_ctx = context(root, stored)
+    rebuilt = reproduced_jobs(stored_ctx, stored, m)
+    if sorted(rebuilt) != sorted(recorded):
+        # a run traced before the diffracted-ray correction (bns.propagation.engine_settings) has its keys under the
+        # engine that traced it: the same design, whose maps are not reused (the experiment traces with today's engine)
+        before = reproduced_jobs(replace(stored_ctx, engine=before_diffracted_ray_correction(stored_ctx.engine)),
+                                 stored, m)
+        if sorted(before) == sorted(recorded):
+            rebuilt = before
     identical = len(set(rebuilt) & set(recorded))
     if sorted(rebuilt) != sorted(recorded):
         raise Refused("jobs_differ", f"The rebuilt design gives {len(rebuilt)} job keys, {identical} of the run's "

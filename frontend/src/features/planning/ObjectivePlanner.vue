@@ -8,6 +8,7 @@ import {
 import { useProjectExperiments } from "@/features/projects/scope";
 import { useI18n } from "vue-i18n";
 import { request } from "@/api/http";
+import { excludedStations } from "@/features/planning/plan";
 import {
   clone,
   signature,
@@ -79,6 +80,8 @@ const result = ref<Answer | null>(null);
 const resultKey = ref("");
 const busy = ref(false);
 const error = ref("");
+/** the stations a refused search excluded, with the server's reasons */
+const refused = ref<{ station: string; reasons: string[] }[]>([]);
 const notice = ref("");
 const active = ref<{ project: string; token: string } | null>(null);
 const key = computed(() =>
@@ -166,6 +169,7 @@ async function run(): Promise<void> {
   if (!cfg || !project || !valid.value || busy.value) return;
   busy.value = true;
   error.value = "";
+  refused.value = [];
   result.value = null;
   preview.value = null;
   const token = globalThis.crypto.randomUUID();
@@ -203,8 +207,10 @@ async function run(): Promise<void> {
     resultKey.value = before;
     savedSettings.value = settings;
   } catch (e) {
-    if (before === key.value)
+    if (before === key.value) {
       error.value = e instanceof Error ? e.message : String(e);
+      refused.value = excludedStations(e);
+    }
   } finally {
     busy.value = false;
     active.value = null;
@@ -532,6 +538,9 @@ const percent = (v: number) => (v * 100).toFixed(1) + "%";
         <p v-if="busy" role="status">{{ t("studio.objective.running") }}</p>
         <p v-if="error" role="alert" class="at-note at-note--bad">
           {{ error }}
+        </p>
+        <p v-for="e in refused" :key="e.station" class="at-note">
+          {{ e.station }}: {{ e.reasons.join(", ") }}
         </p>
         <template v-if="result">
           <p>

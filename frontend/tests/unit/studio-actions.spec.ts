@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { Job } from '@/api/generated/model'
-import { importedStations, jobRequest, progressView, refusalText, retryAllowance, scheduleIso, stillCurrent } from '@/features/studio/actions'
+import { importedStations, jobRequest, progressView, refusalText, retryAllowance, runCarriers, scheduleIso, stillCurrent } from '@/features/studio/actions'
 import { signature, type ExperimentConfig, type StationRecord } from '@/features/studio/store'
 
 const job = (over: Partial<Job>): Job =>
@@ -27,6 +27,23 @@ const job = (over: Partial<Job>): Job =>
   }) as unknown as Job
 
 describe('studio run control', () => {
+  it('runs only requested carriers a station transmits on and reports the others (mixed 4G/5G/6G plans)', () => {
+    // a mixed plan: manual stations each joined one carrier, none transmits on nr_28000
+    const validation = [
+      { carrier_id: 'lte_1800', transmitting_stations: ['S1'] },
+      { carrier_id: 'nr_3500', transmitting_stations: ['S3'] },
+      { carrier_id: 'c6g_8000', transmitting_stations: ['S4'] },
+      { carrier_id: 'c6g_15000', transmitting_stations: ['S2'] },
+      { carrier_id: 'nr_28000', transmitting_stations: [] },
+    ]
+    const all = ['lte_1800', 'nr_3500', 'c6g_8000', 'c6g_15000', 'nr_28000']
+    expect(runCarriers(all, validation)).toEqual({ run: ['lte_1800', 'nr_3500', 'c6g_8000', 'c6g_15000'], silent: ['nr_28000'] })
+    expect(runCarriers(['nr_28000'], validation)).toEqual({ run: [], silent: ['nr_28000'] })
+    // no validation yet, or a carrier it does not list: the server decides (it refuses no_transmitter)
+    expect(runCarriers(all, null)).toEqual({ run: all, silent: [] })
+    expect(runCarriers(['custom_1'], validation)).toEqual({ run: ['custom_1'], silent: [] })
+  })
+
   it('passes the run coverage target with the job (Simulate and Run again), never an invented one', () => {
     expect(jobRequest('exp-1', ['lte_1800', 'nr_3500'], 0.95)).toEqual({ kind: 'workspace_run', experiment_id: 'exp-1', carriers: ['lte_1800', 'nr_3500'], coverage_target: 0.95 })
     // no target from the backend: the job carries none (the run script then takes the configured one)

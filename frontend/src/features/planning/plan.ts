@@ -4,6 +4,7 @@
  * coverage. Values are the run's own; nothing is re-evaluated here.
  */
 import type { PlanBand, SitePlan, SitePlanRow } from '@/api/generated/model'
+import { ApiError } from '@/api/http'
 
 export interface CandidateRoof {
   id: string
@@ -19,6 +20,15 @@ type Obj = Record<string, unknown>
 const obj = (v: unknown): Obj | null => (v !== null && typeof v === 'object' && !Array.isArray(v) ? (v as Obj) : null)
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null)
 const str = (v: unknown): string | null => (typeof v === 'string' && v ? v : null)
+
+/** the stations an objective search refused and why (its error's details.excluded: rooftop_rule, no_enabled_carrier,
+ * power_limit); empty for any other failure */
+export function excludedStations(e: unknown): { station: string; reasons: string[] }[] {
+  const list = e instanceof ApiError ? e.details.excluded : null
+  if (!Array.isArray(list)) return []
+  const rows = list.map(obj).filter((x): x is Obj => !!x && typeof x.station === 'string' && Array.isArray(x.reasons))
+  return rows.length === list.length ? rows.map((x) => ({ station: x.station as string, reasons: (x.reasons as unknown[]).map(String) })) : []
+}
 
 /** candidate roofs of a plan (a GeoJSON FeatureCollection of points); malformed features are skipped */
 export function candidateRoofs(fc: unknown): CandidateRoof[] {

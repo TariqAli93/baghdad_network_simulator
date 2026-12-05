@@ -8,6 +8,7 @@ temporary experiments folder (BNS_EXPERIMENTS_DIR); runs are only read."""
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 
 import pytest
 from studio_data import SCENE, TOKEN, needs
@@ -15,6 +16,7 @@ from studio_data import SCENE, TOKEN, needs
 from bns.app import experiments as xp
 from bns.app import reopen as ro
 from bns.app import results
+from bns.propagation.engine_settings import before_diffracted_ray_correction
 from bns.runtime import PROJECT_ROOT
 from bns_studio.migration.discover import generation
 
@@ -71,8 +73,11 @@ def test_a_run_opened_as_an_experiment_and_saved_reproduces_its_job_keys(client,
     assert saved.status_code == 200, saved.text
     detail = client.get(f"/api/v1/experiments/{eid}").json()
     e = xp.Experiment.from_dict(detail["config"])
-    rebuilt = ro.reproduced_jobs(xp.context(PROJECT_ROOT, e), e, run.manifest)
-    assert sorted(rebuilt) == sorted(j["key"] for j in run.manifest["jobs"])
+    ctx = xp.context(PROJECT_ROOT, e)
+    # these runs were traced before the diffracted-ray correction: their keys are the old engine's (bns.app.reopen)
+    old = replace(ctx, engine=before_diffracted_ray_correction(ctx.engine))
+    rebuilt = [sorted(ro.reproduced_jobs(c, e, run.manifest)) for c in (ctx, old)]
+    assert sorted(j["key"] for j in run.manifest["jobs"]) in rebuilt
     # and it is a valid design of the Studio
     v = client.post("/api/v1/experiments/validate", json={"config": detail["config"]}, headers=H).json()
     assert v["valid"], v["errors"]

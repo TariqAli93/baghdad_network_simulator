@@ -23,6 +23,12 @@ def test_backend_is_part_of_the_engine_fingerprint_and_can_be_read_back():
         engine_fingerprint("tpu")
 
 
+def test_the_diffracted_ray_correction_is_part_of_the_engine_fingerprint():
+    # path-gain maps traced before the correction are never reused (bns.propagation.sionna_engine)
+    assert engine_fingerprint("cpu")["diffracted_ray_direction"] == "sampled"
+    assert engine_fingerprint("gpu")["diffracted_ray_direction"] == "sampled"
+
+
 def test_cpu_and_gpu_jobs_never_share_a_cache_key():
     from bns.geospatial.grid import Grid
     from bns.simulation.jobs import Antenna, Mechanisms, PropagationJob

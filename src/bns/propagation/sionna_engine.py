@@ -14,6 +14,7 @@ import time
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
+import drjit as dr
 import mitsuba as mi
 import numpy as np
 from sionna.rt import PlanarArray, RadioMapSolver, Transmitter, load_scene
@@ -38,6 +39,24 @@ def set_wedge_table_slots(slots: int) -> None:
 
 
 set_wedge_table_slots(WEDGE_TABLE_SLOTS)
+
+
+# The diffracted-ray correction (see bns.propagation.engine_settings): the radio-map solver uses spawn_ray_towards only
+# for the ray from a diffraction point to the measurement plane. The origin keeps Sionna's self-intersection offset;
+# the direction is the sampled one (towards `t` from `p`, as the solver's own visibility ray), not from the offset
+# origin towards a target 1 m away.
+from sionna.rt.radio_map_solvers import radio_map_solver as _rms  # noqa: E402
+from sionna.rt.utils.ray_tracing import _safe_unit_direction, offset_p  # noqa: E402
+
+
+def _spawn_ray_in_sampled_direction(p, t, n=None):
+    d, _ = _safe_unit_direction(t - p)
+    ray = mi.Ray3f(p if n is None else offset_p(p, t - p, n), d)
+    ray.time = dr.zeros(mi.Float, dr.width(ray.d))
+    return ray
+
+
+_rms.spawn_ray_towards = _spawn_ray_in_sampled_direction
 
 
 @dataclass(frozen=True)

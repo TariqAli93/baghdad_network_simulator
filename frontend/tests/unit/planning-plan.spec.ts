@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
 import type { PlanBand, SitePlanRow } from '@/api/generated/model'
-import { candidateRoofs, coverageCurve, degradingAdditions, maxSites, planCriterion, selectedSites } from '@/features/planning/plan'
+import { ApiError } from '@/api/http'
+import { candidateRoofs, coverageCurve, degradingAdditions, excludedStations, maxSites, planCriterion, selectedSites } from '@/features/planning/plan'
 
 const roofsFc = {
   type: 'FeatureCollection',
@@ -51,5 +52,16 @@ describe('recorded site plans', () => {
   it('extends the chart to the longest selection, at least one site', () => {
     expect(maxSites([band({ coverage_after: [0.5] }), band({ coverage_after: [0.2, 0.4, 0.6] })])).toBe(3)
     expect(maxSites([])).toBe(1)
+  })
+})
+
+describe('objective search refusals', () => {
+  it('keeps the excluded stations and their reasons of a no_eligible_candidates refusal', () => {
+    const excluded = [{ station: 'S1', reasons: ['rooftop_rule'] }, { station: 'S2', reasons: ['rooftop_rule', 'no_enabled_carrier'] }]
+    expect(excludedStations(new ApiError(422, 'no_eligible_candidates', 'No station satisfies the constraints', { excluded }))).toEqual(excluded)
+    expect(excludedStations(new ApiError(422, 'locked_station_constraints', 'Locked', { excluded: [excluded[0]] }))).toEqual([excluded[0]])
+    expect(excludedStations(new ApiError(409, 'traces_missing', 'missing', { missing: 9 }))).toEqual([])
+    expect(excludedStations(new Error('x'))).toEqual([])
+    expect(excludedStations(new ApiError(422, 'no_eligible_candidates', 'x', { excluded: [{ station: 1 }] }))).toEqual([])
   })
 })

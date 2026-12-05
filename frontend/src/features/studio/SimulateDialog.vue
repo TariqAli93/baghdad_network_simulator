@@ -15,7 +15,7 @@ import type { Job } from '@/api/generated/model'
 import { ApiError } from '@/api/http'
 import Segmented from '@/components/Segmented.vue'
 import Toggle from '@/components/Toggle.vue'
-import { jobRequest, retryAllowance, scheduleIso } from '@/features/studio/actions'
+import { jobRequest, retryAllowance, runCarriers, scheduleIso } from '@/features/studio/actions'
 import { useDesign } from '@/features/studio/design'
 import { useLifecycle } from '@/features/studio/lifecycle'
 import { useStudioStore } from '@/features/studio/store'
@@ -44,7 +44,10 @@ const traces = computed(() => design.traces.value)
 const shown = computed(() => design.shownTraces.value)
 const counts = computed(() => (scope.value === 'all' ? traces.value?.all : shown.value) ?? null)
 const blocked = computed(() => design.errors.value.length > 0)
-const carriers = computed(() => (scope.value === 'all' ? studio.selectedCarriers.map((c) => c.id) : studio.carrier ? [studio.carrier] : []))
+const requested = computed(() => (scope.value === 'all' ? studio.selectedCarriers.map((c) => c.id) : studio.carrier ? [studio.carrier] : []))
+/** a selected carrier no station transmits on (a mixed network) is not simulated: shown, never sent */
+const plan = computed(() => runCarriers(requested.value, design.validation.value?.carriers))
+const carriers = computed(() => plan.value.run)
 /** the coverage target the run records (the research baseline's, from the backend): passed with the job */
 const target = computed(() => traces.value?.coverage_target ?? null)
 const allowance = computed(() => retryAllowance(traces.value?.retry_rate, traces.value?.max_retry_rate))
@@ -67,7 +70,7 @@ const resourceIssues = computed(() =>
 )
 /** a refusal applies to the whole selection; a run of the shown carrier only is checked by the server */
 const resourceError = computed(() => (scope.value === 'all' ? (resourceIssues.value.find((i) => i.error)?.text ?? null) : null))
-const startReason = computed(() => (scopeError.value ? scopeError.value : blocked.value ? t('studio.run.blocked') : !carriers.value.length ? t('studio.reasons.noCarrier') : resourceError.value ? resourceError.value : later.value && !notBefore.value ? t('studio.run.needsTime') : null))
+const startReason = computed(() => (scopeError.value ? scopeError.value : blocked.value ? t('studio.run.blocked') : !carriers.value.length ? (plan.value.silent.length ? t('studio.result.noTransmitter') : t('studio.reasons.noCarrier')) : resourceError.value ? resourceError.value : later.value && !notBefore.value ? t('studio.run.needsTime') : null))
 
 async function start(): Promise<void> {
   if (!studio.config || !carriers.value.length || startReason.value) return
@@ -102,6 +105,7 @@ async function start(): Promise<void> {
       <div class="sd__group">
         <p class="sd__label">{{ t('studio.run.scope') }}</p>
         <Segmented v-model="scope" :options="scopes" :label="t('studio.run.scope')" block testid="simulate-scope" />
+        <p v-if="plan.silent.length" class="at-note at-note--warn" data-testid="simulate-silent">{{ t('studio.result.noTransmitter') }}: <bdi dir="ltr">{{ plan.silent.join(', ') }}</bdi></p>
       </div>
       <div class="sd__facts">
         <p v-if="counts" class="sd__strong num" data-testid="simulate-traces" :data-missing="counts.missing">

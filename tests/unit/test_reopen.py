@@ -21,6 +21,7 @@ from bns.app import experiments as xp
 from bns.app import reopen as ro
 from bns.app import results
 from bns.app import workspace as ws
+from bns.propagation.engine_settings import before_diffracted_ray_correction
 from bns.simulation import experiment as ex
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -207,6 +208,23 @@ def test_a_run_whose_keys_are_not_reproduced_is_refused_never_approximated(ctx, 
     assert err.value.values == {"recorded": 15, "reproduced": 15, "identical": 14}
 
 
+def test_a_run_traced_before_the_diffracted_ray_correction_reopens_and_no_other_engine_does(ctx, exp, monkeypatch):
+    from bns.propagation.engine_settings import engine_fingerprint
+    from bns.simulation import setup
+
+    monkeypatch.setattr(setup, "engine_fingerprint", lambda b: before_diffracted_ray_correction(engine_fingerprint(b)))
+    m = script_manifest(exp, ["way/1"])                                    # keys of the engine before the correction
+    monkeypatch.setattr(setup, "engine_fingerprint", lambda b: {**engine_fingerprint(b), "wedge_table_slots": 1})
+    other = script_manifest(exp, ["way/1"])
+    monkeypatch.undo()
+    e, check = ro.from_run(ROOT, run_of(m), "x", context=lambda root, x: ctx)
+    assert check["exact"] and check["identical"] == 15
+    assert not set(ro.reproduced_jobs(ctx, e, m)) & {j["key"] for j in m["jobs"]}    # its maps are never reused
+    with pytest.raises(ro.Refused) as err:
+        ro.from_run(ROOT, run_of(other), "x", context=lambda root, x: ctx)
+    assert err.value.code == "jobs_differ"
+
+
 def test_a_station_on_a_monument_or_a_missing_building_is_refused(ctx, exp, tmp_path):
     m = script_manifest(exp, ["way/1"])
     m["sites"][0] = {**m["sites"][0], "building_id": "way/3"}           # the monument of the toy scene
@@ -278,9 +296,11 @@ def test_a_recorded_run_reopened_and_saved_reproduces_its_job_keys(name, tmp_pat
     saved = xp.save(ROOT, e)
     back = xp.load(ROOT, saved.experiment_id)                     # what the Studio opens afterwards
     ctx = xp.context(ROOT, back)
-    reproduced = ro.reproduced_jobs(ctx, back, run.manifest)
     recorded = [j["key"] for j in run.manifest["jobs"]]
-    assert check["exact"] and sorted(reproduced) == sorted(recorded)
+    # these runs were traced before the diffracted-ray correction: their keys are the old engine's (bns.app.reopen)
+    old = replace(ctx, engine=before_diffracted_ray_correction(ctx.engine))
+    reproduced = [sorted(ro.reproduced_jobs(c, back, run.manifest)) for c in (ctx, old)]
+    assert check["exact"] and sorted(recorded) in reproduced
     assert back.origin == {"opened_from_run": run.run_id}
 
 

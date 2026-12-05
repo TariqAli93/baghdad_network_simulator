@@ -75,6 +75,17 @@ export function jobRequest(experimentId: string, carriers: string[], coverageTar
   return body
 }
 
+/**
+ * The requested carriers a run can simulate: those the design's validation (backend) lists with a transmitting station.
+ * In a mixed network a selected carrier may have none (the core then evaluates only the carriers with one); such a
+ * carrier is reported as silent, never sent (the server refuses it: no_transmitter). Without the validation, or for a
+ * carrier it does not list, the request is left to the server's check.
+ */
+export function runCarriers(requested: string[], validation: { carrier_id: string; transmitting_stations: string[] }[] | null | undefined): { run: string[]; silent: string[] } {
+  const silent = new Set((validation ?? []).filter((c) => !c.transmitting_stations.length).map((c) => c.carrier_id))
+  return { run: requested.filter((c) => !silent.has(c)), silent: requested.filter((c) => silent.has(c)) }
+}
+
 /** A17: a <input type="datetime-local"> value (the browser's local time) as an ISO time in UTC, or null */
 export function scheduleIso(local: string | null | undefined): string | null {
   if (!local) return null
