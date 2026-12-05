@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
 import { atlasTexts } from '@/features/studio/atlasTexts'
-import { layoutDefaults, mapInsets, readLayout, sheetGeometry, stageIssues, stageStates, type StageInput } from '@/features/studio/stages'
+import { layoutDefaults, mapInsets, nextStep, readLayout, sheetGeometry, stageIssues, stageStates, type GuideInput, type StageInput } from '@/features/studio/stages'
 import { catalogue, i18n } from '@/i18n'
 
 const base: StageInput = {
@@ -64,6 +64,46 @@ describe('stage states', () => {
 
   it('a shown saved run makes the results stage done whatever the design', () => {
     expect(stageStates({ ...base, kind: 'stale', missing: 3, viewingRun: true }).results).toBe('done')
+  })
+})
+
+describe('the next step', () => {
+  const ready: GuideInput = { ...base, kind: 'empty', missing: 60, silentCarriers: [], otherErrors: 0 }
+  const step = (i: Partial<GuideInput>) => {
+    const g = nextStep({ ...ready, ...i })
+    return g && [g.stage, g.key, g.tone]
+  }
+
+  it('names the first missing step, in the stages order, and the stage to go to', () => {
+    expect(step({ hasExperiment: false })).toBeNull()
+    expect(step({ datasetChecked: false })).toEqual(['area', 'checking', 'next'])
+    expect(step({ areaErrors: 1, enabledStations: 0 })).toEqual(['area', 'area', 'missing'])
+    expect(step({ enabledStations: 0, selectedCarriers: 0 })).toEqual(['stations', 'noStation', 'missing'])
+    expect(step({ stationErrors: 2 })).toEqual(['stations', 'stationErrors', 'missing'])
+    expect(step({ selectedCarriers: 0, transmittingCarriers: 0 })).toEqual(['carriers', 'noCarrier', 'missing'])
+    expect(step({ transmittingCarriers: 0 })).toEqual(['stations', 'noTransmitter', 'missing'])
+    expect(step({ carrierErrors: 1 })).toEqual(['carriers', 'carrierErrors', 'missing'])
+    expect(step({ otherErrors: 1 })).toEqual(['simulate', 'otherErrors', 'missing'])
+  })
+
+  it('a selected carrier without a transmitting station is said before a run, with the carriers it leaves out', () => {
+    const g = nextStep({ ...ready, silentCarriers: ['nr_28000'] })
+    expect([g?.stage, g?.key, g?.tone, g?.values.carriers]).toEqual(['stations', 'silent', 'warn', 'nr_28000'])
+    expect(step({ silentCarriers: ['nr_28000'], enabledStations: 0 })).toEqual(['stations', 'noStation', 'missing'])
+  })
+
+  it('then simulate, then look at the results; a running job is said as such', () => {
+    expect(step({})).toEqual(['simulate', 'simulate', 'next'])
+    expect(step({ kind: 'running' })).toEqual(['simulate', 'running', 'next'])
+    expect(step({ missing: 0, kind: 'stale' })).toEqual(['results', 'results', 'next'])
+    expect(step({ missing: 0, kind: 'current' })).toEqual(['results', 'complete', 'done'])
+  })
+
+  it('every guide text exists in both languages', () => {
+    for (const lang of ['ar', 'en'] as const) {
+      const guide = atlasTexts[lang].guide as Record<string, string>
+      for (const k of ['checking', 'area', 'noStation', 'stationErrors', 'noCarrier', 'noTransmitter', 'carrierErrors', 'otherErrors', 'running', 'silent', 'simulate', 'results', 'complete']) expect(guide[k], `${lang} ${k}`).toBeTruthy()
+    }
   })
 })
 

@@ -66,7 +66,7 @@
     "onAir": "On air",
     "offAir": "Switched off",
     "empty": "No station yet",
-    "emptyText": "Place one on the map (the core snaps it to a roof), or add one by coordinates below.",
+    "emptyText": "Place stations with one of the methods below: by hand, on the suggested roofs, or by automatic planning.",
     "noMatch": "No station matches “{q}”",
     "toggle": "Select {station} as well",
     "notOn": "not on this carrier",
@@ -193,5 +193,37 @@
   "empty": {
     "text": "This study area has no saved experiment yet.",
     "failed": "The experiment could not be loaded"
+  },
+  "guide": {
+    "label": "Next step",
+    "missing": "Missing",
+    "warn": "Before you run",
+    "next": "Next",
+    "done": "Complete",
+    "checking": "The design is being checked…",
+    "area": "The study area or its dataset is not available ({n} errors). Choose them in the Area step.",
+    "noStation": "No station is on air. Place at least one: by hand, on the suggested roofs, or by automatic planning.",
+    "stationErrors": "{n} station problems must be fixed before you save or simulate.",
+    "noCarrier": "No carrier is selected. Select at least one carrier.",
+    "noTransmitter": "No station transmits on the selected carriers. Switch a station on for one of them.",
+    "carrierErrors": "{n} carrier problems must be fixed before you save or simulate.",
+    "otherErrors": "{n} design problems must be fixed before you simulate.",
+    "running": "The simulation is running; its progress is shown on the map.",
+    "silent": "No station transmits on these carriers: {carriers}. A run leaves them out; switch a station on for them, or deselect them.",
+    "simulate": "Ready to simulate; {n} path-gain traces still to compute.",
+    "results": "Every trace is computed. Open the results.",
+    "complete": "Every step is complete and the results are current.",
+    "goTo": "Go to {stage}",
+    "simulateAction": "Simulate…"
+  },
+  "place": {
+    "manual": "Manual placement",
+    "manualNote": "Click the map with the Add station tool (A), or enter coordinates below; the core puts the station on the roof there.",
+    "roofs": "On the suggested roofs",
+    "type": "Distribution",
+    "tallest": "Tallest first",
+    "hexagonal": "Hexagonal grid",
+    "tallestNote": "The tallest suggested roofs, at least {spacing} m apart. Replaces the current {k} stations.",
+    "hexagonalNote": "Stations on the suggested roofs nearest a hexagonal grid sized by the cell radius of the carrier shown ({carrier}). Adds to the current {k} stations, keeping clear of their roofs."
   }
 }

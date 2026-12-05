@@ -54,8 +54,9 @@ import RunsSheet from '@/features/studio/sheets/RunsSheet.vue'
 import SimulateSheet from '@/features/studio/sheets/SimulateSheet.vue'
 import StationsSheet from '@/features/studio/sheets/StationsSheet.vue'
 import SimulateDialog from '@/features/studio/SimulateDialog.vue'
+import StageGuide from '@/features/studio/StageGuide.vue'
 import StageRail from '@/features/studio/StageRail.vue'
-import { GAP, mapInsets, persistStudioLayout, sheetGeometry, STAGES, stageIssues, stageStates, useStudioLayout, type StageId } from '@/features/studio/stages'
+import { GAP, mapInsets, nextStep, persistStudioLayout, sheetGeometry, STAGES, stageIssues, stageStates, useStudioLayout, type StageId } from '@/features/studio/stages'
 import StageToolbar from '@/features/studio/StageToolbar.vue'
 import StatusStack from '@/features/studio/StatusStack.vue'
 import { onCarrier, useStudioStore } from '@/features/studio/store'
@@ -387,6 +388,38 @@ const states = computed(() =>
   }),
 )
 const issues = computed(() => stageIssues(design.errors.value))
+/** selected carriers on which no station transmits (the core's rule, from the validation): a run leaves them out */
+const silentCarriers = computed(() => {
+  const silent = new Set((design.validation.value?.carriers ?? []).filter((c) => !c.transmitting_stations.length).map((c) => c.carrier_id))
+  return studio.selectedCarriers.filter((c) => silent.has(c.id)).map((c) => c.label ?? c.id)
+})
+const guide = computed(() =>
+  nextStep(
+    {
+      hasExperiment: !!studio.config,
+      datasetChecked: !!design.validation.value?.dataset,
+      areaErrors: issues.value.area,
+      enabledStations: studio.stations.filter((s) => s.enabled).length,
+      stationErrors: issues.value.stations,
+      selectedCarriers: studio.selectedCarriers.length,
+      transmittingCarriers: studio.selectedCarriers.length - silentCarriers.value.length,
+      carrierErrors: issues.value.carriers,
+      otherErrors: issues.value.simulate,
+      silentCarriers: silentCarriers.value,
+      kind: kind.value,
+      missing: design.traces.value?.all?.missing ?? null,
+      jobs: design.traces.value?.all?.jobs ?? null,
+      viewingRun: studio.view === 'run' && !!d.runId.value,
+    },
+    states.value,
+  ),
+)
+/** the guide's button: open the stage it names (the results sheet too, for results) */
+function openStage(id: StageId): void {
+  layout.stage = id
+  layout.stageOpen = true
+  if (id === 'results') layout.resultsOpen = true
+}
 function goStage(id: StageId): void {
   if (layout.stage === id) layout.stageOpen = !layout.stageOpen
   else {
@@ -590,6 +623,7 @@ const failed = computed(() => !!studio.experimentId && d.experiment.isError.valu
         testid="stage-sheet"
         @update:collapsed="(v) => (layout.stageOpen = !v)"
       >
+        <StageGuide :guide="guide" :stage="layout.stage" :can-simulate="canSimulate" @go="openStage" @simulate="simulate" />
         <AreaSheet v-if="layout.stage === 'area'" />
         <StationsSheet v-else-if="layout.stage === 'stations'" />
         <CarriersSheet v-else-if="layout.stage === 'carriers'" />
@@ -713,7 +747,7 @@ const failed = computed(() => !!studio.experimentId && d.experiment.isError.valu
       </div>
     </v-menu>
 
-    <SimulateDialog v-model:open="runDialog" @started="onStarted" @failed="(m) => (toast = { text: m, error: true })" />
+    <SimulateDialog v-model:open="runDialog" @started="onStarted" @failed="(m) => (toast = { text: m, error: true })" @go="(s) => ((runDialog = false), openStage(s))" />
     <ConflictDialog />
     <div v-if="toast" class="studio__anchor studio__toastrow" :style="toastStyle">
       <div class="studio__toast" :class="{ 'studio__toast--bad': toast.error }" :role="toast.error ? 'alert' : 'status'" data-testid="snack">

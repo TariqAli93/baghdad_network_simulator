@@ -197,7 +197,7 @@
     "candidate": "candidate",
     "logAxisNote": "Logarithmic axis: cells with a zero rate are not drawn.",
     "rasterFailed": "The result grid could not be drawn",
-    "autoplan": "Automatic planning",
+    "autoplan": "Station selection (SINR greedy)",
     "servingShareStation": "Serving share by station",
     "planBusy": "The design kept changing while the plan was applied: keep the plan again."
   },
@@ -564,8 +564,8 @@
     "duplicateNote": "Enter a different site; carrier and antenna settings are retained and mounting is resolved at the new location."
   },
   "objective": {
-    "title": "Objective-driven planning",
-    "open": "Automatic planning",
+    "title": "Automatic planning (by objective)",
+    "open": "Plan by objective…",
     "note": "Bounded heuristic over candidate stations. Worst selected carrier, with interference. Uses cached traced path gains; no global optimality or new tracing.",
     "candidates": "Prepare rooftop candidates",
     "limit": "Candidate count",
@@ -592,7 +592,51 @@
     "none": "No proposal found under the constraints.",
     "estimate": "Sample estimate",
     "full": "Full grid (cached traces)",
-    "apply": "Keep as editable plan"
+    "apply": "Keep as editable plan",
+    "sheetNote": "Chooses which stations to keep to best meet a goal, from the stations’ simulated results. Simulate the stations first.",
+    "needsTraces": "The stations are not simulated yet ({n} traces missing); automatic planning works from their results.",
+    "goSimulate": "Go to Simulate",
+    "goStations": "Go to Stations",
+    "needLabel": "To search, set:",
+    "need": {
+      "project": "an open project",
+      "design": "an open experiment",
+      "spacing": "the minimum spacing (0 or more, in m)",
+      "target": "the coverage target (above 0, at most 1)",
+      "sites": "the station counts (minimum at least 1, maximum not below the minimum)"
+    },
+    "fail": {
+      "traces": "The stations’ results are not computed yet: {missing} of {jobs} path-gain traces are missing. Run Simulate for these stations, then search again.",
+      "tracesAny": "The stations’ results are not computed yet. Run Simulate for these stations, then search again.",
+      "noEligible": "None of the {n} stations can be used with these settings. Change the setting named for each station:",
+      "locked": "A station you locked does not meet these settings:",
+      "lockedInvalid": "A locked station no longer exists or is switched off. Lock only stations that are on air.",
+      "unavailable": "There is nothing to plan: select a carrier and place or prepare candidate stations first.",
+      "tooMany": "Too many stations or carriers for one search: at most 128 stations and 12 carriers.",
+      "busy": "Another automatic planning search is running. Wait for it to finish.",
+      "cancelled": "The search was cancelled.",
+      "constraints": "These settings cannot be used together.",
+      "offline": "The local server is not answering.",
+      "other": "The search failed."
+    },
+    "reason": {
+      "rooftop_rule": "not on a roof that meets the site rule",
+      "no_enabled_carrier": "does not transmit on any selected carrier",
+      "power_limit": "its power is above the maximum you set"
+    },
+    "fix": {
+      "rooftop_rule": "Untick “Only rule-suitable rooftops”, or move these stations onto suggested roofs.",
+      "no_enabled_carrier": "Switch these stations on for a selected carrier, or select another carrier.",
+      "power_limit": "Raise or clear “Maximum carrier power”."
+    },
+    "violationLabel": "Not usable:",
+    "violation": {
+      "station_count": "the number of stations is outside the minimum and maximum",
+      "minimum_spacing": "two stations are closer than the minimum spacing",
+      "rooftop_rule": "a station is not on a roof that meets the site rule",
+      "power_limit": "a station’s power is above the maximum",
+      "coverage_target": "the coverage target is not reached"
+    }
   },
   "hybrid": {
     "lock": "Lock manual stations",

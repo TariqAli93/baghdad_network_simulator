@@ -23,7 +23,7 @@ import { useUiStore } from '@/stores/ui'
 import { ltr } from '@/features/studio/text'
 
 const open = defineModel<boolean>('open', { required: true })
-const emit = defineEmits<{ started: [job: Job, known: boolean]; failed: [message: string] }>()
+const emit = defineEmits<{ started: [job: Job, known: boolean]; failed: [message: string]; go: [stage: 'stations' | 'carriers'] }>()
 const { t } = useI18n()
 const id = useId()
 const studio = useStudioStore()
@@ -47,6 +47,8 @@ const blocked = computed(() => design.errors.value.length > 0)
 const requested = computed(() => (scope.value === 'all' ? studio.selectedCarriers.map((c) => c.id) : studio.carrier ? [studio.carrier] : []))
 /** a selected carrier no station transmits on (a mixed network) is not simulated: shown, never sent */
 const plan = computed(() => runCarriers(requested.value, design.validation.value?.carriers))
+/** the carriers a run leaves out, by name */
+const silentNames = computed(() => plan.value.silent.map((id) => studio.selectedCarriers.find((c) => c.id === id)?.label ?? id))
 const carriers = computed(() => plan.value.run)
 /** the coverage target the run records (the research baseline's, from the backend): passed with the job */
 const target = computed(() => traces.value?.coverage_target ?? null)
@@ -105,7 +107,13 @@ async function start(): Promise<void> {
       <div class="sd__group">
         <p class="sd__label">{{ t('studio.run.scope') }}</p>
         <Segmented v-model="scope" :options="scopes" :label="t('studio.run.scope')" block testid="simulate-scope" />
-        <p v-if="plan.silent.length" class="at-note at-note--warn" data-testid="simulate-silent">{{ t('studio.result.noTransmitter') }}: <bdi dir="ltr">{{ plan.silent.join(', ') }}</bdi></p>
+        <div v-if="plan.silent.length" class="at-callout at-callout--warn sd__silent" role="status" data-testid="simulate-silent">
+          <p>{{ t('studio.guide.silent', { carriers: silentNames.join(', '), n: silentNames.length }) }}</p>
+          <div class="sd__silent-actions">
+            <button type="button" class="at-btn at-btn--secondary at-btn--sm" data-testid="simulate-silent-stations" @click="emit('go', 'stations')">{{ t('studio.guide.goTo', { stage: t('studio.stage.stations') }) }}</button>
+            <button type="button" class="at-btn at-btn--quiet at-btn--sm" data-testid="simulate-silent-carriers" @click="emit('go', 'carriers')">{{ t('studio.guide.goTo', { stage: t('studio.stage.carriers') }) }}</button>
+          </div>
+        </div>
       </div>
       <div class="sd__facts">
         <p v-if="counts" class="sd__strong num" data-testid="simulate-traces" :data-missing="counts.missing">
@@ -144,6 +152,18 @@ async function start(): Promise<void> {
 </template>
 
 <style scoped>
+.sd__silent {
+  display: grid;
+  gap: 8px;
+}
+.sd__silent p {
+  margin: 0;
+}
+.sd__silent-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
 .sd {
   max-block-size: calc(100dvh - 48px);
   overflow: auto;

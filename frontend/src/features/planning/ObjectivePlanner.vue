@@ -8,7 +8,13 @@ import {
 import { useProjectExperiments } from "@/features/projects/scope";
 import { useI18n } from "vue-i18n";
 import { request } from "@/api/http";
-import { excludedStations } from "@/features/planning/plan";
+import {
+  plannerFailure,
+  plannerMissing,
+  type PlannerFailure,
+} from "@/features/planning/plan";
+import { useDesign } from "@/features/studio/design";
+import { useStudioLayout, type StageId } from "@/features/studio/stages";
 import {
   clone,
   signature,
@@ -38,7 +44,9 @@ interface Answer {
   excluded: { station: string; reasons: string[] }[];
   constraints_note: string;
 }
-const { t } = useI18n();
+const { t, te } = useI18n();
+const design = useDesign();
+const layout = useStudioLayout();
 const studio = useStudioStore();
 const ui = useUiStore();
 const qc = useQueryClient();
@@ -80,25 +88,45 @@ const result = ref<Answer | null>(null);
 const resultKey = ref("");
 const busy = ref(false);
 const error = ref("");
-/** the stations a refused search excluded, with the server's reasons */
-const refused = ref<{ station: string; reasons: string[] }[]>([]);
+/** why the last search or preparation failed, in words (plan.ts plannerFailure) */
+const failure = ref<PlannerFailure | null>(null);
 const notice = ref("");
 const active = ref<{ project: string; token: string } | null>(null);
 const key = computed(() =>
   studio.config ? signature(studio.config) + ":" + ui.projectId : "",
 );
-const valid = computed(
-  () =>
-    !!ui.projectId &&
-    !!studio.config &&
-    spacing.value !== null &&
-    spacing.value >= 0 &&
-    target.value !== null &&
-    target.value > 0 &&
-    target.value <= 1 &&
-    minSites.value >= 1 &&
-    maxSites.value >= minSites.value,
+/** the settings a search needs that are not set yet, said before the search (plan.ts plannerMissing) */
+const missing = computed(() =>
+  plannerMissing({
+    project: !!ui.projectId,
+    design: !!studio.config,
+    spacing: spacing.value,
+    target: target.value,
+    minSites: minSites.value,
+    maxSites: maxSites.value,
+  }),
 );
+const valid = computed(() => !missing.value.length);
+/** traces the design still needs: planning works from simulated results only */
+const tracesMissing = computed(() => design.traces.value?.all?.missing ?? null);
+/** the list separator of the interface language */
+const sep = computed(() => (ui.lang === "ar" ? "، " : ", "));
+/** a station's exclusion reason in words (the code itself when the text is unknown) */
+const reasonText = (r: string) =>
+  te(`studio.objective.reason.${r}`) ? t(`studio.objective.reason.${r}`) : r;
+const violationText = (v: string) =>
+  te(`studio.objective.violation.${v}`) ? t(`studio.objective.violation.${v}`) : v;
+/** what to change for each reason that excluded a station */
+const fixes = (rows: { reasons: string[] }[]) =>
+  [...new Set(rows.flatMap((r) => r.reasons))].filter((r) =>
+    te(`studio.objective.fix.${r}`),
+  );
+/** close the planner and open the stage where the problem is fixed */
+function goTo(stage: StageId): void {
+  opened.value = false;
+  layout.stage = stage;
+  layout.stageOpen = true;
+}
 function discard(): void {
   generation++;
   result.value = null;
@@ -129,6 +157,7 @@ async function prepare(): Promise<void> {
   if (!cfg || !project || !carrierIds.value.length || busy.value) return;
   busy.value = true;
   error.value = "";
+  failure.value = null;
   notice.value = "";
   try {
     const r = await request<{
@@ -156,7 +185,7 @@ async function prepare(): Promise<void> {
     }));
     notice.value = t("studio.hybrid.staged", { n: r.stations.length });
   } catch (e) {
-    error.value = e instanceof Error ? e.message : String(e);
+    failure.value = plannerFailure(e);
   } finally {
     busy.value = false;
   }
@@ -169,7 +198,7 @@ async function run(): Promise<void> {
   if (!cfg || !project || !valid.value || busy.value) return;
   busy.value = true;
   error.value = "";
-  refused.value = [];
+  failure.value = null;
   result.value = null;
   preview.value = null;
   const token = globalThis.crypto.randomUUID();
@@ -207,10 +236,7 @@ async function run(): Promise<void> {
     resultKey.value = before;
     savedSettings.value = settings;
   } catch (e) {
-    if (before === key.value) {
-      error.value = e instanceof Error ? e.message : String(e);
-      refused.value = excludedStations(e);
-    }
+    if (before === key.value) failure.value = plannerFailure(e);
   } finally {
     busy.value = false;
     active.value = null;
@@ -364,9 +390,26 @@ const percent = (v: number) => (v * 100).toFixed(1) + "%";
 <template>
   <section class="at-sec">
     <h3 class="at-sec__title">{{ t("studio.objective.title") }}</h3>
+    <p class="at-note">{{ t("studio.objective.sheetNote") }}</p>
+    <p
+      v-if="tracesMissing"
+      class="at-note at-note--warn"
+      data-testid="objective-needs-traces"
+    >
+      {{ t("studio.objective.needsTraces", { n: tracesMissing }) }}
+      <button
+        type="button"
+        class="at-link"
+        data-testid="objective-go-simulate"
+        @click="goTo('simulate')"
+      >
+        {{ t("studio.objective.goSimulate") }}
+      </button>
+    </p>
     <button
       type="button"
       class="at-btn at-btn--secondary at-btn--sm"
+      data-testid="objective-open"
       @click="opened = true"
     >
       {{ t("studio.objective.open") }}
@@ -535,13 +578,52 @@ const percent = (v: number) => (v * 100).toFixed(1) + "%";
             {{ t("common.cancel") }}
           </button>
         </div>
+        <p
+          v-if="missing.length && !busy"
+          class="at-note at-note--warn"
+          data-testid="objective-missing"
+        >
+          {{ t("studio.objective.needLabel") }}
+          {{ missing.map((m) => t("studio.objective.need." + m)).join(sep) }}
+        </p>
         <p v-if="busy" role="status">{{ t("studio.objective.running") }}</p>
         <p v-if="error" role="alert" class="at-note at-note--bad">
           {{ error }}
         </p>
-        <p v-for="e in refused" :key="e.station" class="at-note">
-          {{ e.station }}: {{ e.reasons.join(", ") }}
-        </p>
+        <div
+          v-if="failure"
+          role="alert"
+          class="at-callout at-callout--warn objective__failure"
+          data-testid="objective-failure"
+          :data-key="failure.key"
+        >
+          <p>{{ t("studio.objective.fail." + failure.key, failure.values) }}</p>
+          <p v-if="failure.detail" dir="auto">{{ failure.detail }}</p>
+          <ul v-if="failure.excluded.length">
+            <li v-for="e in failure.excluded" :key="e.station">
+              <bdi dir="ltr">{{ e.station }}</bdi>:
+              {{ e.reasons.map(reasonText).join(sep) }}
+            </li>
+          </ul>
+          <p v-for="f in fixes(failure.excluded)" :key="f">
+            {{ t("studio.objective.fix." + f) }}
+          </p>
+          <button
+            v-if="failure.action"
+            type="button"
+            class="at-btn at-btn--secondary at-btn--sm"
+            data-testid="objective-failure-go"
+            @click="goTo(failure.action)"
+          >
+            {{
+              t(
+                failure.action === "simulate"
+                  ? "studio.objective.goSimulate"
+                  : "studio.objective.goStations",
+              )
+            }}
+          </button>
+        </div>
         <template v-if="result">
           <p>
             {{
@@ -555,7 +637,8 @@ const percent = (v: number) => (v * 100).toFixed(1) + "%";
             {{ t("studio.objective.none") }}
           </p>
           <p v-for="e in result.excluded" :key="e.station">
-            {{ e.station }}: {{ e.reasons.join(", ") }}
+            <bdi dir="ltr">{{ e.station }}</bdi>:
+            {{ e.reasons.map(reasonText).join(sep) }}
           </p>
           <article
             v-for="(p, i) in result.proposals"
@@ -590,7 +673,8 @@ const percent = (v: number) => (v * 100).toFixed(1) + "%";
               </tbody>
             </table>
             <p v-if="p.violations.length" role="alert">
-              {{ p.violations.join(", ") }}
+              {{ t("studio.objective.violationLabel") }}
+              {{ p.violations.map(violationText).join(sep) }}
             </p>
             <button
               class="at-btn at-btn--secondary"
@@ -714,6 +798,17 @@ const percent = (v: number) => (v * 100).toFixed(1) + "%";
   </section>
 </template>
 <style scoped>
+.objective__failure {
+  display: grid;
+  gap: 6px;
+}
+.objective__failure p,
+.objective__failure ul {
+  margin: 0;
+}
+.objective__failure ul {
+  padding-inline-start: 18px;
+}
 .objective {
   display: grid;
   gap: 12px;

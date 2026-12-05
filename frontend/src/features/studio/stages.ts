@@ -50,6 +50,41 @@ export function stageStates(i: StageInput): Record<StageId, StageState> {
   return { area, stations, carriers, simulate, results }
 }
 
+export interface GuideInput extends StageInput {
+  /** selected carriers on which no station transmits (they are left out of a run) */
+  silentCarriers: string[]
+  /** validation errors that belong to no area, station or carrier (stageIssues' simulate count) */
+  otherErrors: number
+}
+
+/** what the user should do next: the stage to act in and why (a key under studio.guide), in the stages' order */
+export interface Guide {
+  stage: StageId
+  key: 'checking' | 'area' | 'noStation' | 'stationErrors' | 'noCarrier' | 'noTransmitter' | 'carrierErrors' | 'otherErrors' | 'running' | 'silent' | 'simulate' | 'results' | 'complete'
+  /** missing: a required step is not done; warn: a run is possible but leaves something out; next: the next action */
+  tone: 'missing' | 'warn' | 'next' | 'done'
+  values: Record<string, unknown>
+}
+
+/** the first thing missing or the next action (null without an experiment: the page offers to open one) */
+export function nextStep(i: GuideInput, s: Record<StageId, StageState> = stageStates(i)): Guide | null {
+  const g = (stage: StageId, key: Guide['key'], tone: Guide['tone'], values: Record<string, unknown> = {}): Guide => ({ stage, key, tone, values })
+  if (!i.hasExperiment) return null
+  if (!i.datasetChecked) return g('area', 'checking', 'next')
+  if (i.areaErrors) return g('area', 'area', 'missing', { n: i.areaErrors })
+  if (!i.enabledStations) return g('stations', 'noStation', 'missing')
+  if (i.stationErrors) return g('stations', 'stationErrors', 'missing', { n: i.stationErrors })
+  if (!i.selectedCarriers) return g('carriers', 'noCarrier', 'missing')
+  if (!i.transmittingCarriers) return g('stations', 'noTransmitter', 'missing')
+  if (i.carrierErrors) return g('carriers', 'carrierErrors', 'missing', { n: i.carrierErrors })
+  if (i.otherErrors) return g('simulate', 'otherErrors', 'missing', { n: i.otherErrors })
+  if (s.simulate === 'running') return g('simulate', 'running', 'next')
+  if (i.silentCarriers.length) return g('stations', 'silent', 'warn', { carriers: i.silentCarriers.join(', '), n: i.silentCarriers.length })
+  if (s.simulate !== 'done') return g('simulate', 'simulate', 'next', { n: i.missing ?? '…' })
+  if (s.results !== 'done') return g('results', 'results', 'next')
+  return g('results', 'complete', 'done')
+}
+
 const AREA_CODES = new Set(['area_unknown', 'variant_unknown'])
 
 /** the validation errors that belong to a stage (its rail step shows the count; Save and Simulate stay blocked) */

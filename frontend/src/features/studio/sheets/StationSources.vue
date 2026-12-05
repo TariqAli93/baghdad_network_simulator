@@ -73,9 +73,15 @@ async function openRun(): Promise<void> {
   if (await actions.openRun(pick.value, t('studio.reopen.name', { run: pick.value.slice(-16) }))) pick.value = null
 }
 
-// distribute stations (U5, the Planning screen's panel): a suggestion drawn as a preview on the map, added as one
-// undoable edit to the design it was computed for (applyStations); closing it clears the preview
-const distributing = ref(false)
+// stations on the suggested roofs (the site rule's roofs), by distribution type: the tallest first (replaces the
+// stations) or the hexagonal grid of the Planning screen (U5: a preview on the map, added to the stations as one
+// undoable edit to the design it was computed for, applyStations); leaving the hexagonal grid clears its preview
+const placeType = ref<'tallest' | 'hexagonal'>('tallest')
+const distributing = computed(() => placeType.value === 'hexagonal')
+const shownCarrier = computed(() => {
+  const c = studio.selectedCarriers.find((x) => x.id === studio.carrier)
+  return c ? (c.label ?? c.id) : '—'
+})
 const distributedFor = ref('')
 const distributed = ref<{ ids: string[] } | { refused: string } | null>(null)
 function onPreview(points: PreviewPoint[]): void {
@@ -98,7 +104,7 @@ watch(
   async (r) => {
     if (r !== 'distribute') return
     studio.request = null
-    distributing.value = true
+    placeType.value = 'hexagonal'
     await nextTick()
     root.value?.querySelector('[data-testid="studio-distribute"]')?.scrollIntoView({ block: 'nearest' })
   },
@@ -117,22 +123,40 @@ function clearStations(): void {
 
 <template>
   <div ref="root" class="src" data-testid="station-sources">
-    <ObjectivePlanner />
-    <section class="at-sec">
-      <h3 class="at-sec__title">{{ t('studio.stations.rule') }}</h3>
-      <div class="src__row">
-        <EngField :model-value="count" :label="t('studio.stations.count')" :step="1" integer testid="rule-count" @commit="(v) => (count = Math.max(1, Math.round(Number(v))))" />
-        <ExplainedAction :reason="ruleRoofsReason(roofs, t)">
-          <template #default="{ disabled }">
-            <button type="button" class="at-btn at-btn--secondary" :disabled="disabled || actions.busy.value" data-testid="rule-place" @click="actions.ruleRoofs(n)">
-              <LandPlot :size="15" aria-hidden="true" />{{ t('studio.stations.place') }}
-            </button>
-          </template>
-        </ExplainedAction>
-      </div>
+    <section class="at-sec" data-testid="place-roofs">
+      <h3 class="at-sec__title">{{ t('studio.place.roofs') }}</h3>
       <p class="at-note">{{ t('studio.stations.available', { n: roofs ?? '…' }) }}</p>
-      <p class="at-note">{{ t('studio.stations.ruleNote', { spacing: design.validation.value?.dataset?.site_rule?.min_spacing_m ?? '—' }) }}</p>
+      <div class="src__types" role="radiogroup" :aria-label="t('studio.place.type')">
+        <span class="src__type-label">{{ t('studio.place.type') }}</span>
+        <button type="button" role="radio" class="at-tool" :aria-checked="placeType === 'tallest'" data-testid="place-type-tallest" @click="placeType = 'tallest'">{{ t('studio.place.tallest') }}</button>
+        <button type="button" role="radio" class="at-tool" :aria-checked="placeType === 'hexagonal'" data-testid="distribute-open" @click="placeType = 'hexagonal'"><Hexagon :size="15" aria-hidden="true" />{{ t('studio.place.hexagonal') }}</button>
+      </div>
+      <template v-if="placeType === 'tallest'">
+        <p class="at-note" data-testid="place-tallest-note">{{ t('studio.place.tallestNote', { spacing: design.validation.value?.dataset?.site_rule?.min_spacing_m ?? '—', k: studio.stations.length }) }}</p>
+        <div class="src__row">
+          <EngField :model-value="count" :label="t('studio.stations.count')" :step="1" integer testid="rule-count" @commit="(v) => (count = Math.max(1, Math.round(Number(v))))" />
+          <ExplainedAction :reason="ruleRoofsReason(roofs, t)">
+            <template #default="{ disabled }">
+              <button type="button" class="at-btn at-btn--secondary" :disabled="disabled || actions.busy.value" data-testid="rule-place" @click="actions.ruleRoofs(n)">
+                <LandPlot :size="15" aria-hidden="true" />{{ t('studio.stations.place') }}
+              </button>
+            </template>
+          </ExplainedAction>
+        </div>
+      </template>
+      <template v-else>
+        <p class="at-note" data-testid="place-hexagonal-note">{{ t('studio.place.hexagonalNote', { carrier: shownCarrier, k: studio.stations.length }) }}</p>
+        <div class="src__panel" data-testid="studio-distribute">
+          <DistributePanel :config="(studio.config as Record<string, unknown> | null) ?? null" :carrier="studio.carrier" :disabled-reason="reasons.carrierTool.value" @add="onDistributeAdd" @preview="onPreview" />
+        </div>
+        <p v-if="distributed && 'ids' in distributed" class="at-note src__ok" role="status" data-testid="distribute-done">{{ t('studio.distribute.done', { n: distributed.ids.length, stations: distributed.ids.join(', ') }) }}</p>
+        <p v-else-if="distributed && 'refused' in distributed" class="at-note at-note--bad" role="alert" data-testid="distribute-refused">{{ distributed.refused }}</p>
+      </template>
+      <p v-if="actions.note.value" class="at-note" role="status" data-testid="sources-note">{{ actions.note.value }}</p>
+      <p v-if="actions.error.value" class="at-note at-note--bad" role="alert" data-testid="sources-error">{{ actions.error.value }}</p>
     </section>
+
+    <ObjectivePlanner />
 
     <section class="at-sec">
       <h3 class="at-sec__title">{{ t('studio.reopen.title') }}</h3>
@@ -174,27 +198,17 @@ function clearStations(): void {
     <section class="at-sec">
       <h3 class="at-sec__title">{{ t('studio.stations.more') }}</h3>
       <div class="src__actions">
-        <button type="button" class="at-btn at-btn--secondary" :aria-expanded="distributing" data-testid="distribute-open" @click="distributing = !distributing">
-          <Hexagon :size="15" aria-hidden="true" />{{ distributing ? t('studio.distribute.close') : t('studio.distribute.open') }}
-        </button>
         <ExplainedAction :reason="reasons.stationImport.value">
           <template #default="{ disabled }">
             <button type="button" class="at-btn at-btn--secondary" :disabled="disabled" data-testid="station-import-open" @click="importing = true"><FileUp :size="15" aria-hidden="true" />{{ t('studio.import.open') }}</button>
           </template>
         </ExplainedAction>
       </div>
-      <div v-if="distributing" class="src__panel" data-testid="studio-distribute">
-        <DistributePanel :config="(studio.config as Record<string, unknown> | null) ?? null" :carrier="studio.carrier" :disabled-reason="reasons.carrierTool.value" @add="onDistributeAdd" @preview="onPreview" />
-      </div>
-      <p v-if="distributed && 'ids' in distributed" class="at-note src__ok" role="status" data-testid="distribute-done">{{ t('studio.distribute.done', { n: distributed.ids.length, stations: distributed.ids.join(', ') }) }}</p>
-      <p v-else-if="distributed && 'refused' in distributed" class="at-note at-note--bad" role="alert" data-testid="distribute-refused">{{ distributed.refused }}</p>
       <p v-if="imported" class="at-note src__ok" role="status" data-testid="station-import-done">{{ t('studio.import.done', { n: imported.length, stations: imported.join(', ') }) }}</p>
       <StationImportDialog v-model:open="importing" @imported="(ids) => (imported = ids)" />
       <div class="src__actions">
         <button type="button" class="at-btn at-btn--danger" :disabled="!studio.stations.length" data-testid="stations-clear" @click="clearStations"><Trash2 :size="15" aria-hidden="true" />{{ t('studio.stations.clear') }}</button>
       </div>
-      <p v-if="actions.note.value" class="at-note" role="status" data-testid="sources-note">{{ actions.note.value }}</p>
-      <p v-if="actions.error.value" class="at-note at-note--bad" role="alert" data-testid="sources-error">{{ actions.error.value }}</p>
     </section>
   </div>
 </template>
@@ -210,6 +224,17 @@ function clearStations(): void {
   justify-content: start;
   align-items: end;
   gap: 8px;
+}
+.src__types {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.src__type-label {
+  margin-inline-end: 4px;
+  font-size: 0.8125rem;
+  color: rgb(var(--v-theme-ink-2));
 }
 .src__select-value--empty {
   color: rgb(var(--v-theme-ink-3));

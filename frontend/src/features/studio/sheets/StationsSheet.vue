@@ -6,7 +6,7 @@
  * carriers, hypothetical mount and open issues. Below: adding by coordinates (the keyboard alternative to the map; the
  * core places it) and the other sources of stations.
  */
-import { Plus, Search, TowerControl } from '@lucide/vue'
+import { Plus, Search } from '@lucide/vue'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -115,9 +115,7 @@ async function addAt(): Promise<void> {
     </div>
 
     <StateBlock v-if="!studio.config" kind="loading" :title="t('common.loading')" compact class="ss__state" />
-    <StateBlock v-else-if="!studio.stations.length" kind="empty" :title="t('studio.stations.empty')" :text="t('studio.stations.emptyText')" compact class="ss__state">
-      <button type="button" class="at-btn at-btn--primary at-btn--sm" @click="studio.tool = 'add'"><TowerControl :size="15" aria-hidden="true" />{{ t('studio.tools.add') }}</button>
-    </StateBlock>
+    <StateBlock v-else-if="!studio.stations.length" kind="empty" :title="t('studio.stations.empty')" :text="t('studio.stations.emptyText')" compact class="ss__state" />
     <p v-else-if="!groups.length" class="at-note ss__nomatch" role="status">{{ t('studio.stations.noMatch', { q: filter }) }}</p>
 
     <div class="ss__groups" data-testid="station-list">
@@ -168,8 +166,8 @@ async function addAt(): Promise<void> {
     </div>
 
     <section v-if="studio.config" class="at-sec">
-      <h3 class="at-sec__title">{{ t('studio.station.addAt') }}</h3>
-      <p class="at-note">{{ t('studio.manual.mapCarrier') }}</p>
+      <h3 class="at-sec__title">{{ t('studio.place.manual') }}</h3>
+      <p class="at-note">{{ t('studio.place.manualNote') }} {{ t('studio.manual.mapCarrier') }}</p>
       <form class="ss__add" @submit.prevent="addAt">
         <EngField :model-value="at.lat" :label="t('studio.station.lat')" unit="°N" :step="0.0001" testid="add-lat" @commit="(v) => (at.lat = Number(v))" />
         <EngField :model-value="at.lon" :label="t('studio.station.lon')" unit="°E" :step="0.0001" testid="add-lon" @commit="(v) => (at.lon = Number(v))" />
