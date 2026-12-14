@@ -186,11 +186,15 @@ class RadioSettings:
     interference_activity: float
     noise_figure_db: float
     rain_rate_mm_h: float
+    # received-power threshold (dBm) for received-power and combined coverage; None = not set
+    # (configs/radio_system.yaml rx_power_threshold_dbm, undecided in the research baseline)
+    rx_power_threshold_dbm: float | None = None
 
     @classmethod
     def baseline(cls, ctx: Context) -> RadioSettings:
         v = ex.baseline_values(ctx.exp.root, ctx.exp.profile.name.removesuffix("-custom"))
-        return cls(v["coverage_threshold"], v["interference_activity"], v["noise_figure_db"], v["rain_rate_mm_h"])
+        return cls(v["coverage_threshold"], v["interference_activity"], v["noise_figure_db"], v["rain_rate_mm_h"],
+                   v.get("rx_power_threshold_dbm"))
 
 
 @dataclass(frozen=True)
@@ -498,6 +502,8 @@ def radio_inputs(ctx: Context, stations: list[Station], scenario: dict, radio: R
     powers = [s.tx_power_dbm + gain_term for s in stations if s.enabled for _ in antennas(s, exp.config.polarization)]
     return replace(base, tx_power_dbm=np.asarray(powers, dtype=float)[:, None, None],
                    coverage_threshold=float(radio.coverage_threshold),
+                   rx_power_threshold_dbm=(None if radio.rx_power_threshold_dbm is None
+                                           else float(radio.rx_power_threshold_dbm)),
                    interference_activity=float(radio.interference_activity),
                    noise_figure_db=float(radio.noise_figure_db))
 
@@ -750,9 +756,13 @@ def placement(stations: list[Station]) -> str:
 
 def radio_overrides(ctx: Context, radio: RadioSettings) -> dict:
     base = RadioSettings.baseline(ctx)
-    return {k: getattr(radio, k) for k in ("coverage_threshold", "interference_activity", "noise_figure_db",
-                                           "rain_rate_mm_h")
-            if not np.isclose(float(getattr(radio, k)), float(getattr(base, k)), rtol=0, atol=1e-9)}
+    out = {k: getattr(radio, k) for k in ("coverage_threshold", "interference_activity", "noise_figure_db",
+                                          "rain_rate_mm_h")
+           if not np.isclose(float(getattr(radio, k)), float(getattr(base, k)), rtol=0, atol=1e-9)}
+    rx, rx_base = radio.rx_power_threshold_dbm, base.rx_power_threshold_dbm
+    if rx is not None and (rx_base is None or not np.isclose(float(rx), float(rx_base), rtol=0, atol=1e-9)):
+        out["rx_power_threshold_dbm"] = float(rx)
+    return out
 
 
 def classify(ctx: Context, stations: list[Station], radio: RadioSettings,
@@ -795,8 +805,10 @@ def run_settings(manifest: dict) -> dict:
 def run_radio(ctx: Context, manifest: dict) -> RadioSettings:
     base = RadioSettings.baseline(ctx)
     o = {**(manifest.get("overrides_for_sensitivity") or {}), **(manifest.get("overrides") or {})}
+    rx = o.get("rx_power_threshold_dbm", base.rx_power_threshold_dbm)
     return RadioSettings(*(float(o.get(k, getattr(base, k))) for k in ("coverage_threshold", "interference_activity",
-                                                                     "noise_figure_db", "rain_rate_mm_h")))
+                                                                     "noise_figure_db", "rain_rate_mm_h")),
+                         None if rx is None else float(rx))
 
 
 def stations_from_run(ctx: Context, manifest: dict, summary: dict | None = None,

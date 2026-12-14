@@ -45,7 +45,9 @@ RADIO_OVERRIDES = {"tx_power_dbm": (0.0, 60.0), "mechanical_downtilt_deg": (-10.
                    "sectors_per_site": (1, 6), "antenna_height_above_roof_m": (0.0, 30.0),
                    "rx_height_m": (0.5, 10.0), "noise_figure_db": (0.0, 20.0),
                    "coverage_threshold": (-20.0, 40.0), "coverage_target": (0.5, 1.0),
-                   "interference_activity": (0.0, 1.0)}
+                   "interference_activity": (0.0, 1.0),
+                   # received-power threshold beside the SINR criterion (undecided in the baseline)
+                   "rx_power_threshold_dbm": (-150.0, 0.0)}
 OTHER_OVERRIDES = {"cell_size_m": (2.0, 50.0), "rays_per_site": (10**6, 10**10), "rain_rate_mm_h": (0.0, 200.0),
                    "min_roof_height_m": (0.0, 300.0), "min_roof_area_m2": (0.0, 100000.0),
                    "min_spacing_m": (0.0, 2000.0)}
@@ -59,7 +61,7 @@ def baseline_values(root: Path, profile_name: str) -> dict:
     """The research-baseline value of every parameter a user may change (from the config files)."""
     root = Path(root)
     radio = (yaml.safe_load((root / "configs" / "radio_system.yaml").read_text(encoding="utf-8")) or {})["parameters"]
-    out = {k: radio[k]["value"] for k in RADIO_OVERRIDES}
+    out = {k: radio.get(k, {}).get("value") for k in RADIO_OVERRIDES}      # None while undecided
     profile = SimulationConfig.load(root / "configs" / "simulation.yaml").profile(profile_name)
     out.update(cell_size_m=float(profile.cell_size_m), rays_per_site=int(profile.rays_per_site))
     conditions, _ = atm.load_conditions(root / "configs" / "atmosphere.yaml")
@@ -387,6 +389,7 @@ def radio_inputs(exp: Experiment, scenario: dict) -> RadioInputs:
         bandwidth_hz=scenario["bandwidth_hz"],
         coverage_definition=sys_.definition("coverage_threshold"),
         coverage_threshold=sys_.require("coverage_threshold", sid, mode=mode),
+        rx_power_threshold_dbm=sys_.optional("rx_power_threshold_dbm", sid, mode=mode),
         interference_activity=sys_.require("interference_activity", sid, mode=mode))
 
 

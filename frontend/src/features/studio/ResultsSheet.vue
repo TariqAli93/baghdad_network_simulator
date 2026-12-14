@@ -26,16 +26,18 @@ import AutoPlan from '@/features/planning/AutoPlan.vue'
 import { applyKeptPlan } from '@/features/planning/data'
 import LosProfile from '@/features/planning/LosProfile.vue'
 import type { KeptPlan } from '@/features/planning/reevaluate'
+import { coverageShare, criterion as coverageCriterion, type CoverageFields } from '@/features/analysis/runs'
 import { useStudioData } from '@/features/studio/data'
 import { missingFromGeneration, useDesign, type ResultKind } from '@/features/studio/design'
-import { useStudioLayout, type ResultsView } from '@/features/studio/stages'
+import { useStudioLayout, type ResultsView, type StageId } from '@/features/studio/stages'
 import { useStudioStore } from '@/features/studio/store'
 import { ltr, minus, minutes } from '@/features/studio/text'
 import { db, ghz, mbps, mhz, pct } from '@/lib/format'
 import { useUiStore } from '@/stores/ui'
 
 const props = defineProps<{ kind: ResultKind; job: Job | null; missing: number }>()
-const emit = defineEmits<{ simulate: [] }>()
+// simulate: open the Simulate stage; stage: open the stage that is missing something; fix: open the first stage with errors
+const emit = defineEmits<{ simulate: []; stage: [id: StageId]; fix: [] }>()
 const collapsed = defineModel<boolean>('collapsed', { default: false })
 const size = defineModel<number>('size', { default: 300 })
 const { t } = useI18n()
@@ -90,7 +92,27 @@ const shownRow = computed(() => rows.value.find((r) => r.id === studio.carrier) 
 const net = computed(() => shownRow.value?.network ?? null)
 const stale = computed(() => studio.view === 'design' && !design.current.value && !!design.shown.value)
 const stateText = (r: Row) => (r.state === 'current' ? '' : r.state === 'stale' ? t('studio.results.stale') : r.state === 'no_transmitter' ? t('studio.result.noTransmitter') : t('studio.result.notSimulated', { n: r.missing ?? '?' }))
-const criterion = (n: Row['network']) => (n && n.coverage_threshold != null ? `${n.coverage_definition === 'snr_db' ? 'SINR' : (n.coverage_definition ?? 'SINR')} ≥ ${minus(String(n.coverage_threshold))} dB` : null)
+/** the recorded coverage criterion (SINR, received power or both); a summary without a definition is the SINR one */
+const criterion = (n: Row['network']) => (n ? coverageCriterion({ ...(n as CoverageFields), coverage_definition: n.coverage_definition ?? 'sinr_db' }) : null)
+/** the coverage share under each criterion of the shown carrier: a value, "not set" (null) or "not recorded" (absent) */
+const shares = computed(() => {
+  const n = net.value as CoverageFields | null
+  const keys = [
+    ['coverage_sinr_fraction', 'shareSinr'],
+    ['coverage_rx_power_fraction', 'shareRx'],
+    ['coverage_combined_fraction', 'shareCombined'],
+  ] as const
+  return keys.map(([key, label]) => {
+    const s = coverageShare(n, key)
+    return { key, label: t(`studio.results.${label}`), value: s.kind === 'value' ? `${pct(s.value) ?? '—'} %` : null, text: s.kind === 'notSet' ? t('studio.results.notSet') : s.kind === 'notRecorded' ? t('studio.results.notRecorded') : null }
+  })
+})
+/** the SINR threshold lies below the network's interference floor: SINR coverage near 100 % is expected, say why */
+const floorNote = computed(() => {
+  const n = net.value as CoverageFields | null
+  if (!n?.sinr_threshold_below_interference_floor || n.sinr_interference_floor_db == null) return null
+  return t('studio.results.floorNote', { floor: ltr(`${minus(db(n.sinr_interference_floor_db))} dB`) })
+})
 
 const classification = computed(() => (studio.view === 'run' ? (d.run.data.value?.classification ?? null) : (design.shown.value?.classification ?? design.validation.value?.classification ?? null)))
 /** what the design's classification is for: a run of every selected carrier (the run record's rule) */
@@ -311,6 +333,25 @@ const pill = computed(() => {
   if (!n) return studio.view === 'run' && !d.runId.value ? t('studio.results.noRun') : stateLine.value
   return `${t('studio.results.coverage')} ${ltr(`${pct(n.coverage_fraction) ?? '—'} %`)} · ${ltr(`SINR p5 ${minus(db(n.sinr_db_p5))} dB`)}`
 })
+/** the next step for an empty design result: the stage that supplies what is missing (no stations, no carrier, ...) */
+const missingStep = computed<{ stage: StageId | null; label: string } | null>(() => {
+  switch (props.kind) {
+    case 'empty':
+    case 'no_transmitter':
+      return { stage: 'stations', label: t('studio.results.goStations') }
+    case 'no_carrier':
+      return { stage: 'carriers', label: t('studio.results.goCarriers') }
+    case 'invalid':
+      return { stage: null, label: t('studio.results.goFix') }
+    default:
+      return null
+  }
+})
+function goMissing(): void {
+  const stage = missingStep.value?.stage
+  if (stage) emit('stage', stage)
+  else emit('fix')
+}
 const noResult = computed(() => (studio.view === 'run' ? !d.runId.value : !design.shown.value))
 </script>
 
@@ -340,6 +381,7 @@ const noResult = computed(() => (studio.view === 'run' ? !d.runId.value : !desig
           data-testid="results-empty"
         >
           <button v-if="kind === 'not_simulated'" type="button" class="at-btn at-btn--primary at-btn--sm" @click="emit('simulate')">{{ t('studio.results.goSimulate') }}</button>
+          <button v-else-if="missingStep" type="button" class="at-btn at-btn--secondary at-btn--sm" data-testid="results-go" @click="goMissing">{{ missingStep.label }}</button>
         </StateBlock>
 
         <template v-else>
@@ -360,6 +402,13 @@ const noResult = computed(() => (studio.view === 'run' ? !d.runId.value : !desig
               <KeyFigure :label="t('studio.results.rate3gppP5')" :value="mbps(net.rate_3gpp_p5_bps)" unit="Mbit/s" size="md" :approx="!!net.rate_3gpp_caveat" :approx-title="t('studio.results.approx')" :note="net.rate_3gpp_caveat ? t('studio.results.nrApprox') : null" :dim="stale" />
             </div>
             <p v-else-if="shownRow" class="at-note">{{ stateText(shownRow) || t('studio.result.checking') }}</p>
+            <dl v-if="net" class="rs__shares" :aria-label="t('studio.results.shares')" data-testid="coverage-shares">
+              <div v-for="s in shares" :key="s.key" class="rs__share" :data-share="s.key">
+                <dt>{{ s.label }}</dt>
+                <dd><bdi v-if="s.value" dir="ltr" class="num">{{ s.value }}</bdi><span v-else class="rs__muted">{{ s.text }}</span></dd>
+              </div>
+            </dl>
+            <p v-if="net && floorNote" class="at-note" data-testid="sinr-floor-note">{{ floorNote }}</p>
             <p v-if="stale" class="rs__stale" role="status" data-testid="results-stale">{{ t('studio.result.staleNote') }}</p>
           </div>
 
@@ -493,7 +542,7 @@ const noResult = computed(() => (studio.view === 'run' ? !d.runId.value : !desig
       </template>
 
       <div v-else-if="layout.resultsView === 'autoplan'" class="rs__tool" data-testid="studio-autoplan">
-        <AutoPlan :config="(studio.config as Record<string, unknown> | null) ?? null" :carrier="studio.carrier" @keep="keepPlan" />
+        <AutoPlan :config="(studio.config as Record<string, unknown> | null) ?? null" :carrier="studio.carrier" @keep="keepPlan" @stage="(id) => emit('stage', id)" />
         <p v-if="planNote" class="at-note at-note--bad" role="alert" data-testid="studio-plan-note">{{ planNote }}</p>
       </div>
 
@@ -622,6 +671,27 @@ const noResult = computed(() => (studio.view === 'run' ? !d.runId.value : !desig
   padding: 12px 14px;
   border-radius: 10px;
   background: rgb(var(--v-theme-surface-variant));
+}
+.rs__shares {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin: 0;
+  font-size: 0.8125rem;
+}
+.rs__share {
+  display: flex;
+  gap: 6px;
+}
+.rs__share dt {
+  color: rgb(var(--v-theme-ink-2));
+}
+.rs__share dd {
+  margin: 0;
+  font-weight: 600;
+}
+.rs__share .rs__muted {
+  font-weight: 400;
 }
 .rs__stale {
   font-size: 0.8125rem;

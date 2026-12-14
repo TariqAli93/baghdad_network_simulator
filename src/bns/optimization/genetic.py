@@ -11,9 +11,15 @@ the selected sites from cached path gain, every non-serving sector interfering, 
 traced and no added site is assumed to help. A fixed seed makes a run reproducible; evaluations are memoised and may
 run in threads without changing the result (random draws never depend on the order evaluations finish).
 
-The result is what this heuristic found on these candidates: no optimality guarantee. Elitism keeps the best
-chromosome of every generation, and the greedy solution is in the first one, so the result is never worse than the
-greedy (by this fitness).
+The fitness drives the evolution only. The returned selection is the best of every selection evaluated, ranked
+lexicographically (selection_order): a selection meeting the target first, then fewer sites, then higher coverage;
+when none meets the target, higher coverage, then fewer sites. The soft penalty alone could prefer a smaller selection
+that misses the target to a feasible one; this ranking never does. The greedy solution is in the first generation, so
+the result is never worse than the greedy by this ranking; `better` says when it is strictly better. The lowest
+fitness found is recorded beside it (`lowest_fitness`).
+
+The result is the smallest feasible count this heuristic found among the evaluated selections: no optimality
+guarantee. A target of 0 needs no site (empty selection), as in bns.optimization.greedy.
 
 The parameters below are provisional (docs/assumptions.md section 15): algorithm settings, not radio values.
 """
@@ -34,6 +40,8 @@ CROSSOVER = 0.9              # probability of a uniform crossover (else a copy o
 ELITE = 2
 SEED = 42
 METHOD = "genetic algorithm seeded with the greedy solution: a heuristic, no optimality guarantee"
+SELECTION_RULE = ("returned: the best evaluated selection, meeting the target first, then fewer sites, then higher "
+                  "coverage (none meeting it: higher coverage, then fewer sites); the fitness drives the evolution")
 
 
 class SettingsError(ValueError):
@@ -87,6 +95,24 @@ def fitness(sites: int, coverage: float, target: float, weight: float) -> float:
     return float(sites) + float(weight) * max(0.0, float(target) - float(coverage)) * 100.0
 
 
+def selection_order(sites: int, coverage: float, target: float) -> tuple:
+    """Lexicographic rank of a selection (lower is better): meeting the target first, then fewer sites, then higher
+    coverage; selections missing the target by higher coverage, then fewer sites."""
+    if coverage >= target:
+        return (0, int(sites), -float(coverage))
+    return (1, -float(coverage), int(sites))
+
+
+def better(greedy_sites: int, greedy_coverage: float, sites: int, coverage: float, target: float) -> bool:
+    """Whether a selection (`sites`, `coverage`) is better than the greedy one: it meets the target with fewer sites,
+    or with as many sites and higher coverage; or the greedy misses the target and its coverage is higher."""
+    if coverage >= target:
+        if greedy_coverage < target:
+            return True
+        return sites < greedy_sites or (sites == greedy_sites and coverage > greedy_coverage)
+    return greedy_coverage < target and coverage > greedy_coverage
+
+
 @dataclass(frozen=True)
 class GeneticResult:
     selected: list[int]                 # candidate indices, ascending
@@ -103,6 +129,8 @@ class GeneticResult:
     stopped_because: str                # "generation limit" | "no improvement"
     params: dict = field(default_factory=dict)
     method: str = METHOD
+    lowest_fitness: float | None = None  # the lowest fitness of any evaluated selection (the evolution's best)
+    selection_rule: str = SELECTION_RULE
 
 
 def genetic_site_selection(coverage_of, n_candidates: int, target_fraction: float, *,
@@ -124,8 +152,17 @@ def genetic_site_selection(coverage_of, n_candidates: int, target_fraction: floa
     if any(not 0 <= i < n for i in greedy):
         raise ValueError("The greedy selection names a candidate that does not exist.")
     mutation = 1.0 / n if mutation is None else float(mutation)
+    params = {"seed": seed, "population": population, "generations": generations, "patience": patience,
+              "tournament": tournament, "crossover": crossover, "mutation": mutation, "elite": elite,
+              "penalty_per_point": weight, "target": target_fraction}
+    if target_fraction <= 0.0:                       # nothing to search: the empty selection meets a zero target
+        g_cov = float(coverage_of(tuple(greedy))) if greedy else None
+        g_fit = fitness(len(greedy), g_cov, target_fraction, weight) if greedy else None
+        return GeneticResult([], 0, 0.0, 0.0, True, greedy, g_cov, g_fit, 0, 1 if greedy else 0, [0.0],
+                             "generation limit", params, lowest_fitness=0.0)
     rng = np.random.default_rng(seed)
     memo: dict[bytes, float] = {}
+    evaluated: dict[bytes, np.ndarray] = {}         # every evaluated chromosome, for the returned selection
     computed = [0]                       # coverage_of calls (the empty selection is never computed)
 
     def key(c: np.ndarray) -> bytes:
@@ -148,6 +185,7 @@ def genetic_site_selection(coverage_of, n_candidates: int, target_fraction: floa
         it = iter(values)
         for c, s in zip(todo, sel, strict=True):
             memo[key(c)] = float(next(it)) if s else 0.0
+            evaluated[key(c)] = c.copy()
 
     def fit(c: np.ndarray) -> float:
         return fitness(int(c.sum()), coverage(c), target_fraction, weight)
@@ -213,7 +251,10 @@ def genetic_site_selection(coverage_of, n_candidates: int, target_fraction: floa
         if pool is not None:
             pool.shutdown()
 
-    best = pop[0]
+    # the returned selection: lexicographic over every evaluated selection (the greedy seed wins ties, then the
+    # bit string), not the lowest fitness (module text)
+    best = min(evaluated.values(), key=lambda c: (selection_order(int(c.sum()), coverage(c), target_fraction),
+                                                  key(c) != seed_key, tuple(int(b) for b in c)))
     selected = [int(i) for i in np.flatnonzero(best)]
     cov = coverage(best)
     greedy_cov = greedy_fit = None
@@ -221,8 +262,5 @@ def genetic_site_selection(coverage_of, n_candidates: int, target_fraction: floa
         g = np.zeros(n, dtype=bool)
         g[greedy] = True
         greedy_cov, greedy_fit = coverage(g), fit(g)
-    params = {"seed": seed, "population": population, "generations": generations, "patience": patience,
-              "tournament": tournament, "crossover": crossover, "mutation": mutation, "elite": elite,
-              "penalty_per_point": weight, "target": target_fraction}
     return GeneticResult(selected, len(selected), cov, fit(best), cov >= target_fraction, greedy, greedy_cov,
-                         greedy_fit, run, computed[0], history, stopped, params)
+                         greedy_fit, run, computed[0], history, stopped, params, lowest_fitness=min(history))

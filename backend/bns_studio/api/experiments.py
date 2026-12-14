@@ -421,7 +421,8 @@ class ExperimentCreate(BaseModel):
     template: str | None = Field(None, max_length=64, description="a sensitivity template id (GET "
                                                                    "/experiments/templates): the baseline, one value")
     as_candidate_6g: bool = Field(False, description="with duplicate_of: the copy keeps the stations on the two "
-                                                     "candidate 6G presets (bns.app.design_actions.as_candidate_6g)")
+                                                     "candidate 6G presets and the 5G mid-band reference nr_3500 "
+                                                     "(bns.app.design_actions.as_candidate_6g)")
     project_id: str | None = Field(None, max_length=36, description="the project the experiment belongs to (the open "
                                                                      "project); its area must be one of the project's")
 

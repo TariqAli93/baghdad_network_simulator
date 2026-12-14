@@ -34,7 +34,8 @@ PARAMETERS = (
     "rx_antenna_gain_dbi",
     "noise_figure_db",
     "noise_temperature_k",
-    "coverage_threshold",           # with definition: rx_power_dbm | snr_db
+    "coverage_threshold",           # with definition: rx_power_dbm | snr_db | combined
+    "rx_power_threshold_dbm",       # received-power threshold beside an SINR criterion (optional)
     "coverage_target",
     "frequency_reuse",
     "interference_activity",        # 1.0 = every other site transmits all the time (full load)
@@ -44,7 +45,7 @@ MODES = ("development", "research")
 DEVELOPMENT_LABEL = "DEVELOPMENT — NOT APPROVED FOR RESEARCH"
 RESEARCH_LABEL = "APPROVED RESEARCH CONFIGURATION"
 _DEFINITIONS = {"tx_power_dbm": ("conducted", "eirp"),
-                "coverage_threshold": ("rx_power_dbm", "snr_db")}
+                "coverage_threshold": ("rx_power_dbm", "snr_db", "combined")}
 # Peak gain of the patterns the ray tracer can apply (Sionna RT 2.2.0). "tr38901" is the
 # 3GPP TR 38.901 Table 7.3-1 element: 65 degree beamwidth, 8 dBi maximum.
 PATTERN_PEAK_GAIN_DBI = {"iso": 0.0, "tr38901": 8.0}
@@ -90,6 +91,13 @@ class RadioSystem:
                 raise ValueError(f"{name}: an approved value must say who approved it and when.")
             if name in _DEFINITIONS and e.get("definition") not in _DEFINITIONS[name]:
                 raise ValueError(f"{name}: definition must be one of {_DEFINITIONS[name]}.")
+        criterion = entries.get("coverage_threshold", {}).get("definition")
+        rx_state = entries.get("rx_power_threshold_dbm", {}).get("status", "undecided")
+        if criterion == "combined" and rx_state == "undecided":
+            raise ValueError("coverage_threshold: the combined criterion needs rx_power_threshold_dbm.")
+        if criterion == "rx_power_dbm" and rx_state != "undecided":
+            raise ValueError("coverage_threshold is already a received-power threshold; "
+                             "rx_power_threshold_dbm must stay undecided.")
         power, gain = entries.get("tx_power_dbm", {}), entries.get("tx_antenna_gain_dbi", {})
         pattern = entries.get("tx_antenna_pattern", {}).get("value")
         if power.get("definition") == "eirp" and gain.get("status", "undecided") != "undecided":
@@ -128,6 +136,10 @@ class RadioSystem:
                 raise ValueError(f"{name} is set per scenario; say which scenario.")
             value = value[scenario]
         return float(value) if isinstance(value, (int, float)) else value
+
+    def optional(self, name: str, scenario: str | None = None, *, mode: str):
+        """The value of an optional parameter, or None while it is undecided."""
+        return None if self.status(name) == "undecided" else self.require(name, scenario, mode=mode)
 
     def definition(self, name: str) -> str | None:
         return self.entries.get(name, {}).get("definition")

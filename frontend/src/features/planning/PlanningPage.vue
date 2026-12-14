@@ -42,6 +42,8 @@ const { t } = useI18n()
 const ui = useUiStore()
 const store = usePlanningStore()
 const d = usePlanningData()
+/** PlanPanel's empty state (loaded, no plan of this project) shows "Plan sites" and "Approximate" itself */
+const planActionsInPanel = computed(() => !d.plans.isLoading.value && !d.plans.error.value && !d.areaPlans.value.length)
 const planInStudio = usePlanInStudio()
 
 const cursor = ref<{ lon: number; lat: number } | null>(null)
@@ -264,14 +266,17 @@ const classificationResult = computed(() => (d.plan.value ? (d.classification.va
         </button>
         <Segmented v-model="store.view3d" :options="viewOptions" :label="t('planning.view.toggle')" size="sm" testid="plan-view" />
         <span class="pl-tb__fill" />
-        <button type="button" class="at-tool" :title="t('planning.approximateHint')" aria-describedby="pl-hint-approx" data-testid="plan-approximate" @click="planInStudio('distribute')">
-          <Sparkles :size="16" aria-hidden="true" /><span>{{ t('planning.approximate') }}</span>
-        </button>
-        <button type="button" class="at-btn at-btn--secondary at-btn--sm" :title="t('planning.runHint')" aria-describedby="pl-hint-run" data-testid="plan-run" @click="planInStudio('autoplan')">
-          <Play :size="15" aria-hidden="true" /><span>{{ t('planning.run') }}</span>
-        </button>
-        <span id="pl-hint-approx" class="tw:sr-only">{{ t('planning.approximateHint') }}</span>
-        <span id="pl-hint-run" class="tw:sr-only">{{ t('planning.runHint') }}</span>
+        <!-- while the start sheet's empty state offers the same two actions, the toolbar leaves them out (one of each) -->
+        <template v-if="!planActionsInPanel">
+          <button type="button" class="at-tool" :title="t('planning.approximateHint')" aria-describedby="pl-hint-approx" data-testid="plan-approximate" @click="planInStudio('distribute')">
+            <Sparkles :size="16" aria-hidden="true" /><span>{{ t('planning.approximate') }}</span>
+          </button>
+          <button type="button" class="at-btn at-btn--secondary at-btn--sm" :title="t('planning.runHint')" aria-describedby="pl-hint-run" data-testid="plan-run" @click="planInStudio('autoplan')">
+            <Play :size="15" aria-hidden="true" /><span>{{ t('planning.run') }}</span>
+          </button>
+          <span id="pl-hint-approx" class="tw:sr-only">{{ t('planning.approximateHint') }}</span>
+          <span id="pl-hint-run" class="tw:sr-only">{{ t('planning.runHint') }}</span>
+        </template>
       </div>
     </Teleport>
 

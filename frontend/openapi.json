@@ -1268,6 +1268,14 @@
       },
       "AutoPlan": {
         "properties": {
+          "added": {
+            "description": "every addition of the greedy path, in order (before pruning)",
+            "items": {
+              "type": "string"
+            },
+            "title": "Added",
+            "type": "array"
+          },
           "candidates": {
             "items": {
               "type": "string"
@@ -1278,6 +1286,14 @@
           "carrier_id": {
             "title": "Carrier Id",
             "type": "string"
+          },
+          "coverage_added": {
+            "description": "network coverage after each addition",
+            "items": {
+              "type": "number"
+            },
+            "title": "Coverage Added",
+            "type": "array"
           },
           "coverage_after": {
             "items": {
@@ -1326,6 +1342,15 @@
             "title": "Patch",
             "type": "object"
           },
+          "pruned": {
+            "description": "sites removed after the target was met (backward elimination)",
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Pruned",
+            "type": "array"
+          },
           "radio": {
             "additionalProperties": true,
             "title": "Radio",
@@ -1337,6 +1362,15 @@
               "type": "string"
             },
             "title": "Selected",
+            "type": "array"
+          },
+          "stalls": {
+            "description": "steps where no candidate raised coverage and the best one was still added",
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Stalls",
             "type": "array"
           },
           "steps": {
@@ -1754,6 +1788,54 @@
             ],
             "title": "Coverage"
           },
+          "coverage_combined": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "coverage by both criteria; null when not recorded or not set",
+            "title": "Coverage Combined"
+          },
+          "coverage_definition": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "the run's coverage criterion (snr_db, rx_power_dbm, combined)",
+            "title": "Coverage Definition"
+          },
+          "coverage_rx_power": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "coverage by received power; null when not recorded or not set",
+            "title": "Coverage Rx Power"
+          },
+          "coverage_sinr": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "coverage by SINR; null when not recorded or not set",
+            "title": "Coverage Sinr"
+          },
           "custom": {
             "title": "Custom",
             "type": "boolean"
@@ -1772,6 +1854,29 @@
               }
             ],
             "title": "Generation"
+          },
+          "interference_limited_share": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "outdoor cells where interference exceeds noise (recorded)",
+            "title": "Interference Limited Share"
+          },
+          "interference_over_noise_db_median": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interference Over Noise Db Median"
           },
           "label": {
             "title": "Label",
@@ -1840,6 +1945,17 @@
             ],
             "title": "Rx Power Median Dbm"
           },
+          "rx_power_threshold_dbm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rx Power Threshold Dbm"
+          },
           "scenario": {
             "title": "Scenario",
             "type": "string"
@@ -1869,6 +1985,75 @@
               }
             ],
             "title": "Sinr P5 Db"
+          },
+          "sinr_threshold_below_interference_floor": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sinr Threshold Below Interference Floor"
+          },
+          "sinr_threshold_db": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sinr Threshold Db"
+          },
+          "sites_per_km2": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "bns.app.results.Run.site_density",
+            "title": "Sites Per Km2"
+          },
+          "sites_per_km2_definition": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sites Per Km2 Definition"
+          },
+          "sites_per_km2_recorded": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "false: derived from the recorded station count and receiver box of an older run",
+            "title": "Sites Per Km2 Recorded"
+          },
+          "stations": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "stations transmitting on the carrier (recorded)",
+            "title": "Stations"
           },
           "status": {
             "title": "Status",
@@ -4953,7 +5138,7 @@
           },
           "as_candidate_6g": {
             "default": false,
-            "description": "with duplicate_of: the copy keeps the stations on the two candidate 6G presets (bns.app.design_actions.as_candidate_6g)",
+            "description": "with duplicate_of: the copy keeps the stations on the two candidate 6G presets and the 5G mid-band reference nr_3500 (bns.app.design_actions.as_candidate_6g)",
             "title": "As Candidate 6G",
             "type": "boolean"
           },
@@ -6233,6 +6418,18 @@
             ],
             "title": "History"
           },
+          "lowest_fitness": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "the lowest fitness of any evaluated selection (the evolution's best); the returned selection is lexicographic",
+            "title": "Lowest Fitness"
+          },
           "method": {
             "title": "Method",
             "type": "string"
@@ -6266,6 +6463,17 @@
             },
             "title": "Selected",
             "type": "array"
+          },
+          "selection_rule": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Selection Rule"
           },
           "sites": {
             "title": "Sites",
@@ -6503,7 +6711,7 @@
       "GeneticComparison": {
         "properties": {
           "better": {
-            "description": "the genetic algorithm found a lower fitness than its greedy seed",
+            "description": "the genetic selection ranks before its greedy seed: target met, then fewer sites, then higher coverage (bns.optimization.genetic.better)",
             "title": "Better",
             "type": "boolean"
           },
@@ -6838,6 +7046,14 @@
       },
       "GreedySteps": {
         "properties": {
+          "added": {
+            "description": "every addition of the greedy path (before pruning)",
+            "items": {
+              "type": "string"
+            },
+            "title": "Added",
+            "type": "array"
+          },
           "coverage_after": {
             "items": {
               "type": "number"
@@ -6856,6 +7072,15 @@
           "method": {
             "title": "Method",
             "type": "string"
+          },
+          "pruned": {
+            "description": "sites removed after the target was met",
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Pruned",
+            "type": "array"
           },
           "selected": {
             "items": {

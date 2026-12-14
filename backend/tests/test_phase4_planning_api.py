@@ -185,11 +185,25 @@ def test_automatic_planning_of_a_plans_candidates_selects_what_plan_sites_record
             ids = {st["station_id"]: st for st in config["stations"]}
             sites = [s_["candidate_id"] for s_ in json.loads((folder / "manifest.json").read_text())["sites"]]
             chosen = [sites[int(sid[1:]) - 1] for sid in p["selected"]]      # station S<n> is candidate n
-            history = selected_history(folder, carrier)
-            assert chosen == [h["candidate"] for h in history] == s["results"][carrier]["selected"]
-            assert p["coverage_after"] == s["results"][carrier]["coverage_after"]
-            assert p["stopped_because"] == s["results"][carrier]["stopped_because"]
-            assert [round(v, 5) for v in p["coverage_after"]] == [float(h["coverage_if_added"]) for h in history]
+            rec = s["results"][carrier]
+            history = selected_history(folder, carrier)                        # the recorded additions, in order
+            # the additions of the automatic planning, from its steps (best coverage; ties: the lowest site index)
+            path = [min(e["coverage_with"], key=lambda sid, cw=e["coverage_with"]: (-cw[sid],
+                                                                                     p["candidates"].index(sid)))
+                    for e in p["steps"]]
+            path = [sites[int(sid[1:]) - 1] for sid in path]
+            # the same additions as plan_sites.py recorded; older plans stopped at a local stall where the greedy
+            # now continues, and the backward elimination may then drop sites (bns.optimization.greedy)
+            assert path[:len(history)] == [h["candidate"] for h in history]
+            assert [round(e["before"], 5) for e in p["steps"][1:len(history)]] == \
+                [float(h["coverage_before"]) for h in history[1:]]
+            assert set(chosen) <= set(path)
+            if rec["stopped_because"] == "target reached":
+                assert path == [h["candidate"] for h in history] and p["target_reached"]
+                assert set(chosen) <= set(rec["selected"])
+            if "greedy_path" in rec:                                           # recorded with the same algorithm
+                assert chosen == rec["selected"] and p["coverage_after"] == rec["coverage_after"]
+                assert p["stopped_because"] == rec["stopped_because"]
             assert p["patch"] == {sid: {carrier: sid in p["selected"]} for sid in ids}
             kept = [ws.Station.from_dict(k) for k in p["kept_stations"]]
             assert [v.station_id for _, v in ws.transmitting(kept, carrier)] == sorted(p["selected"],

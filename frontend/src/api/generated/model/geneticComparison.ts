@@ -10,7 +10,7 @@ import type { GeneticComparisonOverrides } from './geneticComparisonOverrides';
 import type { GeneticComparisonTodaysValues } from './geneticComparisonTodaysValues';
 
 export interface GeneticComparison {
-  /** the genetic algorithm found a lower fitness than its greedy seed */
+  /** the genetic selection ranks before its greedy seed: target met, then fewer sites, then higher coverage (bns.optimization.genetic.better) */
   better: boolean;
   candidates: number;
   classification: ClassificationOut;

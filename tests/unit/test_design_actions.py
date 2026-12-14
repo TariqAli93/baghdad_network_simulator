@@ -238,12 +238,27 @@ def test_duplicate_as_candidate_6g_keeps_the_stations_on_the_two_candidate_prese
     copy = da.as_candidate_6g(ROOT, e, "6G copy")
     assert copy.experiment_id != e.experiment_id and copy.name == "6G copy"
     assert copy.origin == {"duplicated_from": e.experiment_id}
+    # the two candidates and the 5G mid-band reference (the site-reuse indicator needs nr_3500 on the same stations)
     assert [(c["id"], c["selected"]) for c in copy.carriers] == \
-        [(c["id"], c["id"].startswith("c6g")) for c in ca.presets(ROOT)]
+        [(c["id"], c["id"].startswith("c6g") or c["id"] == "nr_3500") for c in ca.presets(ROOT)]
     p, o = xp.stations(copy)
-    assert p.carriers is None                                         # every selected carrier = the two candidates
+    assert p.carriers is None                                         # every selected carrier
     assert [(x.carrier_id, x.tx_power_dbm, x.azimuth_deg) for x in o.carriers] == \
-        [("c6g_8000", 41.0, 15.0), ("c6g_15000", 41.0, 15.0)]          # explicit stays explicit, with its values
+        [("nr_3500", 41.0, 15.0), ("c6g_8000", 41.0, 15.0), ("c6g_15000", 41.0, 15.0)]   # explicit stays explicit
+
+
+def test_a_candidate_6g_copy_gives_a_site_reuse_row_and_its_5g_band_does_not_overlap(ctx):
+    from bns.app import evidence
+    from bns.simulation.network import spectral_overlap
+
+    copy = da.as_candidate_6g(ROOT, config(ctx, [ws.place(ctx, -40, -40, base_template(ctx), [])]), "6G copy")
+    chosen = [c for c in copy.carriers if c["selected"]]
+    assert any(c["id"] in evidence.MID_BAND_5G for c in chosen)
+    assert any(c["id"] in evidence.UPPER_MID_6G for c in chosen)
+    five = next(c for c in chosen if c["id"] == "nr_3500")
+    for six in (c for c in chosen if da.is_candidate_6g(c)):            # 6G results unchanged by the 5G carrier
+        assert spectral_overlap(six["frequency_hz"], six["bandwidth_hz"], five["frequency_hz"],
+                                five["bandwidth_hz"]) == 0.0
 
 
 # ---------------------------------------------------------------- one station's carriers

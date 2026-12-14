@@ -239,11 +239,12 @@ def test_duplicate_as_candidate_6g(client, folder):
     original = xp.load(PROJECT_ROOT, MIXED)
     assert out["origin"] == {"duplicated_from": MIXED} and out["name"] == "6G copy"
     assert [(c["id"], c["selected"]) for c in out["carriers"]] == \
-        [(c["id"], c["id"].startswith("c6g")) for c in ca.presets(PROJECT_ROOT)]
+        [(c["id"], c["id"].startswith("c6g") or c["id"] == "nr_3500") for c in ca.presets(PROJECT_ROOT)]
+    # beside the two candidate 6G presets: the 5G mid-band reference of the site-reuse indicator (no spectral overlap)
     for s, o in zip(out["stations"], original.stations, strict=True):
         assert (s["carriers"] is None) == (o["carriers"] is None)
         if s["carriers"] is not None:
-            assert [c["carrier_id"] for c in s["carriers"]] == ["c6g_8000", "c6g_15000"]
+            assert [c["carrier_id"] for c in s["carriers"]] == ["nr_3500", "c6g_8000", "c6g_15000"]
     assert (folder / f"{out['experiment_id']}.json").is_file()
     assert client.post("/api/v1/experiments", json={"name": "x", "as_candidate_6g": True},
                        headers=H).status_code == 422

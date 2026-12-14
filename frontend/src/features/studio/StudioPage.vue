@@ -388,6 +388,8 @@ const states = computed(() =>
   }),
 )
 const issues = computed(() => stageIssues(design.errors.value))
+/** the first stage with an error (where "fix the errors" leads); Stations when the errors name no stage */
+const firstIssueStage = computed<StageId>(() => STAGES.find((id) => issues.value[id] > 0) ?? 'stations')
 /** selected carriers on which no station transmits (the core's rule, from the validation): a run leaves them out */
 const silentCarriers = computed(() => {
   const silent = new Set((design.validation.value?.carriers ?? []).filter((c) => !c.transmitting_stations.length).map((c) => c.carrier_id))
@@ -707,7 +709,7 @@ const failed = computed(() => !!studio.experimentId && d.experiment.isError.valu
     </div>
 
     <div class="studio__anchor studio__results" :class="{ 'studio__results--open': layout.resultsOpen }" :style="resultsStyle">
-      <ResultsSheet v-model:size="layout.resultsHeight" :collapsed="!layout.resultsOpen" :kind="kind" :job="job" :missing="Number(design.shownTraces.value?.missing ?? 0)" @update:collapsed="(v) => (layout.resultsOpen = !v)" @simulate="goStage('simulate')" />
+      <ResultsSheet v-model:size="layout.resultsHeight" :collapsed="!layout.resultsOpen" :kind="kind" :job="job" :missing="Number(design.shownTraces.value?.missing ?? 0)" @update:collapsed="(v) => (layout.resultsOpen = !v)" @simulate="goStage('simulate')" @stage="goStage" @fix="goStage(firstIssueStage)" />
     </div>
 
     <div v-if="noExperiment" class="studio__center">
@@ -724,7 +726,9 @@ const failed = computed(() => !!studio.experimentId && d.experiment.isError.valu
       </StateBlock>
     </div>
     <div v-else-if="noScene" class="studio__anchor studio__loading" :style="{ insetBlockStart: px(g.top + 52), insetInlineStart: px(g.start), insetInlineEnd: px(g.end) }" data-testid="no-scene">
-      <StateBlock kind="empty" :title="t('studio.map.noScene')" :text="t('studio.map.noSceneText')" compact class="studio__float" />
+      <StateBlock kind="empty" :title="t('studio.map.noScene')" :text="t('studio.map.noSceneText')" compact class="studio__float">
+        <RouterLink to="/study-area" class="at-btn at-btn--secondary at-btn--sm" data-testid="no-scene-open-area">{{ t('studio.area.open') }}</RouterLink>
+      </StateBlock>
     </div>
     <div v-else-if="d.buildings.isError.value" class="studio__anchor studio__loading" :style="{ insetBlockStart: px(g.top + 52), insetInlineStart: px(g.start), insetInlineEnd: px(g.end) }">
       <StateBlock kind="error" :title="t('studio.map.failed')" compact class="studio__float">

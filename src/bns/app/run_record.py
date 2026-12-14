@@ -19,6 +19,8 @@ import numpy as np
 
 from bns.app import carriers as ca
 from bns.app import workspace as ws
+from bns.app.results import SITE_DENSITY_DEFINITION
+from bns.app.results import site_density as site_density_record
 from bns.simulation import experiment as ex
 from bns.storage import for_root
 
@@ -55,13 +57,17 @@ def extras(ctx: ws.Context, stations: list[ws.Station], carrier: dict, radio: ws
         return {k: e.summary[k] for k in SUMMARY_KEYS}, e
 
     alone = [summary_of({i}) if i in tx else (None, None) for i in range(len(on))]
-    grown = [summary_of(set(tx[:n]))[0]["coverage_fraction"] for n in range(1, len(tx) + 1)]
+    steps = [summary_of(set(tx[:n]))[0] for n in range(1, len(tx) + 1)]
+    grown = [st["coverage_fraction"] for st in steps]
     g = ws.greedy(ctx, on, carrier, radio, load, target=target, carriers=carriers)
     return {
         "sites_alone": [a for a, _ in alone],
         "alone_sinr": [None if e is None else e.layers["sinr_db"] for _, e in alone],
-        "grown_in_given_order": [{"sites": [i + 1 for i in tx[:n]], "coverage_fraction": v}
-                                 for n, v in enumerate(grown, start=1)],
+        # each step with the values the same evaluation gives (no extra tracing or evaluation)
+        "grown_in_given_order": [{"sites": [i + 1 for i in tx[:n]], "coverage_fraction": st["coverage_fraction"],
+                                  "sinr_db_p5": st["sinr_db_p5"], "rate_p5_bps": st["rate_p5_bps"],
+                                  "interference_limited_share": st["interference_limited_share"]}
+                                 for n, st in enumerate(steps, start=1)],
         "additions_that_lowered_coverage": [{"added_site": tx[n] + 1, "change": grown[n] - grown[n - 1]}
                                             for n in range(1, len(grown)) if grown[n] < grown[n - 1]],
         "greedy_sinr": {"selected_sites": [i + 1 for i in g.selected], "coverage_after": g.coverage_after,
@@ -79,9 +85,9 @@ def _radio_text(s: ws.Station) -> str:
 def _figures(out: Path, ctx: ws.Context, on: list[ws.Station], carriers: list[dict], evaluations: dict,
              label: str) -> list[str]:
     import matplotlib.pyplot as plt
-    from matplotlib.colors import ListedColormap
 
     from bns.reporting import plotstyle as style
+    from bns.reporting.figures import site_colours
 
     style.apply()
     grid, outdoor = ctx.exp.grid, ctx.exp.outdoor
@@ -119,8 +125,7 @@ def _figures(out: Path, ctx: ws.Context, on: list[ws.Station], carriers: list[di
         plt.close(fig)
         names.append(f"network_{key}.png")
 
-    colours = ListedColormap(["#2a6f97", "#c0504d", "#5b8c3a", "#8064a2", "#d08c2b", "#4b9b9b", "#7a6a53",
-                              "#b5527a"][:max(len(on), 1)])
+    colours = site_colours(len(on))         # one colour per station, for any number of stations
     fig, axes = plt.subplots(1, n, figsize=(3.9 * n, 4.4), sharey=True, squeeze=False)
     for ax, c in zip(axes[0], carriers, strict=True):
         m = evaluations[c["id"]].layers["serving_station"].astype(float)
@@ -198,7 +203,8 @@ def write(root: Path, ctx: ws.Context, experiment: dict, stations: list[ws.Stati
                  "height_model": ({k: (q.get("height_model") or {}).get(k) for k in ("name", "kind", "seed")}
                                   | {"synthetic": ((q.get("height_model") or {}).get("synthetic") or {})
                                      .get("synthetic_percent")}) if q.get("height_model") else None,
-                 "fit_for_research": q.get("fit_for_research")},
+                 "fit_for_research": q.get("fit_for_research"),
+                 "receiver_area_km2": exp.area.receiver_size_m[0] * exp.area.receiver_size_m[1] / 1e6},
         "site_rule": {"workspace": True, "placement": c.placement, **exp.candidate_rule},
         "sites": sites,
         "stations": [{**asdict(s), "antennas": [asdict(a) for a in ws.antennas(s, exp.config.polarization)],
@@ -234,7 +240,13 @@ def write(root: Path, ctx: ws.Context, experiment: dict, stations: list[ws.Stati
     }
     if execution_snapshot is not None:
         manifest["execution_snapshot"] = execution_snapshot
-    results = {car["id"]: {"network": {**evaluations[car["id"]].summary},
+    def density(summary: dict) -> dict:
+        n = summary.get("sites")
+        n = len(summary.get("transmitting_stations") or []) if n is None else n
+        return site_density_record(int(n), exp.area.receiver_size_m, exp.outdoor, exp.grid.cell_size_m)
+
+    results = {car["id"]: {"network": {**evaluations[car["id"]].summary,
+                                       **density(evaluations[car["id"]].summary)},
                            **{k: v for k, v in more[car["id"]].items() if k != "alone_sinr"}} for car in carriers}
     (out / "summary.json").write_text(json.dumps({"label": label, "results": results,
                                                   "generations": {g: r.summary for g, r in generations.items()}},
@@ -276,6 +288,10 @@ def write(root: Path, ctx: ws.Context, experiment: dict, stations: list[ws.Stati
             shares = ", ".join(f"{k} {100 * v:.0f} %" for k, v in gs["served_share_per_carrier"].items())
             lines.append(f"| {gen.upper()} | {', '.join(g_.carriers)} | {100 * gs['coverage_fraction']:.1f} % | "
                          f"{sinr} | {gs['rate_p5_bps'] / 1e6:.1f} Mbit/s | {shares} |")
+    lines += ["", *export.coverage_breakdown_md(
+        [(f"{car['label']} {car['frequency_hz'] / 1e9:g} GHz", results[car["id"]]["network"]) for car in carriers])]
+    lines += ["", "Site density (sites per km², " + SITE_DENSITY_DEFINITION + "): " + "; ".join(
+        f"{car['label']} {results[car['id']]['network']['sites_per_km2']:.1f}" for car in carriers) + "."]
     lines += ["", f"Trace time {timing.get('trace_wall_seconds', 0):.0f} s for "
               f"{workload.get('to_trace', 0)} new traces "
               f"({workload.get('cached', 0)} of {workload.get('jobs', 0)} were cached); total "

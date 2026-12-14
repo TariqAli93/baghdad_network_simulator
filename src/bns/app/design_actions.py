@@ -138,6 +138,7 @@ def reset_to_baseline(root: Path, experiment: xp.Experiment, context=xp.context)
 
 
 # ---------------------------------------------------------------- candidate 6G
+REFERENCE_5G = ("nr_3500",)         # the 5G mid-band preset a candidate 6G copy keeps (evidence.MID_BAND_5G)
 def is_candidate_6g(carrier: dict) -> bool:
     """A carrier of a candidate 6G preset (configs/scenarios.yaml ids start with c6g): a research assumption, never an
     allocated band."""
@@ -145,16 +146,20 @@ def is_candidate_6g(carrier: dict) -> bool:
 
 
 def as_candidate_6g(root: Path, experiment: xp.Experiment, name: str) -> xp.Experiment:
-    """"Duplicate as candidate 6G": a new experiment with the same stations on the two candidate 6G presets only (the
-    five presets, those two selected). A station with its own carriers transmits on exactly those two, with the values
-    of its first carrier that is on (ws.with_carriers)."""
+    """"Duplicate as candidate 6G": a new experiment with the same stations on the two candidate 6G presets and, as the
+    reference they are compared with, the 5G mid-band preset (REFERENCE_5G; the five presets, those three selected).
+    The 5G reference lets the run give the site-reuse indicator (bns.app.evidence.site_reuse: the same stations on
+    nr_3500 and a candidate 6G carrier). The bands do not overlap, so the 5G carrier adds no interference to the 6G
+    results (bns.simulation.network.spectral_overlap). A station with its own carriers transmits on exactly these
+    three, with the values of its first carrier that is on (ws.with_carriers)."""
     presets = ca.presets(root)
     six = [c["id"] for c in presets if is_candidate_6g(c)]
-    stations = [s if s.carriers is None else ws.with_carriers(s, six) for s in xp.stations(experiment)]
+    keep = [c["id"] for c in presets if c["id"] in REFERENCE_5G] + six
+    stations = [s if s.carriers is None else ws.with_carriers(s, keep) for s in xp.stations(experiment)]
     now = datetime.now(UTC).isoformat(timespec="seconds")
     return replace(experiment, experiment_id=xp.new_id(name), name=name, created_utc=now, modified_utc=now,
                    origin={"duplicated_from": experiment.experiment_id},
-                   carriers=[{**c, "selected": c["id"] in six} for c in presets],
+                   carriers=[{**c, "selected": c["id"] in keep} for c in presets],
                    stations=[asdict(s) for s in stations])
 
 

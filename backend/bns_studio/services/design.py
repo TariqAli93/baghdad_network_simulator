@@ -63,6 +63,8 @@ from bns_studio.api.common import (
 from bns_studio.errors import ApiError
 
 RADIO_FIELDS = [f.name for f in fields(ws.RadioSettings)]
+# optional radio values (None = not set; older experiments do not have them)
+OPTIONAL_RADIO_FIELDS = [f.name for f in fields(ws.RadioSettings) if f.default is None]
 PATTERNS = ("tr38901", "iso")        # the antenna patterns the workspace offers (app/views/workspace.py)
 PROFILES = ("preview", "standard", "custom")
 BACKENDS = ("cpu", "gpu")
@@ -504,12 +506,12 @@ def parse(root: Path, config: dict) -> tuple[Design | None, list[Issue], list[Is
         if not _integer(e.rays_per_site):
             errors.append(Issue("value_invalid", "rays_per_site must be a whole number.", "rays_per_site"))
     radio = e.radio if isinstance(e.radio, dict) else {}
-    missing = [k for k in RADIO_FIELDS if k not in radio]
+    missing = [k for k in RADIO_FIELDS if k not in radio and k not in OPTIONAL_RADIO_FIELDS]
     if missing:
         errors.append(Issue("radio_missing", f"Radio values missing: {', '.join(missing)}.", "radio",
                             values={"missing": missing}))
     for k in RADIO_FIELDS:
-        if k in radio:
+        if k in radio and not (k in OPTIONAL_RADIO_FIELDS and radio[k] is None):
             _range(errors, k, radio[k], f"radio.{k}")
 
     # carriers: unique ids, known presets, custom values as the core derives them
@@ -618,7 +620,8 @@ def parse(root: Path, config: dict) -> tuple[Design | None, list[Issue], list[Is
                                values={"recorded": c.get("gas"), "derived": derived.get("gas")}))
     if errors:
         return None, errors, notes
-    d = Design(root, e, stations, carriers, ws.RadioSettings(**{k: float(radio[k]) for k in RADIO_FIELDS}), ctx)
+    values = {k: float(radio[k]) for k in RADIO_FIELDS if radio.get(k) is not None}    # optional ones may be absent
+    d = Design(root, e, stations, carriers, ws.RadioSettings(**values), ctx)
     errors = station_errors(d)
     return (None if errors else d), errors, notes
 

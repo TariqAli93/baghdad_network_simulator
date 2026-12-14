@@ -19,19 +19,44 @@ def valid_runs(root: Path) -> list[results.Run]:
     return [r for r in results.list_runs(root) if not r.invalid]
 
 
+def _mbps(value):
+    return None if value is None else value / 1e6
+
+
 def band_table(run: results.Run) -> list[dict]:
+    """One row per carrier with the run's recorded summary values (None where the run did not record a value; older
+    runs lack the three coverage criteria and the site density, which stay None and are never computed here). The
+    density is Run.site_density: recorded, or for an older multi-site run derived from its recorded station count and
+    receiver box (sites_per_km2_recorded False), always with its definition."""
     rows = []
     for sc in run.scenarios:
-        s = run.scenario_summary(sc["id"])
+        s = run.scenario_summary(sc["id"]) or {}
+        density = run.site_density(sc["id"]) or {}
+        stations = s.get("sites")
+        if stations is None and s.get("transmitting_stations") is not None:
+            stations = len(s["transmitting_stations"])
+        if stations is None and run.kind == "single_site":
+            stations = 1
         rows.append({"scenario_id": sc["id"], "scenario": sc["label"], "frequency_ghz": sc["frequency_hz"] / 1e9,
                      "bandwidth_mhz": sc["bandwidth_hz"] / 1e6, "status": sc.get("status", ""),
                      "coverage": s.get("coverage_fraction"), "rx_power_median_dbm": s.get("rx_power_dbm_median"),
                      "sinr_median_db": s.get("sinr_db_median"), "sinr_p5_db": s.get("sinr_db_p5"),
-                     "rate_p5_mbps": None if s.get("rate_p5_bps") is None else s["rate_p5_bps"] / 1e6,
-                     "rate_median_mbps": None if s.get("rate_median_bps") is None else s["rate_median_bps"] / 1e6,
-                     "rate_3gpp_p5_mbps": None if s.get("rate_3gpp_p5_bps") is None else s["rate_3gpp_p5_bps"] / 1e6,
-                     "rate_3gpp_median_mbps": (None if s.get("rate_3gpp_median_bps") is None
-                                               else s["rate_3gpp_median_bps"] / 1e6),
+                     "rate_p5_mbps": _mbps(s.get("rate_p5_bps")), "rate_median_mbps": _mbps(s.get("rate_median_bps")),
+                     "rate_3gpp_p5_mbps": _mbps(s.get("rate_3gpp_p5_bps")),
+                     "rate_3gpp_median_mbps": _mbps(s.get("rate_3gpp_median_bps")),
+                     "stations": stations,
+                     "interference_limited_share": s.get("interference_limited_share"),
+                     "interference_over_noise_db_median": s.get("interference_over_noise_db_median"),
+                     "coverage_definition": s.get("coverage_definition"),
+                     "sinr_threshold_db": s.get("sinr_threshold_db"),
+                     "rx_power_threshold_dbm": s.get("rx_power_threshold_dbm"),
+                     "coverage_sinr": s.get("coverage_sinr_fraction"),
+                     "coverage_rx_power": s.get("coverage_rx_power_fraction"),
+                     "coverage_combined": s.get("coverage_combined_fraction"),
+                     "sinr_threshold_below_interference_floor": s.get("sinr_threshold_below_interference_floor"),
+                     "sites_per_km2": density.get("sites_per_km2"),
+                     "sites_per_km2_definition": density.get("definition"),
+                     "sites_per_km2_recorded": density.get("recorded"),
                      "run": run.run_id, "label": run.label})
     return rows
 

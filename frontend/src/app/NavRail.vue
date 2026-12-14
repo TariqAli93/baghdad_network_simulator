@@ -1,8 +1,9 @@
 <script setup lang="ts">
 /**
- * The screen index (Atlas): the seven screens in workflow order at the reading start, each an icon with its short
- * name under it (no guessing from icons alone), the current one as an ink pill. Its accessible name is the full
- * screen name (which contains the short one); the tooltip adds the shortcut (Alt+1–7). At the foot: the keyboard
+ * The screen index (Atlas): the seven screens in workflow order at the reading start (an ordered list), each an icon
+ * with its step number and short name under it (no guessing from icons alone), the current one as an ink pill. Its
+ * accessible name is the step number and the full screen name (which contains the short one); the tooltip adds the
+ * shortcut (Alt+1–7, the step number). The mark above the list is not a link (Projects is step 1). At the foot: the keyboard
  * shortcuts and the settings. The Studio's stage rail is the Studio's own; this is the application's navigation.
  */
 import { Keyboard, Settings } from '@lucide/vue'
@@ -23,14 +24,15 @@ function active(path: string): boolean {
 
 <template>
   <nav class="rail" :aria-label="t('shell.nav.label')">
-    <RouterLink to="/projects" class="rail__mark" :aria-label="t('shell.nav.home')" :title="t('app.name')">
+    <!-- the application's mark only (Projects is the first entry of the list): not a second link, no extra tab stop -->
+    <span class="rail__mark" role="img" :aria-label="t('app.name')" :title="t('app.name')">
       <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">
         <circle cx="10" cy="10" r="3" fill="currentColor" />
         <path d="M10 10 L17 6 A8 8 0 0 1 17 14 Z" fill="currentColor" opacity=".4" />
         <circle cx="10" cy="10" r="8.25" fill="none" stroke="currentColor" stroke-width="1.5" />
       </svg>
-    </RouterLink>
-    <ul class="rail__list">
+    </span>
+    <ol class="rail__list">
       <li v-for="s in SCREENS" :key="s.key">
         <v-tooltip :text="`${t(`nav.${s.key}`)}  ·  Alt+${s.n}`" location="end" :open-delay="500">
           <template #activator="{ props }">
@@ -39,17 +41,17 @@ function active(path: string): boolean {
               :to="s.path"
               class="rail__item"
               :class="{ 'rail__item--active': active(s.path) }"
-              :aria-label="t(`nav.${s.key}`)"
+              :aria-label="`${s.n} ${t(`nav.${s.key}`)}`"
               :aria-current="active(s.path) ? 'page' : undefined"
               :data-screen="s.key"
             >
               <span class="rail__pill"><component :is="s.icon" :size="19" :stroke-width="1.8" aria-hidden="true" /></span>
-              <span class="rail__label" aria-hidden="true">{{ t(`shell.nav.short.${s.key}`) }}</span>
+              <span class="rail__label" aria-hidden="true"><span class="rail__num">{{ s.n }}</span> {{ t(`shell.nav.short.${s.key}`) }}</span>
             </RouterLink>
           </template>
         </v-tooltip>
       </li>
-    </ul>
+    </ol>
     <div class="rail__foot">
       <v-tooltip :text="`${t('shell.top.shortcuts')}  ·  ?`" location="end">
         <template #activator="{ props }">
@@ -94,6 +96,9 @@ function active(path: string): boolean {
 .rail__list {
   display: grid;
   gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 .rail__item {
   display: grid;
@@ -123,6 +128,14 @@ function active(path: string): boolean {
   text-align: center;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.rail__num {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: rgb(var(--v-theme-ink-3));
+}
+.rail__item--active .rail__num {
+  color: rgb(var(--v-theme-ink-2));
 }
 .rail__item:hover .rail__pill {
   color: rgb(var(--v-theme-ink));

@@ -40,6 +40,16 @@ const color = (id: string) => colors.value[id] ?? null
 const carriers = computed(() => (run.data.value?.carriers ?? []).filter((c) => c.network))
 const statusKey = (s: string | null) => (s === 'deployed' || s === 'assumed' || s === 'candidate' ? s : null)
 const runError = computed(() => (run.error.value ? errorMessage(run.error.value, t('common.offline')) : null))
+/** the capacity trade-off needs both the run and the plans; either failing shows one error with one Retry */
+const tradeoffError = computed(() => {
+  if (runError.value) return { title: t('roadmap.result.runFailed'), text: runError.value }
+  if (plans.error.value) return { title: t('roadmap.result.plansFailed'), text: errorMessage(plans.error.value, t('common.offline')) }
+  return null
+})
+function retryTradeoff(): void {
+  void run.refetch()
+  void plans.refetch()
+}
 const profileName = computed(() => String((run.data.value?.profile as Record<string, unknown> | undefined)?.name ?? '—'))
 
 // ------------------------------------------------------------------ site plans: one column per saved plan
@@ -89,7 +99,9 @@ const bandText = (id: string) => {
   <figure class="rr" :data-metric="metric" data-testid="roadmap-result">
     <!-- band comparison -->
     <template v-if="metric === 'band_comparison'">
-      <StateBlock v-if="!runId" kind="empty" :title="t('roadmap.result.noRun')" :text="t('roadmap.result.noRunNext')" compact />
+      <StateBlock v-if="!runId" kind="empty" :title="t('roadmap.result.noRun')" :text="t('roadmap.result.noRunNext')" compact>
+        <v-btn size="small" variant="outlined" to="/studio">{{ t('roadmap.result.goStudio') }}</v-btn>
+      </StateBlock>
       <StateBlock v-else-if="runError" kind="error" :title="t('roadmap.result.runFailed')" :text="runError" compact>
         <v-btn size="small" variant="outlined" @click="run.refetch()">{{ t('common.retry') }}</v-btn>
       </StateBlock>
@@ -145,7 +157,9 @@ const bandText = (id: string) => {
       <StateBlock v-else-if="plans.error.value" kind="error" :title="t('roadmap.result.plansFailed')" :text="errorMessage(plans.error.value, t('common.offline'))" compact>
         <v-btn size="small" variant="outlined" @click="plans.refetch()">{{ t('common.retry') }}</v-btn>
       </StateBlock>
-      <StateBlock v-else-if="!planRows.length" kind="empty" :title="t('roadmap.result.noPlan')" :text="t('roadmap.result.noPlanNext')" compact />
+      <StateBlock v-else-if="!planRows.length" kind="empty" :title="t('roadmap.result.noPlan')" :text="t('roadmap.result.noPlanNext')" compact>
+        <v-btn size="small" variant="outlined" to="/planning">{{ t('roadmap.result.goPlanning') }}</v-btn>
+      </StateBlock>
       <template v-else>
         <div class="rr__scroll">
           <table class="at-table">
@@ -184,9 +198,12 @@ const bandText = (id: string) => {
 
     <!-- capacity trade-off -->
     <template v-else-if="metric === 'capacity_tradeoff'">
-      <StateBlock v-if="!runId" kind="empty" :title="t('roadmap.result.needsBoth')" :text="t('roadmap.result.noRunNext')" compact />
-      <StateBlock v-else-if="runError" kind="error" :title="t('roadmap.result.runFailed')" :text="runError" compact>
-        <v-btn size="small" variant="outlined" @click="run.refetch()">{{ t('common.retry') }}</v-btn>
+      <StateBlock v-if="!runId" kind="empty" :title="t('roadmap.result.needsBoth')" :text="t('roadmap.result.noRunNext')" compact>
+        <v-btn size="small" variant="outlined" to="/studio">{{ t('roadmap.result.goStudio') }}</v-btn>
+      </StateBlock>
+      <!-- the trade-off reads the run and the plans: one error state and one Retry that reloads both -->
+      <StateBlock v-else-if="tradeoffError" kind="error" :title="tradeoffError.title" :text="tradeoffError.text" compact>
+        <v-btn size="small" variant="outlined" @click="retryTradeoff">{{ t('common.retry') }}</v-btn>
       </StateBlock>
       <StateBlock v-else-if="!run.data.value || plans.isPending.value" kind="loading" :title="t('common.loading')" compact plain />
       <template v-else>
@@ -240,7 +257,9 @@ const bandText = (id: string) => {
       <StateBlock v-else-if="validation.error.value" kind="error" :title="t('roadmap.result.validationFailed')" :text="errorMessage(validation.error.value, t('common.offline'))" compact>
         <v-btn size="small" variant="outlined" @click="validation.refetch()">{{ t('common.retry') }}</v-btn>
       </StateBlock>
-      <StateBlock v-else-if="!latest" kind="empty" :title="t('roadmap.result.noValidation')" :text="ti('roadmap.result.noValidationNext')" compact />
+      <StateBlock v-else-if="!latest" kind="empty" :title="t('roadmap.result.noValidation')" :text="ti('roadmap.result.noValidationNext')" compact>
+        <v-btn size="small" variant="outlined" to="/analysis/validation">{{ t('roadmap.result.goValidation') }}</v-btn>
+      </StateBlock>
       <template v-else>
         <div class="rr__scroll">
           <table class="at-table">

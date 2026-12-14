@@ -31,7 +31,7 @@ import AnSection from '@/features/analysis/AnSection.vue'
 import { readCell, type CellReading } from '@/features/analysis/cell'
 import { gridIssues, sharedRange, type GridField } from '@/features/analysis/compare'
 import { useDifference } from '@/features/analysis/data'
-import { configRows } from '@/features/analysis/runs'
+import { configRows, criterion } from '@/features/analysis/runs'
 import { useAnalysisStore } from '@/features/analysis/store'
 import type { FeatureCollection } from '@/features/map/StudioMap.vue'
 import { scaleFor, useRasterImage, type Scale } from '@/features/map/raster'
@@ -247,7 +247,8 @@ const summary = computed(() =>
 const criterionDiffers = computed(() => {
   const na = carrierA.value?.network
   const nb = carrierB.value?.network
-  return !!na && !!nb && (na.coverage_definition !== nb.coverage_definition || na.coverage_threshold !== nb.coverage_threshold)
+  // the full criterion too: a received-power or combined criterion carries thresholds beyond coverage_threshold
+  return !!na && !!nb && (na.coverage_definition !== nb.coverage_definition || na.coverage_threshold !== nb.coverage_threshold || criterion(na) !== criterion(nb))
 })
 
 const carrierOptions = (list: RunCarrier[]) => list.map((c) => ({ value: c.id, title: `${ghz(c.frequency_hz)} GHz · ${mhz(c.bandwidth_hz)} MHz`, subtitle: c.label ?? c.id, ltr: true }))

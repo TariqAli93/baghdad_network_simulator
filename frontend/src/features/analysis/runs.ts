@@ -38,12 +38,50 @@ export function defaultBandRun(list: RunListItem[]): RunListItem | undefined {
   return list.find((r) => r.carriers.length > 1) ?? list[0]
 }
 
-/** The coverage criterion a run recorded (manifests call the SINR criterion "snr_db"). */
-export function criterion(net: NetworkSummary | null | undefined): string | null {
-  if (!net?.coverage_definition || net.coverage_threshold == null) return null
-  const what = net.coverage_definition === 'snr_db' || net.coverage_definition === 'sinr_db' ? 'SINR' : net.coverage_definition
-  const unit = net.coverage_definition.endsWith('dbm') ? 'dBm' : 'dB'
-  return `${what} ≥ ${String(net.coverage_threshold).replace('-', '−')} ${unit}`
+/**
+ * The coverage fields a network summary may carry beyond the generated type (newer runs): the coverage share under
+ * each criterion (null = that threshold was not set, absent = not recorded by an older run), the thresholds, the
+ * network's SINR interference floor and whether the SINR threshold lies below it, and the strongest received power.
+ */
+export interface CoverageFields {
+  coverage_definition?: string | null
+  coverage_threshold?: number | null
+  coverage_sinr_fraction?: number | null
+  coverage_rx_power_fraction?: number | null
+  coverage_combined_fraction?: number | null
+  sinr_threshold_db?: number | null
+  rx_power_threshold_dbm?: number | null
+  sinr_interference_floor_db?: number | null
+  sinr_threshold_below_interference_floor?: boolean | null
+  rx_power_dbm_max?: number | null
+}
+
+const signed = (v: number) => String(v).replace('-', '−')
+const isSinr = (d: string) => d === 'snr_db' || d === 'sinr_db'
+
+/**
+ * The coverage criterion a run recorded (manifests call the SINR criterion "snr_db"): "SINR ≥ X dB", "Rx ≥ X dBm"
+ * (rx_power_dbm) or both (combined). The thresholds come from the summary's own fields, else from coverage_threshold.
+ */
+export function criterion(net: (NetworkSummary & CoverageFields) | CoverageFields | null | undefined): string | null {
+  const def = net?.coverage_definition
+  if (!net || !def) return null
+  const sinr = net.sinr_threshold_db ?? (isSinr(def) || def === 'combined' ? net.coverage_threshold : null) ?? null
+  const rx = net.rx_power_threshold_dbm ?? (def === 'rx_power_dbm' ? net.coverage_threshold : null) ?? null
+  if (def === 'combined') return sinr != null && rx != null ? `SINR ≥ ${signed(sinr)} dB & Rx ≥ ${signed(rx)} dBm` : null
+  if (def === 'rx_power_dbm') return rx != null ? `Rx ≥ ${signed(rx)} dBm` : null
+  if (net.coverage_threshold == null) return null
+  const what = isSinr(def) ? 'SINR' : def
+  const unit = def.endsWith('dbm') ? 'dBm' : 'dB'
+  return `${what} ≥ ${signed(net.coverage_threshold)} ${unit}`
+}
+
+/** a coverage share as recorded: a fraction, "not set" (null: no threshold) or "not recorded" (absent: older run) */
+export type ShareState = { kind: 'value'; value: number } | { kind: 'notSet' } | { kind: 'notRecorded' }
+export function coverageShare(net: CoverageFields | null | undefined, key: 'coverage_sinr_fraction' | 'coverage_rx_power_fraction' | 'coverage_combined_fraction'): ShareState {
+  if (!net || !(key in net) || net[key] === undefined) return { kind: 'notRecorded' }
+  const v = net[key]
+  return v === null ? { kind: 'notSet' } : { kind: 'value', value: v }
 }
 
 function text(v: unknown): string {

@@ -1,0 +1,86 @@
+{
+  "label": "Preliminary Simulation \u00b7 Custom Experiment \u00b7 Incomplete data \u00b7 Validation Pending",
+  "kind": "tr38901_validation",
+  "category": "model-to-model comparison",
+  "created_utc": "2026-12-05T23:23:10+00:00",
+  "area": {
+    "name": "tahrir_bab_al_sharqi_v2",
+    "variant": "osm",
+    "scene_fingerprint": "7f025e01f61b3e56ac1a5358556c1d8f56ca16fdeeb2e7c5fe16064cc0b01810",
+    "height_categories_percent": {
+      "observed": 0.8375209380234506,
+      "estimated": 0.33500837520938026,
+      "placeholder": 98.82747068676717
+    }
+  },
+  "profile": {
+    "name": "preview",
+    "cell_size_m": 25.0,
+    "rays_per_site": 100000000,
+    "status": "validated for development"
+  },
+  "grid": {
+    "center_xy": [
+      0.0,
+      0.0
+    ],
+    "size_xy": [
+      1000.0,
+      1000.0
+    ],
+    "cell_size_m": 25.0,
+    "height_m": 1.5
+  },
+  "mechanisms": {
+    "max_depth": 2,
+    "los": true,
+    "specular_reflection": true,
+    "diffraction": true,
+    "refraction": false,
+    "diffuse_reflection": false,
+    "edge_diffraction": false
+  },
+  "los_classification": {
+    "method": "LOS share = line-of-sight-only traced gain / cell-averaged free-space gain (bns.validation.analytic.cell_averaged_friis) of the same cell",
+    "los_if_share_at_least": 0.9,
+    "nlos_if_share": 0.0,
+    "mixed": "0 < share < threshold; excluded from error statistics, exponent fits and the LOS probability table"
+  },
+  "backend": "cpu",
+  "jobs": {
+    "UMa": {
+      "bands": {
+        "lte_1800": "ea7b6c065e4a8c6a50d13744f2c098e0ff793811b82dbf2517c455eb23da0b03",
+        "nr_3500": "62cc5b5ffc2c08ad3af0614c7b3a361ff9792b8343c62fc62d18d41c5431a1a0",
+        "c6g_8000": "e63a6470220bbc3387b702d3d829e16a87e362915d8d6fec533834851f9f1b5f",
+        "c6g_15000": "f80ffd3d85153f35dd8a57f19fc9d588826fed4263e9045af3e074c1cd884595",
+        "nr_28000": "1fcf0571c6659b8874e991902249cc22815e0c92ca19a80fa16bffaab3491c4c"
+      },
+      "los_only": "48df609ccbeb4d2971206fd01e0eaf17c50f876e300b8b655fdb48feae2efee6"
+    },
+    "UMi": {
+      "bands": {
+        "lte_1800": "a29412c803a20f1149b40db1fbc203cead20f61bd82dde15ef8891aa1f8f6732",
+        "nr_3500": "9ce0bbe306f80f0c213bd97f01a72e7b0c3424fc7b25254a4efd616e15b701da",
+        "c6g_8000": "cc236b41e52a677cd67f31038d5716a312edc0961f98bfb7fd0fe0ff1538ea80",
+        "c6g_15000": "0e0a0ab5be45002d3d548951e087ef6577e8f5f28f35d1ebdf2e035fe54269d1",
+        "nr_28000": "87474f4b5fe97a713aecbcddf1f290f85fd505f8677e22b563fa45a26ebfafca"
+      },
+      "los_only": "19c41ecbe0a8b61b1ca78a37792b53a0fb1334db9f350e909afabcdb063ab707"
+    }
+  },
+  "reference": "3GPP TR 38.901 V19.5.0 Tables 7.4.1-1 and 7.4.2-1 (docs/references.md 5.1)",
+  "seconds": 209.2,
+  "versions": {
+    "sionna-rt": "2.2.0",
+    "mitsuba": "3.9.1",
+    "drjit": "1.5.0",
+    "numpy": "2.5.5",
+    "shapely": "2.2.0",
+    "pyproj": "3.8.0",
+    "itur": "0.4.0",
+    "python": "3.13.9",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "processor": "Intel64 Family 6 Model 191 Stepping 2, GenuineIntel"
+  }
+}

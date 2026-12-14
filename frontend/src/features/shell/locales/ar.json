@@ -59,7 +59,7 @@
   },
   "map": {
     "controls": "أدوات الخريطة",
-    "bearingHandle": "اتجاه القطاع الأول لـ {station}",
+    "bearingHandle": "سمت القطاع الأول لـ {station}",
     "bearingHint": "اسحب حول المحطة، أو استخدم مفاتيح الأسهم (Shift: ‏15°)"
   },
   "issues": "فحوص هذا التصميم",

@@ -38,10 +38,20 @@
     "noRunText": "Simulate this experiment to record a run.",
     "notSimulatedText": "The path gains of this design are not all in the cache yet: a run traces the missing ones.",
     "goSimulate": "Go to Simulate",
+    "goStations": "Go to Stations",
+    "goCarriers": "Go to Carriers",
+    "goFix": "Show the errors",
     "staleTag": "stale",
     "nrApprox": "NR-based approximation (candidate 6G)",
     "source": "Results of",
-    "pickRun": "Saved run shown"
+    "pickRun": "Saved run shown",
+    "shares": "Coverage under each criterion",
+    "shareSinr": "By SINR",
+    "shareRx": "By received power",
+    "shareCombined": "By both",
+    "notSet": "not set",
+    "notRecorded": "not recorded",
+    "floorNote": "The SINR threshold is below this network's interference floor ({floor}): only noise (range) can leave a cell uncovered, so SINR coverage near 100 % is expected."
   },
   "keyboard": {
     "results": "Open or fold the results"
@@ -214,7 +224,9 @@
     "results": "Every trace is computed. Open the results.",
     "complete": "Every step is complete and the results are current.",
     "goTo": "Go to {stage}",
-    "simulateAction": "Simulate…"
+    "simulateAction": "Simulate…",
+    "openAnalysis": "Open Analysis",
+    "openReports": "Open Reports"
   },
   "place": {
     "manual": "Manual placement",

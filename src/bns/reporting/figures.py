@@ -11,6 +11,10 @@ Figure ids: map-<layer> (one panel per carrier, the stations marked; cells below
 propagation path, or inside buildings each have their own colour) and cdf-<metric> (the CDF over the outdoor cells
 exactly as Analysis draws it, bns.app.results.comparison_cdf: SINR cells without a value at the -40 dB floor, rates
 positive only on a logarithmic axis; the counts are in the legend). Texts are English, like every recorded figure.
+
+Beside them: growth_series / render_growth (coverage against the number of stations, from the run's recorded
+`grown_in_given_order` or a site plan's `coverage_after`; None when the run recorded neither) and site_colours (a
+colour map with one distinct colour per site for serving-site maps of any number of sites).
 """
 
 from __future__ import annotations
@@ -215,6 +219,80 @@ def render(run: results.Run, figure_id: str, fmt: str, dpi: int = 300) -> bytes:
         plotstyle.apply()
         with matplotlib.rc_context({"svg.fonttype": "none", "svg.hashsalt": "bns-figure", "savefig.dpi": int(dpi)}):
             fig = (_map if spec["kind"] == "map" else _cdf)(run, spec["layer"], arrays)
+            buf = io.BytesIO()
+            meta = {"Date": None, "Creator": "Baghdad Network Simulator"} if fmt == "svg" else {"Software": None}
+            fig.savefig(buf, format=fmt, dpi=int(dpi), metadata=meta)
+    return buf.getvalue()
+
+
+# ---------------------------------------------------------------- serving-site colours, coverage growth
+def site_colours(n: int):
+    """A ListedColormap with one colour per site (index 0..n-1): the qualitative tab10 / tab20 palettes up to 20
+    sites, beyond that n evenly spaced colours of a cyclic map, so no two sites share a colour."""
+    import matplotlib
+    from matplotlib.colors import ListedColormap
+
+    n = max(int(n), 1)
+    if n <= 10:
+        colours = matplotlib.colormaps["tab10"].colors[:n]
+    elif n <= 20:
+        colours = matplotlib.colormaps["tab20"].colors[:n]
+    else:
+        colours = [matplotlib.colormaps["hsv"](k / n) for k in range(n)]
+    return ListedColormap(list(colours), name=f"sites{n}")
+
+
+def growth_series(run: results.Run) -> list[dict]:
+    """Coverage against the number of transmitting stations, per carrier, as recorded: a multi-site run's
+    `grown_in_given_order` (stations added in the given order) or a site plan's `coverage_after` (greedy selection
+    order). Nothing is recomputed; a carrier without such a record is left out."""
+    out = []
+    for sc in run.scenarios:
+        r = (run.summary.get("results") or {}).get(sc["id"]) or {}
+        if run.kind == "site_plan" and r.get("coverage_after"):
+            cov = [float(v) for v in r["coverage_after"]]
+            out.append({"scenario": sc, "stations": list(range(1, len(cov) + 1)), "coverage": cov,
+                        "order": "greedy selection", "target": r.get("target")})
+        elif r.get("grown_in_given_order"):
+            steps = r["grown_in_given_order"]
+            out.append({"scenario": sc, "stations": [len(g.get("sites") or []) for g in steps],
+                        "coverage": [float(g["coverage_fraction"]) for g in steps], "order": "given order",
+                        "target": (r.get("greedy_sinr") or {}).get("target")})
+    return out
+
+
+def render_growth(run: results.Run, fmt: str = "png", dpi: int = 150) -> bytes | None:
+    """Coverage versus station count (growth_series) as a figure, or None when the run recorded no such series."""
+    if fmt not in FORMATS:
+        raise ValueError(f"format must be one of {FORMATS}, not {fmt!r}")
+    series = growth_series(run)
+    if not series:
+        return None
+    with _LOCK:
+        import matplotlib
+        from matplotlib.figure import Figure
+
+        plotstyle.apply()
+        with matplotlib.rc_context({"svg.fonttype": "none", "svg.hashsalt": "bns-figure", "savefig.dpi": int(dpi)}):
+            fig = Figure(figsize=(7.2, 4.4))
+            ax = fig.subplots()
+            seen: dict[str, int] = {}
+            for s in series:
+                sc = s["scenario"]
+                preset = str(sc.get("preset") or sc["id"])
+                n = seen[preset] = seen.get(preset, -1) + 1
+                ax.plot(s["stations"], [100 * v for v in s["coverage"]], marker="o",
+                        color=plotstyle.SCENARIO_COLORS.get(preset, plotstyle.NEUTRAL_SERIES),
+                        linestyle=("-", "--", ":", "-.")[n % 4],
+                        label=f"{sc.get('label', sc['id'])} {float(sc['frequency_hz']) / 1e9:g} GHz")
+            targets = {float(s["target"]) for s in series if s.get("target") is not None}
+            for t in targets:
+                ax.axhline(100 * t, color=plotstyle.INK_SECONDARY, linestyle="--", linewidth=1)
+            orders = sorted({s["order"] for s in series})
+            ax.set_xlabel(f"stations transmitting ({', '.join(orders)})")
+            ax.set_ylabel("outdoor cells covered [%]")
+            ax.legend(loc="lower right", fontsize=7)
+            ax.set_title(f"Coverage versus station count  |  {run.classification.label}", fontsize=10)
             buf = io.BytesIO()
             meta = {"Date": None, "Creator": "Baghdad Network Simulator"} if fmt == "svg" else {"Software": None}
             fig.savefig(buf, format=fmt, dpi=int(dpi), metadata=meta)

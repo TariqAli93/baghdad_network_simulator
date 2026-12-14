@@ -49,7 +49,7 @@ def test_parameter_rows_keep_the_configured_values_and_states():
     rows = {(r["entity"], r["field"]): r for r in sources.parameter_rows(ROOT)}
     for name, e in radio.items():
         r = rows[("radio_system", name)]
-        assert (r["value"], r["unit"], r["status"]) == (e["value"], e.get("unit", ""), e["status"])
+        assert (r["value"], r["unit"], r["status"]) == (e.get("value"), e.get("unit", ""), e["status"])
         assert [s["id"] for s in r["sources"]] == e["sources"]
         assert r["configuration"] in ("research baseline", "modified (custom)")
     nr = rows[("scenario", "nr_3500")]

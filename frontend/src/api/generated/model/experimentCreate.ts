@@ -8,7 +8,7 @@
 export interface ExperimentCreate {
   /** a configured study area (default: the approved one) */
   area?: string | null;
-  /** with duplicate_of: the copy keeps the stations on the two candidate 6G presets (bns.app.design_actions.as_candidate_6g) */
+  /** with duplicate_of: the copy keeps the stations on the two candidate 6G presets and the 5G mid-band reference nr_3500 (bns.app.design_actions.as_candidate_6g) */
   as_candidate_6g?: boolean;
   /** copy this saved experiment instead (bns.app.experiments.duplicate) */
   duplicate_of?: string | null;

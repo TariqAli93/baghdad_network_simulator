@@ -1,7 +1,9 @@
 """Single-site experiment: one rooftop site, all five scenarios, identical receiver grid.
 
-    uv run python scripts/run_single_site.py --area tahrir_bab_al_sharqi_v2 --variant osm ^
+    uv run python scripts/run_single_site.py --area tahrir_bab_al_sharqi_v2 [--variant osm] ^
         --profile standard [--building way/919688856]
+
+--variant defaults to the area's primary_variant (configs/study_area.yaml), as in the application.
 
 The site stands on the given building (default: the tallest building in the receiver area
 whose height is observed). Propagation comes from the cached path-gain maps (traced if
@@ -11,6 +13,11 @@ the clear-sky baseline of configs/atmosphere.yaml.
 Every output carries its scientific classification (bns.analysis.classification). This Phase 4
 tool places all sectors at one interior roof point, which departs from the site rule (roof edge),
 so its results are custom experiments; run_multi_site.py applies the site rule.
+
+Rates: the Shannon bound of every band and, beside it, the band's 3GPP rate mapping (decision B3,
+configs/radio_system.yaml: LTE for 4G, NR for 5G, an NR-based approximation for candidate 6G). The five-band
+tool with the site rule, interference between sites and the same mapped rates is
+`scripts/run_multi_site.py --sites 1` (one site) or with more sites.
 
 Writes outputs/runs/<mode>/<run id>/: manifest.json, summary.json, summary.md, figures
 (PNG) and per-band arrays (bands.npz; git-ignored).
@@ -24,21 +31,23 @@ import sys
 import time
 from datetime import UTC, datetime
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import psutil
 import yaml
 
 from bns import runtime
-from bns.analysis import classification
+from bns.analysis import classification, metrics, rate_models
 from bns.analysis.radio_system import RadioSystem
 from bns.app import resources
 from bns.core.units import linear_to_db
 from bns.geospatial import heights as ht
 from bns.geospatial import pipeline, sites
 from bns.geospatial.grid import outdoor_mask
-from bns.geospatial.study_area import load_area_configs
+from bns.geospatial.study_area import area_entries, load_area_configs
 from bns.propagation import atmosphere as atm
+from bns.reporting.export import coverage_breakdown_md
 from bns.simulation import experiment as ex
 from bns.simulation import propagation as prop
 from bns.simulation.cache import PathGainCache, scene_fingerprint
@@ -124,7 +133,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--area", required=True)
-    parser.add_argument("--variant", default="osm")
+    parser.add_argument("--variant", help="dataset variant (default: the area's primary_variant)")
     parser.add_argument("--profile", default="standard")
     parser.add_argument("--mode", choices=("development", "research"), default="development",
                         help="kept for older commands; it no longer restricts anything (the result is "
@@ -155,6 +164,8 @@ def main() -> int:
         print(f"Unknown study area '{args.area}'.")
         return 1
     area = areas[args.area]
+    if not args.variant:            # the area's primary dataset variant, as the application selects it
+        args.variant = area_entries(for_root(ROOT).area_configs).get(args.area, {}).get("primary_variant") or "osm"
     args.mode = "development"           # no approval checks on parameter values; classification is automatic
     system = RadioSystem.load(ROOT / "configs" / "radio_system.yaml")
     config = SimulationConfig.load(ROOT / "configs" / "simulation.yaml")
@@ -175,6 +186,7 @@ def main() -> int:
         deviations=["interior antenna placement (single-site tool; the site rule puts antennas at the roof edge)"]
         + ex.baseline_deviations(ROOT, profile, "cpu"))
     label = classes.label
+    rate_maps = rate_models.load(ROOT / "configs" / "radio_system.yaml")      # decision B3; {} when none configured
     buildings = pipeline.load_buildings(scene_dir, area)
     inside = [b for b in buildings if area.receiver_box().contains(b.polygon.representative_point())]
     mast = system.require("antenna_height_above_roof_m", mode=args.mode)
@@ -217,17 +229,34 @@ def main() -> int:
             bandwidth_hz=sc["bandwidth_hz"],
             coverage_definition=system.definition("coverage_threshold"),
             coverage_threshold=system.require("coverage_threshold", sid, mode=args.mode),
+            rx_power_threshold_dbm=system.optional("rx_power_threshold_dbm", sid, mode=args.mode),
             interference_activity=system.require("interference_activity", sid, mode=args.mode))
         gamma = baseline.specific_attenuation_db_per_km(sc["frequency_hz"], config.polarization)
         loss = atm.attenuation_map_db(position, grid, gamma)
         radio = multi_site(stack, outdoor, inputs, np.broadcast_to(loss, stack.shape))
         best_gain = stack.max(axis=0)
         reached = outdoor & (best_gain > 0)
+        mapped, mapping = None, {}
+        if rate_maps:
+            if sid not in rate_maps:
+                print(f"No rate mapping is assigned to scenario {sid} (scenario_rate_mapping).")
+                return 1
+            model = rate_maps[sid]
+            sinr_lin = np.where(np.isfinite(radio.sinr_db),
+                                10.0 ** (np.where(np.isfinite(radio.sinr_db), radio.sinr_db, 0.0) / 10.0), 0.0)
+            mapped = model.rate_bps(sc["bandwidth_hz"], sinr_lin)
+            mapping = {"rate_3gpp_p5_bps": metrics.percentile(mapped, 5, outdoor),
+                       "rate_3gpp_median_bps": metrics.percentile(mapped, 50, outdoor),
+                       "rate_3gpp_model": model.describe(),
+                       "rate_3gpp_note": "3GPP truncated Shannon of the band's technology, decision B3; beside, "
+                                         "not instead of, the Shannon bound"
+                                         + (f". {model.caveat.strip()}" if model.caveat else "")}
         results[sid] = {
             "path_gain_db": linear_to_db(best_gain), "rx_power_dbm": radio.rx_power_dbm,
             "sinr_db": radio.sinr_db, "rate_bps": radio.rate_bps, "covered": radio.covered,
+            **({"rate_3gpp_bps": mapped} if mapped is not None else {}),
             "summary": {
-                **radio.summary,
+                **radio.summary, **mapping,
                 "propagation_only": {
                     "outdoor_cells_reached_fraction": float(reached.sum() / outdoor.sum()),
                     "path_gain_db_median": float(np.median(linear_to_db(best_gain[reached]))),
@@ -260,6 +289,10 @@ def main() -> int:
                  "osm_snapshot_sha256": quality["osm_snapshot_sha256"],
                  "scene_fingerprint": scene_fingerprint(scene_dir),
                  "height_categories_percent": quality["height_categories"]["by_count_percent"],
+                 "height_model": {k: (quality.get("height_model") or {}).get(k) for k in ("name", "kind", "seed")}
+                 | {"synthetic": ((quality.get("height_model") or {}).get("synthetic") or {})
+                    .get("synthetic_percent")}
+                 if quality.get("height_model") else None,
                  "fit_for_research": quality["fit_for_research"],
                  "not_fit_reasons": quality["not_fit_reasons"]},
         "site": {"candidate": site.__dict__, "position_m": position,
@@ -284,10 +317,12 @@ def main() -> int:
     (out / "summary.json").write_text(json.dumps({"label": label, "results": summary}, indent=2),
                                       encoding="utf-8")
 
+    # what the run may be used for, from its classification and dataset (the same sentence as run_multi_site.py)
+    caveat = ex.caveat(SimpleNamespace(classification=classes, quality=quality, area=area))
     lines = [f"# {label}", "", f"## Single-site experiment {run_id}", "",
-             "Pipeline test and teaching aid. **Not a finding about Baghdad**: the area is a provisional "
-             f"development area ({quality['height_categories']['by_count_percent']['placeholder']:.1f} % of "
-             "buildings have placeholder heights) and the radio parameters are unapproved proposals.", "",
+             caveat, "",
+             "This tool puts every sector at one interior roof point; for the site rule (roof-edge sectors) and "
+             "interference between sites use `scripts/run_multi_site.py --sites 1` (or more sites).", "",
              f"- Site: {site.building_id}, roof {site.roof_height_m:g} m ({site.height_category}), antenna "
              f"{site.z:g} m above ground at ({site.x:.0f}, {site.y:.0f}) m; {len(antennas)} sector(s), "
              f"pattern {antennas[0].pattern}.",
@@ -297,8 +332,9 @@ def main() -> int:
              f"- Clear sky (gas attenuation only). Coverage: {inputs.coverage_definition} at or above "
              f"{inputs.coverage_threshold:g}.", "",
              "| Scenario | Peak EIRP | Noise | Reached (propagation only) | Median received power | "
-             "Coverage | Median SINR | 5th-percentile Shannon rate | Median Shannon rate |",
-             "|---|---|---|---|---|---|---|---|---|"]
+             "Coverage | Median SINR | 5th-percentile Shannon rate | Median Shannon rate | "
+             "5th-percentile mapped rate (3GPP) |",
+             "|---|---|---|---|---|---|---|---|---|---|"]
     for sc in scenarios:
         s = summary[sc["id"]]
         lines.append(
@@ -307,12 +343,17 @@ def main() -> int:
             f"{100 * s['propagation_only']['outdoor_cells_reached_fraction']:.1f} % | "
             f"{s['rx_power_dbm_median']:.1f} dBm | {100 * s['coverage_fraction']:.1f} % | "
             f"{s['sinr_db_median']:.1f} dB | {s['rate_p5_bps'] / 1e6:.1f} Mbit/s | "
-            f"{s['rate_median_bps'] / 1e6:.0f} Mbit/s |")
+            f"{s['rate_median_bps'] / 1e6:.0f} Mbit/s | "
+            + ("not configured |" if s.get("rate_3gpp_p5_bps") is None
+               else f"{s['rate_3gpp_p5_bps'] / 1e6:.1f} Mbit/s |"))
+    lines += ["", *coverage_breakdown_md([(f"{sc['label']} ({sc['frequency_hz'] / 1e9:g} GHz)", summary[sc["id"]])
+                                         for sc in scenarios])]
     lines += ["", f"Trace time {trace_seconds:.0f} s (cached maps are not re-traced); total "
                   f"{time.perf_counter() - started:.0f} s; largest worker peak commit "
                   f"{manifest['memory']['max_worker_peak_commit_gb']} GB.",
               "", "Shannon rates are theoretical upper bounds for one user with the whole carrier, "
-                  "not expected user throughput."]
+                  "not expected user throughput. Mapped rates follow each band's 3GPP mapping (an NR-based "
+                  "approximation for candidate 6G), beside the Shannon bound."]
     (out / "summary.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     print("\n".join(lines))
     print(f"\nOutputs: {out}")

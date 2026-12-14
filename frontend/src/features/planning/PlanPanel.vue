@@ -4,7 +4,8 @@
  * first (sites selected, final coverage against its target, density reached, why the greedy stopped), every band of the
  * plan in one table (a row chooses the band), the selected sites in selection order, and the plan's candidate rule.
  * Recorded stop reasons are shown in Arabic when the backend translated them (bns.i18n), else as recorded. The site
- * count is a sufficient set found by a heuristic over these candidates, never a minimum.
+ * count is a sufficient set found by a heuristic over these candidates, never a minimum. Without a plan, the empty
+ * state holds "Plan sites" and "Approximate" (the screen toolbar then leaves its pair out, PlanningPage.vue).
  */
 import { CircleCheck, MapPin, Play, Sparkles, TriangleAlert } from '@lucide/vue'
 import { computed } from 'vue'
@@ -73,8 +74,8 @@ function onPlanKey(e: KeyboardEvent, i: number): void {
       <!-- the recorded plans of this project -->
       <AnSection id="pl-plans" :title="t('planning.recorded')" dense>
         <StateBlock v-if="!d.areaPlans.value.length" kind="empty" :title="t('planning.state.noPlans')" :text="t('planning.noPlans')" compact data-testid="plan-empty">
-          <button type="button" class="at-btn at-btn--secondary at-btn--sm" @click="emit('studio', 'autoplan')"><Play :size="14" aria-hidden="true" />{{ t('planning.run') }}</button>
-          <button type="button" class="at-btn at-btn--quiet at-btn--sm" @click="emit('studio', 'distribute')"><Sparkles :size="14" aria-hidden="true" />{{ t('planning.approximate') }}</button>
+          <button type="button" class="at-btn at-btn--secondary at-btn--sm" :title="t('planning.runHint')" data-testid="plan-run" @click="emit('studio', 'autoplan')"><Play :size="14" aria-hidden="true" />{{ t('planning.run') }}</button>
+          <button type="button" class="at-btn at-btn--quiet at-btn--sm" :title="t('planning.approximateHint')" data-testid="plan-approximate" @click="emit('studio', 'distribute')"><Sparkles :size="14" aria-hidden="true" />{{ t('planning.approximate') }}</button>
         </StateBlock>
         <ul v-else role="listbox" :aria-label="t('planning.plans')" class="pp__plans">
           <li

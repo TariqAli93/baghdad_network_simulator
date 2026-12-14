@@ -30,7 +30,8 @@ const props = withDefaults(defineProps<{ config: Record<string, unknown> | null;
   disabled: false,
   disabledReason: null,
 })
-const emit = defineEmits<{ keep: [plan: KeptPlan] }>()
+// stage: the Studio stage that supplies what the planner is missing (stations to choose from, their simulated results)
+const emit = defineEmits<{ keep: [plan: KeptPlan]; stage: [id: 'stations' | 'simulate'] }>()
 const { t } = useI18n()
 const ui = useUiStore()
 
@@ -112,12 +113,16 @@ const keepReason = computed(() => props.disabledReason || (props.disabled ? t('p
     </header>
     <p class="at-note">{{ t('planning.auto.heuristic') }}</p>
 
-    <StateBlock v-if="!config || !carrier" kind="empty" :title="t('planning.auto.noDesign')" :text="t('planning.auto.noDesignText')" compact />
+    <StateBlock v-if="!config || !carrier" kind="empty" :title="t('planning.auto.noDesign')" :text="t('planning.auto.noDesignText')" compact>
+      <button type="button" class="at-btn at-btn--secondary at-btn--sm" @click="emit('stage', 'stations')">{{ t('studio.objective.goStations') }}</button>
+    </StateBlock>
     <StateBlock v-else-if="state === 'loading'" kind="loading" :title="t('planning.auto.checking')" compact plain />
     <StateBlock v-else-if="state === 'error'" kind="error" :title="t('planning.auto.statusFailed', { message: statusError })" compact>
       <button type="button" class="at-btn at-btn--secondary at-btn--sm" @click="status.refetch()">{{ t('common.retry') }}</button>
     </StateBlock>
-    <StateBlock v-else-if="state === 'unavailable'" kind="blocked" :title="t('planning.auto.needsTwo')" compact data-testid="auto-plan-unavailable" />
+    <StateBlock v-else-if="state === 'unavailable'" kind="blocked" :title="t('planning.auto.needsTwo')" compact data-testid="auto-plan-unavailable">
+      <button type="button" class="at-btn at-btn--secondary at-btn--sm" @click="emit('stage', 'stations')">{{ t('studio.objective.goStations') }}</button>
+    </StateBlock>
     <StateBlock
       v-else-if="state === 'missing'"
       kind="blocked"
@@ -125,7 +130,9 @@ const keepReason = computed(() => props.disabledReason || (props.disabled ? t('p
       :text="t('planning.auto.missing', { missing: status.data.value!.missing, jobs: status.data.value!.jobs })"
       compact
       data-testid="auto-plan-missing"
-    />
+    >
+      <button type="button" class="at-btn at-btn--secondary at-btn--sm" data-testid="auto-plan-go-simulate" @click="emit('stage', 'simulate')">{{ t('studio.objective.goSimulate') }}</button>
+    </StateBlock>
 
     <template v-if="state === 'ready' || state === 'planned'">
       <div class="ap__run">
@@ -166,6 +173,10 @@ const keepReason = computed(() => props.disabledReason || (props.disabled ? t('p
         </template>
       </p>
       <p v-if="plan.degrading_additions.length" class="at-note at-note--warn">{{ t('planning.auto.degrading', { n: plan.degrading_additions.length }) }}</p>
+      <p v-if="plan.pruned?.length" class="at-note" data-testid="auto-plan-pruned">
+        {{ t('planning.auto.pruned', { n: plan.pruned.length }) }}
+        <bdi dir="ltr" class="ap__ids">{{ plan.pruned.map((x) => String(x.candidate)).join(', ') }}</bdi>
+      </p>
       <details class="ap__details">
         <summary>{{ t('planning.auto.steps', { n: plan.steps.length }) }}</summary>
         <div class="ap__scroll">
@@ -182,7 +193,7 @@ const keepReason = computed(() => props.disabledReason || (props.disabled ? t('p
                 <td class="num">{{ s.step }}</td>
                 <td class="num"><bdi dir="ltr">{{ pct(Number(s.before)) ?? '—' }}</bdi></td>
                 <td>
-                  <span v-for="(v, sid) in (s.coverage_with as Record<string, number>)" :key="sid" class="ap__with" :class="{ 'ap__with--on': plan.selected[Number(s.step) - 1] === sid }">
+                  <span v-for="(v, sid) in (s.coverage_with as Record<string, number>)" :key="sid" class="ap__with" :class="{ 'ap__with--on': (plan.added?.length ? plan.added : plan.selected)[Number(s.step) - 1] === sid }">
                     <bdi dir="ltr">{{ sid }} {{ pct(v) }} %</bdi>
                   </span>
                 </td>

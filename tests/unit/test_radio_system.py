@@ -21,8 +21,13 @@ def load(tmp_path, parameters):
 def test_repository_approvals_all_point_to_the_recorded_approval(repo_root):
     # A3 approved 2026-11-26 (configs/approvals.yaml); every approval names its record
     system = RadioSystem.load(repo_root / "configs" / "radio_system.yaml")
-    assert set(system.approved_parameters()) == set(system.entries)
+    # the received-power threshold is optional and stays undecided until an engineer chooses one
+    decided = {n for n in system.entries if system.status(n) != "undecided"}
+    assert set(system.entries) - decided == {"rx_power_threshold_dbm"}
+    assert set(system.approved_parameters()) == decided
     for name, entry in system.entries.items():
+        if name not in decided:
+            continue
         if name != "rx_height_m":                    # approved earlier by the project description
             assert "configs/approvals.yaml" in entry["approved_by"], name
     assert system.require("coverage_threshold", mode="research") == -10.0

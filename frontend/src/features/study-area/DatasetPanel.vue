@@ -310,9 +310,9 @@ function openVariant(v: string): void {
       <h3 id="ds-var" class="at-sec__title">{{ t('studyArea.dataset.variants') }}</h3>
       <p class="at-note">{{ t('studyArea.dataset.versionNote') }}</p>
       <div v-if="d.variant.value" class="ds__btns">
-        <button type="button" class="at-btn at-btn--secondary at-btn--sm" @click="store.view3d = false">2D</button>
-        <button type="button" class="at-btn at-btn--secondary at-btn--sm" @click="store.view3d = true">3D</button>
+        <!-- 2D/3D is the screen toolbar's view switch (StudyAreaPage.vue); the next step is the Studio -->
         <button type="button" class="at-btn at-btn--secondary at-btn--sm" @click="store.tab = 'data'">{{ t('studyArea.tabs.data') }}</button>
+        <RouterLink to="/studio" class="at-btn at-btn--secondary at-btn--sm" data-testid="continue-studio">{{ t('studyArea.dataset.continueStudio') }}</RouterLink>
       </div>
       <StateBlock v-if="!variants.length" kind="empty" :title="t('studyArea.dataset.noVariants')" compact plain />
       <ul v-else class="ds__vars" data-testid="variants">

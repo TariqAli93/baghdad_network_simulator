@@ -8,6 +8,11 @@ returned for comparison). d3D = sqrt(d2D^2 + (hBS - hUT)^2).
 Validity (checked by `applicable`): 0.5-100 GHz; 10 m <= d2D <= 5 km; 1.5 m <= hUT <=
 22.5 m; hBS = 25 m (UMa) or 10 m (UMi). Outside these the formulas are not defined and
 results must not be reported as a model comparison without qualification.
+
+UMa above 13 m user height: the path loss then needs the random effective environment height
+hE (Table 7.4.1-1, Note 1: hE = 1 m only with probability 1 / (1 + C(d2D, hUT))). This module
+keeps hE = 1 m, so `applicable` refuses UMa for hUT > 13 m (at exactly 13 m C = 0 and hE = 1 m
+is exact). The UMa LOS probability does include the user-height term C'(hUT).
 """
 
 from __future__ import annotations
@@ -57,11 +62,21 @@ def pathloss_nlos(scenario: str, d2d, fc_hz: float, h_bs: float, h_ut: float) ->
     return np.maximum(pathloss_los(scenario, d2d, fc_hz, h_bs, h_ut), nlos)
 
 
-def los_probability(scenario: str, d2d) -> np.ndarray:
-    """Table 7.4.2-1 for a user below 13 m (UMa) and for UMi street canyon."""
+def los_probability(scenario: str, d2d, h_ut: float | None = None) -> np.ndarray:
+    """Table 7.4.2-1, UMa and UMi street canyon.
+
+    UMa: [18/d + exp(-d/63)(1 - 18/d)] (1 + C'(hUT) 5/4 (d/100)^3 exp(-d/150)) for d2D > 18 m,
+    C'(hUT) = 0 for hUT <= 13 m and ((hUT - 13)/10)^1.5 for 13 m < hUT <= 23 m. `h_ut=None`
+    means a user at or below 13 m (C' = 0). UMi does not depend on hUT.
+    """
     d = np.maximum(np.asarray(d2d, dtype=float), 1e-9)
     scale = {"UMa": 63.0, "UMi": 36.0}[scenario]
     p = 18.0 / d + np.exp(-d / scale) * (1.0 - 18.0 / d)
+    if scenario == "UMa" and h_ut is not None:
+        if h_ut > 23.0:
+            raise ValueError(f"UMa LOS probability is defined for hUT <= 23 m, got {h_ut:g} m.")
+        c = 0.0 if h_ut <= 13.0 else ((h_ut - 13.0) / 10.0) ** 1.5
+        p = p * (1.0 + c * 5.0 / 4.0 * (d / 100.0) ** 3 * np.exp(-d / 150.0))
     return np.where(d <= 18.0, 1.0, p)
 
 
@@ -72,6 +87,9 @@ def applicable(scenario: str, d2d, fc_hz: float, h_bs: float, h_ut: float) -> tu
         reasons.append(f"frequency {fc_hz / 1e9:g} GHz outside 0.5-100 GHz")
     if not 1.5 <= h_ut <= 22.5:
         reasons.append(f"user height {h_ut:g} m outside 1.5-22.5 m")
+    if scenario == "UMa" and h_ut > 13.0:
+        reasons.append(f"user height {h_ut:g} m above 13 m: UMa then needs the random environment height hE, "
+                       "which this implementation does not model (hE = 1 m)")
     if abs(h_bs - BS_HEIGHT_M[scenario]) > 1e-6:
         reasons.append(f"base-station height {h_bs:g} m, the model assumes {BS_HEIGHT_M[scenario]:g} m")
     d2d = np.asarray(d2d, dtype=float)
@@ -79,3 +97,32 @@ def applicable(scenario: str, d2d, fc_hz: float, h_bs: float, h_ut: float) -> tu
     if reasons:
         mask = np.zeros_like(mask)
     return mask, reasons
+
+
+def classify_los(los_only_gain, free_space_gain, threshold: float) -> tuple[np.ndarray, np.ndarray]:
+    """LOS share of each cell and its class: "LOS", "mixed" or "NLOS".
+
+    A radio-map cell value is the mean over the cell, so a line-of-sight-only trace divided by
+    the cell-averaged free-space gain is the share of the cell that sees the antenna directly.
+    LOS if the share >= `threshold`, NLOS if it is 0, mixed otherwise (partly shadowed cells,
+    which neither the LOS nor the NLOS formula describes). The threshold is a classification
+    parameter of the comparison and has to be recorded with its results.
+    """
+    if not 0.0 < threshold <= 1.0:
+        raise ValueError(f"threshold must be in (0, 1], got {threshold!r}.")
+    los = np.asarray(los_only_gain, dtype=float)
+    free = np.asarray(free_space_gain, dtype=float)
+    if np.any(free <= 0.0):
+        raise ValueError("free-space gain must be positive in every cell.")
+    fraction = np.maximum(los, 0.0) / free
+    cls = np.where(fraction >= threshold, "LOS", np.where(fraction > 0.0, "mixed", "NLOS"))
+    return fraction, cls
+
+
+def fit_pathloss_exponent(pl_db, d3d, min_points: int = 11) -> float | None:
+    """n of the least-squares fit PL = A + 10 n log10(d3D); None with fewer than `min_points` cells."""
+    pl_db = np.asarray(pl_db, dtype=float)
+    d3d = np.asarray(d3d, dtype=float)
+    if pl_db.size < min_points:
+        return None
+    return float(np.polyfit(np.log10(d3d), pl_db, 1)[0] / 10.0)

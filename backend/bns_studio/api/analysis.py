@@ -237,6 +237,8 @@ class GreedySteps(BaseModel):
     stopped_because_ar: str | None
     steps: list[dict[str, Any]]
     degrading_additions: list[dict[str, Any]]
+    added: list[str] = Field(default_factory=list, description="every addition of the greedy path (before pruning)")
+    pruned: list[dict[str, Any]] = Field(default_factory=list, description="sites removed after the target was met")
     method: str
 
 
@@ -292,6 +294,13 @@ class AutoPlan(BaseModel):
     stopped_because_ar: str | None
     steps: list[dict[str, Any]]
     degrading_additions: list[dict[str, Any]]
+    added: list[str] = Field(default_factory=list, description="every addition of the greedy path, in order (before "
+                                                                 "pruning)")
+    coverage_added: list[float] = Field(default_factory=list, description="network coverage after each addition")
+    stalls: list[dict[str, Any]] = Field(default_factory=list, description="steps where no candidate raised coverage "
+                                                                          "and the best one was still added")
+    pruned: list[dict[str, Any]] = Field(default_factory=list, description="sites removed after the target was met "
+                                                                          "(backward elimination)")
     traces: int
     method: str
     label: str
@@ -329,6 +338,24 @@ class BandRow(BaseModel):
     rate_median_mbps: float | None
     rate_3gpp_p5_mbps: float | None
     rate_3gpp_median_mbps: float | None
+    stations: int | None = Field(None, description="stations transmitting on the carrier (recorded)")
+    interference_limited_share: float | None = Field(None, description="outdoor cells where interference exceeds "
+                                                                       "noise (recorded)")
+    interference_over_noise_db_median: float | None = None
+    coverage_definition: str | None = Field(None, description="the run's coverage criterion (snr_db, rx_power_dbm, "
+                                                              "combined)")
+    sinr_threshold_db: float | None = None
+    rx_power_threshold_dbm: float | None = None
+    coverage_sinr: float | None = Field(None, description="coverage by SINR; null when not recorded or not set")
+    coverage_rx_power: float | None = Field(None, description="coverage by received power; null when not recorded "
+                                                              "or not set")
+    coverage_combined: float | None = Field(None, description="coverage by both criteria; null when not recorded "
+                                                              "or not set")
+    sinr_threshold_below_interference_floor: bool | None = None
+    sites_per_km2: float | None = Field(None, description="bns.app.results.Run.site_density")
+    sites_per_km2_definition: str | None = None
+    sites_per_km2_recorded: bool | None = Field(None, description="false: derived from the recorded station count "
+                                                                  "and receiver box of an older run")
     run: str
     label: str
     generation: str | None
@@ -1069,6 +1096,9 @@ class GaArm(BaseModel):
     history: list[float] | None = None
     stopped_because: str | None = None
     params: dict[str, Any] | None = None
+    lowest_fitness: float | None = Field(None, description="the lowest fitness of any evaluated selection (the "
+                                                          "evolution's best); the returned selection is lexicographic")
+    selection_rule: str | None = None
 
 
 class GeneticComparison(BaseModel):
@@ -1084,7 +1114,8 @@ class GeneticComparison(BaseModel):
     classification: ClassificationOut
     greedy: GaArm
     genetic: GaArm
-    better: bool = Field(description="the genetic algorithm found a lower fitness than its greedy seed")
+    better: bool = Field(description="the genetic selection ranks before its greedy seed: target met, then fewer "
+                                     "sites, then higher coverage (bns.optimization.genetic.better)")
     note: str
     fitness_rule: str
 

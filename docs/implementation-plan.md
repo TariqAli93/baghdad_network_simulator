@@ -1425,3 +1425,34 @@ Gate record: `docs/web-studio/phase4-parity.md`; parts: `phase4-studio-projects.
 - Checks at `d979b0b`: pytest 1,528 passed (1 skipped), Streamlit 66, vitest 193, Playwright 64 + 9 on temporary
   roots; regression 27 runs, 660 arrays, 0 differing.
 - Next: Phase 7, the UI/UX redesign (needs the Phase 1.1 brief text and explicit visual approval).
+
+## Scientific audit against the project description (2026-12-06)
+
+- Coverage: every carrier summary now reports SINR, received-power and combined coverage side by side
+  (`bns.simulation.radio`), the run's criterion (`snr_db` / `rx_power_dbm` / `combined`) still decides planning,
+  maps and reports. `rx_power_threshold_dbm` added to `configs/radio_system.yaml` as **undecided** (no source gives a
+  value comparable across the five bands); a run may set it as a recorded custom experiment (override, Studio radio
+  settings). Diagnostics recorded: the analytical SINR interference floor −10 log10(load·(K−1)) and the maximum
+  received power (`docs/assumptions.md` §16).
+- Near-100 % coverage explained, not changed: at full load the best-server SINR cannot fall below the floor
+  (−3.0 dB for one 3-sector site), so SINR ≥ −10 dB is lost only to noise. Received power checked against free
+  space from the nearest antenna on a 20-site run: median −1.1 dB, maximum +5.1 dB (0.35 % of cells above +3 dB),
+  consistent with LOS plus reflections from 60 m roofs at 21–28 m.
+- Planning: greedy continues past stalls, keeps the shortest prefix meeting the target and prunes redundant sites;
+  GA results ranked lexicographically; objective search budget reaches every size up to `max_sites`; plan_sites uses
+  the whole rule pool (cap = recorded deviation); site density definition and outdoor area recorded.
+- Validation: TR 38.901 LOS/NLOS from the LOS share (mixed cells excluded), LOS exponent below d'BP, UMa refused
+  above hUT 13 m with C′(hUT); convergence floor re-described as diffraction sampling noise (`--floor-rays`).
+- Reports and comparisons: three coverage criteria, interference columns, site density, CDF and growth figures,
+  run-specific limitations; same-antenna runs with different station counts are comparable; "Duplicate as candidate
+  6G" keeps nr_3500 for the site-reuse indicator; `run_multi_site.py` and `plan_sites.py` default to the area's
+  primary variant. UI: numbered screen order, prerequisite buttons, duplicate controls removed, Arabic terms unified.
+- Tests: pytest unit 1,034 passed; backend 712 passed, 34 skipped, 2 failed (both pre-existing since 7d182e0: saved
+  plans and the demo experiment are cached only under the engine key before the diffracted-ray correction; they need
+  re-tracing); vitest 341 passed; vue-tsc clean.
+- Real runs (CPU, preview profile, development outputs): TR 38.901 comparison on `tahrir_bab_al_sharqi_v2` (12 traces);
+  five-band single site, 1-site and 4-site networks and a 6-candidate site plan on `tahrir_bab_al_sharqi_study`
+  (synthetic heights: Simulation Results, not validated findings). Every band reached the 95 % target with one site at
+  SINR ≥ −10 dB, as the interference floor predicts.
+- Open: received-power threshold value, a coverage criterion that separates site counts, final-scene convergence
+  (`--floor-rays 2e9`), MATLAB comparison, re-tracing of runs from before the diffracted-ray correction.

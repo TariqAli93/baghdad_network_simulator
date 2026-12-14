@@ -27,14 +27,45 @@ COMPARABLE = {
     "receiver grid": lambda m: json.dumps(m["grid"], sort_keys=True),
     "profile": lambda m: (m["profile"]["name"], m["profile"]["cell_size_m"], m["profile"]["rays_per_site"]),
     "propagation mechanisms": lambda m: json.dumps(m.get("mechanisms"), sort_keys=True),
-    "antennas": lambda m: json.dumps([s.get("antennas") for s in m["stations"]] if m.get("stations")
-                                     else m.get("sectors_per_site") or m.get("site", {}).get("sectors"),
-                                     sort_keys=True),
+    "antennas": lambda m: antenna_configurations(m),
     "radio parameters": lambda m: json.dumps(m.get("radio_parameters"), sort_keys=True),
     "sensitivity overrides": lambda m: json.dumps(m.get("overrides_for_sensitivity") or {}, sort_keys=True),
     "backend": lambda m: (m.get("backend") or {}).get("name", "cpu"),
     "mode": lambda m: m.get("mode"),
 }
+
+
+def antenna_configurations(manifest: dict) -> list[str]:
+    """The distinct antenna configurations of a run (sorted JSON texts): each station's antenna set of a workspace
+    run, else the one sector set every site uses. Runs with a different number of stations but the same antenna
+    configurations compare equal (the station positions are compared separately, results.same_sites)."""
+    if manifest.get("stations"):
+        configs = [s.get("antennas") for s in manifest["stations"]]
+    else:
+        configs = [manifest.get("sectors_per_site") or manifest.get("site", {}).get("sectors")]
+    return sorted({json.dumps(c, sort_keys=True) for c in configs})
+
+
+# Site density (sites per km²): the definition plan_sites.py uses for site_density_per_km2, recorded beside every
+# multi-site and workspace network summary.
+SITE_DENSITY_DEFINITION = ("stations transmitting on the carrier divided by the area of the receiver box (the study "
+                           "area's receiver_area_m, buildings included; the same definition as a site plan's "
+                           "site_density_per_km2); outdoor_area_km2 = outdoor receiver cells x cell area")
+SITE_DENSITY_FROM_GRID = ("recorded station count divided by the recorded receiver box (the area's receiver_area_km2, "
+                          "else the receiver grid extent size_xy; buildings included); derived for display, not "
+                          "recorded by the run itself")
+
+
+def site_density(stations: int, receiver_size_m, outdoor=None, cell_size_m: float | None = None) -> dict:
+    """Sites per km² of the receiver box (SITE_DENSITY_DEFINITION), with the areas it is based on."""
+    area_km2 = float(receiver_size_m[0]) * float(receiver_size_m[1]) / 1e6
+    if area_km2 <= 0:
+        raise ValueError("The receiver box has no area.")
+    out = {"sites_per_km2": int(stations) / area_km2, "receiver_area_km2": area_km2,
+           "sites_per_km2_definition": SITE_DENSITY_DEFINITION}
+    if outdoor is not None and cell_size_m is not None:
+        out["outdoor_area_km2"] = float(np.count_nonzero(outdoor)) * float(cell_size_m) ** 2 / 1e6
+    return out
 
 
 def invalidated(root: Path) -> dict[str, str]:
@@ -163,6 +194,37 @@ class Run:
         if self.kind == "site_plan":
             return r["final"] or {}
         return r
+
+    def site_density(self, scenario_id: str) -> dict | None:
+        """Sites per km² of a carrier as recorded: {sites_per_km2, definition, stations, receiver_area_km2,
+        outdoor_area_km2 (None when not recorded), recorded}. Multi-site and workspace runs record it in the network
+        summary; site plans record site_density_per_km2. For an older multi-site run it is derived from the recorded
+        station count and the recorded receiver grid extent (recorded False, its own definition); otherwise None."""
+        try:
+            s = self.scenario_summary(scenario_id) or {}
+            r = (self.summary.get("results") or {}).get(scenario_id) or {}
+        except (KeyError, TypeError):
+            return None
+        area = self.manifest.get("area") or {}
+        if s.get("sites_per_km2") is not None:
+            return {"sites_per_km2": s["sites_per_km2"], "definition": s.get("sites_per_km2_definition"),
+                    "stations": s.get("sites"), "receiver_area_km2": s.get("receiver_area_km2"),
+                    "outdoor_area_km2": s.get("outdoor_area_km2"), "recorded": True}
+        if self.kind == "site_plan" and r.get("site_density_per_km2") is not None:
+            return {"sites_per_km2": r["site_density_per_km2"], "definition": SITE_DENSITY_DEFINITION,
+                    "stations": r.get("sites"), "receiver_area_km2": area.get("receiver_area_km2"),
+                    "outdoor_area_km2": None, "recorded": True}
+        if self.kind != "multi_site":
+            return None
+        n = s.get("sites")
+        if n is None and s.get("transmitting_stations") is not None:
+            n = len(s["transmitting_stations"])
+        size = (self.manifest.get("grid") or {}).get("size_xy")
+        km2 = area.get("receiver_area_km2") or (float(size[0]) * float(size[1]) / 1e6 if size else None)
+        if n is None or not km2:
+            return None
+        return {"sites_per_km2": int(n) / float(km2), "definition": SITE_DENSITY_FROM_GRID, "stations": int(n),
+                "receiver_area_km2": float(km2), "outdoor_area_km2": None, "recorded": False}
 
     def site_alone_sinr(self, scenario_id: str, site_index: int) -> np.ndarray | None:
         return self.layer(scenario_id, f"alone{site_index}_sinr_db")

@@ -1,7 +1,11 @@
 # Scientific verification
 
-What has been checked, against what, and what is still unchecked. Updated 2026-11-26
-(Phases 3-4). Validation against 3GPP TR 38.901 and MATLAB (Phase 7) has not started.
+What has been checked, against what, and what is still unchecked. Sections 1-5 were written
+2026-11-26 (Phases 3-4); Phase 7 added the rest. Status of the external comparisons: the
+model-to-model comparison with 3GPP TR 38.901 was run once, on the development dataset at
+the preview profile (§8; its LOS/NLOS classification and exponent fit were corrected
+afterwards, 2026-12-06, and it has not been re-run since); the MATLAB cross-check is prepared
+but not executed (§9); there are no field measurements.
 
 ## 1. Checks against physics (real engine)
 
@@ -14,7 +18,7 @@ What has been checked, against what, and what is still unchecked. Updated 2026-1
 | **Traced sector antenna** | 3GPP TR 38.901 Table 7.3-1 formula (independent implementation in `bns.validation.analytic`) | Median deviation < 0.2 dB, 95 % < 0.5 dB; peak 8 dBi and back lobe −22 dBi reproduced | `tests/scientific/test_pipeline.py` |
 | **Downtilt direction** | TR 38.901 rotation (positive downtilt points below the horizon) | Confirmed: +10° tilt gives more gain at steep angles than −10°, both matching the formula | `tests/scientific/test_pipeline.py` |
 | Cache reuse | Second identical request | Served from the cache, no new trace | `tests/scientific/test_pipeline.py` |
-| Ray-count convergence on real geometry | 1e9-ray maps and map-to-map noise | Profiles corrected (`docs/convergence.md`) | `scripts/run_convergence.py` |
+| Ray-count convergence on real geometry | 1e9-ray maps and seed-to-seed (diffraction sampling) noise; lattice error of the reference not yet measured | Profiles corrected (`docs/convergence.md`) | `scripts/run_convergence.py` |
 
 ## 2. Checks of the calculations (no engine; analytical cases)
 
@@ -113,7 +117,8 @@ one backend only; **no cell changed coverage class**; SINR |Δ| median 0.06-0.16
 percentile 0.75-1.11 dB; 5th-percentile Shannon rate within 1.2 %, median rate within 1.2 %.
 Only one cell was below −140 dB (weak-signal check therefore thin). The −10 dB threshold
 saturates coverage, so the classification test is weak too; the differences are, however, an
-order of magnitude below the preview convergence floor (2.9 dB).
+order of magnitude below the preview profile's convergence measure (2.9 dB, 95th percentile of 1e8
+vs 1e9 rays).
 
 **Second case, release cycle (harder).** One low site (roof 3 m from one storey, antenna 6 m, way/1178630153),
 preview, CPU vs GPU: median |Δ| path gain 0.00-0.02 dB, 95th percentile 1.0-1.2 dB, but up to
@@ -134,15 +139,40 @@ CPU remains the production engine (`docs/benchmarks.md` §9).
 Category 2 of four (analytical verification; model-to-model; MATLAB cross-check; field
 measurements). `scripts/validate_tr38901.py`; results in
 `outputs/validation/tr38901-tahrir_bab_al_sharqi_v2-osm-preview-*/` (summary, per-cell CSV,
-figures). Formulas: `bns.validation.tr38901` (V19.5.0 Tables 7.4.1-1 and 7.4.2-1; 6 unit tests
-including breakpoint table, continuity and hand values).
+figures). Formulas: `bns.validation.tr38901` (V19.5.0 Tables 7.4.1-1 and 7.4.2-1; unit tests in
+`tests/unit/test_tr38901.py` including breakpoint table, continuity, hand values, the UMa
+user-height term C'(hUT) and the LOS classification).
+
+**Corrections after the run below (2026-12-06; the table is from the earlier script and has
+not been re-run).** Three defects of that version, fixed in the script and the module:
+
+- *LOS classification.* A cell counted as LOS if any line-of-sight ray reached it, so partly
+  shadowed 25 m cells were compared with the LOS formula. Now a cell's LOS share is its
+  line-of-sight-only traced gain over the cell-averaged free-space gain: LOS at a share of at
+  least `--los-threshold` (default 0.9, recorded in the manifest, summary and CSV as a
+  classification parameter), NLOS at 0, *mixed* otherwise. Mixed cells are counted and
+  excluded from the error statistics, the exponent fits and the LOS-probability table. The
+  LOS RMSE and LOS share below may therefore change on a re-run.
+- *Fitted LOS exponent.* It was fitted over all reached LOS cells, on both sides of the
+  breakpoint, yet compared with the below-breakpoint 2.2 / 2.1. Now the LOS fit uses only
+  cells with d2D <= d'BP (the whole-range fit is reported beside it, in brackets, for
+  reference); the NLOS fit stays over the whole range (one-slope formula). The
+  "Fitted exponent (traced)" row below is the old whole-range fit, not comparable with the
+  model's row.
+- *UMa above 13 m user height.* The module kept hE = 1 m and omitted C'(hUT) for any user
+  height; `applicable` now refuses UMa for hUT > 13 m (the random hE is not modelled) and the
+  UMa LOS probability includes C'(hUT). This comparison uses 1.5 m users, so its numbers are
+  not affected.
+
+The re-run needs new traces (the job keys of the current engine differ from this run's) and
+has not been done; until then the numbers below stand as recorded by the earlier version.
 
 **Configuration.** Isotropic antenna in open street space at the area centre, at exactly 25 m
 (UMa) and 10 m (UMi); users 1.5 m; all five bands; project mechanisms; LOS/NLOS from a
 line-of-sight-only trace; cells closer than 10 m excluded. **Preview profile** (25 m, 1e8): the
 standard profile was attempted but its isotropic traces ran 5-12 minutes each with only about
 4 of 16 cores busy (cause found later: Windows power throttling, fixed, `docs/benchmarks.md` §11); the preview profile is validated for development and its
-2.9 dB convergence floor is small against the models' 4-8 dB shadow-fading σ.
+2.9 dB convergence measure (1e8 vs 1e9 rays, 95th percentile) is small against the models' 4-8 dB shadow-fading σ.
 
 | | UMa LOS | UMa NLOS | UMi LOS | UMi NLOS |
 |---|---|---|---|---|
@@ -150,9 +180,9 @@ standard profile was attempted but its isotropic traces ran 5-12 minutes each wi
 | RMSE, 3.5-28 GHz | 3.6-3.9 dB | 13.0-16.3 dB | 4.7-9.1 dB | 16.8-19.5 dB |
 | RMSE, 1.8 GHz | 5.9 dB | 17.8 dB | 13.9 dB | 20.7 dB |
 | σ of the model | 4 dB | 6 dB | 4 dB | 7.82 dB |
-| Fitted exponent (traced) | 1.68-1.71 | 2.14-2.74 | 1.82-1.88 | 1.33-2.19 |
+| Fitted exponent (traced; old whole-range fit, see above) | 1.68-1.71 | 2.14-2.74 | 1.82-1.88 | 1.33-2.19 |
 | Exponent of the model (below breakpoint) | 2.2 | 3.91 | 2.1 | 3.53 |
-| Traced LOS share of outdoor cells | 85 % | | 27 % | |
+| Traced LOS share of outdoor cells (old rule: any LOS ray) | 85 % | | 27 % | |
 
 What this supports and what it does not:
 

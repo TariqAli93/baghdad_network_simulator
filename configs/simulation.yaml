@@ -18,22 +18,26 @@ profiles:
     rays_per_site: 1.0e9
     status: approved
     approved_by: supervisor, as reported by the project owner on 2026-11-26 (configs/approvals.yaml)
-    convergence: borderline (two independent 1e9-ray maps within 1.4-2.0 dB for 95 % of cells), accepted as sufficient
+    convergence: borderline (two 1e9-ray maps, seeds 1 and 2, within 1.4-2.0 dB for 95 % of cells; same ray lattice, so this is diffraction sampling noise only), accepted as sufficient
     # The acceptance rests on the provisional scene; it must be re-measured on the final research
     # scene (scripts/run_convergence.py) before research runs. Research mode refuses until then.
     final_scene_convergence: not evaluated
     basis: >-
-      All 8 cases: two independent 1-billion-ray maps agree within 1.4-2.0 dB for 95 % of
-      outdoor cells, no cell missed. 1e8 rays failed on the full area (3.9-5.2 dB), although
-      it passed on the 400 m block of Phase 0 (E5). Borderline, not fully converged: the
-      residual 1.4-2.0 dB is the Monte-Carlo floor of 1e9 rays at 10 m cells.
+      All 8 cases: two 1-billion-ray maps with seeds 1 and 2 agree within 1.4-2.0 dB for 95 %
+      of outdoor cells, no cell missed. Rays start on the same deterministic lattice in both,
+      so line-of-sight and reflected power are identical and the 1.4-2.0 dB is the sampling
+      noise of diffraction alone; the lattice-spacing error of 1e9 rays (line of sight and
+      reflections) is not yet measured (scripts/run_convergence.py --floor-rays 2e9). 1e8 rays
+      failed on the full area (3.9-5.2 dB), although it passed on the 400 m block of Phase 0
+      (E5). Borderline, not fully converged.
   research:
     cell_size_m: 5
     rays_per_site: null
     status: not determined (disabled)
     basis: >-
-      Not validated: two independent 1-billion-ray maps differ by about 3 dB for 5 % of
-      cells. Needs more rays or seed averaging, to be measured before use.
+      Not validated: two 1-billion-ray maps with seeds 1 and 2 (same ray lattice, so
+      diffraction sampling noise only) differ by about 3 dB for 5 % of cells. Needs more rays
+      (seed averaging reduces only the diffraction part), to be measured before use.
 
 # Propagation mechanisms of the project baseline (project description, Stage 4): line of
 # sight, up to two reflections, diffraction; buildings opaque, no diffuse scattering.

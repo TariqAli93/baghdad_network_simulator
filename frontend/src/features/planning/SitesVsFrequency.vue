@@ -15,12 +15,14 @@ import Chart, { type ChartOption } from '@/components/Chart.vue'
 import StateBlock from '@/components/StateBlock.vue'
 import { seriesColor, tooltip } from '@/features/analysis/chart'
 import { seriesCase, seriesPoints } from '@/features/planning/reevaluate'
+import { usePlanInStudio } from '@/features/planning/studioLink'
 import { errorMessage, pct } from '@/lib/format'
 import { useUiStore } from '@/stores/ui'
 
 const { t } = useI18n()
 const theme = useTheme()
 const ui = useUiStore()
+const planInStudio = usePlanInStudio()
 const data = useGetSitesVsFrequency({ query: { staleTime: 60_000 } })
 const presentation = useGetPresentation({ query: { staleTime: Infinity, gcTime: 30 * 60_000 } })
 const series = computed(() => data.data.value?.series ?? [])
@@ -65,7 +67,9 @@ const reason = (p: { stopped_because: string | null; stopped_because_ar: string 
       <StateBlock v-else-if="loadError" kind="error" :title="t('planning.freq.failed')" :text="loadError" compact>
         <button type="button" class="at-btn at-btn--secondary at-btn--sm" @click="data.refetch()">{{ t('common.retry') }}</button>
       </StateBlock>
-      <StateBlock v-else-if="!series.length" kind="empty" :title="t('planning.state.noPlans')" compact plain />
+      <StateBlock v-else-if="!series.length" kind="empty" :title="t('planning.state.noPlans')" compact plain>
+        <button type="button" class="at-btn at-btn--secondary at-btn--sm" data-testid="sites-vs-frequency-plan" @click="planInStudio('autoplan')">{{ t('planning.run') }}</button>
+      </StateBlock>
       <Chart v-else :option="option" class="sf__chart" export-name="sites-vs-frequency" :label="t('planning.freq.title')" />
     </figure>
     <div class="sf__side">

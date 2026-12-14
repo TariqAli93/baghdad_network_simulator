@@ -1,9 +1,9 @@
 <script setup lang="ts">
 /**
  * The command sheet's second row (Atlas, issue 3): only the current stage's actions, so the row holds at 1366 × 768.
- * The building styling, rule roofs and 2D/3D for the area; the map tools, adding at the centre and the approximate
+ * The building styling and rule roofs for the area (2D/3D is the map control); the map tools, adding at the centre and the approximate
  * preview while placing stations; the carriers' reset; the run's profile and backend with what a run would trace;
- * where results come from, the colour range and 2D/3D. Everything acts through the studio's store and actions; a row
+ * where results come from and the colour range. Everything acts through the studio's store and actions; a row
  * that does not fit scrolls along the reading direction instead of hiding its end.
  */
 import { CircleDot, Crosshair, Gauge, Maximize2, MousePointer2, Move, Ruler, RotateCcw, TowerControl } from '@lucide/vue'
@@ -33,10 +33,6 @@ const KEYS: Record<string, string> = { select: 'V', add: 'A', move: 'G', measure
 const toolIcon = { select: MousePointer2, add: TowerControl, move: Move, measure: Ruler }
 const tools = ['select', 'add', 'move', 'measure'] as const satisfies readonly MapTool[]
 const fills = computed(() => (['plain', 'height', 'category'] as const).map((v) => ({ value: v, label: t(`studio.fill.${v}`) })))
-const dims = computed(() => [
-  { value: false, label: t('studio.view.2d'), title: `${t('studio.view.2d')} (P)` },
-  { value: true, label: t('studio.view.3d'), title: `${t('studio.view.3d')} (P)` },
-])
 const runReason = computed(() => runViewReason(d.viewedRuns.value.length, t))
 const sources = computed(() => [
   { value: 'design' as const, label: t('studio.result.design') },
@@ -77,8 +73,6 @@ const currentRun = computed(() => runs.value.find((o) => o.value === d.runId.val
       <button type="button" class="at-tool" :aria-pressed="studio.showCandidates" :title="`${t('studio.tools.candidatesLabel')} (C)`" data-testid="toggle-candidates" :data-count="candidateCount" @click="studio.showCandidates = !studio.showCandidates">
         <CircleDot :size="15" aria-hidden="true" />{{ t('studio.toolbar.ruleRoofs', { n: candidates ?? '…' }) }}
       </button>
-      <span class="st__sep" aria-hidden="true" />
-      <Segmented :model-value="studio.view3d" :options="dims" :label="t('studio.view.toggle')" size="sm" @update:model-value="(v) => (studio.view3d = v)" />
     </template>
 
     <template v-else-if="stage === 'stations'">
@@ -141,8 +135,6 @@ const currentRun = computed(() => runs.value.find((o) => o.value === d.runId.val
       <span class="st__sep" aria-hidden="true" />
       <span class="st__label">{{ t('studio.display.range') }}</span>
       <Segmented v-model="studio.rangeMode" :options="ranges" :label="t('studio.display.range')" size="sm" testid="range-mode" />
-      <span class="st__sep" aria-hidden="true" />
-      <Segmented :model-value="studio.view3d" :options="dims" :label="t('studio.view.toggle')" size="sm" @update:model-value="(v) => (studio.view3d = v)" />
     </template>
     <span class="st__grow" />
     <button type="button" class="at-icon" :aria-label="t('studio.tools.fit')" :title="`${t('studio.tools.fit')} (F)`" data-testid="tool-fit" @click="emit('fit')"><Maximize2 :size="16" /></button>

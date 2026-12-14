@@ -12,10 +12,13 @@ export interface GaArm {
   fitness: number;
   generations?: number | null;
   history?: number[] | null;
+  /** the lowest fitness of any evaluated selection (the evolution's best); the returned selection is lexicographic */
+  lowest_fitness?: number | null;
   method: string;
   params?: GaArmParams;
   seconds: number | null;
   selected: string[];
+  selection_rule?: string | null;
   sites: number;
   stopped_because?: string | null;
   target_reached?: boolean | null;

@@ -45,7 +45,9 @@ const failure = computed(() => (q.error.value ? errorMessage(q.error.value, t('c
     <StateBlock v-else-if="failure" kind="error" :title="t('roadmap.reuse.failed')" :text="failure" compact>
       <v-btn size="small" variant="outlined" @click="q.refetch()">{{ t('common.retry') }}</v-btn>
     </StateBlock>
-    <StateBlock v-else-if="!view.rows.length" kind="empty" :title="t('roadmap.reuse.none')" :text="ti('roadmap.reuse.noneNext')" compact data-testid="reuse-none" />
+    <StateBlock v-else-if="!view.rows.length" kind="empty" :title="t('roadmap.reuse.none')" :text="ti('roadmap.reuse.noneNext')" compact data-testid="reuse-none">
+      <v-btn size="small" variant="outlined" to="/studio">{{ t('roadmap.result.goStudio') }}</v-btn>
+    </StateBlock>
 
     <template v-else-if="first">
       <p class="at-note sr__from">

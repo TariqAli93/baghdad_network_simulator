@@ -9,7 +9,7 @@ files changed since the run, this says so instead of guessing.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 
 import numpy as np
 
@@ -84,6 +84,8 @@ def evaluate(s: Stacks, selection: tuple[int, ...], *, interference_activity: fl
 
 def greedy(s: Stacks, target: float, *, interference_activity: float | None = None,
            coverage_threshold: float | None = None, max_sites: int | None = None) -> SinrGreedyResult:
+    """The SINR greedy (additions, then the backward elimination of redundant sites) on a run's cached stacks: the
+    smallest feasible count this heuristic found among the run's candidates, never a minimum."""
     n_sites = int(s.sector_site.max()) + 1
     return greedy_sinr_site_selection(
         lambda sel: evaluate(s, sel, interference_activity=interference_activity,
@@ -267,6 +269,11 @@ class DesignPlan:
     steps: list[dict]                   # {step, before, coverage_with: {station id: coverage}}
     degrading_additions: list[dict]     # {step, candidate (station id), change}
     traces: int
+    # the greedy path and its backward elimination (bns.optimization.greedy); `selected` is the pruned selection
+    added: list[str] = field(default_factory=list)              # every addition, in order (station ids)
+    coverage_added: list[float] = field(default_factory=list)   # network coverage after each addition
+    stalls: list[dict] = field(default_factory=list)            # {step, candidate (station id), change}
+    pruned: list[dict] = field(default_factory=list)            # {candidate, coverage_after_removal, coverage_without}
 
 
 def _every(stations):
@@ -308,9 +315,18 @@ def plan_design(ctx, stations, carrier: dict, radio, cache, *, target: float, ca
     steps = [{"step": e["step"], "before": e["before"],
               "coverage_with": {ids[site_station[k]]: v for k, v in e["coverage_with"].items()}}
              for e in g.evaluations]
+    # ws.greedy maps `selected` and `degrading_additions` to station indices; the path fields (added, stalls,
+    # pruned) keep the network's site numbering and are mapped here through site_station
+    def station(k):
+        return ids[site_station[k]]
     return DesignPlan(cid, [ids[i] for i in site_station], [ids[i] for i in g.selected], list(g.coverage_after),
                       float(target), g.target_reached, g.stopped_because, steps,
-                      [{**d, "candidate": ids[d["candidate"]]} for d in g.degrading_additions], status.jobs)
+                      [{**d, "candidate": ids[d["candidate"]]} for d in g.degrading_additions], status.jobs,
+                      [station(k) for k in g.added], list(g.coverage_added),
+                      [{**x, "candidate": station(x["candidate"])} for x in g.stalls],
+                      [{**x, "candidate": station(x["candidate"]),
+                        "coverage_without": {station(k): v for k, v in x["coverage_without"].items()}}
+                       for x in g.pruned])
 
 
 def plan_patch(stations, carrier_id: str, selected_ids) -> dict[str, dict[str, bool]]:

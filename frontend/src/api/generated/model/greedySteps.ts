@@ -5,12 +5,17 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { GreedyStepsDegradingAdditionsItem } from './greedyStepsDegradingAdditionsItem';
+import type { GreedyStepsPrunedItem } from './greedyStepsPrunedItem';
 import type { GreedyStepsStepsItem } from './greedyStepsStepsItem';
 
 export interface GreedySteps {
+  /** every addition of the greedy path (before pruning) */
+  added?: string[];
   coverage_after: number[];
   degrading_additions: GreedyStepsDegradingAdditionsItem[];
   method: string;
+  /** sites removed after the target was met */
+  pruned?: GreedyStepsPrunedItem[];
   selected: string[];
   steps: GreedyStepsStepsItem[];
   stopped_because: string;

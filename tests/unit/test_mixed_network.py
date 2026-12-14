@@ -268,6 +268,24 @@ def test_a_mixed_run_records_each_stations_carriers_and_results_by_generation(ct
     assert "S1 " in md and "carriers lte_1800 [" in md and "nr_3500 [40 dBm" in md and "By generation" in md
 
 
+def test_a_workspace_run_records_its_site_density_and_each_growth_step(ctx, tmp_path):  # noqa: F811
+    from bns.app import results
+
+    out, *_ = written_mixed_run(ctx, tmp_path)
+    r = results.load_run(out)
+    net = r.summary["results"]["nr_3500"]["network"]
+    area_km2 = ctx.exp.area.receiver_size_m[0] * ctx.exp.area.receiver_size_m[1] / 1e6
+    assert net["sites_per_km2"] == net["sites"] / area_km2 and net["receiver_area_km2"] == area_km2
+    assert net["outdoor_area_km2"] == ctx.exp.outdoor.sum() * ctx.exp.grid.cell_size_m ** 2 / 1e6
+    assert net["sites_per_km2_definition"] == results.SITE_DENSITY_DEFINITION
+    assert r.manifest["area"]["receiver_area_km2"] == area_km2
+    steps = r.summary["results"]["nr_3500"]["grown_in_given_order"]
+    assert steps[-1]["coverage_fraction"] == net["coverage_fraction"]           # all its stations: the network
+    assert steps[-1]["sinr_db_p5"] == net["sinr_db_p5"] and steps[-1]["rate_p5_bps"] == net["rate_p5_bps"]
+    assert steps[-1]["interference_limited_share"] == net["interference_limited_share"]
+    assert "Coverage by criterion" in (out / "summary.md").read_text(encoding="utf-8")
+
+
 def test_a_mixed_run_reopens_with_every_station_and_carrier_and_shows_its_results(ctx, tmp_path):  # noqa: F811
     from bns.app import results
 

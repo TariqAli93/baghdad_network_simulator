@@ -158,6 +158,20 @@ parameters:
       400 MHz than at 20 MHz). Receiver reference sensitivities are reported separately in
       docs/radio-parameters.md for the deployment interpretation.
 
+  rx_power_threshold_dbm:
+    # Received power of the best server (total carrier power at an isotropic receiver, dBm),
+    # reported BESIDE the SINR criterion as received-power and combined coverage (project
+    # description section 6 defines coverage by received power). Undecided: no source gives one
+    # value comparable across the five bands (docs/radio-parameters.md section 4: LTE Band 3
+    # -91 dBm at 20 MHz, n78 about -85.5 dBm at 100 MHz, n257 -79.3 dBm EIS at 400 MHz; nothing
+    # for 8 and 15 GHz). While undecided, received-power coverage is "not set" in every output;
+    # a run may give a value as a custom experiment (override rx_power_threshold_dbm). A decided
+    # value may be one number or one per scenario; coverage_threshold.definition "combined"
+    # then makes planning use SINR and received power together (docs/assumptions.md section 16).
+    status: undecided
+    unit: dBm
+    sources: [3GPP-TS36101, 3GPP-TS38101-1, 3GPP-TS38101-2]   # reference sensitivities considered
+
   coverage_target:
     value: 0.95
     unit: share of outdoor cells

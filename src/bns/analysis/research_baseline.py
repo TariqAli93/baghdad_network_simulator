@@ -52,6 +52,8 @@ def items(root: Path) -> dict[str, object]:
     out: dict[str, object] = {}
     radio = _yaml(root, "radio_system.yaml")
     for name, e in (radio.get("parameters") or {}).items():
+        if e.get("status") == "undecided" and e.get("value") is None:
+            continue                     # no value, so no effect on any result (e.g. rx_power_threshold_dbm)
         out[f"radio.{name}"] = {k: e.get(k) for k in _RADIO_FIELDS}
     mappings = {k: {c: v for c, v in m.items() if c in ("alpha", "sinr_min_db", "sinr_max_db",
                                                         "thr_max_bps_hz", "based_on")}

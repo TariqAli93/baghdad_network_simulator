@@ -47,8 +47,9 @@ def test_fitness_is_sites_plus_the_weighted_shortfall_in_percentage_points():
 def test_the_first_generation_contains_the_greedy_solution_and_the_ga_never_does_worse():
     f = cover(TRAP, 6)
     g = greedy_sinr_site_selection(f, 3, 1.0)
-    assert g.selected == [0, 1, 2]                                       # the greedy needs all three
-    r = ga.genetic_site_selection(f, 3, 1.0, seed=7, greedy_selection=g.selected)
+    assert g.added == [0, 1, 2]                                          # the greedy additions need all three
+    assert g.selected == [1, 2]                                          # its pruning then drops site 0
+    r = ga.genetic_site_selection(f, 3, 1.0, seed=7, greedy_selection=g.added)   # seeded with the unpruned path
     assert r.greedy_fitness == 3.0 and r.fitness <= r.greedy_fitness
     assert sorted(r.selected) == [1, 2] and r.fitness == 2.0 and r.coverage == 1.0
     assert r.history[0] <= r.greedy_fitness and r.history == sorted(r.history, reverse=True)

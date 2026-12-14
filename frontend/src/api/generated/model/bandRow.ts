@@ -9,9 +9,20 @@ export interface BandRow {
   bandwidth_mhz: number;
   candidate_6g: boolean;
   coverage: number | null;
+  /** coverage by both criteria; null when not recorded or not set */
+  coverage_combined?: number | null;
+  /** the run's coverage criterion (snr_db, rx_power_dbm, combined) */
+  coverage_definition?: string | null;
+  /** coverage by received power; null when not recorded or not set */
+  coverage_rx_power?: number | null;
+  /** coverage by SINR; null when not recorded or not set */
+  coverage_sinr?: number | null;
   custom: boolean;
   frequency_ghz: number;
   generation: string | null;
+  /** outdoor cells where interference exceeds noise (recorded) */
+  interference_limited_share?: number | null;
+  interference_over_noise_db_median?: number | null;
   label: string;
   preset: string;
   rate_3gpp_median_mbps: number | null;
@@ -20,9 +31,19 @@ export interface BandRow {
   rate_p5_mbps: number | null;
   run: string;
   rx_power_median_dbm: number | null;
+  rx_power_threshold_dbm?: number | null;
   scenario: string;
   scenario_id: string;
   sinr_median_db: number | null;
   sinr_p5_db: number | null;
+  sinr_threshold_below_interference_floor?: boolean | null;
+  sinr_threshold_db?: number | null;
+  /** bns.app.results.Run.site_density */
+  sites_per_km2?: number | null;
+  sites_per_km2_definition?: string | null;
+  /** false: derived from the recorded station count and receiver box of an older run */
+  sites_per_km2_recorded?: boolean | null;
+  /** stations transmitting on the carrier (recorded) */
+  stations?: number | null;
   status: string;
 }

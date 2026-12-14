@@ -28,13 +28,24 @@ def plan(client):
     return plans[0]
 
 
+def not_worse(a: dict, target: float) -> bool:
+    """The genetic selection is never worse than its greedy seed by the lexicographic ranking (target met, then fewer
+    sites, then coverage; bns.optimization.genetic), and `better` is that comparison, not the penalised fitness."""
+    from bns.optimization import genetic as gen
+
+    g, r = a["greedy"], a["genetic"]
+    assert a["better"] == gen.better(g["sites"], g["coverage"], r["sites"], r["coverage"], target)
+    return gen.selection_order(r["sites"], r["coverage"], target) <= gen.selection_order(g["sites"], g["coverage"],
+                                                                                         target)
+
+
 # ---------------------------------------------------------------- the genetic algorithm on a saved plan
 def test_the_ga_is_reported_against_the_greedy_on_the_same_candidates(client, plan):
     body = {"run_id": plan["run_id"], "scenario": "nr_28000", "target": 1.0, "seed": 42}
     r = client.post("/api/v1/planning/genetic", json=body, headers=H)
     assert r.status_code == 200, r.text
     a = r.json()
-    assert a["genetic"]["fitness"] <= a["greedy"]["fitness"] and a["candidates"] == plan["candidates"]
+    assert not_worse(a, 1.0) and a["candidates"] == plan["candidates"]
     assert a["genetic"]["params"]["seed"] == 42 and "no optimality guarantee" in a["genetic"]["method"]
     assert "not a minimum" in a["greedy"]["method"]
     assert a["classification"]["configuration"] in ("Custom Experiment", "Configuration not recorded")
@@ -72,7 +83,7 @@ def test_the_ga_of_a_design_returns_the_patch_that_keeps_it(client, plan):
                                                             "seed": 7, "generations": 20}, headers=H)
     assert r.status_code == 200, r.text
     a = r.json()
-    assert a["genetic"]["fitness"] <= a["greedy"]["fitness"] and a["genetic"]["params"]["seed"] == 7
+    assert not_worse(a, 1.0) and a["genetic"]["params"]["seed"] == 7
     assert {k for k, v in a["patch"].items() if v["nr_28000"]} == set(a["genetic"]["selected"])
     assert a["classification"]["configuration"] in ("Custom Experiment", "Configuration not recorded")
     moved = {**config, "stations": [{**config["stations"][0], "mount": "hypothetical", "building_id": None,

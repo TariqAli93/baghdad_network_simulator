@@ -7,12 +7,18 @@
 import type { AutoPlanDegradingAdditionsItem } from './autoPlanDegradingAdditionsItem';
 import type { AutoPlanKeptStationsItem } from './autoPlanKeptStationsItem';
 import type { AutoPlanPatch } from './autoPlanPatch';
+import type { AutoPlanPrunedItem } from './autoPlanPrunedItem';
 import type { AutoPlanRadio } from './autoPlanRadio';
+import type { AutoPlanStallsItem } from './autoPlanStallsItem';
 import type { AutoPlanStepsItem } from './autoPlanStepsItem';
 
 export interface AutoPlan {
+  /** every addition of the greedy path, in order (before pruning) */
+  added?: string[];
   candidates: string[];
   carrier_id: string;
+  /** network coverage after each addition */
+  coverage_added?: number[];
   coverage_after: number[];
   degrading_additions: AutoPlanDegradingAdditionsItem[];
   /** the patch applied to the configuration this plan was made for (bns.app.planning.apply_plan) */
@@ -22,9 +28,13 @@ export interface AutoPlan {
   note: string;
   /** what keeping the plan changes (bns.app.planning.plan_patch): {station id: {carrier id: on}} for the planned carrier only; apply it to the current design with POST /planning/auto/apply */
   patch: AutoPlanPatch;
+  /** sites removed after the target was met (backward elimination) */
+  pruned?: AutoPlanPrunedItem[];
   radio: AutoPlanRadio;
   /** station ids in selection order */
   selected: string[];
+  /** steps where no candidate raised coverage and the best one was still added */
+  stalls?: AutoPlanStallsItem[];
   steps: AutoPlanStepsItem[];
   stopped_because: string;
   stopped_because_ar: string | null;

@@ -290,7 +290,8 @@
       "perClassRange": "A whole number between 1 and 1,000",
       "needCase": "Choose a case first.",
       "needFile": "Choose the matlab_results.csv written by run_case.m first.",
-      "needComparison": "A case package is exported from a saved TR 38.901 comparison (scripts/validate_tr38901.py)."
+      "needComparison": "A case package is exported from a saved TR 38.901 comparison (scripts/validate_tr38901.py).",
+      "goTr": "Go to the TR 38.901 comparison"
     },
     "scope": {
       "text": "Evidence counts only for runs with the same scene, receiver grid, ray count, engine, transmit antennas and mechanisms; changes to radio parameters keep it. A run outside that scope is never marked validated (docs/validation.md, section 11)."

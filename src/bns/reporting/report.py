@@ -199,6 +199,8 @@ def _fmt(value, kind: str) -> str:
         return f"{v / 1e6:.1f} Mbit/s"
     if kind == "density":
         return f"{v:.1f} /km²"
+    if kind == "area":
+        return f"{v:.3f} km²"
     if kind == "count":
         return f"{int(v)}"
     return f"{v:.1f} {kind}"
@@ -209,12 +211,45 @@ GENERATION_KEYS = ("coverage_fraction", "sinr_db_median", "sinr_db_p5", "rate_p5
 STAT_COLUMNS = (("coverage_fraction", "coverage", "share"), ("rx_power_dbm_median", "rx_median", "dBm"),
                 ("sinr_db_median", "sinr_median", "dB"), ("sinr_db_p5", "sinr_p5", "dB"),
                 ("rate_p5_bps", "rate_p5", "rate"), ("rate_median_bps", "rate_median", "rate"),
-                ("rate_3gpp_p5_bps", "mapped_p5", "rate"))
+                ("rate_3gpp_p5_bps", "mapped_p5", "rate"),
+                ("interference_limited_share", "interference_limited", "share"),
+                ("coverage_sinr_fraction", "coverage_sinr", "share"),
+                ("coverage_rx_power_fraction", "coverage_rx_power", "share"),
+                ("coverage_combined_fraction", "coverage_combined", "share"),
+                ("rx_power_dbm_max", "rx_max", "dBm"))
+# columns a run may not have recorded (single-site runs have no interference share; runs before the three coverage
+# criteria have none of them): a missing key reads "not recorded", a criterion recorded without a threshold "not set"
+RECORDED_LATER = ("interference_limited_share", "coverage_sinr_fraction", "coverage_rx_power_fraction",
+                  "coverage_combined_fraction", "rx_power_dbm_max")
 
 
-def _cell(key: str, value, kind: str) -> str:
+def _cell(key: str, value, kind: str, text: str | None = None) -> str:
     raw = "" if value is None else repr(float(value))
-    return (f"<td class='num ltr' data-key='{key}' data-value='{raw}'>{html.escape(_fmt(value, kind))}</td>")
+    shown = _fmt(value, kind) if text is None else text
+    return (f"<td class='num ltr' data-key='{key}' data-value='{raw}'>{html.escape(shown)}</td>")
+
+
+def _threshold_text(s: dict, key: str) -> str:
+    """The threshold(s) of a coverage criterion as recorded, e.g. '(≥ -10 dB)'; empty when none is recorded."""
+    sinr, rx = s.get("sinr_threshold_db"), s.get("rx_power_threshold_dbm")
+    parts = {"coverage_sinr_fraction": [(sinr, "dB")], "coverage_rx_power_fraction": [(rx, "dBm")],
+             "coverage_combined_fraction": [(sinr, "dB"), (rx, "dBm")]}.get(key, [])
+    shown = [f"≥ {float(v):g} {unit}" for v, unit in parts if v is not None]
+    return f" ({', '.join(shown)})" if shown else ""
+
+
+def _stat_cell(s: dict, key: str, kind: str, lang: str) -> str:
+    """A statistics cell: the recorded value; RECORDED_LATER columns say 'not recorded' / 'not set' instead of a
+    dash, and the coverage criteria carry their recorded thresholds."""
+    from bns.i18n import translate
+
+    if key not in RECORDED_LATER:
+        return _cell(key, s.get(key), kind)
+    if key not in s:
+        return _cell(key, None, kind, translate(lang, "report.cell.not_recorded"))
+    if s[key] is None:
+        return _cell(key, None, kind, translate(lang, "report.cell.not_set"))
+    return _cell(key, s[key], kind, _fmt(s[key], kind) + _threshold_text(s, key))
 
 
 def _carrier_summary(manifest: dict, summary: dict, cid: str) -> dict:
@@ -260,11 +295,13 @@ def _statistics(manifest: dict, summary: dict, lang: str) -> list[str]:
         body.append(f"<tr data-carrier='{E(sc['id'])}'><td><bdi lang='en'>{E(label)}</bdi></td>"
                     f"<td class='ltr'>{float(sc['frequency_hz']) / 1e9:g} GHz / "
                     f"{float(sc['bandwidth_hz']) / 1e6:g} MHz</td><td>{E(term('scenario_status', status))}</td>"
-                    + "".join(_cell(key, s.get(key), kind) for key, _, kind in STAT_COLUMNS) + "</tr>")
+                    + "".join(_stat_cell(s, key, kind, lang) for key, _, kind in STAT_COLUMNS) + "</tr>")
     limit = ", ".join(f"{t:g}" for t in sorted(thresholds)) or "—"
     out = [f"<h2>{E(T('report.statistics'))}</h2><table class='stats'><tr>{head}</tr>{''.join(body)}</table>",
            f"<p class='note'>{E(T('report.stats_note', threshold=limit))}"
-           + (f" {E(T('report.custom_note'))}" if any(sc.get("custom") for sc in scen) else "") + "</p>"]
+           + (f" {E(T('report.custom_note'))}" if any(sc.get("custom") for sc in scen) else "") + "</p>",
+           f"<p class='note'>{E(T('report.criteria_note'))}</p>"]
+    out += _density(manifest, summary, lang)
     gens = summary.get("generations") or {}
     if gens:
         G = "report.generation_columns."
@@ -292,6 +329,106 @@ def _statistics(manifest: dict, summary: dict, lang: str) -> list[str]:
         out.append(f"<h2>{E(T('report.plans'))}</h2><table class='plans'><tr>"
                    + "".join(f"<th>{E(T(P + c))}</th>" for c in cols) + f"</tr>{''.join(rows)}</table>"
                    f"<p class='note'>{E(T('report.plan_note'))}</p>")
+    return out
+
+
+def _density(manifest: dict, summary: dict, lang: str) -> list[str]:
+    """Sites per km² of a multi-site or workspace run per carrier (bns.app.results.Run.site_density): the recorded
+    value with its definition, or for an older run the value derived from its recorded station count and receiver
+    box, marked as such. Nothing when neither is recorded (site plans show their density in the plan table)."""
+    from bns.app.results import Run
+    from bns.i18n import translate
+
+    if manifest.get("kind") != "multi_site":
+        return []
+    run = Run(Path("."), manifest, summary)
+    E = html.escape
+    D = "report.density."
+    rows = []
+    for sc in manifest.get("scenarios") or []:
+        d = run.site_density(sc["id"])
+        if d is None:
+            continue
+        rows.append(f"<tr data-density='{E(sc['id'])}'><td><bdi lang='en'>{E(sc.get('label', sc['id']))}</bdi></td>"
+                    + _cell("stations", d.get("stations"), "count")
+                    + _cell("receiver_area_km2", d.get("receiver_area_km2"), "area")
+                    + _cell("outdoor_area_km2", d.get("outdoor_area_km2"), "area")
+                    + _cell("sites_per_km2", d["sites_per_km2"], "density")
+                    + f"<td>{E(' '.join(translate(lang, D + ('recorded' if d['recorded'] else 'derived')).split()))}"
+                    "</td></tr>")
+    if not rows:
+        return []
+    cols = ("carrier", "stations", "receiver_area", "outdoor_area", "density", "definition")
+    return [f"<h2>{E(translate(lang, D + 'heading'))}</h2><table class='density'><tr>"
+            + "".join(f"<th>{E(translate(lang, D + c))}</th>" for c in cols) + f"</tr>{''.join(rows)}</table>"]
+
+
+def _height_shares(area: dict) -> dict | None:
+    """Share of buildings (%) by height class as recorded: observed, estimated, synthetic (the Synthetic Urban Model's
+    recorded share; its heights keep the placeholder category) and placeholder (the rest of that category)."""
+    cats = area.get("height_categories_percent")
+    if not cats:
+        return None
+    placeholder = float(cats.get("placeholder") or 0.0)
+    synthetic = min(float(((area.get("height_model") or {}).get("synthetic")) or 0.0), placeholder)
+    return {"observed": float(cats.get("observed") or 0.0), "estimated": float(cats.get("estimated") or 0.0),
+            "synthetic": synthetic, "placeholder": max(placeholder - synthetic, 0.0)}
+
+
+def run_limitations(manifest: dict, summary: dict, lang: str = "en") -> list[str]:
+    """The limitations of this run, shown before the general ones: its building-height classes and what synthetic or
+    placeholder heights mean for the results, its validation status, and the SINR interference floor of every carrier
+    whose recorded SINR threshold lies below it (bns.simulation.radio.interference_floor_db)."""
+    from bns.analysis.classification import from_manifest
+    from bns.i18n import classification_names, translate, translator
+
+    L = "report.run_limitations."
+    out = []
+    shares = _height_shares(manifest.get("area") or {})
+    if shares is None:
+        out.append(translate(lang, "report.run_limitations.heights_not_recorded"))
+    else:
+        out.append(translate(lang, "report.run_limitations.heights", **{k: f"{v:.1f} %" for k, v in shares.items()}))
+    out.append(" ".join(translate(lang, "report.run_limitations.heights_effect").split()))
+    c = from_manifest(manifest)
+    status = c.validation if lang == "en" else classification_names(translator(lang), c)[3]
+    out.append(translate(lang, "report.run_limitations.validation", status=status))
+    items = []
+    for sc in manifest.get("scenarios") or []:
+        s = _carrier_summary(manifest, summary, sc["id"])
+        if s.get("sinr_threshold_below_interference_floor") is True:
+            items.append(translate(lang, L + "sinr_floor_item", carrier=sc.get("label", sc["id"]),
+                                   threshold=f"{float(s['sinr_threshold_db']):g}",
+                                   floor=f"{float(s['sinr_interference_floor_db']):.1f}"))
+    if items:
+        out.append(" ".join(translate(lang, "report.run_limitations.sinr_floor", items="; ".join(items)).split()))
+    return out
+
+
+def _drawn_figures(run_dir: Path, manifest: dict, summary: dict, saved: list[str]) -> list[tuple[str, bytes]]:
+    """Figures drawn for the report when the run saved none of the kind (bns.reporting.figures, from the recorded
+    arrays and summary only): the SINR and rate CDFs, and coverage versus station count."""
+    from bns.app import results
+    from bns.reporting import figures
+
+    run = results.Run(Path(run_dir), manifest, summary)
+    out = []
+    arrays = Path(run_dir) / results.ARRAYS.get(run.kind, "-")
+    if not any(n in ("cdf.png", "network_cdf.png") for n in saved) and manifest.get("scenarios") and arrays.is_file():
+        try:
+            known = {f["id"] for f in figures.available(run)}
+            for fid in ("cdf-sinr_db", "cdf-rate_bps"):
+                if fid in known:
+                    out.append((f"{fid}.png", figures.render(run, fid, "png", dpi=150)))
+        except (OSError, KeyError, TypeError, ValueError):
+            out = []                          # an unreadable record: the report shows what the run saved
+    if ("network_cdf.png" if run.kind == "multi_site" else "plan_history.png") not in saved:
+        try:
+            png = figures.render_growth(run, "png", dpi=150)
+        except (KeyError, TypeError, ValueError):
+            png = None
+        if png is not None:
+            out.append(("coverage_vs_stations.png", png))
     return out
 
 
@@ -403,6 +540,13 @@ def build_html(run_dir: Path, *, extra_markdown: dict[str, str] | None = None,
     for png in pngs:
         data = base64.b64encode(png.read_bytes()).decode("ascii")
         parts.append(f"<h3 class='ltr'>{E(png.name)}</h3><img alt='{E(png.name)}' src='data:image/png;base64,{data}'>")
+    drawn = _drawn_figures(run_dir, manifest, summary, [p.name for p in run_dir.glob("*.png")])
+    if drawn:
+        parts.append(f"<p class='note'>{E(T('report.figures_drawn'))}</p>")
+    for name, png_bytes in drawn:
+        data = base64.b64encode(png_bytes).decode("ascii")
+        parts.append(f"<h3 class='ltr'>{E(name)}</h3><img alt='{E(name)}' data-drawn='1' "
+                     f"src='data:image/png;base64,{data}'>")
     cited = list(dict.fromkeys(cited))
     if cited:
         S = "report.source_columns."
@@ -413,7 +557,8 @@ def build_html(run_dir: Path, *, extra_markdown: dict[str, str] | None = None,
                          f"<td class='source'>{E((refs.get(i) or {}).get('title') or T('report.source_unknown'))}</td>"
                          f"<td class='ltr'>{E((refs.get(i) or {}).get('check') or '')}</td></tr>" for i in cited)
                      + f"</table><p class='note'>{E(T('report.sources_note'))}</p>")
-    parts.append(f"<h2>{E(T('report.limitations'))}</h2><ul>"
+    parts.append(f"<h2>{E(T('report.limitations'))}</h2><ul class='run-limitations'>"
+                 + "".join(f"<li>{E(text)}</li>" for text in run_limitations(manifest, summary, lang)) + "</ul><ul>"
                  + "".join(f"<li>{E(text)}</li>" for text in limitations(lang)) + "</ul>")
     parts.append(f"<div class='label'>{E(label)}<span>{E(detail)}</span></div></body></html>")
     return "\n".join(parts)

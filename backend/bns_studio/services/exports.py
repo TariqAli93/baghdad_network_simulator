@@ -161,7 +161,16 @@ def statistics_payload(run: results.Run) -> dict:
                       "rx_power_dbm_median": "dBm", "rx_power_dbm_p5": "dBm", "sinr_db_median": "dB",
                       "sinr_db_p5": "dB",
                       "rate_median_bps": "bit/s", "rate_p5_bps": "bit/s", "rate_3gpp_median_bps": "bit/s",
-                      "rate_3gpp_p5_bps": "bit/s", "coverage_threshold": "dB"},
+                      "rate_3gpp_p5_bps": "bit/s",
+                      "coverage_threshold": "dB (dBm when coverage_definition is rx_power_dbm)",
+                      "sinr_threshold_db": "dB", "rx_power_threshold_dbm": "dBm",
+                      "coverage_sinr_fraction": "fraction of outdoor cells",
+                      "coverage_rx_power_fraction": "fraction of outdoor cells",
+                      "coverage_combined_fraction": "fraction of outdoor cells", "sinr_interference_floor_db": "dB",
+                      "rx_power_dbm_max": "dBm", "interference_limited_share": "fraction of outdoor cells",
+                      "interference_over_noise_db_median": "dB", "sites_per_km2": "sites per km²"},
+            "missing_note": "Empty values were not recorded by the run (older runs lack the coverage criteria and "
+                            "the site density) or have no threshold set; they are never filled in.",
             "rate_note": "Shannon rates are theoretical upper bounds; rate_3gpp_* follow each band's mapping "
                          "(an NR-based approximation for candidate 6G).",
             "non_finite_as_null": replaced, "rows": [{k: _finite(v) for k, v in r.items()} for r in rows]}

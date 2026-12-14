@@ -85,7 +85,9 @@ def test_sinr_greedy_is_not_a_union_of_masks_and_reports_degrading_additions():
     cov = coverage_table({(0,): 0.6, (1,): 0.1, (2,): 0.3, (0, 1): 0.65, (0, 2): 0.5, (0, 1, 2): 0.55})
     r = greedy_sinr_site_selection(cov, 3, target_fraction=0.95)
     assert r.selected == [0, 1]
-    assert r.stopped_because == "no candidate raises coverage" and not r.target_reached
+    # past the stall at step 3 the greedy still adds site 2 (coverage falls); the best prefix [0, 1] is reported
+    assert r.added == [0, 1, 2] and r.stalls[0]["step"] == 3
+    assert r.stopped_because == "candidates exhausted" and not r.target_reached
     assert {"step": 2, "candidate": 2, "change": pytest.approx(-0.1)} in r.degrading_additions
     assert r.degrading_additions[-1]["candidate"] == 2 and r.degrading_additions[-1]["step"] == 3
 

@@ -255,6 +255,7 @@
     "needSnapshot": "A snapshot is needed first.",
     "variants": "Built variants",
     "noVariants": "No scene has been built for this area.",
+    "continueStudio": "Continue to the Studio",
     "recordedAt": "Recorded (UTC)",
     "licence": "Licence",
     "noSnapshotTitle": "No OpenStreetMap snapshot yet.",

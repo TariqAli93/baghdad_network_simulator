@@ -54,7 +54,10 @@
     "noPlanNext": "Plan sites on the Network planning screen; a saved site plan fills this table.",
     "noValidationNext": "A comparison saved by scripts/validate_tr38901.py fills this table.",
     "unknownTitle": "No view for this result block",
-    "shannonNote": "Shannon rates are upper bounds, not throughput."
+    "shannonNote": "Shannon rates are upper bounds, not throughput.",
+    "goStudio": "Open the Simulation studio",
+    "goPlanning": "Open Network planning",
+    "goValidation": "Open Scientific validation"
   },
   "notes": {
     "title": "Student recommendation",

@@ -109,6 +109,16 @@ def run_radio(ctx: ws.Context, manifest: dict) -> tuple[ws.RadioSettings, dict]:
             else:
                 values[k], sources[k] = float(getattr(base, k)), "baseline today"
     differs = [k for k in RADIO_FIELDS if not np.isclose(values[k], float(getattr(base, k)), rtol=0, atol=1e-9)]
+    # optional received-power threshold: only what the run recorded; runs before it existed have none
+    overrides = {**(manifest.get("overrides_for_sensitivity") or {}), **(manifest.get("overrides") or {})}
+    rx = (config_radio or {}).get("rx_power_threshold_dbm") if isinstance(config_radio, dict) else None
+    rx = overrides.get("rx_power_threshold_dbm", rx)
+    if rx is not None:
+        values["rx_power_threshold_dbm"] = float(rx)
+        sources["rx_power_threshold_dbm"] = "experiment" if isinstance(config_radio, dict) else "override"
+        if base.rx_power_threshold_dbm is None or not np.isclose(float(rx), base.rx_power_threshold_dbm,
+                                                                  rtol=0, atol=1e-9):
+            differs.append("rx_power_threshold_dbm")
     return ws.RadioSettings(**values), {"sources": sources, "differs_from_baseline": differs,
                                         "from_today": [k for k in RADIO_FIELDS if sources[k] == "baseline today"]}
 

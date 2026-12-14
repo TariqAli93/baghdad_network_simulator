@@ -231,6 +231,11 @@ describe('the chart theme', () => {
 })
 
 describe('the screen index', () => {
+  it('follows the workflow order, and the step number is the Alt shortcut', () => {
+    expect(SCREENS.map((s) => s.key)).toEqual(['projects', 'studyArea', 'studio', 'analysis', 'planning', 'reports', 'roadmap'])
+    expect(SCREENS.map((s) => s.n)).toEqual([1, 2, 3, 4, 5, 6, 7])
+  })
+
   it('each visible short name is part of the screen’s full (accessible) name, in both languages', () => {
     for (const lang of ['ar', 'en'] as const) {
       const cat = catalogue(lang) as { nav: Record<string, string>; shell: { nav: { short: Record<string, string> } } }

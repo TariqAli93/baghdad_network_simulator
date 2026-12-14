@@ -1,19 +1,24 @@
 """Phase 8 site planning: SINR-based greedy selection of physical sites among rooftop candidates.
 
     uv run python scripts/plan_sites.py --area tahrir_bab_al_sharqi_study ^
-        [--profile preview] [--backend cpu|gpu|auto] [--max-candidates 20] [--min-height 9] ^
+        [--profile preview] [--backend cpu|gpu|auto] [--max-candidates N] [--min-height 9] ^
         [--min-spacing 150] [--heights observed,estimated,placeholder] ^
         [--threshold DB] [--target SHARE] [--load ACTIVITY]
 
 Candidates are rooftops in the receiver area (tallest first, at least --min-spacing apart),
-each a physical site with the configured sectors. For every scenario, sites are added one at
-a time, choosing the candidate that gives the highest coverage of the WHOLE network (every
-selected sector interferes; strongest sector serves). The objective is the configured
-coverage definition (SINR at or above the threshold on outdoor cells). The search stops when
-the target is met, when no remaining candidate raises coverage (a local stall: the target may
-still be reachable with several sites added together), or when candidates run out. Coverage
-with ALL candidates transmitting is reported for reference. The result is what the greedy
-heuristic found, not a minimum.
+each a physical site with the configured sectors: the whole pool the candidate rule gives,
+unless --max-candidates keeps only the N tallest (recorded as a deviation: a custom experiment).
+For every scenario, sites are added one at a time, choosing the candidate that gives the highest
+coverage of the WHOLE network (every selected sector interferes; strongest sector serves). The
+objective is the configured coverage definition (SINR at or above the threshold on outdoor
+cells). Past a local stall (no single candidate raises coverage) the best candidate is still
+added; the additions stop when the target is met or every candidate is in. The shortest prefix
+that met the target is then pruned: sites whose removal keeps the target are removed (the one
+leaving the highest coverage first). If the target is never met, the prefix with the highest
+coverage is reported. Coverage with ALL candidates transmitting is reported for reference. The
+result is the smallest feasible count the greedy heuristic found among these candidates, not a
+minimum. Sites per km2 are counted over the receiver box (gross, buildings included); the
+outdoor area is recorded beside it.
 
 --threshold/--target/--load override the radio configuration for a sensitivity case in
 sensitivity values (recorded in the manifest; the plan is then classified as a sensitivity analysis).
@@ -37,6 +42,7 @@ from bns import runtime
 from bns.analysis import classification, metrics
 from bns.app import resources
 from bns.geospatial import sites as site_rules
+from bns.geospatial.study_area import area_entries
 from bns.optimization.greedy import greedy_sinr_site_selection
 from bns.reporting import export
 from bns.simulation import experiment as ex
@@ -48,16 +54,37 @@ from bns.storage import for_root
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def main() -> int:
+DENSITY_AREA_DEFINITION = "receiver box, gross, incl. buildings"
+
+
+def candidate_cap_deviation(max_candidates: int | None, pool_size: int) -> str | None:
+    """The deviation a --max-candidates cap records when it removes candidates from the rule pool (None otherwise)."""
+    if max_candidates is None or max_candidates >= pool_size:
+        return None
+    return f"candidate pool truncated to the {max_candidates} tallest of {pool_size} rule candidates"
+
+
+def density_record(*, sites: int, receiver_size_m, outdoor_cells: int, cell_size_m: float) -> dict:
+    """Sites per km2 over the receiver box (gross, buildings included), with that area's definition and the outdoor
+    area (outdoor cells x cell size squared) beside it."""
+    receiver_km2 = float(receiver_size_m[0]) * float(receiver_size_m[1]) / 1e6
+    return {"site_density_per_km2": sites / receiver_km2, "receiver_area_km2": receiver_km2,
+            "density_area_definition": DENSITY_AREA_DEFINITION,
+            "outdoor_area_km2": int(outdoor_cells) * float(cell_size_m) ** 2 / 1e6}
+
+
+def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--area", required=True)
-    parser.add_argument("--variant", default="osm")
+    parser.add_argument("--variant", help="dataset variant (default: the area's primary_variant)")
     parser.add_argument("--profile", default="preview")
     parser.add_argument("--mode", choices=("development", "research"), default="development",
                         help="kept for older commands; it no longer restricts anything (the result is "
                              "classified automatically)")
     parser.add_argument("--backend", choices=("cpu", "gpu", "auto"), default="cpu")
-    parser.add_argument("--max-candidates", type=int, default=20)
+    parser.add_argument("--max-candidates", type=int, default=None,
+                        help="keep only the N tallest rule candidates (default: the whole rule pool; a cap that "
+                             "removes candidates is recorded as a deviation)")
     parser.add_argument("--min-height", type=float, help="minimum roof height [m] (default: configs/site_rule.yaml)")
     parser.add_argument("--min-area", type=float, help="minimum roof area [m2] (default: site rule)")
     parser.add_argument("--min-spacing", type=float, help="minimum spacing [m] (default: site rule)")
@@ -67,7 +94,13 @@ def main() -> int:
     parser.add_argument("--target", type=float, help="coverage target override (development only)")
     parser.add_argument("--load", type=float, help="interference activity override (development only)")
     parser.add_argument("--cancel-file", type=Path)
-    args = parser.parse_args()
+    return parser
+
+
+def main() -> int:
+    args = build_parser().parse_args()
+    if args.variant is None:        # the application's default dataset (configs/study_area.yaml)
+        args.variant = area_entries(for_root(ROOT).area_configs).get(args.area, {}).get("primary_variant") or "osm"
     args.mode = "development"       # no approval checks on parameter values; classification is automatic
     started = time.perf_counter()
     overrides = {k: v for k, v in (("coverage_threshold", args.threshold), ("coverage_target", args.target),
@@ -81,11 +114,16 @@ def main() -> int:
         categories = (tuple(c.strip() for c in args.heights.split(",") if c.strip()) if args.heights
                       else tuple(rule["categories"]))
         args.min_height, args.min_spacing = rule["min_roof_height_m"], rule["min_spacing_m"]
-        candidates = site_rules.rooftop_candidates(exp.receiver_buildings, mast_height_m=exp.mast_height_m,
-                                                   min_height_m=rule["min_roof_height_m"],
-                                                   min_area_m2=rule["min_roof_area_m2"],
-                                                   min_spacing_m=rule["min_spacing_m"],
-                                                   max_candidates=args.max_candidates, categories=categories)
+        if args.max_candidates is not None and args.max_candidates < 1:
+            raise ValueError("--max-candidates must be at least 1.")
+        # the whole rule pool; a cap keeps its N tallest (rooftop_candidates accepts tallest first, so the capped
+        # list is a prefix of the pool)
+        pool = site_rules.rooftop_candidates(exp.receiver_buildings, mast_height_m=exp.mast_height_m,
+                                             min_height_m=rule["min_roof_height_m"],
+                                             min_area_m2=rule["min_roof_area_m2"],
+                                             min_spacing_m=rule["min_spacing_m"], categories=categories)
+        candidates = pool if args.max_candidates is None else pool[:args.max_candidates]
+        cap_deviation = candidate_cap_deviation(args.max_candidates, len(pool))
     except Exception as exc:
         print(f"ERROR {exc}", flush=True)
         return 1
@@ -93,7 +131,7 @@ def main() -> int:
         print("ERROR no rooftop satisfies the candidate rule.", flush=True)
         return 1
     print(f"BACKEND {exp.backend}: {exp.backend_note}", flush=True)
-    print(f"CANDIDATES {len(candidates)}", flush=True)
+    print(f"CANDIDATES {len(candidates)}" + (f" ({cap_deviation})" if cap_deviation else ""), flush=True)
     target = overrides.get("coverage_target", exp.system.require("coverage_target", mode=args.mode))
     jobs = ex.jobs_for(exp, candidates)
     all_jobs = [j for js in jobs.values() for _, j in js]
@@ -119,6 +157,8 @@ def main() -> int:
     t1 = time.perf_counter()
     results, maps, history_rows = {}, {}, []
     area_km2 = exp.area.receiver_size_m[0] * exp.area.receiver_size_m[1] / 1e6
+    outdoor_cells = int(exp.outdoor.sum())
+    outdoor_km2 = outdoor_cells * exp.grid.cell_size_m ** 2 / 1e6
     for sc in exp.scenarios:
         sid = sc["id"]
         inputs = ex.radio_inputs(exp, sc)
@@ -144,7 +184,9 @@ def main() -> int:
         everything = evaluate(tuple(range(len(candidates))))
         final = evaluate(tuple(g.selected)) if g.selected else None
         for e in g.evaluations:
-            chosen = g.selected[e["step"] - 1] if e["step"] <= len(g.selected) else None
+            # `selected` in the history marks the candidate added at that step of the greedy path (g.added); the
+            # plan is the pruned selection (summary)
+            chosen = g.added[e["step"] - 1] if e["step"] <= len(g.added) else None
             for c, v in e["coverage_with"].items():
                 history_rows.append([sid, e["step"], candidates[c].candidate_id, round(v, 5), round(e["before"], 5),
                                      round(v - e["before"], 5), int(c == chosen)])
@@ -176,7 +218,20 @@ def main() -> int:
                 "site limit reached": "the site limit was reached"}[g.stopped_because],
             "degrading_additions": [{**d, "candidate": candidates[d["candidate"]].candidate_id}
                                     for d in g.degrading_additions],
-            "sites": len(g.selected), "site_density_per_km2": len(g.selected) / area_km2,
+            # the greedy path, its local stalls and the backward elimination behind `selected`
+            "greedy_path": [candidates[i].candidate_id for i in g.added],
+            "greedy_path_coverage": g.coverage_added, "reported_prefix": g.reported_prefix,
+            "stalls": [{**x, "candidate": candidates[x["candidate"]].candidate_id} for x in g.stalls],
+            "pruned": [{"candidate": candidates[x["candidate"]].candidate_id,
+                        "coverage_after_removal": x["coverage_after_removal"],
+                        "coverage_without": {candidates[k].candidate_id: v for k, v in x["coverage_without"].items()}}
+                       for x in g.pruned],
+            "result_statement": ("smallest feasible count found among the evaluated candidates (heuristic)"
+                                 if g.target_reached else "target not reached among the evaluated candidates "
+                                                          "(heuristic; not a proof that it is unreachable)"),
+            "sites": len(g.selected),
+            **density_record(sites=len(g.selected), receiver_size_m=exp.area.receiver_size_m,
+                             outdoor_cells=outdoor_cells, cell_size_m=exp.grid.cell_size_m),
             "final": None if final is None else {k: v for k, v in final.summary.items()
                                                   if k != "served_share_per_sector"},
             "uncovered_outdoor_cells": None if final is None else int(maps[sid]["uncovered"].sum()),
@@ -184,9 +239,10 @@ def main() -> int:
                                                                              "rate_p5_bps")},
             "selection_seconds": round(select_seconds, 2),
             "evaluations": sum(len(e["coverage_with"]) for e in g.evaluations),
+            "distinct_evaluations": g.evaluation_count,
         }
         print(f"{sid}: {len(g.selected)} sites -> {g.coverage_after[-1] if g.coverage_after else 0:.3f} "
-              f"({g.stopped_because})", flush=True)
+              f"({g.stopped_because}; {len(g.pruned)} removed by pruning)", flush=True)
     selection_seconds = time.perf_counter() - t1
 
     run_id = (f"site_plan-{exp.area.name}-{exp.variant}-{exp.profile.name}-{len(candidates)}cand-{exp.backend}-"
@@ -233,7 +289,7 @@ def main() -> int:
     plt.close(fig)
     fig, ax = plt.subplots(figsize=(8, 4.2))
     for sc in exp.scenarios:
-        cov = results[sc["id"]]["coverage_after"]
+        cov = results[sc["id"]]["greedy_path_coverage"]          # the additions, before pruning
         ax.plot(range(1, len(cov) + 1), [100 * v for v in cov], marker="o", color=style.SCENARIO_COLORS[sc["id"]],
                 label=sc["label"])
     ax.axhline(100 * target, color=style.INK_MUTED, linestyle="--", linewidth=1)
@@ -246,14 +302,17 @@ def main() -> int:
     manifest = {
         "label": exp.label, "run_id": run_id, "kind": "site_plan", "mode": args.mode,
         "run_class": ex.run_class({**exp.overrides, **overrides,
-                                   **({"heights": args.heights} if args.heights else {})}),
+                                   **({"heights": args.heights} if args.heights else {}),
+                                   **({"max_candidates": args.max_candidates} if cap_deviation else {})}),
         "classification": classification.Classification(
             classification.configuration_class({**exp.overrides, **overrides},
                                                ex.baseline_deviations(ROOT, exp.profile, exp.backend)
-                                               + ([f"height categories {args.heights}"] if args.heights else [])),
+                                               + ([f"height categories {args.heights}"] if args.heights else [])
+                                               + ([cap_deviation] if cap_deviation else [])),
             exp.classification.dataset, exp.classification.validation,
             tuple(exp.classification.deviations) + tuple(f"{k} = {v}" for k, v in overrides.items())
-            + ((f"height categories {args.heights}",) if args.heights else ()),
+            + ((f"height categories {args.heights}",) if args.heights else ())
+            + ((cap_deviation,) if cap_deviation else ()),
             exp.classification.validation_scope, classification.AUTOMATIC_PLACEMENT).as_dict(),
         "overrides": {**exp.overrides, **overrides, **({"heights": args.heights} if args.heights else {})},
         "created_utc": datetime.now(UTC).isoformat(timespec="seconds"),
@@ -268,10 +327,13 @@ def main() -> int:
                  | {"synthetic": ((exp.quality.get("height_model") or {}).get("synthetic") or {})
                     .get("synthetic_percent")}
                  if exp.quality.get("height_model") else None,
-                 "fit_for_research": exp.quality["fit_for_research"], "receiver_area_km2": area_km2},
+                 "fit_for_research": exp.quality["fit_for_research"], "receiver_area_km2": area_km2,
+                 "density_area_definition": DENSITY_AREA_DEFINITION, "outdoor_area_km2": outdoor_km2},
         "candidate_rule": {"min_height_m": args.min_height, "min_spacing_m": args.min_spacing,
                            "min_area_m2": exp.candidate_rule["min_roof_area_m2"],
-                           "max_candidates": args.max_candidates, "height_categories": list(categories),
+                           "max_candidates": args.max_candidates, "rule_pool_size": len(pool),
+                           "candidate_pool_truncated": cap_deviation is not None,
+                           "height_categories": list(categories),
                            "mast_height_m": exp.mast_height_m,
                            "antenna_position": exp.site_rule.get("antenna_position"),
                            "edge_inset_m": exp.site_rule.get("edge_inset_m")},
@@ -284,6 +346,9 @@ def main() -> int:
         "overrides_for_sensitivity": overrides,
         "objective": "share of outdoor cells with SINR at or above the threshold, whole network, all selected sectors "
                      "interfering",
+        "selection_method": "SINR greedy additions (continuing past local stalls), shortest prefix meeting the "
+                            "target, then backward elimination: the smallest feasible count found among the "
+                            "evaluated candidates (heuristic), not a minimum",
         "scenarios": exp.scenarios, "workload_before_run": work,
         "jobs": [{"scenario": sid, "site": candidates[i].candidate_id, "key": j.key()}
                  for sid, js in jobs.items() for i, j in js],
@@ -296,10 +361,14 @@ def main() -> int:
                                       encoding="utf-8")
     cats = sorted({c.height_category for c in candidates})
     lines = [f"# {exp.label}", "", f"## Site plan {run_id}", "",
-             "Greedy heuristic on whole-network SINR coverage; **not a minimum site count**. " + ex.caveat(exp)
+             "Greedy heuristic on whole-network SINR coverage with backward elimination: the smallest feasible "
+             "count found among the evaluated candidates; **not a minimum site count**. " + ex.caveat(exp)
              + (" Candidate roofs include placeholder heights." if "placeholder" in cats else ""), "",
              f"- {len(candidates)} candidates (roof ≥ {args.min_height:g} m, ≥ {args.min_spacing:g} m apart, heights: "
-             f"{', '.join(cats)}), mast {exp.mast_height_m:g} m, {len(exp.antennas)} sectors each.",
+             f"{', '.join(cats)}), mast {exp.mast_height_m:g} m, {len(exp.antennas)} sectors each"
+             + (f"; {cap_deviation}" if cap_deviation else f"; the whole rule pool ({len(pool)})") + ".",
+             f"- Sites per km² over the {DENSITY_AREA_DEFINITION} ({area_km2:.3f} km²); outdoor area "
+             f"{outdoor_km2:.3f} km².",
              f"- Target {100 * target:.0f} % of {int(exp.outdoor.sum())} outdoor cells; threshold "
              f"{overrides.get('coverage_threshold',
                               exp.system.require('coverage_threshold', mode=args.mode)):g} dB SINR; "
@@ -308,14 +377,15 @@ def main() -> int:
              + (f" (sensitivity overrides: {overrides})" if overrides else "") + ".",
              f"- Profile {exp.profile.name}, backend {exp.backend}. Traces {trace_seconds:.0f} s "
              f"({work['to_trace']} new, {work['cached']} cached); selection {selection_seconds:.1f} s.", "",
-             "| Scenario | Sites selected | Coverage after each addition | Stop | Final median SINR "
-             "| Final 5th-pct rate | "
-             "Uncovered cells | All candidates on | Sites per km² |", "|---|---|---|---|---|---|---|---|---|"]
+             "| Scenario | Sites selected | Coverage after each addition | Removed by pruning | Stop "
+             "| Final median SINR | Final 5th-pct rate | "
+             "Uncovered cells | All candidates on | Sites per km² |", "|---|---|---|---|---|---|---|---|---|---|"]
     for sc in exp.scenarios:
         r = results[sc["id"]]
         f = r["final"] or {}
         lines.append(f"| {sc['label']} | {', '.join(r['selected']) or '—'} | "
-                     f"{', '.join(f'{100 * v:.1f}' for v in r['coverage_after'])} % | {r['stopped_because']} | "
+                     f"{', '.join(f'{100 * v:.1f}' for v in r['greedy_path_coverage'])} % | "
+                     f"{', '.join(x['candidate'] for x in r['pruned']) or '—'} | {r['stopped_because']} | "
                      f"{f.get('sinr_db_median', float('nan')):.1f} dB | "
                      f"{f.get('rate_p5_bps', 0) / 1e6:.1f} Mbit/s | "
                      f"{r['uncovered_outdoor_cells']} | "

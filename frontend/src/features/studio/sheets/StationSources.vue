@@ -20,6 +20,7 @@ import type { PreviewPoint } from '@/features/planning/distribute'
 import { applyStations, refusalText, useDesignActions } from '@/features/studio/actions'
 import { useStudioData } from '@/features/studio/data'
 import { useDesign } from '@/features/studio/design'
+import { useStudioLayout } from '@/features/studio/stages'
 import { reopenReason, ruleRoofsReason } from '@/features/studio/reasons'
 import StationImportDialog from '@/features/studio/StationImportDialog.vue'
 import { signature, useStudioStore, type StationRecord } from '@/features/studio/store'
@@ -32,6 +33,12 @@ const d = useStudioData()
 const design = useDesign()
 const actions = useDesignActions()
 const reasons = useStudioReasons()
+const layout = useStudioLayout()
+/** the distribution needs a chosen carrier: open the Carriers stage */
+function openCarriers(): void {
+  layout.stage = 'carriers'
+  layout.stageOpen = true
+}
 
 const roofs = computed(() => design.validation.value?.dataset?.rule_roofs ?? null)
 const count = ref(4)
@@ -147,7 +154,7 @@ function clearStations(): void {
       <template v-else>
         <p class="at-note" data-testid="place-hexagonal-note">{{ t('studio.place.hexagonalNote', { carrier: shownCarrier, k: studio.stations.length }) }}</p>
         <div class="src__panel" data-testid="studio-distribute">
-          <DistributePanel :config="(studio.config as Record<string, unknown> | null) ?? null" :carrier="studio.carrier" :disabled-reason="reasons.carrierTool.value" @add="onDistributeAdd" @preview="onPreview" />
+          <DistributePanel :config="(studio.config as Record<string, unknown> | null) ?? null" :carrier="studio.carrier" :disabled-reason="reasons.carrierTool.value" @add="onDistributeAdd" @preview="onPreview" @need-carrier="openCarriers" />
         </div>
         <p v-if="distributed && 'ids' in distributed" class="at-note src__ok" role="status" data-testid="distribute-done">{{ t('studio.distribute.done', { n: distributed.ids.length, stations: distributed.ids.join(', ') }) }}</p>
         <p v-else-if="distributed && 'refused' in distributed" class="at-note at-note--bad" role="alert" data-testid="distribute-refused">{{ distributed.refused }}</p>

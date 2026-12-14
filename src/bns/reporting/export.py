@@ -117,7 +117,12 @@ STATISTICS_FIELDS = ("carrier", "label", "preset", "custom", "frequency_hz", "ba
                      "outdoor_cells", "coverage_definition", "coverage_threshold", "coverage_fraction",
                      "rx_power_dbm_median", "rx_power_dbm_p5", "sinr_db_median", "sinr_db_p5", "rate_median_bps",
                      "rate_p5_bps", "rate_3gpp_median_bps", "rate_3gpp_p5_bps", "rate_3gpp_model",
-                     "interference_limited_share", "unreached_fraction")
+                     "interference_limited_share", "unreached_fraction",
+                     # the three coverage criteria (bns.simulation.radio); runs before them leave these empty
+                     "sinr_threshold_db", "rx_power_threshold_dbm", "coverage_sinr_fraction",
+                     "coverage_rx_power_fraction", "coverage_combined_fraction", "sinr_interference_floor_db",
+                     "sinr_threshold_below_interference_floor", "rx_power_dbm_max",
+                     "interference_over_noise_db_median", "sites_per_km2", "sites_per_km2_definition")
 _SUMMARY_KEYS = STATISTICS_FIELDS[8:]
 
 
@@ -139,3 +144,33 @@ def statistics_rows(run) -> list[dict]:
                      "frequency_hz": None, "bandwidth_hz": None, "status": None,
                      "carriers": " ".join(s.get("carriers") or []), **{k: s.get(k) for k in _SUMMARY_KEYS}})
     return rows
+
+
+def coverage_breakdown_md(rows: list[tuple[str, dict]]) -> list[str]:
+    """Markdown table of the three coverage criteria of each carrier summary (bns.simulation.radio):
+    SINR, received power and both, with their thresholds and the interference floor of the SINR.
+    A criterion without a threshold is shown as "not set", never as a number."""
+    def pct(v):
+        return "not set" if v is None else f"{100 * v:.1f} %"
+
+    def thr(v, unit):
+        return "not set" if v is None else f"{v:g} {unit}"
+
+    lines = ["Coverage by criterion (share of outdoor cells; the run's criterion decides planning):", "",
+             "| Carrier | Criterion | SINR threshold | SINR coverage | Rx-power threshold | Rx-power coverage | "
+             "Combined | Max received power | SINR interference floor |",
+             "|---|---|---|---|---|---|---|---|---|"]
+    for name, s in rows:
+        floor = s.get("sinr_interference_floor_db")
+        below = s.get("sinr_threshold_below_interference_floor")
+        peak = s.get("rx_power_dbm_max")
+        lines.append(
+            f"| {name} | {s.get('coverage_definition')} | {thr(s.get('sinr_threshold_db'), 'dB')} | "
+            f"{pct(s.get('coverage_sinr_fraction'))} | {thr(s.get('rx_power_threshold_dbm'), 'dBm')} | "
+            f"{pct(s.get('coverage_rx_power_fraction'))} | {pct(s.get('coverage_combined_fraction'))} | "
+            f"{'n/a' if peak is None else f'{peak:.1f} dBm'} | "
+            f"{'none' if floor is None else f'{floor:.1f} dB' + (' (threshold below it)' if below else '')} |")
+    lines += ["", "Below the SINR interference floor, -10 log10(load x (transmitters - 1)), interference alone "
+                  "cannot make a cell uncovered: only noise (range) can. SINR coverage near 100 % there is a "
+                  "property of the criterion, not a sign of a strong network."]
+    return lines

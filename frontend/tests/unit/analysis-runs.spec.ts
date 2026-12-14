@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { RunDetail, RunListItem } from '@/api/generated/model'
-import { classKind, configRows, criterion, defaultBandRun, networkRuns, reportableRuns } from '@/features/analysis/runs'
+import { classKind, configRows, coverageShare, criterion, defaultBandRun, networkRuns, reportableRuns } from '@/features/analysis/runs'
 import { ghz, stamp } from '@/lib/format'
 
 function item(over: Partial<RunListItem>): RunListItem {
@@ -58,6 +58,19 @@ describe('formatting', () => {
   it('shows the recorded SINR criterion', () => {
     expect(criterion({ coverage_definition: 'snr_db', coverage_threshold: -10 })).toBe('SINR ≥ −10 dB')
     expect(criterion({ coverage_definition: null })).toBeNull()
+  })
+
+  it('shows the received-power and combined criteria', () => {
+    expect(criterion({ coverage_definition: 'rx_power_dbm', rx_power_threshold_dbm: -100 })).toBe('Rx ≥ −100 dBm')
+    expect(criterion({ coverage_definition: 'rx_power_dbm', coverage_threshold: -95 })).toBe('Rx ≥ −95 dBm')
+    expect(criterion({ coverage_definition: 'combined', sinr_threshold_db: -6, rx_power_threshold_dbm: -100 })).toBe('SINR ≥ −6 dB & Rx ≥ −100 dBm')
+    expect(criterion({ coverage_definition: 'combined', sinr_threshold_db: -6 })).toBeNull()
+  })
+
+  it('tells a coverage share that was not set from one an older run did not record', () => {
+    expect(coverageShare({ coverage_sinr_fraction: 0.5 }, 'coverage_sinr_fraction')).toEqual({ kind: 'value', value: 0.5 })
+    expect(coverageShare({ coverage_rx_power_fraction: null }, 'coverage_rx_power_fraction')).toEqual({ kind: 'notSet' })
+    expect(coverageShare({}, 'coverage_combined_fraction')).toEqual({ kind: 'notRecorded' })
   })
 
   it('formats carriers and timestamps', () => {

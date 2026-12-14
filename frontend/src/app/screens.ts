@@ -11,7 +11,7 @@ import {
 import type { Component } from 'vue'
 
 export interface Screen {
-  key: 'projects' | 'studyArea' | 'studio' | 'planning' | 'analysis' | 'roadmap' | 'reports'
+  key: 'projects' | 'studyArea' | 'studio' | 'analysis' | 'planning' | 'reports' | 'roadmap'
   path: string
   icon: Component
   /** keyboard shortcut Alt+<n> */
@@ -22,8 +22,8 @@ export const SCREENS: Screen[] = [
   { key: 'projects', path: '/projects', icon: FolderKanban, n: 1 },
   { key: 'studyArea', path: '/study-area', icon: MapPinned, n: 2 },
   { key: 'studio', path: '/studio', icon: RadioTower, n: 3 },
-  { key: 'planning', path: '/planning', icon: Network, n: 4 },
-  { key: 'analysis', path: '/analysis', icon: ChartNoAxesCombined, n: 5 },
-  { key: 'roadmap', path: '/roadmap', icon: Route, n: 6 },
-  { key: 'reports', path: '/reports', icon: FileOutput, n: 7 },
+  { key: 'analysis', path: '/analysis', icon: ChartNoAxesCombined, n: 4 },
+  { key: 'planning', path: '/planning', icon: Network, n: 5 },
+  { key: 'reports', path: '/reports', icon: FileOutput, n: 6 },
+  { key: 'roadmap', path: '/roadmap', icon: Route, n: 7 },
 ]

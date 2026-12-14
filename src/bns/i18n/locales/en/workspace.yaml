@@ -63,7 +63,7 @@ profiles:
   custom: Custom
 profile_status:
   preview: 'Fast exploratory profile: 95 % of outdoor cells within 2.9 dB of a 10⁹-ray map in the convergence check.'
-  standard: 'Research-baseline profile: two independent 10⁹-ray maps agree within 1.4–2.0 dB for 95 % of cells (borderline convergence, accepted).'
+  standard: 'Research-baseline profile: two 10⁹-ray maps with different seeds agree within 1.4–2.0 dB for 95 % of cells (diffraction sampling noise only; borderline convergence, accepted).'
   custom: 'Custom resolution: not convergence-checked, so results are a custom experiment.'
 layers:
   none: No result layer
@@ -298,7 +298,7 @@ experiment:
   duplicate: Duplicate
   duplicate_button: Duplicate
   duplicate_6g: Duplicate as candidate 6G
-  duplicate_6g_help: A copy with the same stations, simulating only the candidate 6G presets (8 and 15 GHz), to compare with this experiment.
+  duplicate_6g_help: A copy with the same stations, simulating the candidate 6G presets (8 and 15 GHz) and the 5G mid-band preset (3.5 GHz) as their reference, to compare with this experiment. The bands do not overlap, so the 5G carrier does not change the 6G results.
   delete: Delete…
   delete_title: Delete experiment
   delete_text: Delete the configuration **{name}**? Its completed runs stay in the history and the reports. The file is moved to outputs/experiments/.deleted/.

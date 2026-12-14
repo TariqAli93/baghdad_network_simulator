@@ -33,7 +33,9 @@ from bns import runtime
 from bns.analysis import metrics
 from bns.analysis.classification import AUTOMATIC_PLACEMENT, MANUAL_PLACEMENT
 from bns.app import resources
+from bns.app.results import SITE_DENSITY_DEFINITION, site_density
 from bns.core.units import linear_to_db
+from bns.geospatial.study_area import area_entries
 from bns.optimization.greedy import greedy_sinr_site_selection
 from bns.reporting import export
 from bns.simulation import experiment as ex
@@ -57,9 +59,9 @@ def summarise(result) -> dict:
 
 def figures(out: Path, exp, placed, maps: dict, curves: dict, alone: dict) -> list[str]:
     import matplotlib.pyplot as plt
-    from matplotlib.colors import ListedColormap
 
     from bns.reporting import plotstyle as style
+    from bns.reporting.figures import site_colours
 
     style.apply()
     grid, outdoor, scenarios = exp.grid, exp.outdoor, exp.scenarios
@@ -67,9 +69,10 @@ def figures(out: Path, exp, placed, maps: dict, curves: dict, alone: dict) -> li
     extent = [grid.x_centers[0] - half, grid.x_centers[-1] + half, grid.y_centers[0] - half, grid.y_centers[-1] + half]
 
     def mark(ax):
-        for s in placed:
+        # site numbers as in summary.json (1 = first placed site): unambiguous for any number of sites
+        for n, s in enumerate(placed, start=1):
             ax.plot(s.x, s.y, marker="^", color=style.INK, markersize=6, linestyle="none")
-            ax.annotate(s.candidate_id[-1], (s.x, s.y), xytext=(4, 4), textcoords="offset points", fontsize=7)
+            ax.annotate(str(n), (s.x, s.y), xytext=(4, 4), textcoords="offset points", fontsize=7)
 
     names = []
     for key, title, vmin, vmax, unit in (("sinr_db", "SINR, all sites and sectors on one carrier", -10, 40, "dB"),
@@ -93,25 +96,36 @@ def figures(out: Path, exp, placed, maps: dict, curves: dict, alone: dict) -> li
         plt.close(fig)
         names.append(f"network_{key}.png")
 
-    site_colours = ListedColormap(["#2a6f97", "#c0504d", "#5b8c3a", "#8064a2", "#d08c2b", "#4b9b9b"][:len(placed)])
+    colours = site_colours(len(placed))         # one colour per site, for any number of sites
     fig, axes = plt.subplots(1, 5, figsize=(19, 4.4), sharey=True)
     for ax, sc in zip(axes, scenarios, strict=True):
         m = maps[sc["id"]]["serving_site"].astype(float)
-        ax.imshow(np.where(outdoor & (m >= 0), m, np.nan), origin="lower", extent=extent, cmap=site_colours,
-                  vmin=-0.5, vmax=len(placed) - 0.5, interpolation="nearest")
+        im = ax.imshow(np.where(outdoor & (m >= 0), m, np.nan), origin="lower", extent=extent, cmap=colours,
+                       vmin=-0.5, vmax=len(placed) - 0.5, interpolation="nearest")
         mark(ax)
         ax.set_title(sc["label"], fontsize=9)
         ax.grid(False)
+    if len(placed) <= 30:
+        bar = fig.colorbar(im, ax=axes, label="serving site", shrink=0.85, ticks=range(len(placed)))
+        bar.set_ticklabels([str(n) for n in range(1, len(placed) + 1)])
     fig.suptitle(f"Serving site (strongest sector)  |  {exp.label}", x=0.05, ha="left", fontsize=11, fontweight="bold")
     fig.savefig(out / "serving_site.png")
     plt.close(fig)
     names.append("serving_site.png")
 
-    fig, (a1, a2) = plt.subplots(1, 2, figsize=(12, 4.2))
+    fig, (a1, a2, a3) = plt.subplots(1, 3, figsize=(18, 4.2))
     for sc in scenarios:
         c = style.SCENARIO_COLORS[sc["id"]]
         steps = curves[sc["id"]]
         a1.plot(range(1, len(steps) + 1), [100 * v for v in steps], color=c, marker="o", label=sc["label"])
+        # rate CDF over every outdoor cell (cells without a rate at 0, left of the logarithmic axis): the Shannon
+        # bound solid, the band's 3GPP mapping dotted where recorded
+        for key, dash in (("rate_bps", "-"), ("rate_3gpp_bps", ":")):
+            if key in maps[sc["id"]]:
+                v = maps[sc["id"]][key][outdoor]
+                rate = np.sort(np.where(np.isfinite(v), v, 0.0))
+                a3.plot(rate / 1e6, np.arange(1, rate.size + 1) / rate.size, color=c, linestyle=dash,
+                        linewidth=1.5 if dash == "-" else 1.0)
         sinr = maps[sc["id"]]["sinr_db"][outdoor]
         multi = np.sort(np.where(np.isfinite(sinr), sinr, -60))
         single = alone[sc["id"]][0]
@@ -124,6 +138,8 @@ def figures(out: Path, exp, placed, maps: dict, curves: dict, alone: dict) -> li
     a2.set(title="SINR: network (solid) vs site 1 alone (dashed)", xlabel="SINR [dB]",
            ylabel="share of outdoor cells at or below", xlim=(-20, 60))
     a2.legend(fontsize=7)
+    a3.set(title="Rate, all sites: Shannon bound (solid), 3GPP mapping (dotted)", xlabel="rate [Mbit/s]",
+           ylabel="share of outdoor cells at or below", xscale="log", xlim=(1, 1e4))
     fig.suptitle(exp.label, x=0.05, ha="left", fontsize=11, fontweight="bold")
     fig.savefig(out / "network_cdf.png")
     plt.close(fig)
@@ -134,7 +150,7 @@ def figures(out: Path, exp, placed, maps: dict, curves: dict, alone: dict) -> li
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--area", required=True)
-    parser.add_argument("--variant", default="osm")
+    parser.add_argument("--variant", help="dataset variant (default: the area's primary_variant)")
     parser.add_argument("--profile", default="preview")
     parser.add_argument("--mode", choices=("development", "research"), default="development",
                         help="kept for older commands; it no longer restricts anything (the result is "
@@ -149,6 +165,8 @@ def main() -> int:
                         help="ray-tracing backend (default cpu; gpu needs an NVIDIA driver)")
     parser.add_argument("--cancel-file", type=Path, help="stop cleanly when this file appears")
     args = parser.parse_args()
+    if args.variant is None:        # the application's default dataset (configs/study_area.yaml)
+        args.variant = area_entries(for_root(ROOT).area_configs).get(args.area, {}).get("primary_variant") or "osm"
     args.mode = "development"       # no approval checks on parameter values; classification is automatic
     started = time.perf_counter()
 
@@ -205,13 +223,17 @@ def main() -> int:
         net = network(stack, sector_site, exp.outdoor, inputs, loss)
         alone = sites_alone(stack, sector_site, exp.outdoor, inputs, loss)
 
-        def coverage_of(selection, stack=stack, sector_site=sector_site, loss=loss, inputs=inputs):
+        def summary_of(selection, stack=stack, sector_site=sector_site, loss=loss, inputs=inputs):
             keep = np.isin(sector_site, selection)
             remap = {s: k for k, s in enumerate(sorted(selection))}
             sub = np.array([remap[s] for s in sector_site[keep]])
-            return network(stack[keep], sub, exp.outdoor, inputs, loss[keep]).radio.summary["coverage_fraction"]
+            return network(stack[keep], sub, exp.outdoor, inputs, loss[keep]).summary
 
-        grown = [coverage_of(tuple(range(n))) for n in range(1, len(placed) + 1)]
+        def coverage_of(selection, summary_of=summary_of):
+            return summary_of(selection)["coverage_fraction"]
+
+        steps = [summary_of(tuple(range(n))) for n in range(1, len(placed) + 1)]   # the same network() calls
+        grown = [st["coverage_fraction"] for st in steps]
         greedy = greedy_sinr_site_selection(coverage_of, len(placed), target)
         mapped = ex.mapped_rate_bps(exp, sc, net.radio.sinr_db)
         if mapped is not None:
@@ -230,10 +252,13 @@ def main() -> int:
         alone_maps[sid] = [a.radio.sinr_db for a in alone]
         curves[sid] = grown
         results[sid] = {
-            "network": {**net.summary, "noise_dbm": net.radio.noise_dbm},
+            "network": {**net.summary, "noise_dbm": net.radio.noise_dbm,
+                        **site_density(len(placed), exp.area.receiver_size_m, exp.outdoor, exp.grid.cell_size_m)},
             "sites_alone": [summarise(a) for a in alone],
-            "grown_in_given_order": [{"sites": list(range(1, n + 1)), "coverage_fraction": v}
-                                     for n, v in enumerate(grown, start=1)],
+            "grown_in_given_order": [{"sites": list(range(1, n + 1)), "coverage_fraction": st["coverage_fraction"],
+                                      "sinr_db_p5": st["sinr_db_p5"], "rate_p5_bps": st["rate_p5_bps"],
+                                      "interference_limited_share": st["interference_limited_share"]}
+                                     for n, st in enumerate(steps, start=1)],
             "additions_that_lowered_coverage": [
                 {"added_site": n + 1, "change": grown[n] - grown[n - 1]}
                 for n in range(1, len(grown)) if grown[n] < grown[n - 1]],
@@ -286,7 +311,8 @@ def main() -> int:
                  | {"synthetic": ((exp.quality.get("height_model") or {}).get("synthetic") or {})
                     .get("synthetic_percent")}
                  if exp.quality.get("height_model") else None,
-                 "fit_for_research": exp.quality["fit_for_research"]},
+                 "fit_for_research": exp.quality["fit_for_research"],
+                 "receiver_area_km2": exp.area.receiver_size_m[0] * exp.area.receiver_size_m[1] / 1e6},
         "site_rule": ({"buildings": args.buildings} if args.buildings else
                       {**exp.candidate_rule, "count": args.sites}),
         "sites": [s.__dict__ for s in placed],
@@ -337,6 +363,12 @@ def main() -> int:
                      f"{n['rate_median_bps'] / 1e6:.0f} Mbit/s | {100 * n['interference_limited_share']:.0f} % | "
                      f"{lowered} | sites {g['selected_sites']} -> {100 * g['coverage_after'][-1]:.1f} % "
                      f"({g['stopped_because']}) |")
+    lines += ["", *export.coverage_breakdown_md([(f"{sc['label']} ({sc['frequency_hz'] / 1e9:g} GHz)",
+                                                  results[sc["id"]]["network"]) for sc in exp.scenarios])]
+    first = results[exp.scenarios[0]["id"]]["network"]
+    lines += ["", f"Site density: {len(placed)} sites, {first['sites_per_km2']:.1f} per km² "
+                  f"({SITE_DENSITY_DEFINITION}; receiver box {first['receiver_area_km2']:.3f} km², outdoor area "
+                  f"{first['outdoor_area_km2']:.3f} km²)."]
     lines += ["", f"Trace time {trace_seconds:.0f} s for {work['to_trace']} new traces "
                   f"({work['cached']} of {work['jobs']} were cached); total {time.perf_counter() - started:.0f} s.",
               "", "Shannon rates are theoretical upper bounds for one user with the whole carrier. "

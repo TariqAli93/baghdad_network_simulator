@@ -23,6 +23,12 @@ import { errorMessage, ghz, stamp } from '@/lib/format'
 const props = defineProps<{ cases: MatlabCase[]; folders: Tr38901Folder[] }>()
 const emit = defineEmits<{ recorded: [] }>()
 const { t } = useI18n()
+/** the TR 38.901 section of the same tab (ValidationTab.vue, heading id val-tr): scroll to it and move focus there */
+function goToTr(): void {
+  const heading = document.getElementById('val-tr')
+  heading?.scrollIntoView({ block: 'start' })
+  heading?.focus({ preventScroll: true })
+}
 
 // ------------------------------------------------------------------ export
 const folder = ref<string | null>(null)
@@ -105,7 +111,9 @@ function setPerClass(v: number | string): void {
     <!-- export -->
     <section class="mc__block" :aria-label="t('analysis.validation.matlab.exportTitle')">
       <h4 class="mc__h">{{ t('analysis.validation.matlab.exportTitle') }}</h4>
-      <StateBlock v-if="!folders.length" kind="blocked" :title="t('analysis.validation.tr.none')" :text="t('analysis.validation.matlab.needComparison')" compact />
+      <StateBlock v-if="!folders.length" kind="blocked" :title="t('analysis.validation.tr.none')" :text="t('analysis.validation.matlab.needComparison')" compact>
+        <button type="button" class="at-btn at-btn--secondary at-btn--sm" data-testid="matlab-go-tr" @click="goToTr">{{ t('analysis.validation.matlab.goTr') }}</button>
+      </StateBlock>
       <template v-else>
         <FormSelect v-model="folder" :items="folderOptions" :label="t('analysis.validation.tr.folder')" testid="matlab-export-folder" />
         <div class="mc__row">

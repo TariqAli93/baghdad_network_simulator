@@ -68,6 +68,8 @@ export interface RadioValues {
   interference_activity: number
   noise_figure_db: number
   rain_rate_mm_h: number
+  /** optional received-power coverage threshold (dBm); null or absent = not set (no research-baseline value) */
+  rx_power_threshold_dbm?: number | null
 }
 
 /** bns.app.experiments.Experiment */

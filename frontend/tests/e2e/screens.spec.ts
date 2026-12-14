@@ -1,7 +1,7 @@
 import { type Page } from '@playwright/test'
 import { expect, test } from './fixtures'
 
-const SCREENS = ['/projects', '/study-area', '/studio', '/planning', '/analysis/comparison', '/analysis/validation', '/roadmap', '/reports']
+const SCREENS = ['/projects', '/study-area', '/studio', '/analysis/comparison', '/analysis/validation', '/planning', '/reports', '/roadmap']
 
 // before any page script runs (the studio rewrites its own preferences while it is open)
 async function setLanguage(page: Page, lang: 'ar' | 'en'): Promise<void> {
@@ -34,7 +34,7 @@ test('the studio shows the recorded results of a saved run on the map', async ({
   await expect(page.locator('table').first()).toContainText('%')
 })
 
-test('keyboard: Ctrl+K opens the command palette and Alt+5 opens Analysis', async ({ page }) => {
+test('keyboard: Ctrl+K opens the command palette and Alt+4 opens Analysis', async ({ page }) => {
   await page.goto('/studio')
   await page.keyboard.press('Control+k')
   // the palette's list (the Network panel's station list is a listbox too)
@@ -43,7 +43,7 @@ test('keyboard: Ctrl+K opens the command palette and Alt+5 opens Analysis', asyn
   await page.keyboard.press('Escape')
   // keys are ignored while focus is still in the closing palette's input (shortcuts.ts: typing)
   await expect(palette).toBeHidden()
-  await page.keyboard.press('Alt+5')
+  await page.keyboard.press('Alt+4')
   await expect(page).toHaveURL(/\/analysis/)
 })
 

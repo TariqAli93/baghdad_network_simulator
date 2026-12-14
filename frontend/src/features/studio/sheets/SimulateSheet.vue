@@ -45,7 +45,7 @@ const issuesOf = (prefix: string) => ({
   warnings: design.warnings.value.filter((e) => (e.field ?? '').startsWith(prefix)),
 })
 
-type RadioKey = keyof RadioValues
+type RadioKey = Exclude<keyof RadioValues, 'rx_power_threshold_dbm'>
 const radio: { key: RadioKey; label: string; unit: string; step: number }[] = [
   { key: 'interference_activity', label: 'load', unit: '', step: 0.05 },
   { key: 'coverage_threshold', label: 'threshold', unit: 'dB', step: 1 },
@@ -59,6 +59,16 @@ const sourceOf = ref<string | null>(null)
 function setRadio(key: RadioKey, value: number | string): void {
   const n = Number(value)
   if (Number.isFinite(n)) studio.edit((x) => (x.radio = { ...x.radio, [key]: n }))
+}
+/**
+ * The optional received-power threshold (dBm): no research-baseline value, so it is not in SOURCED; empty (cleared)
+ * means not set (null), and setting it makes the design a custom experiment (the core classifies, not this sheet).
+ */
+const rxThreshold = computed(() => c.value?.radio.rx_power_threshold_dbm ?? null)
+function setRxThreshold(value: number | string | null): void {
+  const n = value === null ? null : Number(value)
+  if (n !== null && !Number.isFinite(n)) return
+  studio.edit((x) => (x.radio = { ...x.radio, rx_power_threshold_dbm: n }))
 }
 function setTop(key: 'rx_height_m' | 'cell_size_m' | 'rays_per_site', value: number | string): void {
   const n = Number(value)
@@ -105,7 +115,7 @@ const profileStatus = computed(() => t(`studio.settings.profileStatus.${c.value?
             <span v-else class="sim__count">{{ t('studio.simulate.cached', { jobs: r.tr.jobs }) }}</span>
           </li>
         </ul>
-        <p v-if="!studio.selectedCarriers.length" class="at-note at-note--warn">{{ t('studio.reasons.noCarrier') }}</p>
+        <!-- no carrier selected: the stage guide above says so and offers the Carriers stage (no second note here) -->
         <p v-if="traces?.all" class="at-note num" data-testid="trace-total">
           {{ traces.all.missing ? t('studio.run.traces', { missing: traces.all.missing, cached: traces.all.cached, jobs: traces.all.jobs }) : t('studio.run.allCached') }}
           <template v-if="traces.all.missing && traces.all.estimate_seconds"> · {{ t('studio.result.estimate', { m: ltr((traces.all.estimate_seconds / 60).toFixed(1)) }) }}</template>
@@ -129,6 +139,19 @@ const profileStatus = computed(() => t(`studio.settings.profileStatus.${c.value?
             />
             <button v-if="SOURCED.has(r.key)" type="button" class="at-link sim__source" :data-testid="`source-${r.key}`" @click="sourceOf = r.key">{{ t('studio.settings.source') }}</button>
           </div>
+        </div>
+        <div class="sim__field sim__rx" data-testid="rx-threshold">
+          <EngField
+            :model-value="rxThreshold"
+            :label="t('studio.settings.rxThreshold')"
+            unit="dBm"
+            :step="1"
+            :error="fieldError('radio.rx_power_threshold_dbm')"
+            :hint="t('studio.settings.rxThresholdNote')"
+            testid="radio-rx_power_threshold_dbm"
+            @commit="setRxThreshold"
+          />
+          <button v-if="rxThreshold !== null" type="button" class="at-link sim__source" data-testid="rx-threshold-clear" @click="setRxThreshold(null)">{{ t('studio.settings.rxThresholdClear') }}</button>
         </div>
         <p class="at-note">{{ t('studio.settings.rainNote') }}</p>
         <IssueList v-bind="issuesOf('radio')" />
@@ -249,6 +272,9 @@ const profileStatus = computed(() => t(`studio.settings.profileStatus.${c.value?
   display: grid;
   align-content: start;
   gap: 4px;
+}
+.sim__rx {
+  margin-block-start: 10px;
 }
 .sim__source {
   justify-self: start;

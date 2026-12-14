@@ -263,6 +263,10 @@ def reevaluate(base: Path, run_id: str, scenario: str, sites: list[str], *, inte
                                   "coverage_with": {ids[k]: v for k, v in e["coverage_with"].items()}}
                                  for e in g.evaluations],
                        "degrading_additions": [{**x, "candidate": ids[x["candidate"]]} for x in g.degrading_additions],
+                       "added": [ids[k] for k in g.added],
+                       "pruned": [{**x, "candidate": ids[x["candidate"]],
+                                   "coverage_without": {ids[k]: v for k, v in x["coverage_without"].items()}}
+                                  for x in g.pruned],
                        "method": GREEDY_NOTE},
             "config_changed": list(s.config_changed),
             "method": "bns.app.planning.evaluate and greedy on the run's cached path gain (nothing traced)"}
@@ -399,20 +403,25 @@ def _ga_kwargs(p: dict) -> dict:
 
 
 def _ga_answer(g_selected, g_coverage, r, ids, seconds: dict) -> dict:
-    from bns.optimization.genetic import fitness
+    from bns.optimization.genetic import better, fitness
 
     greedy_fit = fitness(len(g_selected), g_coverage, r.params["target"], r.params["penalty_per_point"])
+    # better is lexicographic (bns.optimization.genetic.better): meeting the target with fewer sites (or as many and
+    # higher coverage), or higher coverage when the greedy misses it; never a smaller selection that misses it
     return {
         "greedy": {"selected": [ids[i] for i in g_selected], "sites": len(g_selected), "coverage": g_coverage,
                    "fitness": greedy_fit, "method": GREEDY_NOTE, "seconds": seconds["greedy"]},
         "genetic": {"selected": [ids[i] for i in r.selected], "sites": r.sites, "coverage": r.coverage,
                     "fitness": r.fitness, "target_reached": r.target_reached, "generations": r.generations,
                     "evaluations": r.evaluations, "history": r.history, "stopped_because": r.stopped_because,
-                    "params": r.params, "method": r.method, "seconds": seconds["genetic"]},
-        "better": r.fitness < greedy_fit - 1e-12, "note": f"Both are heuristics ({GA_NOTE}); the genetic "
-                                                           "algorithm starts from the greedy solution and keeps it "
-                                                           "unless it finds a lower fitness.",
-        "fitness_rule": "sites + penalty_per_point x coverage shortfall in percentage points"}
+                    "params": r.params, "method": r.method, "seconds": seconds["genetic"],
+                    "lowest_fitness": r.lowest_fitness, "selection_rule": r.selection_rule},
+        "better": better(len(g_selected), g_coverage, r.sites, r.coverage, r.params["target"]),
+        "note": f"Both are heuristics ({GA_NOTE}); the genetic algorithm starts from the greedy solution and keeps "
+                "it unless it finds a selection that meets the target with fewer sites (or as many sites and higher "
+                "coverage), or, when the greedy misses the target, higher coverage.",
+        "fitness_rule": "sites + penalty_per_point x coverage shortfall in percentage points (drives the evolution; "
+                        "the returned selection is ranked by target met, then sites, then coverage)"}
 
 
 def genetic_plan(base: Path, run_id: str, scenario: str, *, target: float | None, interference_activity: float | None,

@@ -97,7 +97,7 @@ Sensitivity (development): site counts 1/1/1/1/2 (1.8/3.5/8/15/28 GHz) at −10 
 | ID | Decision | Recommended | Evidence | Status |
 |---|---|---|---|---|
 | C6 | GPU backend for research runs | No for thesis results (laptop has no NVIDIA GPU; validation is on CPU); yes for exploration | GPU vs CPU: path gain 0.03 dB median, no coverage-class change, 16× faster | ☐ |
-| Convergence | Accept the standard profile (10 m, 1e9 rays, "borderline": two independent maps within 1.4-2.0 dB for 95 % of cells) for final runs, or require more rays/seed averaging | `docs/convergence.md` | ☐ |
+| Convergence | Accept the standard profile (10 m, 1e9 rays, "borderline": two 1e9-ray maps with different seeds within 1.4-2.0 dB for 95 % of cells; this measures diffraction sampling noise only, the lattice error is not yet measured) for final runs, or require more rays/seed averaging | `docs/convergence.md` | ☐ |
 | MATLAB | Required before conclusions: run the prepared case on the laptop; agree the criterion (B1) | package `validation/matlab/` | ☐ |
 | Laptop | Accept the measured laptop run times (to be recorded with `benchmark.ps1`) as the time budget | `docs/laptop-acceptance.md` | ☐ |
 

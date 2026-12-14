@@ -32,7 +32,8 @@ const props = withDefaults(defineProps<{ config: Record<string, unknown> | null;
   disabledReason: null,
 })
 const blocked = computed(() => props.disabled || !!props.disabledReason)
-const emit = defineEmits<{ add: [stations: Record<string, unknown>[]]; preview: [points: PreviewPoint[]] }>()
+// needCarrier: no carrier is chosen yet; the host opens the stage where one is chosen
+const emit = defineEmits<{ add: [stations: Record<string, unknown>[]]; preview: [points: PreviewPoint[]]; needCarrier: [] }>()
 const { t } = useI18n()
 
 const model = ref<'UMa' | 'UMi'>('UMa')
@@ -156,7 +157,9 @@ function setSpacing(v: number | string): void {
       <span class="at-tag at-tag--warn">{{ t('planning.distribute.approxTag') }}</span>
     </header>
     <p class="at-note">{{ t('planning.distribute.note') }}</p>
-    <StateBlock v-if="!config || !carrier" kind="empty" :title="t('planning.distribute.noDesign')" compact />
+    <StateBlock v-if="!config || !carrier" kind="empty" :title="t('planning.distribute.noDesign')" compact>
+      <button type="button" class="at-btn at-btn--secondary at-btn--sm" data-testid="distribute-go-carriers" @click="emit('needCarrier')">{{ t('planning.distribute.goCarriers') }}</button>
+    </StateBlock>
     <template v-else>
       <div class="dp__choice">
         <span class="dp__label">{{ t('planning.distribute.model') }}</span>

@@ -45,11 +45,50 @@ stats_columns:
   rate_p5: Shannon rate 5th percentile
   rate_median: Shannon rate median
   mapped_p5: Mapped rate 5th percentile
+  interference_limited: Interference-limited cells (share)
+  coverage_sinr: Coverage by SINR (signal to interference and noise)
+  coverage_rx_power: Coverage by received power
+  coverage_combined: Combined coverage (both conditions)
+  rx_max: Maximum received power
 stats_note: >-
   Recorded values over the outdoor receiver cells (summary.json); coverage threshold {threshold} dB. Shannon
   rates are theoretical upper bounds; mapped rates follow the 3GPP mapping of each band (an NR-based
   approximation for candidate 6G).
 custom_note: "* custom carrier: its frequency or bandwidth differs from the preset."
+cell: {not_recorded: not recorded, not_set: not set}
+criteria_note: >-
+  The Coverage column is the run's own criterion; the three criteria beside it are recorded side by side, each with
+  its threshold. "not recorded": the run was made before these values were recorded (they are never computed
+  afterwards); "not set": the criterion has no threshold in this run.
+density:
+  heading: Site density
+  carrier: Carrier
+  stations: Stations transmitting
+  receiver_area: Receiver box [km²]
+  outdoor_area: Outdoor area [km²]
+  density: Sites per km²
+  definition: Definition
+  recorded: >-
+    Recorded by the run: stations transmitting on the carrier divided by the area of the receiver box (buildings
+    included), as in site plans; the outdoor area is shown for reference.
+  derived: >-
+    Not recorded by this older run: its recorded station count divided by its recorded receiver box (receiver grid
+    extent, buildings included).
+figures_drawn: >-
+  The run saved no figure of the following kinds; they are drawn for this report from its recorded arrays and
+  summary (nothing recomputed).
+run_limitations:
+  heights: "Building heights of this run (share of buildings): observed {observed}, estimated {estimated}, synthetic {synthetic}, placeholder {placeholder}."
+  heights_not_recorded: Building-height shares were not recorded by this run.
+  heights_effect: >-
+    Synthetic and placeholder building heights are modelling assumptions, not measurements: results that depend on
+    them are Simulation Results, not validated findings about Baghdad.
+  validation: "Validation status of this run: {status}."
+  sinr_floor: >-
+    The SINR threshold lies below the interference floor, −10 log10(load × (transmitters − 1)), for {items}: there
+    interference alone cannot leave a cell uncovered, so SINR coverage measures range (noise), not interference, and
+    coverage near 100 % is a property of the criterion, not evidence of a strong network.
+  sinr_floor_item: "{carrier} (threshold {threshold} dB, floor {floor} dB)"
 generations: Results by generation (the carrier with the best SINR in each cell)
 generation_columns: {generation: Generation, carriers: Carriers}
 generation_names: {4g: 4G, 5g: 5G, 6g: Candidate 6G}
