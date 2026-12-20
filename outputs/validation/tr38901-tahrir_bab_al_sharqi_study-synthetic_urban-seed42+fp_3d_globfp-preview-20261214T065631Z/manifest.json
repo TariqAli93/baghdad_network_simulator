@@ -1,0 +1,86 @@
+{
+  "label": "Custom Experiment \u00b7 Estimated Building Heights \u00b7 Validation Pending",
+  "kind": "tr38901_validation",
+  "category": "model-to-model comparison",
+  "created_utc": "2026-12-14T06:56:33+00:00",
+  "area": {
+    "name": "tahrir_bab_al_sharqi_study",
+    "variant": "synthetic_urban-seed42+fp_3d_globfp",
+    "scene_fingerprint": "7522d10cef42deff280f7c09161917bbebe58b0361e6a89ee410680bf4ff3d64",
+    "height_categories_percent": {
+      "observed": 0.3966679888932963,
+      "estimated": 0.15866719555731854,
+      "placeholder": 99.44466481554939
+    }
+  },
+  "profile": {
+    "name": "preview",
+    "cell_size_m": 25.0,
+    "rays_per_site": 100000000,
+    "status": "validated for development"
+  },
+  "grid": {
+    "center_xy": [
+      0.0,
+      0.0
+    ],
+    "size_xy": [
+      1000.0,
+      1000.0
+    ],
+    "cell_size_m": 25.0,
+    "height_m": 1.5
+  },
+  "mechanisms": {
+    "max_depth": 2,
+    "los": true,
+    "specular_reflection": true,
+    "diffraction": true,
+    "refraction": false,
+    "diffuse_reflection": false,
+    "edge_diffraction": false
+  },
+  "los_classification": {
+    "method": "LOS share = line-of-sight-only traced gain / cell-averaged free-space gain (bns.validation.analytic.cell_averaged_friis) of the same cell",
+    "los_if_share_at_least": 0.9,
+    "nlos_if_share": 0.0,
+    "mixed": "0 < share < threshold; excluded from error statistics, exponent fits and the LOS probability table"
+  },
+  "backend": "cpu",
+  "jobs": {
+    "UMa": {
+      "bands": {
+        "lte_1800": "2b36de861fbef6bc47233113e12862501e4b11fef42aec8ab538529b27376341",
+        "nr_3500": "8e16929e597d8558efd081cb53d0b4c3345a7a62eb559632ed5e89e0e90789e7",
+        "c6g_8000": "e18b39e0f77a32188f3fe8554674e8fb38cc6a9502e47265c91ca6f153dc1abb",
+        "c6g_15000": "1e6f4da24a95e43cb4acb5c3a95e0aeb29092ee0754731ed8990beb64225c739",
+        "nr_28000": "ceac28f4d2919b2e45a39a1e7bf92e2bd5dc907063fd6fdf94f05fb23274a3d9"
+      },
+      "los_only": "467ec80818ad38b0d809dbb5e074caf8d2f4f182e3492919788fb51eff500e72"
+    },
+    "UMi": {
+      "bands": {
+        "lte_1800": "33ae9f48671754a846fdb9a4acaf09a32de4986870fc0e2dc30f084e9fbe896a",
+        "nr_3500": "abef658eb034da24ba114c3ad9eec094b91fc96f5851d829043695a31b6f001e",
+        "c6g_8000": "511b851ee7c054d723fbbd9b2bbdaee05669a769f443e7e0236e1df968efe4c1",
+        "c6g_15000": "2b8a9b6420571da0ff9617f2394c198fd0a01645b25f6e8ef7156fb6447d6744",
+        "nr_28000": "734a5a5a5cc4a974183bf09462a16871f6c603070608d1a6b547694305176099"
+      },
+      "los_only": "29c8507cf46b995db7c2476c7c85a02b14c5c27a7ad265770b7f1808af109864"
+    }
+  },
+  "reference": "3GPP TR 38.901 V19.5.0 Tables 7.4.1-1 and 7.4.2-1 (docs/references.md 5.1)",
+  "seconds": 123.4,
+  "versions": {
+    "sionna-rt": "2.2.0",
+    "mitsuba": "3.9.1",
+    "drjit": "1.5.0",
+    "numpy": "2.5.5",
+    "shapely": "2.2.0",
+    "pyproj": "3.8.0",
+    "itur": "0.4.0",
+    "python": "3.13.9",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "processor": "Intel64 Family 6 Model 191 Stepping 2, GenuineIntel"
+  }
+}

@@ -1,0 +1,18 @@
+
+== Environment check ==
+[PASS   ] windows      Windows 10/11 x64 required
+[PASS   ] uv           0.9.22
+[MISSING] python       1-eab8-4365-a89c-18c468638db2}\uv\cache\interpreter-v4\aeaed29b691d2053\ac6b2b7662cfb79f.msgpack: failed to persist temporary file: Access is denied. (os error 5)
+error: Failed to query Python interpreter
+  Caused by: Failed to persist temporary file to C:\Users\dev\AppData\Local\Packages\openai.codex_2p2nqsd0c76g0\AC\#!sandbox.{67f02a11-eab8-4365-a89c-18c468638db2}\uv\cache\interpreter-v4\aeaed29b691d2053\ac6b2b7662cfb79f.msgpack: failed to persist temporary file: Access is denied. (os error 5)
+[PASS   ] llvm         C:\Program Files\LLVM\bin\LLVM-C.dll
+[MISSING] frontend     Production build missing, unverified or stale
+[PASS   ] node         Node.js 22.12+
+[MISSING] pnpm         pnpm 10.x
+[INFO   ] basemap      Local archive present
+[INFO   ] gpu          Optional; use --doctor for engine/GPU and database checks
+
+Repair plan: python, frontend, pnpm
+Installation/build may need internet and Windows administrator approval.
+Stop other Studio instances and simulation workers before approving; existing research files are kept.
+Install or repair these missing requirements? [y/N]: Installation declined. Application not started.

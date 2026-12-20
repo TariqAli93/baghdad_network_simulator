@@ -1,0 +1,182 @@
+{
+  "settings": {
+    "storey_height_m": 3.0,
+    "default_height_m": 9.0,
+    "max_plausible_height_m": 250.0,
+    "simplify_tolerance_m": 0.3,
+    "min_area_m2": 4.0,
+    "wall_sink_m": 0.5,
+    "ground_margin_m": 50.0,
+    "material": "concrete",
+    "wall_thickness_m": 0.2,
+    "ground_thickness_m": 1.0
+  },
+  "half_extent_m": [
+    650.0,
+    650.0
+  ],
+  "buildings": 2156,
+  "height_sources": {
+    "placeholder": 2142,
+    "observed": 10,
+    "estimated": 4
+  },
+  "height_min_max_m": [
+    1.0,
+    60.0
+  ],
+  "footprint_area_m2": 574551.1245,
+  "mesh": {
+    "vertices": 25526,
+    "triangles": 33999,
+    "degenerate_triangles": 0,
+    "rim_edges": 12767,
+    "wedges": 25523,
+    "flat_shared_edges": 19092,
+    "non_manifold_edges": 0,
+    "roof_triangles_facing_down": 0
+  },
+  "area": "tahrir_bab_al_sharqi_study",
+  "osm_snapshot_sha256": "85268384878918d3ee4cf724c4f9829c9ee02deacc9980b6f0cafa9201897312",
+  "height_model": {
+    "name": "synthetic_urban",
+    "kind": "synthetic_urban",
+    "params": {
+      "version": "synthetic-urban-1",
+      "scenario": "baseline",
+      "mode_position": 0.33,
+      "storey_height_m": 3.0,
+      "neighbour_radius_m": 60.0,
+      "neighbour_weight": 0.4,
+      "large_commercial_min_area_m2": 1500.0,
+      "classes": {
+        "small_residential": {
+          "floors": [
+            1,
+            2
+          ]
+        },
+        "standard_residential": {
+          "floors": [
+            2,
+            4
+          ]
+        },
+        "commercial": {
+          "floors": [
+            2,
+            6
+          ]
+        },
+        "apartments": {
+          "floors": [
+            3,
+            8
+          ]
+        },
+        "large_commercial": {
+          "floors": [
+            4,
+            12
+          ]
+        },
+        "high_rise": {
+          "floors": [
+            10,
+            20
+          ]
+        }
+      },
+      "tag_classes": {
+        "small_residential": [
+          "house",
+          "detached",
+          "semidetached_house",
+          "bungalow",
+          "hut",
+          "shed",
+          "garage",
+          "garages",
+          "cabin",
+          "kiosk",
+          "roof",
+          "carport",
+          "service",
+          "toilets"
+        ],
+        "standard_residential": [
+          "residential",
+          "terrace"
+        ],
+        "apartments": [
+          "apartments",
+          "dormitory"
+        ],
+        "commercial": [
+          "commercial",
+          "retail",
+          "office",
+          "shop",
+          "supermarket",
+          "hotel",
+          "warehouse",
+          "industrial",
+          "public",
+          "civic",
+          "government",
+          "school",
+          "college",
+          "university",
+          "hospital",
+          "mosque",
+          "church",
+          "train_station",
+          "transportation"
+        ],
+        "high_rise": [
+          "tower",
+          "skyscraper"
+        ]
+      },
+      "area_classes": [
+        [
+          80.0,
+          "small_residential"
+        ],
+        [
+          300.0,
+          "standard_residential"
+        ],
+        [
+          1000.0,
+          "commercial"
+        ],
+        [
+          3000.0,
+          "apartments"
+        ],
+        [
+          Infinity,
+          "large_commercial"
+        ]
+      ]
+    },
+    "approved": false,
+    "seed": 42,
+    "synthetic": {
+      "algorithm": "synthetic-urban-1",
+      "scenario": "baseline",
+      "buildings": 2521,
+      "synthetic_buildings": 2507,
+      "synthetic_percent": 99.44466481554939,
+      "remaining_placeholders": 0,
+      "classes": {
+        "apartments": 69,
+        "commercial": 452,
+        "large_commercial": 7,
+        "small_residential": 954,
+        "standard_residential": 1025
+      }
+    }
+  }
+}

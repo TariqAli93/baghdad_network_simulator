@@ -1,0 +1,139 @@
+{
+ "type": "FeatureCollection",
+ "label": "Custom Experiment \u00b7 Estimated Building Heights \u00b7 Validation Pending",
+ "features": [
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     44.406589287667806,
+     33.32681674742637
+    ]
+   },
+   "properties": {
+    "site_id": "site-001",
+    "building_id": "way/919688856",
+    "x_m": -177.90098845773826,
+    "y_m": -131.23326489986027,
+    "antenna_height_m": 58.0,
+    "roof_height_m": 55.0,
+    "roof_height_category": "observed"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     44.40679267878299,
+     33.32855340110703
+    ]
+   },
+   "properties": {
+    "site_id": "site-002",
+    "building_id": "way/901843512",
+    "x_m": -158.96066699446712,
+    "y_m": 61.379191149184976,
+    "antenna_height_m": 21.0,
+    "roof_height_m": 18.0,
+    "roof_height_category": "placeholder"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     44.4033666252796,
+     33.33217410047674
+    ]
+   },
+   "properties": {
+    "site_id": "site-003",
+    "building_id": "relation/15920193",
+    "x_m": -477.92466330206133,
+    "y_m": 462.96268896531274,
+    "antenna_height_m": 21.0,
+    "roof_height_m": 18.0,
+    "roof_height_category": "placeholder"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     44.40445165905769,
+     33.32927395059809
+    ]
+   },
+   "properties": {
+    "site_id": "site-004",
+    "building_id": "way/1177122281",
+    "x_m": -376.91892608424837,
+    "y_m": 141.30158394000202,
+    "antenna_height_m": 18.0,
+    "roof_height_m": 15.0,
+    "roof_height_category": "placeholder"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     44.413489716071425,
+     33.325202957722894
+    ]
+   },
+   "properties": {
+    "site_id": "site-005",
+    "building_id": "3d_globfp/rec/696395",
+    "x_m": 464.58682945618636,
+    "y_m": -310.20963596081754,
+    "antenna_height_m": 18.0,
+    "roof_height_m": 15.0,
+    "roof_height_category": "placeholder"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     44.41381359521299,
+     33.32694255311029
+    ]
+   },
+   "properties": {
+    "site_id": "site-006",
+    "building_id": "3d_globfp/rec/696429",
+    "x_m": 494.73302013443526,
+    "y_m": -117.26914605562129,
+    "antenna_height_m": 18.0,
+    "roof_height_m": 15.0,
+    "roof_height_category": "placeholder"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     44.407850635567534,
+     33.329509400257784
+    ]
+   },
+   "properties": {
+    "site_id": "site-007",
+    "building_id": "way/901843567",
+    "x_m": -60.45861492426211,
+    "y_m": 167.40825582709888,
+    "antenna_height_m": 18.0,
+    "roof_height_m": 15.0,
+    "roof_height_category": "placeholder"
+   }
+  }
+ ]
+}

@@ -1,0 +1,1019 @@
+{
+  "label": "Custom Experiment \u00b7 Estimated Building Heights \u00b7 Validation Pending",
+  "run_id": "site_plan-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-7cand-cpu-20261214T064741Z",
+  "kind": "site_plan",
+  "mode": "development",
+  "run_class": "custom experiment",
+  "classification": {
+    "configuration": "Custom Experiment",
+    "dataset": "Estimated Building Heights",
+    "validation": "Validation Pending",
+    "deviations": [
+      "preview profile (25 m, 1e+08 rays)",
+      "candidate pool truncated to the 7 tallest of 30 rule candidates"
+    ],
+    "validation_scope": "2a03858b8b9c0ce8",
+    "result": "Custom Experiment",
+    "placement": "Automatic placement"
+  },
+  "overrides": {},
+  "created_utc": "2026-12-14T06:47:43+00:00",
+  "backend": {
+    "name": "cpu",
+    "requested": "cpu",
+    "note": "CPU selected.",
+    "variant": "llvm_ad_mono_polarized",
+    "status": "production"
+  },
+  "area": {
+    "name": "tahrir_bab_al_sharqi_study",
+    "role": "study district",
+    "approved": true,
+    "variant": "synthetic_urban-seed42+fp_3d_globfp",
+    "osm_snapshot_sha256": "85268384878918d3ee4cf724c4f9829c9ee02deacc9980b6f0cafa9201897312",
+    "scene_fingerprint": "7522d10cef42deff280f7c09161917bbebe58b0361e6a89ee410680bf4ff3d64",
+    "height_categories_percent": {
+      "observed": 0.3966679888932963,
+      "estimated": 0.15866719555731854,
+      "placeholder": 99.44466481554939
+    },
+    "height_model": {
+      "name": "synthetic_urban",
+      "kind": "synthetic_urban",
+      "seed": 42,
+      "synthetic": 99.44466481554939
+    },
+    "fit_for_research": false,
+    "receiver_area_km2": 1.0,
+    "density_area_definition": "receiver box, gross, incl. buildings",
+    "outdoor_area_km2": 0.253125
+  },
+  "candidate_rule": {
+    "min_height_m": 12.0,
+    "min_spacing_m": 125.0,
+    "min_area_m2": 100.0,
+    "max_candidates": 7,
+    "rule_pool_size": 30,
+    "candidate_pool_truncated": true,
+    "height_categories": [
+      "observed",
+      "estimated",
+      "placeholder"
+    ],
+    "mast_height_m": 3.0,
+    "antenna_position": "roof_edge",
+    "edge_inset_m": 1.0
+  },
+  "antenna_rule": {
+    "antenna_position": "roof_edge",
+    "edge_inset_m": 1.0,
+    "radio_parameters": [
+      "antenna_height_above_roof_m",
+      "sectors_per_site",
+      "mechanical_downtilt_deg"
+    ],
+    "candidate_height_categories": [
+      "observed",
+      "estimated"
+    ],
+    "candidate_count_target": [
+      20,
+      40
+    ],
+    "excluded_structures": [
+      "monument",
+      "memorial",
+      "artwork"
+    ],
+    "site_selection": "interference-aware SINR greedy over physical sites (scripts/plan_sites.py)",
+    "candidate_thresholds": {
+      "min_roof_height_m": 12.0,
+      "min_roof_area_m2": 100.0,
+      "min_spacing_m": 125.0,
+      "adjustments": [
+        {
+          "date": "2026-11-27",
+          "change": "min_spacing_m 50 -> 125 (height 12 m and area 100 m2 unchanged)",
+          "dataset": "tahrir_bab_al_sharqi_study, Synthetic Urban Model synthetic-urban-1, seed 42",
+          "justification": "Geometry only (no coverage result consulted). With 50 m spacing the receiver area has 102 candidates on the baseline scenario (67 low, 141 high), far above the 20-40 target. 125 m is the smallest spacing tested (50, 75, 100, 125, 150 m) that gives 20-40 candidates in all three height scenarios: 29 low, 30 baseline, 33 high. Re-evaluate when observed heights replace the synthetic ones."
+        }
+      ]
+    },
+    "status": "approved",
+    "approved_by": "supervisor, as reported by the project owner (2026-11-26, 2026-11-27; configs/approvals.yaml)"
+  },
+  "sites": [
+    {
+      "candidate_id": "site-001",
+      "x": -177.90098845773826,
+      "y": -131.23326489986027,
+      "z": 58.0,
+      "building_id": "way/919688856",
+      "roof_height_m": 55.0,
+      "footprint_area_m2": 833.4210671361501,
+      "height_category": "observed"
+    },
+    {
+      "candidate_id": "site-002",
+      "x": -158.96066699446712,
+      "y": 61.379191149184976,
+      "z": 21.0,
+      "building_id": "way/901843512",
+      "roof_height_m": 18.0,
+      "footprint_area_m2": 3414.3892016782133,
+      "height_category": "placeholder"
+    },
+    {
+      "candidate_id": "site-003",
+      "x": -477.92466330206133,
+      "y": 462.96268896531274,
+      "z": 21.0,
+      "building_id": "relation/15920193",
+      "roof_height_m": 18.0,
+      "footprint_area_m2": 1208.2082487172352,
+      "height_category": "placeholder"
+    },
+    {
+      "candidate_id": "site-004",
+      "x": -376.91892608424837,
+      "y": 141.30158394000202,
+      "z": 18.0,
+      "building_id": "way/1177122281",
+      "roof_height_m": 15.0,
+      "footprint_area_m2": 2296.3455384841745,
+      "height_category": "placeholder"
+    },
+    {
+      "candidate_id": "site-005",
+      "x": 464.58682945618636,
+      "y": -310.20963596081754,
+      "z": 18.0,
+      "building_id": "3d_globfp/rec/696395",
+      "roof_height_m": 15.0,
+      "footprint_area_m2": 1394.5666849847887,
+      "height_category": "placeholder"
+    },
+    {
+      "candidate_id": "site-006",
+      "x": 494.73302013443526,
+      "y": -117.26914605562129,
+      "z": 18.0,
+      "building_id": "3d_globfp/rec/696429",
+      "roof_height_m": 15.0,
+      "footprint_area_m2": 1273.9310469978095,
+      "height_category": "placeholder"
+    },
+    {
+      "candidate_id": "site-007",
+      "x": -60.45861492426211,
+      "y": 167.40825582709888,
+      "z": 18.0,
+      "building_id": "way/901843567",
+      "roof_height_m": 15.0,
+      "footprint_area_m2": 1236.272545634546,
+      "height_category": "placeholder"
+    }
+  ],
+  "sectors_per_site": [
+    {
+      "pattern": "tr38901",
+      "polarization": "V",
+      "orientation_rad": [
+        1.5707963267948966,
+        0.17453292519943295,
+        0.0
+      ]
+    },
+    {
+      "pattern": "tr38901",
+      "polarization": "V",
+      "orientation_rad": [
+        5.759586531581287,
+        0.17453292519943295,
+        0.0
+      ]
+    },
+    {
+      "pattern": "tr38901",
+      "polarization": "V",
+      "orientation_rad": [
+        3.6651914291880923,
+        0.17453292519943295,
+        0.0
+      ]
+    }
+  ],
+  "profile": {
+    "name": "preview",
+    "cell_size_m": 25.0,
+    "rays_per_site": 100000000,
+    "status": "validated for development"
+  },
+  "grid": {
+    "center_xy": [
+      0.0,
+      0.0
+    ],
+    "size_xy": [
+      1000.0,
+      1000.0
+    ],
+    "cell_size_m": 25.0,
+    "height_m": 1.5
+  },
+  "mechanisms": {
+    "max_depth": 2,
+    "los": true,
+    "specular_reflection": true,
+    "diffraction": true,
+    "refraction": false,
+    "diffuse_reflection": false,
+    "edge_diffraction": false
+  },
+  "seeds": [
+    1
+  ],
+  "radio_parameters": {
+    "tx_power_dbm": {
+      "value": 46.0,
+      "unit": "dBm per sector carrier",
+      "status": "approved",
+      "definition": "conducted",
+      "sources": [
+        "3GPP-TR38914",
+        "3GPP-TR36942",
+        "ITU-M2292",
+        "3GPP-TR38921"
+      ],
+      "approved_by": "supervisor, as reported by the project owner on 2026-11-26 (configs/approvals.yaml)",
+      "justification": "46 dBm is the macro downlink power in the 3GPP 6G coverage assumptions (TR 38.914 Table 5.1.20.1-2), the E-UTRA reference base station (TR 36.942 Table 4.6), ITU-R M.2292 macro urban (Tables 3-4) and TR 38.921 (two polarisations, 7 GHz range). The same total power in every band; the power per MHz therefore falls with bandwidth (33 dBm/MHz at 20 MHz, 26 at 100 MHz, 20 at 400 MHz)."
+    },
+    "tx_antenna_gain_dbi": {
+      "value": 0.0,
+      "unit": "dBi added after tracing",
+      "status": "approved",
+      "sources": [
+        "3GPP-TR38901"
+      ],
+      "approved_by": "supervisor, as reported by the project owner on 2026-11-26 (configs/approvals.yaml)",
+      "justification": "Zero because the traced tr38901 pattern already contains the 8 dBi peak gain; any other value would count the gain twice (refused when the file is loaded)."
+    },
+    "tx_antenna_pattern": {
+      "value": "tr38901",
+      "unit": "pattern name",
+      "status": "approved",
+      "sources": [
+        "3GPP-TR38901",
+        "ITU-M2412"
+      ],
+      "approved_by": "supervisor, as reported by the project owner on 2026-11-26 (configs/approvals.yaml)",
+      "justification": "3GPP TR 38.901 Table 7.3-1 sector element (65 degree beamwidth, 8 dBi peak, 30 dB front-to-back), the element ITU-R M.2412 also uses. It is TRACED by the ray tracer, so its gain is part of the path gain."
+    },
+    "sectors_per_site": {
+      "value": 3,
+      "unit": "sectors",
+      "status": "approved",
+      "sources": [
+        "ITU-M2412",
+        "ITU-M2292"
+      ],
+      "approved_by": "supervisor, as reported by the project owner on 2026-11-26 (configs/approvals.yaml)",
+      "justification": "Three sectors per site (M.2412 section 8.3: three TRxPs per site)."
+    },
+    "mechanical_downtilt_deg": {
+      "value": 10.0,
+      "unit": "degrees below horizon",
+      "status": "approved",
+      "sources": [
+        "ITU-M2292",
+        "3GPP-TR38921"
+      ],
+      "approved_by": "supervisor, as reported by the project owner on 2026-11-26 (configs/approvals.yaml)",
+      "justification": "Macro urban downtilt of 10 degrees (M.2292 Tables 3-4; TR 38.921 Table 8.1.2-1)."
+    },
+    "antenna_height_above_roof_m": {
+      "value": 3.0,
+      "unit": "m",
+      "status": "approved",
+      "sources": [
+        "APPROVAL-2026-11-26"
+      ],
+      "approved_by": "supervisor, as reported by the project owner on 2026-11-26 (configs/approvals.yaml)",
+      "justification": "Decision A4. No primary source gives a mast height above a roof; the references give total heights (25 m in M.2412 and TR 38.901 UMa) for flat layouts. Antennas stand at the roof edge facing each sector (configs/site_rule.yaml)."
+    },
+    "rx_height_m": {
+      "value": 1.5,
+      "unit": "m above ground",
+      "status": "approved",
+      "sources": [
+        "ITU-M2412"
+      ],
+      "approved_by": "project description, Stage 6 (the approved project baseline)",
+      "justification": "Receivers 1.5 m above street level; the outdoor UE height of M.2412 Table 5(b)."
+    },
+    "rx_antenna_gain_dbi": {
+      "value": 0.0,
+      "unit": "dBi",
+      "status": "approved",
+      "sources": [
+        "3GPP-TR36942",
+        "ITU-M2412",
+        "3GPP-TR38830"
+      ],
+      "approved_by": "supervisor, as reported by the project owner on 2026-11-26 (configs/approvals.yaml)",
+      "justification": "Isotropic user antenna, matching the isotropic receiver of the ray-traced maps (0 dBi in TR 36.942 section 4.2.2, M.2412 at 4 GHz, TR 38.830 for FR1). M.2412 and TR 38.830 give 5 dBi at 30 GHz with user-side beamforming, left to the deployment interpretation."
+    },
+    "noise_figure_db": {
+      "value": 9.0,
+      "unit": "dB",
+      "status": "approved",
+      "sources": [
+        "3GPP-TR38914",
+        "3GPP-TR36942",
+        "ITU-M2292",
+        "3GPP-TR38921"
+      ],
+      "approved_by": "supervisor, as reported by the project owner on 2026-11-26 (configs/approvals.yaml)",
+      "justification": "9 dB user noise figure in the 3GPP 6G coverage assumptions (TR 38.914 Table 5.1.20.1-2), TR 36.942 Table 4.8, M.2292 Table 1 and the TR 38.921 baseline. Per-band values (7 dB at 4 GHz, 10 dB at 30 GHz in M.2412) belong to the deployment interpretation."
+    },
+    "noise_temperature_k": {
+      "value": 290.0,
+      "unit": "K",
+      "status": "approved",
+      "sources": [
+        "ITU-P372",
+        "ITU-M2412"
+      ],
+      "approved_by": "supervisor, as reported by the project owner on 2026-11-26 (configs/approvals.yaml)",
+      "justification": "Reference temperature T0 = 290 K (P.372 section 1.2.1), giving -174 dBm/Hz (M.2412 Table 5)."
+    },
+    "coverage_threshold": {
+      "value": -10.0,
+      "unit": "dB",
+      "status": "approved",
+      "definition": "snr_db",
+      "sources": [
+        "3GPP-TR38921",
+        "3GPP-TR36942"
+      ],
+      "approved_by": "supervisor, as reported by the project owner on 2026-11-26 (configs/approvals.yaml)",
+      "justification": "-10 dB is the lowest SINR at which the 3GPP link-level throughput mapping gives any data rate (TR 38.921 Table 4.2.7-1, TR 36.942 Annex A). A noise-referenced threshold is the same physical condition at every bandwidth."
+    },
+    "interference_activity": {
+      "value": 1.0,
+      "unit": "share of time other sectors transmit",
+      "status": "approved",
+      "sources": [
+        "ITU-M2412",
+        "ITU-M2292"
+      ],
+      "approved_by": "supervisor, as reported by the project owner on 2026-11-26 (configs/approvals.yaml)",
+      "justification": "Full buffer (M.2412 Table 5): every other sector transmits all the time. M.2292 uses a 50 % average activity, a sensitivity case."
+    },
+    "coverage_target": {
+      "value": 0.95,
+      "unit": "share of outdoor cells",
+      "status": "approved",
+      "sources": [
+        "3GPP-TR38830"
+      ],
+      "approved_by": "supervisor, as reported by the project owner on 2026-11-26 (configs/approvals.yaml)",
+      "justification": "95 % cell-area reliability for control channels (TR 38.830 Table A.3)."
+    },
+    "frequency_reuse": {
+      "value": "1",
+      "unit": "reuse factor",
+      "status": "approved",
+      "sources": [
+        "ITU-M2412",
+        "ITU-M2292"
+      ],
+      "approved_by": "supervisor, as reported by the project owner on 2026-11-26 (configs/approvals.yaml)",
+      "justification": "Every site and sector uses the whole carrier (M.2412 evaluations; M.2292 Tables 2-4)."
+    }
+  },
+  "overrides_for_sensitivity": {},
+  "objective": "share of outdoor cells with SINR at or above the threshold, whole network, all selected sectors interfering",
+  "selection_method": "SINR greedy additions (continuing past local stalls), shortest prefix meeting the target, then backward elimination: the smallest feasible count found among the evaluated candidates (heuristic), not a minimum",
+  "scenarios": [
+    {
+      "id": "lte_1800",
+      "label": "4G LTE",
+      "frequency_hz": 1800000000.0,
+      "bandwidth_hz": 20000000.0,
+      "status": "deployed",
+      "basis": "LTE Band 3. All three Iraqi operators launched LTE on 1800 MHz in January 2021. 20 MHz is the largest Band 3 channel and a modelling assumption: no source gives the carrier width used in Iraq. 1.8 GHz is nominal; the Band 3 downlink is 1805-1880 MHz.",
+      "sources": [
+        "3GPP-TS36101",
+        "IRQ-CMC-WP"
+      ]
+    },
+    {
+      "id": "nr_3500",
+      "label": "5G NR mid-band",
+      "frequency_hz": 3500000000.0,
+      "bandwidth_hz": 100000000.0,
+      "status": "assumed",
+      "basis": "NR band n78 (3300-3800 MHz, up to 100 MHz). The Iraqi regulator's plan names 3.4-3.8 GHz as the main 5G capacity band with 100 MHz blocks per licence holder, but no 5G spectrum had been assigned and no commercial 5G launched as of November 2026.",
+      "sources": [
+        "3GPP-TS38101-1",
+        "IRQ-CMC-WP",
+        "IRQ-NFAT"
+      ]
+    },
+    {
+      "id": "c6g_8000",
+      "label": "Candidate 6G upper mid-band",
+      "frequency_hz": 8000000000.0,
+      "bandwidth_hz": 400000000.0,
+      "status": "candidate",
+      "basis": "WRC-27 agenda item 1.7: in ITU Region 1 (which includes Iraq) 7.125-7.25 GHz and 7.75-8.4 GHz are under study for mobile use; the carrier occupies 7.8-8.2 GHz. 400 MHz is the maximum carrier bandwidth 3GPP agreed for the 7 GHz range in March 2026. Not identified for mobile use yet.",
+      "sources": [
+        "ITU-RES256",
+        "3GPP-RP260798",
+        "3GPP-TR38914"
+      ]
+    },
+    {
+      "id": "c6g_15000",
+      "label": "Candidate 6G 15 GHz",
+      "frequency_hz": 15000000000.0,
+      "bandwidth_hz": 400000000.0,
+      "status": "candidate",
+      "basis": "WRC-27 agenda item 1.7: 14.8-15.35 GHz is under study in all regions; the carrier occupies 14.8-15.2 GHz. 400 MHz is the bandwidth 3GPP assumes at 15 GHz for 6G evaluation; no carrier maximum has been agreed for this range. Used today in Iraq for fixed links and defence systems. Not identified for mobile use yet.",
+      "sources": [
+        "ITU-RES256",
+        "3GPP-TR38914",
+        "IRQ-NFAT"
+      ]
+    },
+    {
+      "id": "nr_28000",
+      "label": "5G NR mmWave",
+      "frequency_hz": 28000000000.0,
+      "bandwidth_hz": 400000000.0,
+      "status": "assumed",
+      "basis": "High-capacity 5G reference: NR bands n257 and n261, largest channel 400 MHz. No plan for this band in Iraq was found.",
+      "sources": [
+        "3GPP-TS38101-2"
+      ]
+    }
+  ],
+  "workload_before_run": {
+    "jobs": 105,
+    "cached": 90,
+    "to_trace": 15,
+    "estimate": {
+      "median_seconds_per_job": 8.4,
+      "max_seconds_per_job": 112.0,
+      "measurements": 576,
+      "estimated_seconds": 125.0,
+      "variant": "llvm_ad_mono_polarized",
+      "note": "Trace time only, measured on this PC with this backend. Worker start-up, scene loading and kernel-compilation retries added 44 % (standard run) and 70 % (preview run) on CPU. Not a laptop estimate."
+    }
+  },
+  "jobs": [
+    {
+      "scenario": "lte_1800",
+      "site": "site-001",
+      "key": "c5417b37f506c7a06de1ff529c1d1688d8b6ae5f7f0d4aa6bcd344cccdae5443"
+    },
+    {
+      "scenario": "lte_1800",
+      "site": "site-001",
+      "key": "1a18e9f16516a3b258fcb898dfdd625c96491977fa0f1371d6622b8c89baa1e4"
+    },
+    {
+      "scenario": "lte_1800",
+      "site": "site-001",
+      "key": "f06140b025d039fd6c467124ea1d68157cf0f242cbcd70f42976633425270fa5"
+    },
+    {
+      "scenario": "lte_1800",
+      "site": "site-002",
+      "key": "03cd6d0624e89a82e0605b4321fd52e23862511bded6ff72d82635170cd43e8e"
+    },
+    {
+      "scenario": "lte_1800",
+      "site": "site-002",
+      "key": "d9bda62b992155898e76f1ec0360ab4cb7194051f87604a45aedfaaccc6c49e4"
+    },
+    {
+      "scenario": "lte_1800",
+      "site": "site-002",
+      "key": "13baf2a01abbc21cbed1afe439bc29670cc4b9ef9267a2e73c6736cbbcdae69e"
+    },
+    {
+      "scenario": "lte_1800",
+      "site": "site-003",
+      "key": "46d643c43dfa9b0f4942089f97a0ff7f1e3ff9b23f83d2fe6a8a517fa7073be7"
+    },
+    {
+      "scenario": "lte_1800",
+      "site": "site-003",
+      "key": "463f7d6905aa8927db528bd66302d7186a28dd7c2abba60ca5953787be83000d"
+    },
+    {
+      "scenario": "lte_1800",
+      "site": "site-003",
+      "key": "49fbf25eb4e02c1e37afbf6b887663a463d8e5719f538f9012d132db7ff7218b"
+    },
+    {
+      "scenario": "lte_1800",
+      "site": "site-004",
+      "key": "720a71220b9d9e661418a4260170ab50c95ae56eb804a51c3dcb7b46592d5230"
+    },
+    {
+      "scenario": "lte_1800",
+      "site": "site-004",
+      "key": "520ed7cba671f4ab4cad2207a454d2d5887cadb6520980c5bdcbc5a60791c5a1"
+    },
+    {
+      "scenario": "lte_1800",
+      "site": "site-004",
+      "key": "29bf8765bc5287bf92995f10c0ae3e0ef102ba8805c90cd94ddb78d419b53f29"
+    },
+    {
+      "scenario": "lte_1800",
+      "site": "site-005",
+      "key": "f5920e4510cd2acebe2d95f97da593efe12f6bcea154fca67cc23e1fc1b08494"
+    },
+    {
+      "scenario": "lte_1800",
+      "site": "site-005",
+      "key": "fa718d60a1ecc6b6e680ecff93602ce81a1918eaa17c3adf92a64855ff853d5e"
+    },
+    {
+      "scenario": "lte_1800",
+      "site": "site-005",
+      "key": "8b8a768b93cc0062b7a20f92c04b7aee12169438586e15e58e7ed1e17ee73c8f"
+    },
+    {
+      "scenario": "lte_1800",
+      "site": "site-006",
+      "key": "10882137ccb9f7e0232155453ddf262d24307b4faeffb12e261d133115d62dd8"
+    },
+    {
+      "scenario": "lte_1800",
+      "site": "site-006",
+      "key": "5d96aee0b54924cf0eb5812300ea87a1d22ca1c85025fa9a82e2d4001c9a5d7f"
+    },
+    {
+      "scenario": "lte_1800",
+      "site": "site-006",
+      "key": "d6fbc97b7797550ab1c4bb9f8251c3deaae87844ab9d982410e96abdf4d0f80b"
+    },
+    {
+      "scenario": "lte_1800",
+      "site": "site-007",
+      "key": "d6683c9ee08ea7ea40dbf2aaca16b713101105b38cc9b8d64cd60b250ffe81be"
+    },
+    {
+      "scenario": "lte_1800",
+      "site": "site-007",
+      "key": "a332a1bd9348baec0d08c5953e8d6acad69bee204082373f94901b93f76b61e8"
+    },
+    {
+      "scenario": "lte_1800",
+      "site": "site-007",
+      "key": "00e90124c34a212723b33e7cc4c5d914ebdff6ea4388b279741b3ee52b55bca4"
+    },
+    {
+      "scenario": "nr_3500",
+      "site": "site-001",
+      "key": "813eac1ed5234192623eeb8ea31313969365b2c8e2f0dc912d378af7ef3e6ce0"
+    },
+    {
+      "scenario": "nr_3500",
+      "site": "site-001",
+      "key": "9f8645d0d6c28ef607121233fba9133fa46ab35e5d9bf009c7c37c907d5aa373"
+    },
+    {
+      "scenario": "nr_3500",
+      "site": "site-001",
+      "key": "9fa42ad4c96886e65cd0a848ffc03cff7433479b454980fe3fe7334ceafd746b"
+    },
+    {
+      "scenario": "nr_3500",
+      "site": "site-002",
+      "key": "1acdd5e9b3e099d1a56c3391c422dfb95603163c64b020f4a3a839c2184e0ed0"
+    },
+    {
+      "scenario": "nr_3500",
+      "site": "site-002",
+      "key": "5abd0ffde6650ba2f08ce8fbadb7476256f4bea3fd2e3da2899de4754321af7e"
+    },
+    {
+      "scenario": "nr_3500",
+      "site": "site-002",
+      "key": "7346246790e838895a7a06fea402adfeb34f56d03509a86410cd375ffe25f838"
+    },
+    {
+      "scenario": "nr_3500",
+      "site": "site-003",
+      "key": "8b7d5437386da4c23d6e0ed5aef64a36d1cf03b2cf54d7702c527a6f824f4bb0"
+    },
+    {
+      "scenario": "nr_3500",
+      "site": "site-003",
+      "key": "521692542b5112679f1a78acc837148e3c9846606cbd40fa269e7597ff4dff17"
+    },
+    {
+      "scenario": "nr_3500",
+      "site": "site-003",
+      "key": "074c452b051cefc3d3c577d426e5e9788ace1e2ece485aaa8c9f7c29557254e4"
+    },
+    {
+      "scenario": "nr_3500",
+      "site": "site-004",
+      "key": "88a44ae567c2761e29721ede35f4de62ebd4fcc0661cd67d529496884943e36c"
+    },
+    {
+      "scenario": "nr_3500",
+      "site": "site-004",
+      "key": "017e8c470a0b62d7192040bab0c6fe038d7aff6bbe8a2a2de83a1d2910ef91e9"
+    },
+    {
+      "scenario": "nr_3500",
+      "site": "site-004",
+      "key": "0d8609d0525af845883772ac314e7744ef77c11fc6d6c500496ca1ca5d1aa68c"
+    },
+    {
+      "scenario": "nr_3500",
+      "site": "site-005",
+      "key": "6a6e88063ede98facfed964403d5f5a20ee9bfea105cd0c829ae4c0688bbea5e"
+    },
+    {
+      "scenario": "nr_3500",
+      "site": "site-005",
+      "key": "b316ee3cc7a7e571797f1dff639dd142143c4ea29d6a6933b7d368dbe2216108"
+    },
+    {
+      "scenario": "nr_3500",
+      "site": "site-005",
+      "key": "15f473d8a6d74d1287b3c9411ae117c7b59d9cf0f76f281a372a81eae9b57a91"
+    },
+    {
+      "scenario": "nr_3500",
+      "site": "site-006",
+      "key": "f3e63cfddd306542c087dda967420fdee60ce54d0a4228f9eceb5b31c1ecdd17"
+    },
+    {
+      "scenario": "nr_3500",
+      "site": "site-006",
+      "key": "cd9bfd6aae5e6db2d10615dcafe47b83e672eefde4d01c2d270cad386423cce8"
+    },
+    {
+      "scenario": "nr_3500",
+      "site": "site-006",
+      "key": "1301f94ae5c9a0a11df68af7a5483169de3a58b091268b49192b846caafeac47"
+    },
+    {
+      "scenario": "nr_3500",
+      "site": "site-007",
+      "key": "80c60bf2c0094eb9a15b88f5706cc62f4ccd508f2b56a147780db1daeaade2a7"
+    },
+    {
+      "scenario": "nr_3500",
+      "site": "site-007",
+      "key": "989e8c1ba6073d6d23e24a567cd80eb7c09e2368a9fcaead41635d6fe4ace654"
+    },
+    {
+      "scenario": "nr_3500",
+      "site": "site-007",
+      "key": "929a9229b1335bc6eadcead0cab08ed16fdc7789448c76a56b0d858d1f591d86"
+    },
+    {
+      "scenario": "c6g_8000",
+      "site": "site-001",
+      "key": "96e63e51b87fe7277baf7264dc8bd0da7e92a6699b054ce7e0018b5ee31995d8"
+    },
+    {
+      "scenario": "c6g_8000",
+      "site": "site-001",
+      "key": "0c585c8839b19ed9c8326e8177ce298d7809f186b70726f2df06cdd5cd860b3b"
+    },
+    {
+      "scenario": "c6g_8000",
+      "site": "site-001",
+      "key": "306ae68801aa95d1c8ccaa1f79064853d90ee113ae1aa74533709735b7fea9c0"
+    },
+    {
+      "scenario": "c6g_8000",
+      "site": "site-002",
+      "key": "ff42c124eff1adc47a581c6d970df6d11d106dced1a0a6596a6ceeba7234b216"
+    },
+    {
+      "scenario": "c6g_8000",
+      "site": "site-002",
+      "key": "57a8b76cc1ab367d062a83f35e6c1b476811b0b012e71cef8a9f8a93399b4115"
+    },
+    {
+      "scenario": "c6g_8000",
+      "site": "site-002",
+      "key": "76680138ab77a54048e5f73a3f99472a7240d265f92f5ae226c7337f282d6a81"
+    },
+    {
+      "scenario": "c6g_8000",
+      "site": "site-003",
+      "key": "7b885e19879747014b29896c5a42fb0d1eae76c7188406049b12f59d0641d958"
+    },
+    {
+      "scenario": "c6g_8000",
+      "site": "site-003",
+      "key": "ce794a0a0cd97494685b25a83f1a6431a894dd13916f1d8f3c742a93b7dac6b6"
+    },
+    {
+      "scenario": "c6g_8000",
+      "site": "site-003",
+      "key": "59793dc34aef156730db05671dbb1209fa945929acdb294b88cdf01a03dbe834"
+    },
+    {
+      "scenario": "c6g_8000",
+      "site": "site-004",
+      "key": "dc4e5e7afda3e8cb4f03c698f80c18e40150b913b3c87ddd1e2e7a2d1af0beee"
+    },
+    {
+      "scenario": "c6g_8000",
+      "site": "site-004",
+      "key": "9f4583e28a9455fa0c06ac5ea7ca1e5487cfc04a855ddb4b1dce08be299ae543"
+    },
+    {
+      "scenario": "c6g_8000",
+      "site": "site-004",
+      "key": "2dc8d3f5ff04679c1e9a38826cb730b2eb6ab5a1fea1a93008e9c60b4c8ed52c"
+    },
+    {
+      "scenario": "c6g_8000",
+      "site": "site-005",
+      "key": "2d97d1555992c311d4183b1a39f938cfe1e9ed0e18660774b55facb1252a2565"
+    },
+    {
+      "scenario": "c6g_8000",
+      "site": "site-005",
+      "key": "d0dfcc7415536744299262f6454075126ebb6a69e12f64095caf1126a8b11ace"
+    },
+    {
+      "scenario": "c6g_8000",
+      "site": "site-005",
+      "key": "a6a6278e46acd7f47449510bf32cede8e075c5e35a4b72bfc07f0904d2061a7a"
+    },
+    {
+      "scenario": "c6g_8000",
+      "site": "site-006",
+      "key": "eaa4f5db644fa66f8a9006401c92fc6b2bef4748f2107f231a1117dd5bd28e45"
+    },
+    {
+      "scenario": "c6g_8000",
+      "site": "site-006",
+      "key": "a3755a7c80b8f504e769f7e51bf5aea02dd3dcbef751eda18ff5fac713e613cb"
+    },
+    {
+      "scenario": "c6g_8000",
+      "site": "site-006",
+      "key": "b736b5ae11cc519ab7aa9053d953a0904664a5356ca79a2f7236532e4d535102"
+    },
+    {
+      "scenario": "c6g_8000",
+      "site": "site-007",
+      "key": "b9fdb22cf8cadc2722533d727cdd4ced708e3ff1beaad98c03a7384c591ff33b"
+    },
+    {
+      "scenario": "c6g_8000",
+      "site": "site-007",
+      "key": "25c21513e5b3d5d7424815ed515ddfc4447a8afd02b5296db632063f8aeb25c5"
+    },
+    {
+      "scenario": "c6g_8000",
+      "site": "site-007",
+      "key": "b2d94a4e7ae949a30d060103a46e9c2f363ee16efaa3adccb3104a906470ec12"
+    },
+    {
+      "scenario": "c6g_15000",
+      "site": "site-001",
+      "key": "9498dae0d120bbed63930f934b437bca92eacb0d49d41ff2b0e74cbf4708a087"
+    },
+    {
+      "scenario": "c6g_15000",
+      "site": "site-001",
+      "key": "e291184fa260297190eeb4e1fc46c8b4bdaa4b034c19b90e32c5684ff758257c"
+    },
+    {
+      "scenario": "c6g_15000",
+      "site": "site-001",
+      "key": "108718618e1295544a0abbc8a541042e4344ac0178a0cf2998bb0c40e3c8e0c3"
+    },
+    {
+      "scenario": "c6g_15000",
+      "site": "site-002",
+      "key": "07629115fb1feabc5d3a84df6e470f8624edf550443062b2936326ecc777ebeb"
+    },
+    {
+      "scenario": "c6g_15000",
+      "site": "site-002",
+      "key": "0d88349ccdbcc2886abd266286c8ea87535e0523ee5423986d8aadeda8d5845c"
+    },
+    {
+      "scenario": "c6g_15000",
+      "site": "site-002",
+      "key": "151a8a9f239d8d94aa2ca36aac78ab909d2ab825223a069b0dcbd1a5ac3be864"
+    },
+    {
+      "scenario": "c6g_15000",
+      "site": "site-003",
+      "key": "36e69eb03bad456f3a36c1e1d1966dc3a97dc6f795ff35043ef459257046658a"
+    },
+    {
+      "scenario": "c6g_15000",
+      "site": "site-003",
+      "key": "5ce753ec823a3ed89b4ac04461d6938f136bc83e22865cd601ff7c025987a147"
+    },
+    {
+      "scenario": "c6g_15000",
+      "site": "site-003",
+      "key": "9fd0636b9556a244b8560f7df47c53d1981e642245092a78c4f17897d3cf4921"
+    },
+    {
+      "scenario": "c6g_15000",
+      "site": "site-004",
+      "key": "4f41a9583bd619dd7f5d1ecf5ab8b351a33ab3d17ca2215205749282f9810ded"
+    },
+    {
+      "scenario": "c6g_15000",
+      "site": "site-004",
+      "key": "1c624afe69e47a4e86b3b7ca5c97b307838a79dd1f23ce5766aaff21f8865e6e"
+    },
+    {
+      "scenario": "c6g_15000",
+      "site": "site-004",
+      "key": "a13ca7401f50413705fafb36bef56652f719e65c0b773d6328e82dace5c2977a"
+    },
+    {
+      "scenario": "c6g_15000",
+      "site": "site-005",
+      "key": "367f1312d9ee4ba2b80e3ea51ee5cbf71373f4e3bbbdfe9272802b994f85c833"
+    },
+    {
+      "scenario": "c6g_15000",
+      "site": "site-005",
+      "key": "6b8c4fc2efb288173bf831d9d9cd3ff87d53587e23a1e34f6ecf93148c09f3cd"
+    },
+    {
+      "scenario": "c6g_15000",
+      "site": "site-005",
+      "key": "43e1f94fd983ed93309c0588cc513b20511d8bb4c04db589508a726c813397ee"
+    },
+    {
+      "scenario": "c6g_15000",
+      "site": "site-006",
+      "key": "a833801c6587f19bcfc78ab81cde94c6bb0bf721bdb7dc6cf357f47b8b544de5"
+    },
+    {
+      "scenario": "c6g_15000",
+      "site": "site-006",
+      "key": "238830b519f9b4353e067534ce43304f0c779bbb7914bef92d8fc96a7d0d3e2e"
+    },
+    {
+      "scenario": "c6g_15000",
+      "site": "site-006",
+      "key": "c71aa5dd98df4d4b3fa81fa46ca20b9b397a54cd482c0e026c13205f1239373b"
+    },
+    {
+      "scenario": "c6g_15000",
+      "site": "site-007",
+      "key": "22608063567ed253a30995bdabefdb9bb003c9bfcfe121daf94c78a5d77d219b"
+    },
+    {
+      "scenario": "c6g_15000",
+      "site": "site-007",
+      "key": "340a02bd55423341f2e7f15dd6f21a91ac8321d0899505f0465fcdfc8a805479"
+    },
+    {
+      "scenario": "c6g_15000",
+      "site": "site-007",
+      "key": "c2d1aa85631dac8446b3c0f943a5e819274098f3fe2290be25a22eb7bdd47df0"
+    },
+    {
+      "scenario": "nr_28000",
+      "site": "site-001",
+      "key": "abd8a9603b7d29a50895bd25a433f307cb10b171179be6de78e5736aefc00275"
+    },
+    {
+      "scenario": "nr_28000",
+      "site": "site-001",
+      "key": "261d188bee405bd645b8354e4ee91b8f7c41c84cc2d781d55cbddc60ec237254"
+    },
+    {
+      "scenario": "nr_28000",
+      "site": "site-001",
+      "key": "84d63592f59373fd34fb812601a76a541e3db074da8ea16d8f2bdb9f186a528d"
+    },
+    {
+      "scenario": "nr_28000",
+      "site": "site-002",
+      "key": "600c9e34698b3637f8b7b6e435ec6ef7d48506f12d907866df94991a3a502e6d"
+    },
+    {
+      "scenario": "nr_28000",
+      "site": "site-002",
+      "key": "3e4bab3a03cdb2d7436e9c15c713304384502b2d7d30a0b178dd862757da5759"
+    },
+    {
+      "scenario": "nr_28000",
+      "site": "site-002",
+      "key": "f44ecd0a6989f2c955ec16f0658fbdeadf549438bbb0f48f19ef73084b2c8968"
+    },
+    {
+      "scenario": "nr_28000",
+      "site": "site-003",
+      "key": "facc609ce610f194bc0623655ae8df7e38e4355c71bdc6625e1376a0fa3b4606"
+    },
+    {
+      "scenario": "nr_28000",
+      "site": "site-003",
+      "key": "6538b138a1693d281412550ad9d01c7cdd10a56d91d9074507db7a0382a43a6f"
+    },
+    {
+      "scenario": "nr_28000",
+      "site": "site-003",
+      "key": "c2f411665f22470bc85ffe96573b4be1324abf1418ee354896e8c27c18781605"
+    },
+    {
+      "scenario": "nr_28000",
+      "site": "site-004",
+      "key": "331a57e6719be02b7405df73b74ebadafc9f5a020c5ff73fe185992443f39e54"
+    },
+    {
+      "scenario": "nr_28000",
+      "site": "site-004",
+      "key": "68e3128c47289f4c143d10b6a23ef92b98fa8f5235f0a297fc6d3f1d19e46e83"
+    },
+    {
+      "scenario": "nr_28000",
+      "site": "site-004",
+      "key": "4974ebfa88bbadda182f239ceb8edac53383e6457bef84b8f60d097ff272458b"
+    },
+    {
+      "scenario": "nr_28000",
+      "site": "site-005",
+      "key": "1fae63f4b86a79c614944b71ea2a687cf732c2231edabcf8fd428d189db24dfa"
+    },
+    {
+      "scenario": "nr_28000",
+      "site": "site-005",
+      "key": "b1c8d0ca310751c44c54778e5cf9f1cff06e23dcf5aced75679150ae079fbba2"
+    },
+    {
+      "scenario": "nr_28000",
+      "site": "site-005",
+      "key": "de6931147557b175dc1b3c6cd63101eb8f5478cf4477968279a45349eed58b98"
+    },
+    {
+      "scenario": "nr_28000",
+      "site": "site-006",
+      "key": "bc5f2816bee66f46ccde7c02d226b547686ff10f64d0eca0f694489378bbd487"
+    },
+    {
+      "scenario": "nr_28000",
+      "site": "site-006",
+      "key": "7c9617e2d178ab0892b7cd213bfb1a4fae57a8a6f7c771d2f455edf6a411fced"
+    },
+    {
+      "scenario": "nr_28000",
+      "site": "site-006",
+      "key": "013089dc1ebde1bc2c11459ba1c231331aea1948b1f29225b205f63dbcbf2d47"
+    },
+    {
+      "scenario": "nr_28000",
+      "site": "site-007",
+      "key": "16ca8d9e044ac9dad717f62b9294dd31e7625c4f97721fb63d8a04607e550590"
+    },
+    {
+      "scenario": "nr_28000",
+      "site": "site-007",
+      "key": "de2c1492d4051a69cb8079c78a33ef80ad868f78a351f43dd6636957d893fc7b"
+    },
+    {
+      "scenario": "nr_28000",
+      "site": "site-007",
+      "key": "3484d4638e4f6744327ab9f83675c0929178d410a426c7a08c79ca954df9e890"
+    }
+  ],
+  "timing": {
+    "trace_wall_seconds": 277.8,
+    "selection_seconds": 0.3,
+    "total_wall_seconds": 281.0
+  },
+  "versions": {
+    "sionna-rt": "2.2.0",
+    "mitsuba": "3.9.1",
+    "drjit": "1.5.0",
+    "numpy": "2.5.5",
+    "shapely": "2.2.0",
+    "pyproj": "3.8.0",
+    "itur": "0.4.0",
+    "python": "3.13.9",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "processor": "Intel64 Family 6 Model 191 Stepping 2, GenuineIntel"
+  }
+}

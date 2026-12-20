@@ -1,0 +1,444 @@
+{
+  "area": "tahrir_bab_al_sharqi_study",
+  "variant": "synthetic_urban-seed42+fp_3d_globfp",
+  "scene": "7522d10cef42deff280f7c09161917bbebe58b0361e6a89ee410680bf4ff3d64",
+  "pool": 30,
+  "rule": {
+    "min_roof_height_m": 12.0,
+    "min_roof_area_m2": 100.0,
+    "min_spacing_m": 125.0,
+    "categories": [
+      "observed",
+      "estimated",
+      "placeholder"
+    ]
+  },
+  "sites": [
+    {
+      "candidate_id": "site-001",
+      "x": -177.90098845773826,
+      "y": -131.23326489986027,
+      "z": 58.0,
+      "building_id": "way/919688856",
+      "roof_height_m": 55.0,
+      "footprint_area_m2": 833.4210671361501,
+      "height_category": "observed",
+      "positions": [
+        [
+          -177.90098845773826,
+          -117.96247522513453,
+          58.0
+        ],
+        [
+          -159.6580858058686,
+          -141.76580965671738,
+          58.0
+        ],
+        [
+          -184.67721348666518,
+          -135.1455202444007,
+          58.0
+        ]
+      ]
+    },
+    {
+      "candidate_id": "site-002",
+      "x": -158.96066699446712,
+      "y": 61.379191149184976,
+      "z": 21.0,
+      "building_id": "way/901843512",
+      "roof_height_m": 18.0,
+      "footprint_area_m2": 3414.3892016782133,
+      "height_category": "placeholder",
+      "positions": [
+        [
+          -158.96066699446712,
+          79.41921976296486,
+          21.0
+        ],
+        [
+          -145.1428438543106,
+          53.401467239600954,
+          21.0
+        ],
+        [
+          -206.85942278230925,
+          33.72483160122616,
+          21.0
+        ]
+      ]
+    },
+    {
+      "candidate_id": "site-003",
+      "x": -477.92466330206133,
+      "y": 462.96268896531274,
+      "z": 21.0,
+      "building_id": "relation/15920193",
+      "roof_height_m": 18.0,
+      "footprint_area_m2": 1208.2082487172352,
+      "height_category": "placeholder",
+      "positions": [
+        [
+          -477.92466330206133,
+          468.3476623268324,
+          21.0
+        ],
+        [
+          -475.02664450444405,
+          461.2895170323918,
+          21.0
+        ],
+        [
+          -488.54993084689164,
+          456.82818788809317,
+          21.0
+        ]
+      ]
+    },
+    {
+      "candidate_id": "site-004",
+      "x": -376.91892608424837,
+      "y": 141.30158394000202,
+      "z": 18.0,
+      "building_id": "way/1177122281",
+      "roof_height_m": 15.0,
+      "footprint_area_m2": 2296.3455384841745,
+      "height_category": "placeholder",
+      "positions": [
+        [
+          -376.91892608424837,
+          162.2622009214966,
+          18.0
+        ],
+        [
+          -363.4340749037168,
+          133.51610148094008,
+          18.0
+        ],
+        [
+          -408.128823087428,
+          123.28254150383579,
+          18.0
+        ]
+      ]
+    },
+    {
+      "candidate_id": "site-005",
+      "x": 464.58682945618636,
+      "y": -310.20963596081754,
+      "z": 18.0,
+      "building_id": "3d_globfp/rec/696395",
+      "roof_height_m": 15.0,
+      "footprint_area_m2": 1394.5666849847887,
+      "height_category": "placeholder",
+      "positions": [
+        [
+          464.58682945618636,
+          -299.6191396370775,
+          18.0
+        ],
+        [
+          476.4347320483914,
+          -317.0500257117596,
+          18.0
+        ],
+        [
+          430.2607331712311,
+          -330.02781689116546,
+          18.0
+        ]
+      ]
+    },
+    {
+      "candidate_id": "site-006",
+      "x": 494.73302013443526,
+      "y": -117.26914605562129,
+      "z": 18.0,
+      "building_id": "3d_globfp/rec/696429",
+      "roof_height_m": 15.0,
+      "footprint_area_m2": 1273.9310469978095,
+      "height_category": "placeholder",
+      "positions": [
+        [
+          494.73302013443526,
+          -107.42400044858508,
+          18.0
+        ],
+        [
+          501.73880696691907,
+          -121.31393896924095,
+          18.0
+        ],
+        [
+          466.00616991380787,
+          -133.8546007634706,
+          18.0
+        ]
+      ]
+    },
+    {
+      "candidate_id": "site-007",
+      "x": -60.45861492426211,
+      "y": 167.40825582709888,
+      "z": 18.0,
+      "building_id": "way/901843567",
+      "roof_height_m": 15.0,
+      "footprint_area_m2": 1236.272545634546,
+      "height_category": "placeholder",
+      "positions": [
+        [
+          -60.45861492426211,
+          191.20618159082025,
+          18.0
+        ],
+        [
+          -40.36932116416183,
+          155.8096966668755,
+          18.0
+        ],
+        [
+          -72.21889994689784,
+          160.61845210353343,
+          18.0
+        ]
+      ]
+    }
+  ],
+  "jobs": {
+    "lte_1800": [
+      "c5417b37f506c7a06de1ff529c1d1688d8b6ae5f7f0d4aa6bcd344cccdae5443",
+      "1a18e9f16516a3b258fcb898dfdd625c96491977fa0f1371d6622b8c89baa1e4",
+      "f06140b025d039fd6c467124ea1d68157cf0f242cbcd70f42976633425270fa5",
+      "03cd6d0624e89a82e0605b4321fd52e23862511bded6ff72d82635170cd43e8e",
+      "d9bda62b992155898e76f1ec0360ab4cb7194051f87604a45aedfaaccc6c49e4",
+      "13baf2a01abbc21cbed1afe439bc29670cc4b9ef9267a2e73c6736cbbcdae69e",
+      "46d643c43dfa9b0f4942089f97a0ff7f1e3ff9b23f83d2fe6a8a517fa7073be7",
+      "463f7d6905aa8927db528bd66302d7186a28dd7c2abba60ca5953787be83000d",
+      "49fbf25eb4e02c1e37afbf6b887663a463d8e5719f538f9012d132db7ff7218b",
+      "720a71220b9d9e661418a4260170ab50c95ae56eb804a51c3dcb7b46592d5230",
+      "520ed7cba671f4ab4cad2207a454d2d5887cadb6520980c5bdcbc5a60791c5a1",
+      "29bf8765bc5287bf92995f10c0ae3e0ef102ba8805c90cd94ddb78d419b53f29",
+      "f5920e4510cd2acebe2d95f97da593efe12f6bcea154fca67cc23e1fc1b08494",
+      "fa718d60a1ecc6b6e680ecff93602ce81a1918eaa17c3adf92a64855ff853d5e",
+      "8b8a768b93cc0062b7a20f92c04b7aee12169438586e15e58e7ed1e17ee73c8f",
+      "10882137ccb9f7e0232155453ddf262d24307b4faeffb12e261d133115d62dd8",
+      "5d96aee0b54924cf0eb5812300ea87a1d22ca1c85025fa9a82e2d4001c9a5d7f",
+      "d6fbc97b7797550ab1c4bb9f8251c3deaae87844ab9d982410e96abdf4d0f80b",
+      "d6683c9ee08ea7ea40dbf2aaca16b713101105b38cc9b8d64cd60b250ffe81be",
+      "a332a1bd9348baec0d08c5953e8d6acad69bee204082373f94901b93f76b61e8",
+      "00e90124c34a212723b33e7cc4c5d914ebdff6ea4388b279741b3ee52b55bca4"
+    ],
+    "nr_3500": [
+      "813eac1ed5234192623eeb8ea31313969365b2c8e2f0dc912d378af7ef3e6ce0",
+      "9f8645d0d6c28ef607121233fba9133fa46ab35e5d9bf009c7c37c907d5aa373",
+      "9fa42ad4c96886e65cd0a848ffc03cff7433479b454980fe3fe7334ceafd746b",
+      "1acdd5e9b3e099d1a56c3391c422dfb95603163c64b020f4a3a839c2184e0ed0",
+      "5abd0ffde6650ba2f08ce8fbadb7476256f4bea3fd2e3da2899de4754321af7e",
+      "7346246790e838895a7a06fea402adfeb34f56d03509a86410cd375ffe25f838",
+      "8b7d5437386da4c23d6e0ed5aef64a36d1cf03b2cf54d7702c527a6f824f4bb0",
+      "521692542b5112679f1a78acc837148e3c9846606cbd40fa269e7597ff4dff17",
+      "074c452b051cefc3d3c577d426e5e9788ace1e2ece485aaa8c9f7c29557254e4",
+      "88a44ae567c2761e29721ede35f4de62ebd4fcc0661cd67d529496884943e36c",
+      "017e8c470a0b62d7192040bab0c6fe038d7aff6bbe8a2a2de83a1d2910ef91e9",
+      "0d8609d0525af845883772ac314e7744ef77c11fc6d6c500496ca1ca5d1aa68c",
+      "6a6e88063ede98facfed964403d5f5a20ee9bfea105cd0c829ae4c0688bbea5e",
+      "b316ee3cc7a7e571797f1dff639dd142143c4ea29d6a6933b7d368dbe2216108",
+      "15f473d8a6d74d1287b3c9411ae117c7b59d9cf0f76f281a372a81eae9b57a91",
+      "f3e63cfddd306542c087dda967420fdee60ce54d0a4228f9eceb5b31c1ecdd17",
+      "cd9bfd6aae5e6db2d10615dcafe47b83e672eefde4d01c2d270cad386423cce8",
+      "1301f94ae5c9a0a11df68af7a5483169de3a58b091268b49192b846caafeac47",
+      "80c60bf2c0094eb9a15b88f5706cc62f4ccd508f2b56a147780db1daeaade2a7",
+      "989e8c1ba6073d6d23e24a567cd80eb7c09e2368a9fcaead41635d6fe4ace654",
+      "929a9229b1335bc6eadcead0cab08ed16fdc7789448c76a56b0d858d1f591d86"
+    ],
+    "nr_28000": [
+      "abd8a9603b7d29a50895bd25a433f307cb10b171179be6de78e5736aefc00275",
+      "261d188bee405bd645b8354e4ee91b8f7c41c84cc2d781d55cbddc60ec237254",
+      "84d63592f59373fd34fb812601a76a541e3db074da8ea16d8f2bdb9f186a528d",
+      "600c9e34698b3637f8b7b6e435ec6ef7d48506f12d907866df94991a3a502e6d",
+      "3e4bab3a03cdb2d7436e9c15c713304384502b2d7d30a0b178dd862757da5759",
+      "f44ecd0a6989f2c955ec16f0658fbdeadf549438bbb0f48f19ef73084b2c8968",
+      "facc609ce610f194bc0623655ae8df7e38e4355c71bdc6625e1376a0fa3b4606",
+      "6538b138a1693d281412550ad9d01c7cdd10a56d91d9074507db7a0382a43a6f",
+      "c2f411665f22470bc85ffe96573b4be1324abf1418ee354896e8c27c18781605",
+      "331a57e6719be02b7405df73b74ebadafc9f5a020c5ff73fe185992443f39e54",
+      "68e3128c47289f4c143d10b6a23ef92b98fa8f5235f0a297fc6d3f1d19e46e83",
+      "4974ebfa88bbadda182f239ceb8edac53383e6457bef84b8f60d097ff272458b",
+      "1fae63f4b86a79c614944b71ea2a687cf732c2231edabcf8fd428d189db24dfa",
+      "b1c8d0ca310751c44c54778e5cf9f1cff06e23dcf5aced75679150ae079fbba2",
+      "de6931147557b175dc1b3c6cd63101eb8f5478cf4477968279a45349eed58b98",
+      "bc5f2816bee66f46ccde7c02d226b547686ff10f64d0eca0f694489378bbd487",
+      "7c9617e2d178ab0892b7cd213bfb1a4fae57a8a6f7c771d2f455edf6a411fced",
+      "013089dc1ebde1bc2c11459ba1c231331aea1948b1f29225b205f63dbcbf2d47",
+      "16ca8d9e044ac9dad717f62b9294dd31e7625c4f97721fb63d8a04607e550590",
+      "de2c1492d4051a69cb8079c78a33ef80ad868f78a351f43dd6636957d893fc7b",
+      "3484d4638e4f6744327ab9f83675c0929178d410a426c7a08c79ca954df9e890"
+    ],
+    "c6g_8000": [
+      "96e63e51b87fe7277baf7264dc8bd0da7e92a6699b054ce7e0018b5ee31995d8",
+      "0c585c8839b19ed9c8326e8177ce298d7809f186b70726f2df06cdd5cd860b3b",
+      "306ae68801aa95d1c8ccaa1f79064853d90ee113ae1aa74533709735b7fea9c0",
+      "ff42c124eff1adc47a581c6d970df6d11d106dced1a0a6596a6ceeba7234b216",
+      "57a8b76cc1ab367d062a83f35e6c1b476811b0b012e71cef8a9f8a93399b4115",
+      "76680138ab77a54048e5f73a3f99472a7240d265f92f5ae226c7337f282d6a81",
+      "7b885e19879747014b29896c5a42fb0d1eae76c7188406049b12f59d0641d958",
+      "ce794a0a0cd97494685b25a83f1a6431a894dd13916f1d8f3c742a93b7dac6b6",
+      "59793dc34aef156730db05671dbb1209fa945929acdb294b88cdf01a03dbe834",
+      "dc4e5e7afda3e8cb4f03c698f80c18e40150b913b3c87ddd1e2e7a2d1af0beee",
+      "9f4583e28a9455fa0c06ac5ea7ca1e5487cfc04a855ddb4b1dce08be299ae543",
+      "2dc8d3f5ff04679c1e9a38826cb730b2eb6ab5a1fea1a93008e9c60b4c8ed52c",
+      "2d97d1555992c311d4183b1a39f938cfe1e9ed0e18660774b55facb1252a2565",
+      "d0dfcc7415536744299262f6454075126ebb6a69e12f64095caf1126a8b11ace",
+      "a6a6278e46acd7f47449510bf32cede8e075c5e35a4b72bfc07f0904d2061a7a",
+      "eaa4f5db644fa66f8a9006401c92fc6b2bef4748f2107f231a1117dd5bd28e45",
+      "a3755a7c80b8f504e769f7e51bf5aea02dd3dcbef751eda18ff5fac713e613cb",
+      "b736b5ae11cc519ab7aa9053d953a0904664a5356ca79a2f7236532e4d535102",
+      "b9fdb22cf8cadc2722533d727cdd4ced708e3ff1beaad98c03a7384c591ff33b",
+      "25c21513e5b3d5d7424815ed515ddfc4447a8afd02b5296db632063f8aeb25c5",
+      "b2d94a4e7ae949a30d060103a46e9c2f363ee16efaa3adccb3104a906470ec12"
+    ],
+    "c6g_15000": [
+      "9498dae0d120bbed63930f934b437bca92eacb0d49d41ff2b0e74cbf4708a087",
+      "e291184fa260297190eeb4e1fc46c8b4bdaa4b034c19b90e32c5684ff758257c",
+      "108718618e1295544a0abbc8a541042e4344ac0178a0cf2998bb0c40e3c8e0c3",
+      "07629115fb1feabc5d3a84df6e470f8624edf550443062b2936326ecc777ebeb",
+      "0d88349ccdbcc2886abd266286c8ea87535e0523ee5423986d8aadeda8d5845c",
+      "151a8a9f239d8d94aa2ca36aac78ab909d2ab825223a069b0dcbd1a5ac3be864",
+      "36e69eb03bad456f3a36c1e1d1966dc3a97dc6f795ff35043ef459257046658a",
+      "5ce753ec823a3ed89b4ac04461d6938f136bc83e22865cd601ff7c025987a147",
+      "9fd0636b9556a244b8560f7df47c53d1981e642245092a78c4f17897d3cf4921",
+      "4f41a9583bd619dd7f5d1ecf5ab8b351a33ab3d17ca2215205749282f9810ded",
+      "1c624afe69e47a4e86b3b7ca5c97b307838a79dd1f23ce5766aaff21f8865e6e",
+      "a13ca7401f50413705fafb36bef56652f719e65c0b773d6328e82dace5c2977a",
+      "367f1312d9ee4ba2b80e3ea51ee5cbf71373f4e3bbbdfe9272802b994f85c833",
+      "6b8c4fc2efb288173bf831d9d9cd3ff87d53587e23a1e34f6ecf93148c09f3cd",
+      "43e1f94fd983ed93309c0588cc513b20511d8bb4c04db589508a726c813397ee",
+      "a833801c6587f19bcfc78ab81cde94c6bb0bf721bdb7dc6cf357f47b8b544de5",
+      "238830b519f9b4353e067534ce43304f0c779bbb7914bef92d8fc96a7d0d3e2e",
+      "c71aa5dd98df4d4b3fa81fa46ca20b9b397a54cd482c0e026c13205f1239373b",
+      "22608063567ed253a30995bdabefdb9bb003c9bfcfe121daf94c78a5d77d219b",
+      "340a02bd55423341f2e7f15dd6f21a91ac8321d0899505f0465fcdfc8a805479",
+      "c2d1aa85631dac8446b3c0f943a5e819274098f3fe2290be25a22eb7bdd47df0"
+    ]
+  },
+  "inputs": {
+    "lte_1800": {
+      "tx_power_dbm": 46.0,
+      "rx_gain_dbi": 0.0,
+      "noise_figure_db": 9.0,
+      "noise_temperature_k": 290.0,
+      "bandwidth_hz": 20000000.0,
+      "coverage_definition": "snr_db",
+      "coverage_threshold": -10.0,
+      "interference_activity": 1.0,
+      "rx_power_threshold_dbm": null
+    },
+    "nr_3500": {
+      "tx_power_dbm": 46.0,
+      "rx_gain_dbi": 0.0,
+      "noise_figure_db": 9.0,
+      "noise_temperature_k": 290.0,
+      "bandwidth_hz": 100000000.0,
+      "coverage_definition": "snr_db",
+      "coverage_threshold": -10.0,
+      "interference_activity": 1.0,
+      "rx_power_threshold_dbm": null
+    },
+    "nr_28000": {
+      "tx_power_dbm": 46.0,
+      "rx_gain_dbi": 0.0,
+      "noise_figure_db": 9.0,
+      "noise_temperature_k": 290.0,
+      "bandwidth_hz": 400000000.0,
+      "coverage_definition": "snr_db",
+      "coverage_threshold": -10.0,
+      "interference_activity": 1.0,
+      "rx_power_threshold_dbm": null
+    },
+    "c6g_8000": {
+      "tx_power_dbm": 46.0,
+      "rx_gain_dbi": 0.0,
+      "noise_figure_db": 9.0,
+      "noise_temperature_k": 290.0,
+      "bandwidth_hz": 400000000.0,
+      "coverage_definition": "snr_db",
+      "coverage_threshold": -10.0,
+      "interference_activity": 1.0,
+      "rx_power_threshold_dbm": null
+    },
+    "c6g_15000": {
+      "tx_power_dbm": 46.0,
+      "rx_gain_dbi": 0.0,
+      "noise_figure_db": 9.0,
+      "noise_temperature_k": 290.0,
+      "bandwidth_hz": 400000000.0,
+      "coverage_definition": "snr_db",
+      "coverage_threshold": -10.0,
+      "interference_activity": 1.0,
+      "rx_power_threshold_dbm": null
+    }
+  },
+  "plans": {
+    "lte_1800-10": [
+      0
+    ],
+    "lte_18000": [
+      0
+    ],
+    "lte_18005": [
+      4
+    ],
+    "lte_180010": [
+      4
+    ],
+    "nr_3500-10": [
+      0
+    ],
+    "nr_35000": [
+      0
+    ],
+    "nr_35005": [
+      4
+    ],
+    "nr_350010": [
+      4
+    ],
+    "nr_28000-10": [
+      0
+    ],
+    "nr_280000": [
+      0
+    ],
+    "nr_280005": [
+      0
+    ],
+    "nr_2800010": [
+      0
+    ],
+    "c6g_8000-10": [
+      0
+    ],
+    "c6g_80000": [
+      0
+    ],
+    "c6g_80005": [
+      1
+    ],
+    "c6g_800010": [
+      1
+    ],
+    "c6g_15000-10": [
+      0
+    ],
+    "c6g_150000": [
+      0
+    ],
+    "c6g_150005": [
+      0
+    ],
+    "c6g_1500010": [
+      0
+    ]
+  },
+  "outdoor": 405
+}

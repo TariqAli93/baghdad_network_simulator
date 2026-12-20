@@ -1,0 +1,10 @@
+BACKEND cpu: CPU selected.
+CANDIDATES 6 (candidate pool truncated to the 6 tallest of 30 rule candidates)
+WORKLOAD {"jobs": 90, "cached": 90, "to_trace": 0, "estimate": {"median_seconds_per_job": 8.4, "max_seconds_per_job": 112.0, "measurements": 576, "estimated_seconds": 0.0, "variant": "llvm_ad_mono_polarized", "note": "Trace time only, measured on this PC with this backend. Worker start-up, scene loading and kernel-compilation retries added 44 % (standard run) and 70 % (preview run) on CPU. Not a laptop estimate."}}
+RESOURCES {"cells": 1600, "carriers": 5, "to_trace": 0, "memory_bytes": 5043200, "disk_bytes": 576000, "machine": {"memory_total_bytes": 34164101120, "memory_available_bytes": 17588137984, "disk_free_bytes": 439682666496}, "issues": [], "basis": "float64 arrays of the run's evaluation (measured peak 7.2-10.3 sector stacks) and its new cache entries; a trace stays under 1 GB in its own worker (docs/benchmarks.md, E5)"}
+lte_1800: 1 sites -> 1.000 (target reached; 0 removed by pruning)
+nr_3500: 1 sites -> 1.000 (target reached; 0 removed by pruning)
+c6g_8000: 1 sites -> 0.998 (target reached; 0 removed by pruning)
+c6g_15000: 1 sites -> 0.993 (target reached; 0 removed by pruning)
+nr_28000: 1 sites -> 0.990 (target reached; 0 removed by pruning)
+OUTPUT D:\dev_projects\baghdad_network_simulator\outputs\runs\development\site_plan-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-6cand-cpu-20261214T064237Z

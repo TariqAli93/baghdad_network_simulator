@@ -1,0 +1,518 @@
+{
+  "UMa": {
+    "bs_position_m": [
+      0.0,
+      0.0,
+      25.0
+    ],
+    "applicability_reasons": [],
+    "bands": {
+      "lte_1800": {
+        "unreached_cells": 0,
+        "cells": 405,
+        "mixed_cells_excluded": 101,
+        "breakpoint_m": 288.0,
+        "LOS": {
+          "n": 127,
+          "mean_db": -5.950417213583889,
+          "std_db": 3.343457989540981,
+          "rmse_db": 6.82540667971813,
+          "median_db": -6.850507137795489,
+          "sigma_sf_db": 4.0,
+          "pathloss_exponent": 1.7162820360447166,
+          "exponent_fit": {
+            "range": "10 m <= d2D <= breakpoint",
+            "cells": 32
+          },
+          "pathloss_exponent_whole_range": 1.7799200587997763
+        },
+        "NLOS": {
+          "n": 177,
+          "mean_db": -18.139147323355594,
+          "std_db": 7.885098020784518,
+          "rmse_db": 19.778863375224024,
+          "median_db": -17.749199474203465,
+          "sigma_sf_db": 6.0,
+          "pathloss_exponent": 1.0327847606232559,
+          "exponent_fit": {
+            "range": "whole range",
+            "cells": 177
+          }
+        },
+        "all": {
+          "n": 304,
+          "mean_db": -13.047144941970704,
+          "std_db": 8.775366114651677,
+          "rmse_db": 15.723709536332978,
+          "median_db": -10.821350861417997,
+          "sigma_sf_db": null
+        }
+      },
+      "nr_3500": {
+        "unreached_cells": 0,
+        "cells": 405,
+        "mixed_cells_excluded": 101,
+        "breakpoint_m": 560.0,
+        "LOS": {
+          "n": 127,
+          "mean_db": -2.994945472341528,
+          "std_db": 1.4545311479802792,
+          "rmse_db": 3.3294683123201296,
+          "median_db": -3.2857007541751386,
+          "sigma_sf_db": 4.0,
+          "pathloss_exponent": 1.7800006496628469,
+          "exponent_fit": {
+            "range": "10 m <= d2D <= breakpoint",
+            "cells": 99
+          },
+          "pathloss_exponent_whole_range": 1.7868319537964243
+        },
+        "NLOS": {
+          "n": 177,
+          "mean_db": -16.660302787288536,
+          "std_db": 8.591562271024705,
+          "rmse_db": 18.745149538508073,
+          "median_db": -16.44247676468362,
+          "sigma_sf_db": 6.0,
+          "pathloss_exponent": 1.075967087040548,
+          "exponent_fit": {
+            "range": "whole range",
+            "cells": 177
+          }
+        },
+        "all": {
+          "n": 304,
+          "mean_db": -10.951419961636331,
+          "std_db": 9.449031940183382,
+          "rmse_db": 14.464363234609827,
+          "median_db": -7.831214313629523,
+          "sigma_sf_db": null
+        }
+      },
+      "c6g_8000": {
+        "unreached_cells": 0,
+        "cells": 405,
+        "mixed_cells_excluded": 101,
+        "breakpoint_m": 1280.0,
+        "LOS": {
+          "n": 127,
+          "mean_db": -2.8048607639384233,
+          "std_db": 1.2872640336132868,
+          "rmse_db": 3.086145265102663,
+          "median_db": -3.211697398516691,
+          "sigma_sf_db": 4.0,
+          "pathloss_exponent": 1.7903124744766632,
+          "exponent_fit": {
+            "range": "10 m <= d2D <= breakpoint",
+            "cells": 127
+          },
+          "pathloss_exponent_whole_range": 1.7903124744766632
+        },
+        "NLOS": {
+          "n": 177,
+          "mean_db": -15.03526527975073,
+          "std_db": 9.536967600467701,
+          "rmse_db": 17.80485756878859,
+          "median_db": -15.891239169827799,
+          "sigma_sf_db": 6.0,
+          "pathloss_exponent": 1.1950866991220697,
+          "exponent_fit": {
+            "range": "whole range",
+            "cells": 177
+          }
+        },
+        "all": {
+          "n": 304,
+          "mean_db": -9.92585286689493,
+          "std_db": 9.488570182288704,
+          "rmse_db": 13.731551960338082,
+          "median_db": -5.051957340067354,
+          "sigma_sf_db": null
+        }
+      }
+    },
+    "classification": {
+      "method": "LOS share = line-of-sight-only traced gain / cell-averaged free-space gain (bns.validation.analytic.cell_averaged_friis) of the same cell",
+      "los_if_share_at_least": 0.9,
+      "nlos_if_share": 0.0,
+      "mixed": "0 < share < threshold; excluded from error statistics, exponent fits and the LOS probability table"
+    },
+    "cells": 405,
+    "los_cells": 127,
+    "nlos_cells": 177,
+    "mixed_cells": 101,
+    "los_share": 0.41776315789473684,
+    "los_probability": [
+      {
+        "d_from_m": 0.0,
+        "d_to_m": 50.0,
+        "cells": 2,
+        "mixed_cells": 0,
+        "traced_los_share": 1.0,
+        "tr38901": 0.9082863997103602
+      },
+      {
+        "d_from_m": 50.0,
+        "d_to_m": 100.0,
+        "cells": 8,
+        "mixed_cells": 1,
+        "traced_los_share": 0.875,
+        "tr38901": 0.47109808777647333
+      },
+      {
+        "d_from_m": 100.0,
+        "d_to_m": 150.0,
+        "cells": 10,
+        "mixed_cells": 3,
+        "traced_los_share": 0.8,
+        "tr38901": 0.26170051526212945
+      },
+      {
+        "d_from_m": 150.0,
+        "d_to_m": 200.0,
+        "cells": 6,
+        "mixed_cells": 4,
+        "traced_los_share": 1.0,
+        "tr38901": 0.15863836726555577
+      },
+      {
+        "d_from_m": 200.0,
+        "d_to_m": 250.0,
+        "cells": 9,
+        "mixed_cells": 2,
+        "traced_los_share": 0.6666666666666666,
+        "tr38901": 0.10586640696905428
+      },
+      {
+        "d_from_m": 250.0,
+        "d_to_m": 300.0,
+        "cells": 5,
+        "mixed_cells": 6,
+        "traced_los_share": 0.6,
+        "tr38901": 0.07733602564264923
+      },
+      {
+        "d_from_m": 300.0,
+        "d_to_m": 350.0,
+        "cells": 19,
+        "mixed_cells": 7,
+        "traced_los_share": 0.47368421052631576,
+        "tr38901": 0.0608152048515989
+      },
+      {
+        "d_from_m": 350.0,
+        "d_to_m": 400.0,
+        "cells": 43,
+        "mixed_cells": 13,
+        "traced_los_share": 0.2558139534883721,
+        "tr38901": 0.05047486062773897
+      },
+      {
+        "d_from_m": 400.0,
+        "d_to_m": 450.0,
+        "cells": 48,
+        "mixed_cells": 16,
+        "traced_los_share": 0.22916666666666666,
+        "tr38901": 0.04347868900295229
+      },
+      {
+        "d_from_m": 450.0,
+        "d_to_m": 500.0,
+        "cells": 60,
+        "mixed_cells": 19,
+        "traced_los_share": 0.25,
+        "tr38901": 0.038406159621536734
+      },
+      {
+        "d_from_m": 500.0,
+        "d_to_m": 550.0,
+        "cells": 41,
+        "mixed_cells": 18,
+        "traced_los_share": 0.43902439024390244,
+        "tr38901": 0.03451784252294227
+      },
+      {
+        "d_from_m": 550.0,
+        "d_to_m": 600.0,
+        "cells": 27,
+        "mixed_cells": 7,
+        "traced_los_share": 0.5185185185185185,
+        "tr38901": 0.03140963816114569
+      },
+      {
+        "d_from_m": 600.0,
+        "d_to_m": 650.0,
+        "cells": 21,
+        "mixed_cells": 4,
+        "traced_los_share": 0.5714285714285714,
+        "tr38901": 0.028847734422276453
+      },
+      {
+        "d_from_m": 650.0,
+        "d_to_m": 700.0,
+        "cells": 5,
+        "mixed_cells": 1,
+        "traced_los_share": 1.0,
+        "tr38901": 0.026688299152774105
+      }
+    ]
+  },
+  "UMi": {
+    "bs_position_m": [
+      0.0,
+      0.0,
+      10.0
+    ],
+    "applicability_reasons": [],
+    "bands": {
+      "lte_1800": {
+        "unreached_cells": 19,
+        "cells": 405,
+        "mixed_cells_excluded": 49,
+        "breakpoint_m": 108.0,
+        "LOS": {
+          "n": 72,
+          "mean_db": -13.490198799936998,
+          "std_db": 6.231118860840299,
+          "rmse_db": 14.859754571315818,
+          "median_db": -15.852452690185366,
+          "sigma_sf_db": 4.0,
+          "pathloss_exponent": 1.8849203396270304,
+          "exponent_fit": {
+            "range": "10 m <= d2D <= breakpoint",
+            "cells": 12
+          },
+          "pathloss_exponent_whole_range": 1.8186723392528705
+        },
+        "NLOS": {
+          "n": 265,
+          "mean_db": -11.632747841818913,
+          "std_db": 17.181137823092712,
+          "rmse_db": 20.748790790006282,
+          "median_db": -16.794860422248505,
+          "sigma_sf_db": 7.82,
+          "pathloss_exponent": 2.0733412985320805,
+          "exponent_fit": {
+            "range": "whole range",
+            "cells": 265
+          }
+        },
+        "all": {
+          "n": 337,
+          "mean_db": -12.029591963434646,
+          "std_db": 15.524137969820252,
+          "rmse_db": 19.63949954842909,
+          "median_db": -16.61391596633561,
+          "sigma_sf_db": null
+        }
+      },
+      "nr_3500": {
+        "unreached_cells": 19,
+        "cells": 405,
+        "mixed_cells_excluded": 49,
+        "breakpoint_m": 210.0,
+        "LOS": {
+          "n": 72,
+          "mean_db": -9.315656801602797,
+          "std_db": 4.295623193181173,
+          "rmse_db": 10.258354656719783,
+          "median_db": -10.31761836709044,
+          "sigma_sf_db": 4.0,
+          "pathloss_exponent": 1.6821054454064057,
+          "exponent_fit": {
+            "range": "10 m <= d2D <= breakpoint",
+            "cells": 24
+          },
+          "pathloss_exponent_whole_range": 1.8244967000743728
+        },
+        "NLOS": {
+          "n": 265,
+          "mean_db": -10.868720607228907,
+          "std_db": 18.011136469666848,
+          "rmse_db": 21.036399990658225,
+          "median_db": -16.48081486417979,
+          "sigma_sf_db": 7.82,
+          "pathloss_exponent": 2.1738944295537506,
+          "exponent_fit": {
+            "range": "whole range",
+            "cells": 265
+          }
+        },
+        "all": {
+          "n": 337,
+          "mean_db": -10.536908755581786,
+          "std_db": 16.107152986978665,
+          "rmse_db": 19.247514734879196,
+          "median_db": -14.020308638644536,
+          "sigma_sf_db": null
+        }
+      },
+      "c6g_8000": {
+        "unreached_cells": 19,
+        "cells": 405,
+        "mixed_cells_excluded": 49,
+        "breakpoint_m": 480.0,
+        "LOS": {
+          "n": 72,
+          "mean_db": -5.5460861328886795,
+          "std_db": 1.5267634351900496,
+          "rmse_db": 5.752397585394583,
+          "median_db": -5.497458000530912,
+          "sigma_sf_db": 4.0,
+          "pathloss_exponent": 1.7983599698803647,
+          "exponent_fit": {
+            "range": "10 m <= d2D <= breakpoint",
+            "cells": 48
+          },
+          "pathloss_exponent_whole_range": 1.8251402673618309
+        },
+        "NLOS": {
+          "n": 265,
+          "mean_db": -10.253976496381922,
+          "std_db": 18.96474068047261,
+          "rmse_db": 21.55934653615284,
+          "median_db": -16.425481824847736,
+          "sigma_sf_db": 7.82,
+          "pathloss_exponent": 2.316109177649146,
+          "exponent_fit": {
+            "range": "whole range",
+            "cells": 265
+          }
+        },
+        "all": {
+          "n": 337,
+          "mean_db": -9.248136418721645,
+          "std_db": 16.942298439758716,
+          "rmse_db": 19.302059569930258,
+          "median_db": -12.264449933347578,
+          "sigma_sf_db": null
+        }
+      }
+    },
+    "classification": {
+      "method": "LOS share = line-of-sight-only traced gain / cell-averaged free-space gain (bns.validation.analytic.cell_averaged_friis) of the same cell",
+      "los_if_share_at_least": 0.9,
+      "nlos_if_share": 0.0,
+      "mixed": "0 < share < threshold; excluded from error statistics, exponent fits and the LOS probability table"
+    },
+    "cells": 405,
+    "los_cells": 72,
+    "nlos_cells": 284,
+    "mixed_cells": 49,
+    "los_share": 0.20224719101123595,
+    "los_probability": [
+      {
+        "d_from_m": 0.0,
+        "d_to_m": 50.0,
+        "cells": 2,
+        "mixed_cells": 0,
+        "traced_los_share": 1.0,
+        "tr38901": 0.8598185008077973
+      },
+      {
+        "d_from_m": 50.0,
+        "d_to_m": 100.0,
+        "cells": 8,
+        "mixed_cells": 1,
+        "traced_los_share": 0.875,
+        "tr38901": 0.33463099829753346
+      },
+      {
+        "d_from_m": 100.0,
+        "d_to_m": 150.0,
+        "cells": 10,
+        "mixed_cells": 3,
+        "traced_los_share": 0.8,
+        "tr38901": 0.17057705245830615
+      },
+      {
+        "d_from_m": 150.0,
+        "d_to_m": 200.0,
+        "cells": 9,
+        "mixed_cells": 1,
+        "traced_los_share": 0.6666666666666666,
+        "tr38901": 0.1098027125308624
+      },
+      {
+        "d_from_m": 200.0,
+        "d_to_m": 250.0,
+        "cells": 9,
+        "mixed_cells": 2,
+        "traced_los_share": 0.4444444444444444,
+        "tr38901": 0.08177601780532949
+      },
+      {
+        "d_from_m": 250.0,
+        "d_to_m": 300.0,
+        "cells": 7,
+        "mixed_cells": 4,
+        "traced_los_share": 0.2857142857142857,
+        "tr38901": 0.06590440106080943
+      },
+      {
+        "d_from_m": 300.0,
+        "d_to_m": 350.0,
+        "cells": 20,
+        "mixed_cells": 6,
+        "traced_los_share": 0.2,
+        "tr38901": 0.055497996556579235
+      },
+      {
+        "d_from_m": 350.0,
+        "d_to_m": 400.0,
+        "cells": 49,
+        "mixed_cells": 7,
+        "traced_los_share": 0.10204081632653061,
+        "tr38901": 0.04802849286334891
+      },
+      {
+        "d_from_m": 400.0,
+        "d_to_m": 450.0,
+        "cells": 59,
+        "mixed_cells": 5,
+        "traced_los_share": 0.1016949152542373,
+        "tr38901": 0.04236008807877669
+      },
+      {
+        "d_from_m": 450.0,
+        "d_to_m": 500.0,
+        "cells": 74,
+        "mixed_cells": 5,
+        "traced_los_share": 0.0945945945945946,
+        "tr38901": 0.03789652723430237
+      },
+      {
+        "d_from_m": 500.0,
+        "d_to_m": 550.0,
+        "cells": 53,
+        "mixed_cells": 6,
+        "traced_los_share": 0.1320754716981132,
+        "tr38901": 0.03428616239862998
+      },
+      {
+        "d_from_m": 550.0,
+        "d_to_m": 600.0,
+        "cells": 31,
+        "mixed_cells": 3,
+        "traced_los_share": 0.25806451612903225,
+        "tr38901": 0.031304459908991195
+      },
+      {
+        "d_from_m": 600.0,
+        "d_to_m": 650.0,
+        "cells": 22,
+        "mixed_cells": 3,
+        "traced_los_share": 0.22727272727272727,
+        "tr38901": 0.028800028020373403
+      },
+      {
+        "d_from_m": 650.0,
+        "d_to_m": 700.0,
+        "cells": 3,
+        "mixed_cells": 3,
+        "traced_los_share": 0.3333333333333333,
+        "tr38901": 0.026666673668956153
+      }
+    ]
+  }
+}

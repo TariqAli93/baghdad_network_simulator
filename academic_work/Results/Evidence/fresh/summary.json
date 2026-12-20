@@ -1,0 +1,415 @@
+{
+  "label": "Custom Experiment \u00b7 Estimated Building Heights \u00b7 Validation Pending",
+  "results": {
+    "lte_1800": {
+      "selected": [
+        "site-001"
+      ],
+      "selected_building_ids": [
+        "way/919688856"
+      ],
+      "coverage_after": [
+        1.0
+      ],
+      "target": 0.95,
+      "target_reached": true,
+      "stopped_because": "target reached",
+      "stop_explanation": "the coverage target was met",
+      "degrading_additions": [],
+      "greedy_path": [
+        "site-001"
+      ],
+      "greedy_path_coverage": [
+        1.0
+      ],
+      "reported_prefix": 1,
+      "stalls": [],
+      "pruned": [],
+      "result_statement": "smallest feasible count found among the evaluated candidates (heuristic)",
+      "sites": 1,
+      "site_density_per_km2": 1.0,
+      "receiver_area_km2": 1.0,
+      "density_area_definition": "receiver box, gross, incl. buildings",
+      "outdoor_area_km2": 0.253125,
+      "final": {
+        "transmitters": 3,
+        "outdoor_cells": 405,
+        "unreached_fraction": 0.0,
+        "coverage_definition": "snr_db",
+        "coverage_threshold": -10.0,
+        "coverage_fraction": 1.0,
+        "sinr_threshold_db": -10.0,
+        "rx_power_threshold_dbm": null,
+        "coverage_sinr_fraction": 1.0,
+        "coverage_rx_power_fraction": null,
+        "coverage_combined_fraction": null,
+        "sinr_interference_floor_db": -3.010299956639812,
+        "sinr_threshold_below_interference_floor": true,
+        "rx_power_dbm_max": -25.645311259995,
+        "noise_dbm": -91.9648872375883,
+        "rx_power_dbm_median": -37.74615511779144,
+        "rx_power_dbm_p5": -51.294884650449355,
+        "sinr_db_median": 17.928325530444823,
+        "sinr_db_p5": 2.4489653346408855,
+        "rate_median_bps": 119574424.1161285,
+        "rate_p5_bps": 29267269.849106908,
+        "rate_note": "Shannon capacity B*log2(1+SINR): a theoretical upper bound, not user throughput",
+        "sites": 1,
+        "sectors": 3,
+        "served_share_per_site": [
+          1.0
+        ],
+        "interference_over_noise_db_median": 35.86432000473457,
+        "interference_limited_share": 1.0,
+        "interference_assumption": {
+          "carrier": "all sectors of all sites share one carrier (reuse 1)",
+          "co_located_sectors_interfere": true,
+          "interference_activity": "share of time every non-serving sector transmits; 1.0 = full load",
+          "scheduling": "none; Shannon bound for one user using the whole carrier",
+          "serving_rule": "strongest received sector (after antenna pattern and gas loss)",
+          "interference_activity_value": 1.0
+        },
+        "rate_3gpp_p5_bps": 17560361.909464147,
+        "rate_3gpp_median_bps": 71744654.4696771,
+        "rate_3gpp_model": "LTE truncated Shannon (3GPP TR 36.942 Annex A, Table A.1, downlink): \u03b1 0.6, from -10 dB, cap 4.4 bit/s/Hz"
+      },
+      "uncovered_outdoor_cells": 0,
+      "all_candidates_reference": {
+        "coverage_fraction": 1.0,
+        "sinr_db_median": 2.943554889370829,
+        "rate_p5_bps": 12587421.820786837
+      },
+      "selection_seconds": 0.01,
+      "evaluations": 7,
+      "distinct_evaluations": 7
+    },
+    "nr_3500": {
+      "selected": [
+        "site-001"
+      ],
+      "selected_building_ids": [
+        "way/919688856"
+      ],
+      "coverage_after": [
+        1.0
+      ],
+      "target": 0.95,
+      "target_reached": true,
+      "stopped_because": "target reached",
+      "stop_explanation": "the coverage target was met",
+      "degrading_additions": [],
+      "greedy_path": [
+        "site-001"
+      ],
+      "greedy_path_coverage": [
+        1.0
+      ],
+      "reported_prefix": 1,
+      "stalls": [],
+      "pruned": [],
+      "result_statement": "smallest feasible count found among the evaluated candidates (heuristic)",
+      "sites": 1,
+      "site_density_per_km2": 1.0,
+      "receiver_area_km2": 1.0,
+      "density_area_definition": "receiver box, gross, incl. buildings",
+      "outdoor_area_km2": 0.253125,
+      "final": {
+        "transmitters": 3,
+        "outdoor_cells": 405,
+        "unreached_fraction": 0.0,
+        "coverage_definition": "snr_db",
+        "coverage_threshold": -10.0,
+        "coverage_fraction": 1.0,
+        "sinr_threshold_db": -10.0,
+        "rx_power_threshold_dbm": null,
+        "coverage_sinr_fraction": 1.0,
+        "coverage_rx_power_fraction": null,
+        "coverage_combined_fraction": null,
+        "sinr_interference_floor_db": -3.010299956639812,
+        "sinr_threshold_below_interference_floor": true,
+        "rx_power_dbm_max": -31.737660691771286,
+        "noise_dbm": -84.97518719422811,
+        "rx_power_dbm_median": -43.59482026381081,
+        "rx_power_dbm_p5": -57.4000294084566,
+        "sinr_db_median": 17.960196476349488,
+        "sinr_db_p5": 1.9674436359883611,
+        "rate_median_bps": 598914122.5118898,
+        "rate_p5_bps": 136354913.6250045,
+        "rate_note": "Shannon capacity B*log2(1+SINR): a theoretical upper bound, not user throughput",
+        "sites": 1,
+        "sectors": 3,
+        "served_share_per_site": [
+          1.0
+        ],
+        "interference_over_noise_db_median": 22.593697637673735,
+        "interference_limited_share": 0.9777777777777777,
+        "interference_assumption": {
+          "carrier": "all sectors of all sites share one carrier (reuse 1)",
+          "co_located_sectors_interfere": true,
+          "interference_activity": "share of time every non-serving sector transmits; 1.0 = full load",
+          "scheduling": "none; Shannon bound for one user using the whole carrier",
+          "serving_rule": "strongest received sector (after antenna pattern and gas loss)",
+          "interference_activity_value": 1.0
+        },
+        "rate_3gpp_p5_bps": 81812948.17500271,
+        "rate_3gpp_median_bps": 359348473.5071339,
+        "rate_3gpp_model": "NR truncated Shannon (3GPP TR 38.921 Table 4.2.7-1, downlink): \u03b1 0.6, from -10 dB, cap at 30 dB"
+      },
+      "uncovered_outdoor_cells": 0,
+      "all_candidates_reference": {
+        "coverage_fraction": 1.0,
+        "sinr_db_median": 3.0094031470969043,
+        "rate_p5_bps": 65850994.933747195
+      },
+      "selection_seconds": 0.01,
+      "evaluations": 7,
+      "distinct_evaluations": 7
+    },
+    "c6g_8000": {
+      "selected": [
+        "site-001"
+      ],
+      "selected_building_ids": [
+        "way/919688856"
+      ],
+      "coverage_after": [
+        0.9975308641975309
+      ],
+      "target": 0.95,
+      "target_reached": true,
+      "stopped_because": "target reached",
+      "stop_explanation": "the coverage target was met",
+      "degrading_additions": [],
+      "greedy_path": [
+        "site-001"
+      ],
+      "greedy_path_coverage": [
+        0.9975308641975309
+      ],
+      "reported_prefix": 1,
+      "stalls": [],
+      "pruned": [],
+      "result_statement": "smallest feasible count found among the evaluated candidates (heuristic)",
+      "sites": 1,
+      "site_density_per_km2": 1.0,
+      "receiver_area_km2": 1.0,
+      "density_area_definition": "receiver box, gross, incl. buildings",
+      "outdoor_area_km2": 0.253125,
+      "final": {
+        "transmitters": 3,
+        "outdoor_cells": 405,
+        "unreached_fraction": 0.0,
+        "coverage_definition": "snr_db",
+        "coverage_threshold": -10.0,
+        "coverage_fraction": 0.9975308641975309,
+        "sinr_threshold_db": -10.0,
+        "rx_power_threshold_dbm": null,
+        "coverage_sinr_fraction": 0.9975308641975309,
+        "coverage_rx_power_fraction": null,
+        "coverage_combined_fraction": null,
+        "sinr_interference_floor_db": -3.010299956639812,
+        "sinr_threshold_below_interference_floor": true,
+        "rx_power_dbm_max": -39.10131057229316,
+        "noise_dbm": -78.95458728094849,
+        "rx_power_dbm_median": -50.843582852572744,
+        "rx_power_dbm_p5": -64.95339879038066,
+        "sinr_db_median": 17.259280651950416,
+        "sinr_db_p5": 1.515354113844695,
+        "rate_median_bps": 2304109811.2887516,
+        "rate_p5_bps": 509428431.6213561,
+        "rate_note": "Shannon capacity B*log2(1+SINR): a theoretical upper bound, not user throughput",
+        "sites": 1,
+        "sectors": 3,
+        "served_share_per_site": [
+          1.0
+        ],
+        "interference_over_noise_db_median": 8.6331669959848,
+        "interference_limited_share": 0.8049382716049382,
+        "interference_assumption": {
+          "carrier": "all sectors of all sites share one carrier (reuse 1)",
+          "co_located_sectors_interfere": true,
+          "interference_activity": "share of time every non-serving sector transmits; 1.0 = full load",
+          "scheduling": "none; Shannon bound for one user using the whole carrier",
+          "serving_rule": "strongest received sector (after antenna pattern and gas loss)",
+          "interference_activity_value": 1.0
+        },
+        "rate_3gpp_p5_bps": 305657058.9728137,
+        "rate_3gpp_median_bps": 1382465886.773251,
+        "rate_3gpp_model": "NR-based research approximation for candidate 6G (TR 38.921 values): \u03b1 0.6, from -10 dB, cap at 30 dB"
+      },
+      "uncovered_outdoor_cells": 1,
+      "all_candidates_reference": {
+        "coverage_fraction": 1.0,
+        "sinr_db_median": 3.139553905786854,
+        "rate_p5_bps": 259119848.4469877
+      },
+      "selection_seconds": 0.01,
+      "evaluations": 7,
+      "distinct_evaluations": 7
+    },
+    "c6g_15000": {
+      "selected": [
+        "site-001"
+      ],
+      "selected_building_ids": [
+        "way/919688856"
+      ],
+      "coverage_after": [
+        0.9925925925925926
+      ],
+      "target": 0.95,
+      "target_reached": true,
+      "stopped_because": "target reached",
+      "stop_explanation": "the coverage target was met",
+      "degrading_additions": [],
+      "greedy_path": [
+        "site-001"
+      ],
+      "greedy_path_coverage": [
+        0.9925925925925926
+      ],
+      "reported_prefix": 1,
+      "stalls": [],
+      "pruned": [],
+      "result_statement": "smallest feasible count found among the evaluated candidates (heuristic)",
+      "sites": 1,
+      "site_density_per_km2": 1.0,
+      "receiver_area_km2": 1.0,
+      "density_area_definition": "receiver box, gross, incl. buildings",
+      "outdoor_area_km2": 0.253125,
+      "final": {
+        "transmitters": 3,
+        "outdoor_cells": 405,
+        "unreached_fraction": 0.0,
+        "coverage_definition": "snr_db",
+        "coverage_threshold": -10.0,
+        "coverage_fraction": 0.9925925925925926,
+        "sinr_threshold_db": -10.0,
+        "rx_power_threshold_dbm": null,
+        "coverage_sinr_fraction": 0.9925925925925926,
+        "coverage_rx_power_fraction": null,
+        "coverage_combined_fraction": null,
+        "sinr_interference_floor_db": -3.010299956639812,
+        "sinr_threshold_below_interference_floor": true,
+        "rx_power_dbm_max": -44.67104077382637,
+        "noise_dbm": -78.95458728094849,
+        "rx_power_dbm_median": -56.30941332468913,
+        "rx_power_dbm_p5": -71.07332882666756,
+        "sinr_db_median": 15.830564419591104,
+        "sinr_db_p5": 1.1792777310784988,
+        "rate_median_bps": 2118398649.4203434,
+        "rate_p5_bps": 483656912.0502199,
+        "rate_note": "Shannon capacity B*log2(1+SINR): a theoretical upper bound, not user throughput",
+        "sites": 1,
+        "sectors": 3,
+        "served_share_per_site": [
+          1.0
+        ],
+        "interference_over_noise_db_median": 2.5755206988363266,
+        "interference_limited_share": 0.6049382716049383,
+        "interference_assumption": {
+          "carrier": "all sectors of all sites share one carrier (reuse 1)",
+          "co_located_sectors_interfere": true,
+          "interference_activity": "share of time every non-serving sector transmits; 1.0 = full load",
+          "scheduling": "none; Shannon bound for one user using the whole carrier",
+          "serving_rule": "strongest received sector (after antenna pattern and gas loss)",
+          "interference_activity_value": 1.0
+        },
+        "rate_3gpp_p5_bps": 290194147.2301319,
+        "rate_3gpp_median_bps": 1271039189.652206,
+        "rate_3gpp_model": "NR-based research approximation for candidate 6G (TR 38.921 values): \u03b1 0.6, from -10 dB, cap at 30 dB"
+      },
+      "uncovered_outdoor_cells": 3,
+      "all_candidates_reference": {
+        "coverage_fraction": 1.0,
+        "sinr_db_median": 3.09969181691486,
+        "rate_p5_bps": 254335956.59806418
+      },
+      "selection_seconds": 0.01,
+      "evaluations": 7,
+      "distinct_evaluations": 7
+    },
+    "nr_28000": {
+      "selected": [
+        "site-001"
+      ],
+      "selected_building_ids": [
+        "way/919688856"
+      ],
+      "coverage_after": [
+        0.9901234567901235
+      ],
+      "target": 0.95,
+      "target_reached": true,
+      "stopped_because": "target reached",
+      "stop_explanation": "the coverage target was met",
+      "degrading_additions": [],
+      "greedy_path": [
+        "site-001"
+      ],
+      "greedy_path_coverage": [
+        0.9901234567901235
+      ],
+      "reported_prefix": 1,
+      "stalls": [],
+      "pruned": [],
+      "result_statement": "smallest feasible count found among the evaluated candidates (heuristic)",
+      "sites": 1,
+      "site_density_per_km2": 1.0,
+      "receiver_area_km2": 1.0,
+      "density_area_definition": "receiver box, gross, incl. buildings",
+      "outdoor_area_km2": 0.253125,
+      "final": {
+        "transmitters": 3,
+        "outdoor_cells": 405,
+        "unreached_fraction": 0.0,
+        "coverage_definition": "snr_db",
+        "coverage_threshold": -10.0,
+        "coverage_fraction": 0.9901234567901235,
+        "sinr_threshold_db": -10.0,
+        "rx_power_threshold_dbm": null,
+        "coverage_sinr_fraction": 0.9901234567901235,
+        "coverage_rx_power_fraction": null,
+        "coverage_combined_fraction": null,
+        "sinr_interference_floor_db": -3.010299956639812,
+        "sinr_threshold_below_interference_floor": true,
+        "rx_power_dbm_max": -50.17118666558464,
+        "noise_dbm": -78.95458728094849,
+        "rx_power_dbm_median": -61.752768347375984,
+        "rx_power_dbm_p5": -76.76672204555739,
+        "sinr_db_median": 13.21813951883587,
+        "sinr_db_p5": -0.12686089063198103,
+        "rate_median_bps": 1783258532.620934,
+        "rate_p5_bps": 391663288.8025981,
+        "rate_note": "Shannon capacity B*log2(1+SINR): a theoretical upper bound, not user throughput",
+        "sites": 1,
+        "sectors": 3,
+        "served_share_per_site": [
+          1.0
+        ],
+        "interference_over_noise_db_median": -3.002589381999031,
+        "interference_limited_share": 0.4074074074074074,
+        "interference_assumption": {
+          "carrier": "all sectors of all sites share one carrier (reuse 1)",
+          "co_located_sectors_interfere": true,
+          "interference_activity": "share of time every non-serving sector transmits; 1.0 = full load",
+          "scheduling": "none; Shannon bound for one user using the whole carrier",
+          "serving_rule": "strongest received sector (after antenna pattern and gas loss)",
+          "interference_activity_value": 1.0
+        },
+        "rate_3gpp_p5_bps": 234997973.28155884,
+        "rate_3gpp_median_bps": 1069955119.5725604,
+        "rate_3gpp_model": "NR truncated Shannon (3GPP TR 38.921 Table 4.2.7-1, downlink): \u03b1 0.6, from -10 dB, cap at 30 dB"
+      },
+      "uncovered_outdoor_cells": 4,
+      "all_candidates_reference": {
+        "coverage_fraction": 1.0,
+        "sinr_db_median": 3.018893966776509,
+        "rate_p5_bps": 238228932.67934063
+      },
+      "selection_seconds": 0.01,
+      "evaluations": 7,
+      "distinct_evaluations": 7
+    }
+  }
+}

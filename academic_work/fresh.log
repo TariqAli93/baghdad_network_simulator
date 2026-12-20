@@ -1,0 +1,69 @@
+BACKEND cpu: CPU selected.
+CANDIDATES 7 (candidate pool truncated to the 7 tallest of 30 rule candidates)
+WORKLOAD {"jobs": 105, "cached": 90, "to_trace": 15, "estimate": {"median_seconds_per_job": 8.4, "max_seconds_per_job": 112.0, "measurements": 576, "estimated_seconds": 125.0, "variant": "llvm_ad_mono_polarized", "note": "Trace time only, measured on this PC with this backend. Worker start-up, scene loading and kernel-compilation retries added 44 % (standard run) and 70 % (preview run) on CPU. Not a laptop estimate."}}
+RESOURCES {"cells": 1600, "carriers": 5, "to_trace": 15, "memory_bytes": 5542400, "disk_bytes": 829440, "machine": {"memory_total_bytes": 34164101120, "memory_available_bytes": 16704548864, "disk_free_bytes": 439681839104}, "issues": [], "basis": "float64 arrays of the run's evaluation (measured peak 7.2-10.3 sector stacks) and its new cache entries; a trace stays under 1 GB in its own worker (docs/benchmarks.md, E5)"}
+JIT session error: Failed to materialize symbols: { (main, { __ymm@0000000700000006000000050000000400000003000000020000000100000000 }) }
+JIT session error: Failed to materialize symbols: { (main, { __ymm@0000000700000006000000050000000400000003000000020000000100000000 }) }
+jit_kernel_write(): could not link the cache file "D:\dev_projects\baghdad_network_simulator\data\cache\drjit\e46b58c133b8c1cb5e42a0560225dd85.llvm.v6.bin" into the file system: Access is denied.
+jit_kernel_write(): could not link the cache file "D:\dev_projects\baghdad_network_simulator\data\cache\drjit\6c4f4129da8b910d456590c56c6e304c.llvm.v6.bin" into the file system: Access is denied.
+PROGRESS 1/15 9.058 s
+jit_kernel_write(): could not link the cache file "D:\dev_projects\baghdad_network_simulator\data\cache\drjit\2c461b9bb755de5d2473a917e31945e9.llvm.v6.bin" into the file system: Access is denied.
+jit_kernel_write(): could not link the cache file "D:\dev_projects\baghdad_network_simulator\data\cache\drjit\aec9fe44701a1220d31d8d73e6fb44a7.llvm.v6.bin" into the file system: Access is denied.
+PROGRESS 2/15 10.071 s
+jit_kernel_write(): could not link the cache file "D:\dev_projects\baghdad_network_simulator\data\cache\drjit\15a0b186877622d00bba21c6e177d607.llvm.v6.bin" into the file system: Access is denied.
+jit_kernel_write(): could not link the cache file "D:\dev_projects\baghdad_network_simulator\data\cache\drjit\a9da14c4e88a98f36766cfe8ebdf0347.llvm.v6.bin" into the file system: Access is denied.
+PROGRESS 3/15 8.921 s
+jit_kernel_write(): could not link the cache file "D:\dev_projects\baghdad_network_simulator\data\cache\drjit\e46b58c133b8c1cb5e42a0560225dd85.llvm.v6.bin" into the file system: Access is denied.
+jit_kernel_write(): could not link the cache file "D:\dev_projects\baghdad_network_simulator\data\cache\drjit\6c4f4129da8b910d456590c56c6e304c.llvm.v6.bin" into the file system: Access is denied.
+PROGRESS 1/15 9.59 s
+jit_kernel_write(): could not link the cache file "D:\dev_projects\baghdad_network_simulator\data\cache\drjit\2c461b9bb755de5d2473a917e31945e9.llvm.v6.bin" into the file system: Access is denied.
+jit_kernel_write(): could not link the cache file "D:\dev_projects\baghdad_network_simulator\data\cache\drjit\aec9fe44701a1220d31d8d73e6fb44a7.llvm.v6.bin" into the file system: Access is denied.
+PROGRESS 2/15 10.242 s
+jit_kernel_write(): could not link the cache file "D:\dev_projects\baghdad_network_simulator\data\cache\drjit\15a0b186877622d00bba21c6e177d607.llvm.v6.bin" into the file system: Access is denied.
+jit_kernel_write(): could not link the cache file "D:\dev_projects\baghdad_network_simulator\data\cache\drjit\a9da14c4e88a98f36766cfe8ebdf0347.llvm.v6.bin" into the file system: Access is denied.
+PROGRESS 3/15 16.217 s
+jit_kernel_write(): could not link the cache file "D:\dev_projects\baghdad_network_simulator\data\cache\drjit\e46b58c133b8c1cb5e42a0560225dd85.llvm.v6.bin" into the file system: Access is denied.
+jit_kernel_write(): could not link the cache file "D:\dev_projects\baghdad_network_simulator\data\cache\drjit\6c4f4129da8b910d456590c56c6e304c.llvm.v6.bin" into the file system: Access is denied.
+jit_kernel_write(): could not link the cache file "D:\dev_projects\baghdad_network_simulator\data\cache\drjit\2c461b9bb755de5d2473a917e31945e9.llvm.v6.bin" into the file system: Access is denied.
+PROGRESS 4/15 12.732 s
+jit_kernel_write(): could not link the cache file "D:\dev_projects\baghdad_network_simulator\data\cache\drjit\aec9fe44701a1220d31d8d73e6fb44a7.llvm.v6.bin" into the file system: Access is denied.
+PROGRESS 5/15 10.273 s
+jit_kernel_write(): could not link the cache file "D:\dev_projects\baghdad_network_simulator\data\cache\drjit\15a0b186877622d00bba21c6e177d607.llvm.v6.bin" into the file system: Access is denied.
+jit_kernel_write(): could not link the cache file "D:\dev_projects\baghdad_network_simulator\data\cache\drjit\a9da14c4e88a98f36766cfe8ebdf0347.llvm.v6.bin" into the file system: Access is denied.
+PROGRESS 6/15 9.023 s
+JIT session error: Failed to materialize symbols: { (main, { __ymm@0000000700000006000000050000000400000003000000020000000100000000 }) }
+jit_kernel_write(): could not link the cache file "D:\dev_projects\baghdad_network_simulator\data\cache\drjit\e46b58c133b8c1cb5e42a0560225dd85.llvm.v6.bin" into the file system: Access is denied.
+jit_kernel_write(): could not link the cache file "D:\dev_projects\baghdad_network_simulator\data\cache\drjit\6c4f4129da8b910d456590c56c6e304c.llvm.v6.bin" into the file system: Access is denied.
+PROGRESS 7/15 17.543 s
+jit_kernel_write(): could not link the cache file "D:\dev_projects\baghdad_network_simulator\data\cache\drjit\2c461b9bb755de5d2473a917e31945e9.llvm.v6.bin" into the file system: Access is denied.
+jit_kernel_write(): could not link the cache file "D:\dev_projects\baghdad_network_simulator\data\cache\drjit\aec9fe44701a1220d31d8d73e6fb44a7.llvm.v6.bin" into the file system: Access is denied.
+PROGRESS 8/15 9.803 s
+jit_kernel_write(): could not link the cache file "D:\dev_projects\baghdad_network_simulator\data\cache\drjit\15a0b186877622d00bba21c6e177d607.llvm.v6.bin" into the file system: Access is denied.
+jit_kernel_write(): could not link the cache file "D:\dev_projects\baghdad_network_simulator\data\cache\drjit\a9da14c4e88a98f36766cfe8ebdf0347.llvm.v6.bin" into the file system: Access is denied.
+PROGRESS 9/15 8.997 s
+jit_kernel_write(): could not link the cache file "D:\dev_projects\baghdad_network_simulator\data\cache\drjit\e46b58c133b8c1cb5e42a0560225dd85.llvm.v6.bin" into the file system: Access is denied.
+jit_kernel_write(): could not link the cache file "D:\dev_projects\baghdad_network_simulator\data\cache\drjit\6c4f4129da8b910d456590c56c6e304c.llvm.v6.bin" into the file system: Access is denied.
+PROGRESS 10/15 9.6 s
+jit_kernel_write(): could not link the cache file "D:\dev_projects\baghdad_network_simulator\data\cache\drjit\2c461b9bb755de5d2473a917e31945e9.llvm.v6.bin" into the file system: Access is denied.
+jit_kernel_write(): could not link the cache file "D:\dev_projects\baghdad_network_simulator\data\cache\drjit\aec9fe44701a1220d31d8d73e6fb44a7.llvm.v6.bin" into the file system: Access is denied.
+PROGRESS 11/15 9.813 s
+jit_kernel_write(): could not link the cache file "D:\dev_projects\baghdad_network_simulator\data\cache\drjit\15a0b186877622d00bba21c6e177d607.llvm.v6.bin" into the file system: Access is denied.
+jit_kernel_write(): could not link the cache file "D:\dev_projects\baghdad_network_simulator\data\cache\drjit\a9da14c4e88a98f36766cfe8ebdf0347.llvm.v6.bin" into the file system: Access is denied.
+PROGRESS 12/15 13.78 s
+JIT session error: Failed to materialize symbols: { (main, { __ymm@0000000700000006000000050000000400000003000000020000000100000000 }) }
+JIT session error: Failed to materialize symbols: { (main, { __ymm@0000000700000006000000050000000400000003000000020000000100000000 }) }
+jit_kernel_write(): could not link the cache file "D:\dev_projects\baghdad_network_simulator\data\cache\drjit\e46b58c133b8c1cb5e42a0560225dd85.llvm.v6.bin" into the file system: Access is denied.
+jit_kernel_write(): could not link the cache file "D:\dev_projects\baghdad_network_simulator\data\cache\drjit\6c4f4129da8b910d456590c56c6e304c.llvm.v6.bin" into the file system: Access is denied.
+PROGRESS 13/15 9.848 s
+jit_kernel_write(): could not link the cache file "D:\dev_projects\baghdad_network_simulator\data\cache\drjit\2c461b9bb755de5d2473a917e31945e9.llvm.v6.bin" into the file system: Access is denied.
+jit_kernel_write(): could not link the cache file "D:\dev_projects\baghdad_network_simulator\data\cache\drjit\aec9fe44701a1220d31d8d73e6fb44a7.llvm.v6.bin" into the file system: Access is denied.
+PROGRESS 14/15 9.593 s
+jit_kernel_write(): could not link the cache file "D:\dev_projects\baghdad_network_simulator\data\cache\drjit\15a0b186877622d00bba21c6e177d607.llvm.v6.bin" into the file system: Access is denied.
+jit_kernel_write(): could not link the cache file "D:\dev_projects\baghdad_network_simulator\data\cache\drjit\a9da14c4e88a98f36766cfe8ebdf0347.llvm.v6.bin" into the file system: Access is denied.
+PROGRESS 15/15 9.781 s
+lte_1800: 1 sites -> 1.000 (target reached; 0 removed by pruning)
+nr_3500: 1 sites -> 1.000 (target reached; 0 removed by pruning)
+c6g_8000: 1 sites -> 0.998 (target reached; 0 removed by pruning)
+c6g_15000: 1 sites -> 0.993 (target reached; 0 removed by pruning)
+nr_28000: 1 sites -> 0.990 (target reached; 0 removed by pruning)
+OUTPUT D:\dev_projects\baghdad_network_simulator\outputs\runs\development\site_plan-tahrir_bab_al_sharqi_study-synthetic_urban-seed42+fp_3d_globfp-preview-7cand-cpu-20261214T064741Z
